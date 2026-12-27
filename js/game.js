@@ -534,7 +534,6 @@ window.IronGame = window.IronGame || {};
     if (dom.hudDiffBadge) {
       dom.hudDiffBadge.textContent = state.diff.name;
       dom.hudDiffBadge.style.color = state.diff.badgeColor;
-      dom.hudDiffBadge.style.borderColor = state.diff.badgeColor;
     }
 
     dom.lobbyScreen.classList.add('hidden');
@@ -3231,7 +3230,7 @@ window.IronGame = window.IronGame || {};
       badge: curLv === 0 ? 'NEW' : 'LV.' + curLv + ' → LV.' + nextLv,
       isNew: curLv === 0,
       desc: desc,
-      synergyText: '진화 조합: + ' + partnerMod.name + ' → ' + evoDef.name,
+      synergyText: partnerMod.name + ' → ' + evoDef.name,
       synergyReady: hasPartner
     };
   }
@@ -3262,7 +3261,7 @@ window.IronGame = window.IronGame || {};
       badge: curLv === 0 ? 'NEW' : 'LV.' + curLv + ' → LV.' + nextLv,
       isNew: curLv === 0,
       desc: desc,
-      synergyText: '진화 시너지: ' + partnerWep.name + ' Lv.5 → ' + evoDef.name,
+      synergyText: partnerWep.name + ' Lv.5 → ' + evoDef.name,
       synergyReady: hasPartner
     };
   }
@@ -3318,9 +3317,9 @@ window.IronGame = window.IronGame || {};
     var picks = pool.slice(0, cfg.cards);
     var balance = availableCredits();
     dom.reroll.disabled = !state.canReroll || (!state.freeRerolls && balance < cfg.cost);
-    dom.reroll.textContent = !state.canReroll ? '다른 후보 없음' :
-      '🎲 전술 재추첨  ·  ' + (state.freeRerolls ? '무료 ' + state.freeRerolls + '회 남음 / 이후 ⬢ ' : '⬢ ') + cfg.cost;
-    dom.rerollInfo.textContent = '사용 가능 ⬢ ' + balance.toLocaleString() + '  ·  이번 판 수입 먼저 사용';
+    dom.reroll.lastElementChild.textContent = !state.canReroll ? '다른 후보 없음' :
+      '전술 재추첨  ·  ' + (state.freeRerolls ? '무료 ' + state.freeRerolls + '회 남음 / 이후 ⬢ ' : '⬢ ') + cfg.cost;
+    dom.rerollInfo.textContent = '보유 ⬢ ' + balance.toLocaleString() + '  ·  이번 판 획득분부터 사용';
 
     var fallbacks = [
       {
@@ -3349,7 +3348,7 @@ window.IronGame = window.IronGame || {};
 
     state.currentCards = picks;
     renderLevelUpCardsUI(picks);
-    dom.levelupSubtitle.textContent = 'LV.' + pad2(state.player.level) + ' 달성 — 강화 모듈 선택 (숫자키 1·2·3)';
+    dom.levelupSubtitle.innerHTML = 'LV. ' + pad2(state.player.level) + ' 달성 · 하나를 선택하세요<span class="key-hint"> (1 / 2 / 3)</span>';
     dom.levelupModal.classList.remove('hidden');
   }
 
@@ -3518,7 +3517,7 @@ window.IronGame = window.IronGame || {};
       el.className = 'roulette-tile';
       el.setAttribute('data-winner', tile.winner ? '1' : '0');
       el.innerHTML =
-        '<span class="rt-code" style="color:' + tile.color + '">' + tile.code + '</span>' +
+        '<span class="rt-code" style="color:' + tile.color + '">' + equipmentIcon(tile.code) + '</span>' +
         '<span class="rt-name">' + tile.label + '</span>';
       dom.rouletteReel.appendChild(el);
     }
@@ -3584,7 +3583,7 @@ window.IronGame = window.IronGame || {};
       html +=
         '<div class="roulette-reward-row ' + (rw.isEvolution ? 'evo-row' : '') + '">' +
           '<div class="rr-head">' +
-            '<span class="rr-title" style="color:' + rw.color + '">[' + rw.shortCode + '] ' + rw.name + '</span>' +
+            '<span class="rr-title">' + rw.name + '</span>' +
             '<span class="rr-badge">' + rw.badge + '</span>' +
           '</div>' +
           '<p class="rr-desc">' + rw.desc + '</p>' +
@@ -3593,7 +3592,7 @@ window.IronGame = window.IronGame || {};
     html +=
       '<div class="roulette-reward-row">' +
         '<div class="rr-head">' +
-          '<span class="rr-title" style="color:#FFE600">보급 보너스 & 긴급 수리</span>' +
+          '<span class="rr-title">보급 보너스 · 긴급 수리</span>' +
           '<span class="rr-badge">+' + state.rouletteBonusCredits + ' ⬢</span>' +
         '</div>' +
         '<p class="rr-desc">스타크 크레딧 지급 및 최대 체력 22% 즉시 회복 완료</p>' +
@@ -3810,17 +3809,15 @@ window.IronGame = window.IronGame || {};
       }
 
       listHtml +=
-        '<div class="shop-card">' +
+        '<div class="shop-card" title="' + up.desc + '">' +
+          '<span class="shop-icon">' + equipmentIcon(up.id) + '</span>' +
           '<div class="shop-card-info">' +
-            '<div class="shop-card-head">' +
-              '<span class="shop-icon">' + up.icon + '</span>' +
-              '<span class="shop-name">' + up.name + '</span>' +
-              '<span class="shop-unit">' + up.unitText + '</span>' +
-            '</div>' +
-            '<p class="shop-desc">' + up.desc + '</p>' +
-            '<div class="shop-pips">' + pips + '</div>' +
+            '<div class="shop-name">' + up.name + '</div>' +
+            '<p class="shop-desc">' + up.statLabel + ' <span class="shop-unit">' + up.unitText + '</span></p>' +
+            '<div class="shop-pips" role="img" aria-label="' + curLv + ' / ' + up.maxLevel + '단계">' + pips + '</div>' +
           '</div>' +
           '<button type="button" class="btn-shop-buy ' + (isMax ? 'maxed' : (canAfford ? 'ready' : 'locked')) + '" ' +
+            'aria-label="' + up.name + (isMax ? ' 최대 단계' : ' 강화 ' + cost + ' 크레딧') + '" ' +
             'data-upgrade-id="' + up.id + '" ' + (isMax || !canAfford ? 'disabled' : '') + '>' +
             (isMax ? 'MAX' : '⬢ ' + cost) +
           '</button>' +
@@ -3857,6 +3854,46 @@ window.IronGame = window.IronGame || {};
   /* =========================================================================
    * 11. 로비 캐릭터·난이도 선택 & 다층 보스 HUD 업데이트
    * ========================================================================= */
+  // 초상화 버튼은 최초 한 번만 구성해 선택 변경 시에도 키보드 포커스를 유지한다.
+  function setupRoster() {
+    suitIds.forEach(function (id, i) {
+      var card = document.createElement('button');
+      card.type = 'button';
+      card.innerHTML = '<canvas width="180" height="180" aria-hidden="true"></canvas>' +
+        '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 9V6a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2.3"/>' +
+        '<rect x="3" y="8" width="14" height="10" rx="2" fill="currentColor"/><path d="M10 11v4" stroke="#112034" stroke-width="2"/></svg>';
+      Renderer.drawThumbnail(card.firstChild, id);
+      function selectCard() {
+        if (id !== previewSuit) cycleSuit(i - suitIds.indexOf(previewSuit));
+      }
+      // 연속 스와이프 직후 브라우저가 합성 클릭을 생략해도 터치 선택은 처리한다.
+      card.addEventListener('pointerup', function (ev) {
+        if (!ev.isPrimary || ev.pointerType !== 'touch') return;
+        if (card.contains(document.elementFromPoint(ev.clientX, ev.clientY))) selectCard();
+      });
+      card.addEventListener('click', selectCard);
+      dom.suitIndex.appendChild(card);
+    });
+
+    var stage = dom.lobbyScreen.querySelector('.suit-nav');
+    var startX, startY, pointerId;
+    stage.addEventListener('pointerdown', function (ev) {
+      if (!ev.isPrimary || ev.button !== 0 || ev.target.closest('button')) return;
+      pointerId = ev.pointerId;
+      startX = ev.clientX;
+      startY = ev.clientY;
+      stage.setPointerCapture(pointerId);
+    });
+    stage.addEventListener('pointerup', function (ev) {
+      if (ev.pointerId !== pointerId) return;
+      var dx = ev.clientX - startX;
+      if (Math.abs(dx) > Math.max(36, stage.clientWidth * 0.12) && Math.abs(dx) > Math.abs(ev.clientY - startY)) {
+        cycleSuit(dx < 0 ? 1 : -1);
+      }
+    });
+    stage.addEventListener('lostpointercapture', function () { pointerId = null; });
+  }
+
   function cycleSuit(step) {
     if (state.mode !== 'lobby' || !dom.shopModal.classList.contains('hidden')) return;
     Audio.unlock();
@@ -3905,62 +3942,57 @@ window.IronGame = window.IronGame || {};
     dom.suitRole.textContent = s.role;
     dom.suitWeapon.textContent = Data.WEAPONS[s.weapon].name;
     dom.suitStats.textContent = s.passiveDesc || '균형 잡힌 화력과 기동성';
-    dom.suitIndex.innerHTML = suitIds.map(function (id) {
-      return '<i class="' + (id === previewSuit ? 'selected' : '') + '"></i>';
-    }).join('');
+    for (var i = 0; i < suitIds.length; i++) {
+      var card = dom.suitIndex.children[i];
+      var id = suitIds[i];
+      var isLocked = saveData.unlockedSuits.indexOf(id) < 0;
+      card.setAttribute('aria-pressed', id === previewSuit ? 'true' : 'false');
+      card.setAttribute('aria-label', Data.SUITS[id].name + (isLocked ? ' 잠김' : ''));
+      card.classList.toggle('locked', isLocked);
+    }
 
     var diff = Data.DIFFICULTIES[saveData.difficulty] || Data.DIFFICULTIES[Data.DEFAULT_DIFFICULTY];
-    if (dom.btnDifficulty) {
-      dom.btnDifficulty.style.borderColor = diff.badgeColor;
-      dom.btnDifficulty.style.color = diff.badgeColor;
-      dom.btnDifficulty.innerHTML =
-        '<span>난이도: <b>' + diff.koName + '</b></span>' +
-        '<small>보상 ×' + diff.creditMult.toFixed(2).replace(/\.00$/, '.0') + ' ⬢ ▸</small>';
-    }
+    dom.btnDifficulty.dataset.rank = diffIds.indexOf(diff.id) + 1;
+    dom.btnDifficulty.style.setProperty('--tier', diff.badgeColor);
+    dom.diffName.textContent = diff.koName;
+    dom.diffReward.textContent = '×' + diff.creditMult.toFixed(2).replace(/\.00$/, '.0');
+    dom.btnDifficulty.setAttribute('aria-label', '난이도 변경, 현재 ' + diff.koName + ', 보상 ' + diff.creditMult + '배');
 
     dom.btnStartGame.classList.toggle('locked', locked);
     dom.btnStartGame.disabled = locked && saveData.credits < s.cost;
     dom.startLabel.textContent = locked ? '캐릭터 해금  ⬢ ' + s.cost : '출격하기';
     dom.statBestTime.textContent = formatTime(saveData.bestTime);
     dom.statBestKills.textContent = saveData.bestKills.toLocaleString();
-    dom.statTotalCredits.textContent = '⬢ ' + saveData.credits.toLocaleString();
+    dom.statTotalCredits.textContent = saveData.credits.toLocaleString();
+  }
+
+  // 강화 카드와 같은 장비 도형을 사용하고, 아이콘 하단에 현재 레벨을 표시한다.
+  function slotRow(items, catalog, capacity) {
+    var html = '';
+    for (var i = 0; i < capacity; i++) {
+      var item = items[i];
+      if (!item) {
+        html += '<div class="hud-slot empty" aria-hidden="true"></div>';
+        continue;
+      }
+      var def = item.evolved ? Data.EVOLUTIONS[item.evolveId] : catalog[item.id];
+      var label = def.name + (item.evolved ? ' 진화' : ' Lv.' + item.level);
+      var ticks = '';
+      if (!item.evolved) {
+        for (var n = 0; n < def.levels.length; n++) {
+          ticks += n < item.level ? '<i class="on"></i>' : '<i></i>';
+        }
+      }
+      html += '<div class="hud-slot filled' + (item.evolved ? ' evolved' : '') +
+        '" role="img" aria-label="' + label + '" style="--gear:' + def.color + '">' +
+        equipmentIcon(def.shortCode) + '<span>' + ticks + '</span></div>';
+    }
+    return html;
   }
 
   function updateHudSlots() {
-    var wHtml = '';
-    for (var i = 0; i < Data.CONFIG.maxWeaponSlots; i++) {
-      var ws = state.weapons[i];
-      if (ws) {
-        var wDef = Data.WEAPONS[ws.id];
-        var evoDef = ws.evolved ? Data.EVOLUTIONS[ws.evolveId] : null;
-        var code = evoDef ? evoDef.shortCode : wDef.shortCode;
-        var stars = ws.evolved ? '<span class="evo-star">★MAX</span>' : repeatChar('★', ws.level);
-        wHtml +=
-          '<div class="hud-slot filled ' + (ws.evolved ? 'evolved' : '') + '">' +
-            '<span class="slot-code">' + code + '</span>' +
-            '<span class="slot-stars">' + stars + '</span>' +
-          '</div>';
-      } else {
-        wHtml += '<div class="hud-slot empty"></div>';
-      }
-    }
-    dom.weaponSlots.innerHTML = wHtml;
-
-    var mHtml = '';
-    for (var j = 0; j < Data.CONFIG.maxModuleSlots; j++) {
-      var ms = state.modules[j];
-      if (ms) {
-        var mDef = Data.MODULES[ms.id];
-        mHtml +=
-          '<div class="hud-slot module filled">' +
-            '<span class="slot-code">' + mDef.shortCode + '</span>' +
-            '<span class="slot-stars">' + repeatChar('★', ms.level) + '</span>' +
-          '</div>';
-      } else {
-        mHtml += '<div class="hud-slot module empty"></div>';
-      }
-    }
-    dom.moduleSlots.innerHTML = mHtml;
+    dom.weaponSlots.innerHTML = slotRow(state.weapons, Data.WEAPONS, Data.CONFIG.maxWeaponSlots);
+    dom.moduleSlots.innerHTML = slotRow(state.modules, Data.MODULES, Data.CONFIG.maxModuleSlots);
   }
 
   function setText(node, value) {
@@ -3984,12 +4016,24 @@ window.IronGame = window.IronGame || {};
   function updateHudNumbers() {
     var p = state.player;
     var xpPct = Math.min(100, Math.round((p.xp / Math.max(1, p.nextXp)) * 100));
-    dom.xpBarFill.style.width = xpPct + '%';
+    if (dom.xpBarFill.meter !== xpPct) {
+      dom.xpBarFill.meter = xpPct;
+      dom.xpBarFill.style.width = xpPct + '%';
+      dom.xpBarFill.parentElement.setAttribute('aria-valuenow', String(xpPct));
+    }
     setText(dom.hudLevel, 'LV. ' + pad2(p.level));
     setText(dom.hudTimer, formatTime(state.time));
-    setText(dom.hudHpText, 'HP ' + Math.ceil(p.hp) + ' / ' + p.maxHp);
+    var hp = Math.max(0, Math.ceil(p.hp));
+    setText(dom.hudHpText, 'HP ' + hp + ' / ' + p.maxHp);
+    var health = dom.hudHpText.parentElement;
+    var hpPct = Math.min(100, Math.ceil(hp / Math.max(1, p.maxHp) * 100));
+    if (health.meter !== hpPct) {
+      health.meter = hpPct;
+      health.style.setProperty('--hp', hpPct + '%');
+    }
+    health.classList.toggle('critical', state.lowHpWarned);
     setText(dom.hudKills, state.runStats.kills.toLocaleString());
-    setText(dom.hudRunCredits, '⬢ ' + state.runStats.credits.toLocaleString());
+    setText(dom.hudRunCredits, state.runStats.credits.toLocaleString());
 
     var cd = p.dashCooldown;
     skillMeter(dom.dash, 1 - cd / p.dashMax, !cd, cd ? (Math.ceil(cd * 10) / 10).toFixed(1) + 's' : 'READY');
@@ -4003,7 +4047,8 @@ window.IronGame = window.IronGame || {};
 
     dom.combo.classList.toggle('hidden', state.combo < 2);
     dom.combo.classList.toggle('fever', !!state.fever);
-    setText(dom.combo, (state.fever ? 'FEVER  ' : '') + 'COMBO ×' + state.combo);
+    setText(dom.combo.firstElementChild, state.fever ? 'FEVER COMBO' : 'COMBO');
+    setText(dom.comboCount, '×' + state.combo);
     dom.combo.style.setProperty('--left', Math.max(0, (state.comboTime / Data.COMBO.windowSec) * 100) + '%');
 
     var buffMsg = '';
@@ -4053,15 +4098,55 @@ window.IronGame = window.IronGame || {};
       dom.bossHpTrack.style.background = layersLeft > 1 ? nextCol + '55' : 'rgba(255,255,255,0.12)';
     }
 
-    if (dom.bossLayerPips) {
+    // 브라우저의 색상 직렬화 차이로 인해 피격 때마다 층 표시 DOM이 교체되지 않게 한다.
+    var layerKey = mainBoss.id + '/' + layersLeft;
+    if (dom.bossLayerPips && dom.bossLayerPips.layerKey !== layerKey) {
+      dom.bossLayerPips.layerKey = layerKey;
       var pipsHtml = '';
       for (var p = 0; p < mainBoss.totalLayers; p++) {
         var activeLayer = p < layersLeft;
         var pCol = colors[(mainBoss.totalLayers - 1 - p) % colors.length];
         pipsHtml += '<i class="' + (activeLayer ? 'on' : 'off') + '" style="' + (activeLayer ? 'background:' + pCol : '') + '"></i>';
       }
-      if (dom.bossLayerPips.innerHTML !== pipsHtml) dom.bossLayerPips.innerHTML = pipsHtml;
+      dom.bossLayerPips.innerHTML = pipsHtml;
     }
+  }
+
+  // HUD와 모듈 선택, 보급, 강화 화면에서 같은 도형과 장비색을 사용한다.
+  var equipmentPaths = {
+    REP: 'M3 17L15 6H26V17L15 29M9 22L19 12M4 28L6 26M14 12H19V17',
+    MSL: 'M10 16L20 6L29 3L26 12L16 22ZM12 14L5 15L2 18L10 19M18 20L17 27L14 30L13 22M18 8L24 14M4 28L9 23',
+    ARC: 'M3 15A13 13 0 0 1 25 7Q12 4 3 15ZM29 17A13 13 0 0 1 7 25Q20 28 29 17ZM12 16L16 12L20 16L16 20Z',
+    LZR: 'M3 29L18 14L21 11M22 2V6M30 10H26M22 14V19M18 10H13M10 28L18 20M4 22L11 15',
+    EMP: 'M7 7A13 13 0 0 0 7 25M25 7A13 13 0 0 1 25 25M11 11Q7 16 11 21M21 11Q25 16 21 21M16 13V19',
+    PIKA: 'M16 2L19 13L30 16L19 19L16 30L13 19L2 16L13 13ZM6 6L9 9M26 6L23 9M6 26L9 23M26 26L23 23',
+    INF: 'M16 16C10 6 3 8 3 16S10 26 16 16S29 6 29 16S22 26 16 16ZM11 5Q16 2 21 5M11 27Q16 30 21 27',
+    ARM: 'M16 3L28 7L26 19L16 29L6 19L4 7ZM10 13L16 10L22 13M11 19L16 16L21 19',
+    BST: 'M5 17L16 4L27 17L16 12ZM8 24L16 18L24 24M16 24V29',
+    JRV: 'M7 7H25V25H7ZM12 12H20V20H12ZM12 3V7M20 3V7M12 25V29M20 25V29M3 12H7M3 20H7M25 12H29M25 20H29',
+    AMP: 'M16 3L28 10V22L16 29L4 22V10ZM10 13H22L16 23Z',
+    RCY: 'M4 14A12 12 0 0 1 26 9L27 11M27 5V11H21M28 18A12 12 0 0 1 6 23L5 21M5 27V21H11M16 13L19 16L16 19L13 16Z',
+    UNI: 'M4 28L28 4M4 20L20 4M12 28L28 12M8 8L4 12M24 24L20 28',
+    VLK: 'M9 17L21 5L29 3L27 11L15 23ZM17 9L23 15M5 13L13 5M19 27L27 19M3 29L10 22',
+    HYP: 'M16 3L28 7L26 19L16 29L6 19L4 7ZM10 11L16 21L22 11Z',
+    ORB: 'M8 16A8 8 0 1 1 24 16A8 8 0 1 1 8 16M6 17C-9 32 18 21 27 13Q34 5 24 8M16 3V6M16 26V29',
+    HBK: 'M4 9L8 5H24L28 9V19L20 27H12L4 19ZM10 5V12M16 5V12M22 5V12M4 16H16L20 20',
+    YSK: 'M16 3L19 13L29 16L19 19L16 29L13 19L3 16L13 13ZM6 5V9M4 7H8M26 23V27M24 25H28',
+    PRP: 'M3 16A13 13 0 0 1 26 8M29 16A13 13 0 0 1 6 24M10 16A6 6 0 1 1 22 16A6 6 0 1 1 10 16',
+    'HP+': 'M12 4H20V12H28V20H20V28H12V20H4V12H12Z',
+    damage: 'M18 3L6 18H14L12 29L26 13H17Z',
+    magnet: 'M5 5H12V18A4 4 0 0 0 20 18V5H27V18A11 11 0 0 1 5 18ZM5 11H12M20 11H27',
+    startCredit: 'M16 3L28 10V22L16 29L4 22V10ZM20 11H12V21H20'
+  };
+  equipmentPaths.maxHp = equipmentPaths.ARM;
+  equipmentPaths.moveSpeed = equipmentPaths.BST;
+  equipmentPaths.cooldown = equipmentPaths.JRV;
+  equipmentPaths['⬢+'] = equipmentPaths.startCredit;
+
+  function equipmentIcon(shortCode) {
+    return '<svg class="equipment-icon" aria-hidden="true" viewBox="0 0 32 32" width="32" height="32" ' +
+      'fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">' +
+      '<path d="' + (equipmentPaths[shortCode] || equipmentPaths.AMP) + '"/></svg>';
   }
 
   function renderLevelUpCardsUI(cards) {
@@ -4070,14 +4155,11 @@ window.IronGame = window.IronGame || {};
       var c = cards[i];
       var catLabel = c.category === 'weapon' ? '무장 · 술식' : (c.category === 'module' ? '보조 모듈' : '긴급 보급');
       html +=
-        '<button type="button" class="upgrade-card" data-card-index="' + i + '">' +
-          '<div class="uc-icon" style="border-color:' + c.color + ';color:' + c.color + '">' +
-            '<span>' + c.shortCode + '</span>' +
-            '<small>[' + (i + 1) + ']</small>' +
-          '</div>' +
+        '<button type="button" class="upgrade-card" data-card-index="' + i + '" style="--item:' + c.color + '">' +
+          '<div class="uc-icon">' + equipmentIcon(c.shortCode) + '<small>' + c.shortCode + '</small></div>' +
           '<div class="uc-body">' +
             '<div class="uc-top">' +
-              '<span class="uc-cat">' + catLabel + '</span>' +
+              '<span class="uc-cat"><span class="key-hint">[' + (i + 1) + '] </span>' + catLabel + '</span>' +
               '<span class="uc-badge ' + (c.isNew ? 'new' : '') + '">' + c.badge + '</span>' +
             '</div>' +
             '<div class="uc-name">' + c.name + '</div>' +
@@ -4099,11 +4181,19 @@ window.IronGame = window.IronGame || {};
     }
   }
 
+  var showedControls = false;
   function showJarvisToast(key) {
     var list = Data.JARVIS_LINES[key];
     if (!list || list.length === 0) return;
     var msg = list[Math.floor(Math.random() * list.length)];
-    dom.jarvisToast.textContent = msg;
+    // 새로 연 페이지에서 첫 출격에만 기기별 조작법을 안내한다.
+    if (!showedControls && key.indexOf('start') === 0) {
+      showedControls = true;
+      var touch = window.matchMedia('(pointer: coarse)').matches;
+      msg = touch ? '드래그 이동 · 자동 공격 · 오른쪽 버튼으로 스킬 발동' :
+        'WASD 이동 · Space 대시 · Q 궁극기 · P 일시정지';
+    }
+    dom.toastMessage.textContent = msg.replace(/^J\.A\.R\.V\.I\.S\.:\s*/, '');
     dom.jarvisToast.classList.remove('hidden');
     if (state.toastTimer) window.clearTimeout(state.toastTimer);
     state.toastTimer = window.setTimeout(function () {
@@ -4355,12 +4445,6 @@ window.IronGame = window.IronGame || {};
     return pad2(m) + ':' + pad2(r);
   }
 
-  function repeatChar(ch, count) {
-    var out = '';
-    for (var i = 0; i < count; i++) out += ch;
-    return out;
-  }
-
   function mainLoop(nowMs) {
     if (!lastFrameTime) lastFrameTime = nowMs;
     var dt = Math.min(Math.max((nowMs - lastFrameTime) / 1000, 0), Data.CONFIG.maxDt);
@@ -4390,10 +4474,10 @@ window.IronGame = window.IronGame || {};
       prevSuit: 'suit-prev', nextSuit: 'suit-next', suitName: 'suit-name',
       suitRole: 'suit-role', suitWeapon: 'suit-weapon', suitStats: 'suit-stats',
       suitIndex: 'suit-index', startLabel: 'start-label', saveNotice: 'save-notice',
-      btnDifficulty: 'btn-difficulty', hudDiffBadge: 'hud-diff-badge',
+      diffName: 'diff-name', diffReward: 'diff-reward', btnDifficulty: 'btn-difficulty', hudDiffBadge: 'hud-diff-badge',
       dash: 'btn-dash', dashLabel: 'dash-label',
       party: 'btn-overdrive', overdriveLabel: 'overdrive-label',
-      combo: 'hud-combo', buff: 'hud-buff',
+      combo: 'hud-combo', comboCount: 'combo-count', buff: 'hud-buff',
       reroll: 'btn-reroll', rerollInfo: 'reroll-info',
       canvas: 'game-canvas',
       lobbyScreen: 'lobby-screen',
@@ -4423,7 +4507,7 @@ window.IronGame = window.IronGame || {};
       btnHudMute: 'btn-hud-mute',
       hudRunCredits: 'hud-run-credits',
       warningBanner: 'warning-banner',
-      jarvisToast: 'jarvis-toast',
+      jarvisToast: 'jarvis-toast', toastMessage: 'toast-message',
 
       levelupModal: 'levelup-modal',
       levelupSubtitle: 'levelup-subtitle',
@@ -4485,6 +4569,7 @@ window.IronGame = window.IronGame || {};
     syncMuteButtons();
 
     Renderer.init(dom.canvas);
+    setupRoster();
     createPools();
     bindInputEvents();
     updateLobbyStatsUI();
