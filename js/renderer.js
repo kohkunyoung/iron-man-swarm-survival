@@ -2,7 +2,7 @@
  * IRON MAN: SWARM SURVIVAL (아이언맨: 스웜 서바이벌)
  * js/renderer.js — HTML5 Canvas 2D 고성능 렌더러 (오프스크린 광원/스프라이트 캐시 기반)
  *
- * 매 프레임 ctx.shadowBlur 호출을 배제하고, 초기화 시 오프스크린 캔버스에
+ * 화면 갱신 중 블러 연산을 배제하고, 초기화 시 오프스크린 캔버스에
  * 광원·탄환·에너지 코어·적 기체(일반/화이트 플래시)·밤도시 타일을 미리 렌더링해
  * 모바일 세로 화면에서도 안정적인 60fps를 유지합니다.
  */
@@ -31,9 +31,270 @@ window.IronGame = window.IronGame || {};
   var rainDrops = [];
   var RAIN_COUNT = 46;
 
-  // 로비 프리뷰용 비행 궤적 버퍼
-  var lobbyTrail = [];
-  var lobbyScrollY = 0;
+  // 격납고와 야간 도시. 금속 판재, 차광 홈과 반사광까지 초기화 때 그린다.
+  var Data = window.IronGame.Data;
+  var tau = Math.PI * 2;
+  var quietMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  function gradient(g, x, y, u, v, colors) {
+    var grad = g.createLinearGradient(x, y, u, v);
+    for (var i = 0; i < colors.length; i++) grad.addColorStop(i / (colors.length - 1), colors[i]);
+    return grad;
+  }
+
+  function shape(g, path, color, stroke, width) {
+    var poly = new Path2D(path);
+    if (color) {
+      g.fillStyle = color;
+      g.fill(poly);
+    }
+    if (stroke) {
+      g.lineWidth = width || 1;
+      g.strokeStyle = stroke;
+      g.stroke(poly);
+    }
+  }
+
+  function disc(g, x, y, radius, color) {
+    g.fillStyle = color;
+    g.beginPath();
+    g.arc(x, y, radius, 0, tau);
+    g.fill();
+  }
+
+  function bake(width, height, draw, density) {
+    var scale = density || 1;
+    var c = makeOffscreen(width * scale, height * scale);
+    var g = c.getContext('2d');
+    g.scale(scale, scale);
+    g.translate(width / 2, height / 2);
+    draw(g);
+    return c;
+  }
+
+  // 불빛 분포를 고정해 격납고 재방문과 게임 난수 흐름을 분리한다.
+  function skyline(c, mobile) {
+    var w = c.width, h = c.height;
+    var g = c.getContext('2d');
+    var seed = mobile ? 781 : 823;
+    function random() {
+      seed = (seed * 16807) % 2147483647;
+      return seed / 2147483647;
+    }
+    g.fillStyle = gradient(g, 0, 0, 0, h,
+      mobile ? ['#020717','#0a2947','#086786','#102844','#03081a'] : ['#020712','#0b1a33','#0e4060','#072137','#010815']);
+    g.fillRect(0, 0, w, h);
+    var glow = makeRadialGlow(350, '#38cdff8c', '#007aff3a', '#02569900');
+    for (var k = 0; k < 30; k++) {
+      g.globalAlpha = 0.14 + random() * 0.25;
+      g.drawImage(glow, random() * w - 360, (0.13 + random() * 0.4) * h, 720, random() * 290);
+    }
+    g.globalAlpha = 1;
+    for (var s = 0; s < 620; s++) {
+      g.fillStyle = s % 2 ? '#b4efff55' : '#8afaff24';
+      g.fillRect(random() * w, random() * h * 0.7, random() * 2, 1);
+    }
+    for (var layer = 0; layer < 4; layer++) {
+      var x = -15;
+      while (x < w) {
+        var bw = Math.floor((18 + layer * 14) * (0.6 + random() * 1.65));
+        var edge = Math.abs((x + bw / 2) / w - 0.5) * 2;
+        var y = Math.floor((0.53 + layer * 0.1 - random() * 0.24 - edge * (mobile ? 0.27 : 0.17)) * h);
+        if (mobile && edge < 0.42) y += 210;
+        var top = ['#155373','#0c3451','#0b2239','#04101e'][layer];
+        g.fillStyle = gradient(g, x, y, x, h, [top, '#030919']);
+        g.fillRect(x, y, bw, h - y);
+        g.fillRect(x + bw * 0.18, y - 6, bw * 0.45, 7);
+        var mast = 10 + random() * 38;
+        g.fillRect(x + bw * 0.26, y - mast, 2, mast);
+        if (random() < 0.5) {
+          g.drawImage(cache.glows.red, x + bw * 0.26 - 8, y - mast - 8, 18, 18);
+          g.fillStyle = '#ff736f';
+          g.fillRect(x + bw * 0.26, y - mast, 2, 2);
+        }
+        g.fillStyle = '#02081a70';
+        g.fillRect(x, y, bw * 0.3, h - y);
+        g.fillStyle = random() < 0.2 ? '#ff744980' : '#43ceff70';
+        g.fillRect(x + bw - 2, y, 2, random() * 130);
+        if (random() < 0.45) g.fillRect(x + 2, y + 3, bw - 3, 3);
+        for (var wy = y + 10; wy < h; wy += 6 + layer * 2) {
+          if (random() < 0.24) continue;
+          var warm = random() < 0.14;
+          for (var wx = x + 4; wx < x + bw - 4; wx += 6 + layer) {
+            if (random() < 0.41) continue;
+            g.fillStyle = warm ? '#ffac5677' : (random() < 0.15 ? '#6edcffa0' : '#36aaff38');
+            g.fillRect(wx, wy, 2 + layer, 2 + random() * 2);
+          }
+        }
+        x += bw + 2 + random() * 8;
+      }
+    }
+    for (var j = 0; j < 240; j++) {
+      g.strokeStyle = j % 5 ? '#7be7ff0a' : '#c5f8ff18';
+      var rx = random() * w, ry = random() * h;
+      g.beginPath();
+      g.moveTo(rx, ry);
+      g.lineTo(rx - 9, ry + 38);
+      g.stroke();
+    }
+    var dark = g.createRadialGradient(w / 2, h * 0.45, 55, w / 2, h * 0.45, Math.max(w, h) * 0.56);
+    dark.addColorStop(0, 'rgba(1,6,15,0)');
+    dark.addColorStop(1, mobile ? '#010817cd' : '#010610e8');
+    g.fillStyle = dark;
+    g.fillRect(0, 0, w, h);
+    if (!mobile) {
+      g.fillStyle = gradient(g, 0, 0, 0, h, ['#010714aa','#03122640','#010413b0']);
+      g.fillRect(0, 0, w, h);
+    }
+  }
+
+  function buildPortrait(suit) {
+    var c = suit.palette;
+    return bake(440, 330, function (g) {
+      g.translate(0, -158);
+      g.lineJoin = 'round';
+      var edge = '#060c19';
+      var brass = suit.id === 'interceptor';
+      var bronze = brass ? '#783413' : '#38485f';
+      var line = brass ? '#fff3b7' : '#eefcff';
+      function plate(path, fill, border, weight) { shape(g, path, fill, border, weight); }
+      function shade(x, y, u, v, stops) { return gradient(g, x, y, u, v, stops); }
+      function lacquer(x, y, u, v) { return shade(x,y,u,v,[c.light,c.body,c.body,c.dark,edge]); }
+      function seam(path, col, width) { plate(path, null, col, width); }
+
+      // 목 피스톤과 이중 어깨, 흉갑의 외곽
+      plate('M-48 92H48L58 126L140 168L192 320H-192L-140 168L-58 126Z', '#08101e');
+      for (var side = -1; side <= 1; side += 2) {
+        g.save();
+        g.scale(side, 1);
+        var rim = side > 0 ? '#78f3ff' : '#ff9a6c';
+        var steel = shade(35,108,55,126,['#101825','#708298','#0f1726','#465771']);
+        plate('M12 129L43 95L50 102L48 129L86 143L31 177L6 168Z', steel, edge, 2);
+        for (var k = 0; k < 4; k++) {
+          g.save();
+          g.translate(k * 5, -k * 3);
+          seam('M17 145L24 148L32 124', '#040819', 3);
+          g.restore();
+        }
+        plate('M38 140L55 109L64 115L69 128L123 142L146 173L75 170Z', lacquer(64,112,54,154), edge, 2);
+        plate('M52 134L59 116L70 132L105 143L77 145Z', c.body);
+        seam('M50 131L56 111L63 116L70 128L118 141', rim, 1.5);
+        // 어깨 회전 관절과 긴 장갑판
+        plate('M88 163L116 138L155 142L187 178L211 235L198 332H113Z', edge, '#339cca', 2);
+        plate('M145 182L188 185L209 227L187 253L146 243Z', steel, edge, 3);
+        plate('M117 204L167 189L180 213L155 255L161 327H99Z', lacquer(127,201,161,255), edge, 3);
+        plate('M173 233L201 209L213 234L221 290L177 316L157 262Z', lacquer(198,228,162,260), edge, 3);
+        plate('M97 157L116 130Q151 119 172 145L195 183L162 174L132 188Z',
+          shade(110,123,143,194,[rim,c.light,c.body,c.dark,edge]), edge, 2);
+        plate('M105 151L120 132L151 132L167 145L129 145Z', '#ffffff29');
+        seam('M110 138L118 130Q156 119 173 145L194 182', rim, 2);
+        seam('M128 182L158 166L189 175', edge, 3);
+        plate('M129 182L157 168L187 177L162 175L132 189Z', shade(148,168,158,189,[line,c.trim,bronze]), edge);
+        plate('M142 200L155 188L179 181L175 188L156 195L145 213Z', '#111c29', '#566673');
+        seam('M154 190L173 184','#8dd4f3', 2);
+        if (suit.id === 'patriot' && side === -1) {
+          plate('M83 156L82 87L101 68L147 80L157 133L130 170Z', steel, edge, 4);
+          plate('M87 90L103 74L141 84L149 126L105 129Z', '#0c1420', c.trim, 2);
+          for (var m = 0; m < 6; m++) {
+            var u = 102 + m % 3 * 16;
+            var v = 97 + Math.floor(m / 3) * 16;
+            disc(g, u, v, 7, '#4a5460');
+            disc(g, u, v, 5, '#0a101b');
+            disc(g, u, v, 2, '#ff3e2f');
+          }
+        }
+
+        // 흉갑은 빛이 닿는 가장자리와 홈을 별도 도형으로 겹친다.
+        plate('M-1 172L36 153L70 137L115 146L144 178L124 237L56 276L0 294Z',
+          shade(69,139,94,264,[c.light,c.body,c.dark,'#110c1a']), edge, 3);
+        plate('M0 175L31 162L61 141L108 146L119 155L85 159L32 182L0 185Z',
+          shade(42,145,45,187,[c.light,c.body,c.dark]), edge, 2);
+        plate('M0 175L15 167L37 152L56 139L65 140L37 164L0 181Z', steel, edge);
+        plate('M18 188L64 165L119 155L137 176L113 210L44 231Z',
+          shade(65,163,89,228,[c.light,c.body,c.body,c.dark]), edge, 1.5);
+        plate('M19 188L65 165L119 155L127 165L71 173Z', '#ffffff22');
+        plate('M20 184L64 163L118 154L63 168Z', '#ffedca99');
+        plate('M116 165L133 177L113 207L88 216Z', '#24092555');
+        seam('M50 230L116 209L138 180', '#fae4cc66', 1.5);
+        plate('M37 239L107 222L79 250L24 265Z', edge, '#ffffff36');
+        plate('M53 241L102 226L86 241L44 252Z', shade(55,229,92,248,[bronze,c.trim,line,bronze]));
+        plate('M20 271L99 245L125 219L105 277L51 306H8Z', lacquer(73,252,91,287), edge, 2);
+        seam('M28 274L99 249L118 229', '#ffdfbd70', 2);
+        plate('M0 190L28 183L46 199L42 236L19 257L0 260Z', lacquer(20,184,45,254), edge, 2);
+        seam('M19 199L61 181L85 177', '#3008179e', 2);
+        seam('M18 200L60 183L86 178', '#fff2de80');
+        if (suit.id === 'centurion') {
+          plate('M66 142L113 145L143 176L121 224L85 246L120 192L121 163Z', shade(95,142,129,225,[line,c.trim,'#5f6d80',line]),edge,2);
+        }
+        g.restore();
+      }
+      // 아크 리액터의 다중 티타늄 링
+      disc(g, 0, 218, 35, edge);
+      disc(g, 0, 218, 33, shade(0,183,0,251,['#eff8ff','#41576b','#111627','#b2dfef']));
+      disc(g, 0, 218, 30, '#01192a');
+      for (var n = 0; n < 24; n++) {
+        g.save();
+        g.translate(0,218);
+        g.rotate(n * tau / 24);
+        g.fillStyle = n % 3 ? '#85eaff' : '#f8feff';
+        g.fillRect(-2,-28,4,5);
+        g.restore();
+      }
+      disc(g, 0,218,22,'#09dfff');
+      disc(g, 0,218,19,'#efffff');
+      g.globalCompositeOperation = 'lighter';
+      g.drawImage(cache.glows.cyan,-67,151,134,134);
+      g.globalCompositeOperation = 'source-over';
+
+      // 헬멧 외장과 금속 마스크
+      var mask = shade(-50,10,54,104,[bronze,c.trim,line,c.trim,bronze]);
+      var chin = shade(0,77,0,141,[c.trim,line,c.trim,bronze]);
+      plate('M-52 78L-56 40Q-51 0 0 0Q51 0 56 40L52 78L42 115L24 140L0 144L-24 140L-42 115Z',
+        shade(-50,24,58,36,[c.dark,c.body,c.light,c.body,c.dark]),edge,2);
+      plate('M-48 39L-33 17L-14 23L-10 47H10L14 23L33 17L48 39L42 74L33 94L29 115L17 130H-17L-29 115L-33 94L-42 74Z', mask,edge,1.7);
+      plate('M-35 86L-11 78H11L35 86L29 115L19 129H-19L-29 115Z', chin);
+      plate('M-25 114L-18 125H18L25 114L18 132H-18Z', '#181624');
+      plate('M-16 123H16L23 117L19 130H-19L-23 117Z', shade(0,121,0,131,[line,c.trim,bronze]));
+      for (var h = -1; h <= 1; h += 2) {
+        g.save();
+        g.scale(h,1);
+        var glint = h > 0 ? '#71eaff' : '#ffd3a7';
+        plate('M46 57L56 46L61 54L59 85L48 96L43 75Z', steel,edge,1.4);
+        plate('M49 67L57 55L57 80L50 88Z', c.body,edge);
+        plate('M41 53L50 39L54 53L49 85L41 111L23 137L29 115L36 96Z',
+          shade(38,49,53,97,[c.light,c.dark,c.body,edge]), edge,1.2);
+        plate('M0 7L16 9L23 15L18 37L14 42L12 33L10 47H0Z',shade(0,6,0,47,[c.light,c.body,c.dark]));
+        plate('M0 5L16 7L27 13L33 17L16 21L13 40L11 20Z', '#160e2644');
+        seam('M0 1Q46 1 55 37L57 49L61 55L59 83L50 95L42 115',glint,1.5);
+        seam('M0 5L15 7L22 12L32 16L46 33', '#ffede483',1.2);
+        plate('M14 23L32 18L45 39L38 64L33 39L16 32L10 47Z',shade(18,23,48,56,[line,c.trim,bronze]));
+        plate('M0 48L10 48L16 25L14 51L39 60L39 64L0 67Z', '#fffbdd28');
+        seam('M0 48L11 48L15 23L32 18L43 35',line,1.2);
+        plate('M0 65L24 60L41 62L45 71L23 77L6 75L0 80Z', '#411c1638');
+        plate('M42 68L41 83L34 93L29 114L24 105L27 93L13 79Z',
+          shade(19,79,37,110,[bronze,c.trim,bronze,edge]));
+        plate('M15 80L24 88L20 100L24 109L19 106L10 83Z','#30120f42');
+        plate('M11 80L17 87L15 101L22 109L9 104L0 104V87Z','#fffbda33');
+        plate('M17 137L28 116L30 97L43 82L46 99L39 115L25 135Z',lacquer(28,94,44,118), edge,1);
+        plate('M31 100L43 85L33 108L26 121Z', c.light);
+        seam('M0 111L18 111L24 116L28 114', '#251929',3.4);
+        seam('M0 109L19 109L24 114', line,1);
+        seam('M0 115L16 115L21 118', bronze,1.5);
+        seam('M0 134L19 134L29 125', '#ffe49e80',1.5);
+        // 눈의 바이저 아래는 어둡게 밀어내고 눈가에만 시안 반사
+        plate('M4 73L41 61L41 71L34 79L13 81Z', '#061323');
+        plate('M8 73L39 65L37 71L32 75L14 78Z', '#11cfff');
+        g.globalCompositeOperation = 'lighter';
+        g.drawImage(cache.glows.cyan, -3,53,59,38);
+        g.globalCompositeOperation = 'source-over';
+        plate('M9 73L38 66L36 71L30 74L15 77Z', '#faffff');
+        seam('M8 72L39 63L41 61', '#251d22',1.4);
+        seam('M16 82L34 80L39 76', '#fffac9aa',1);
+        g.restore();
+      }
+    }, 3);
+  }
+
 
   function makeOffscreen(w, h) {
     var c = document.createElement('canvas');
@@ -59,7 +320,6 @@ window.IronGame = window.IronGame || {};
    * 1. 밤도시 젖은 아스팔트 + 네온 반사 + 홀로그램 격자 타일 (512x512) 사전 베이킹
    */
   function buildCityTile() {
-    var Data = window.IronGame.Data;
     var size = Data.CONFIG.tileSize || 512;
     var c = makeOffscreen(size, size);
     var g = c.getContext('2d');
@@ -147,6 +407,21 @@ window.IronGame = window.IronGame || {};
       g.fillRect(sx, sy, 2, 2);
     }
 
+    // 젖은 차선과 빗물에 끊어져 비치는 네온
+    for (var lane = 0; lane < 2; lane++) {
+      var ax = lane ? 340 : 172;
+      var glow = lane ? '255,95,44' : '0,181,255';
+      g.fillStyle = gradient(g,ax-56,0,ax+56,0,[
+        'rgba('+glow+',0)', 'rgba('+glow+',0.11)', 'rgba('+glow+',0)'
+      ]);
+      g.fillRect(ax-56,0,112,size);
+      g.fillStyle = 'rgba('+glow+',0.21)';
+      g.fillRect(ax,0,1.5,size);
+      for (var band = 0; band < 90; band++) {
+        g.fillStyle = 'rgba('+glow+','+(0.03 + (band%7)*0.012)+')';
+        g.fillRect(ax-27+band*19%36,band*111%size,6+band*7%36,0.5+band%2);
+      }
+    }
     cache.cityTile = c;
   }
 
@@ -426,8 +701,8 @@ window.IronGame = window.IronGame || {};
     var g = c.getContext('2d');
     var mid = sz / 2;
 
-    var metalDark = isFlash ? '#FFFFFF' : '#262D3A';
-    var metalMid = isFlash ? '#FFFFFF' : '#4B5563';
+    var metalDark = isFlash ? '#FFFFFF' : '#0c1428';
+    var metalMid = isFlash ? '#FFFFFF' : gradient(g,mid-8,mid-8,mid+8,mid+8,['#8da4bf','#3f516e','#1d2439','#5b7993']);
     var metalLight = isFlash ? '#FFFFFF' : '#6B7280';
     var redCore = isFlash ? '#FFFFFF' : '#FF3B30';
     var magentaCore = isFlash ? '#FFFFFF' : '#FF2A85';
@@ -461,6 +736,8 @@ window.IronGame = window.IronGame || {};
       g.closePath();
       g.fill();
 
+      shape(g,'M-11 -10L1 -12L12 -3L1 -8L-9 -6ZM-11 10L1 12L12 3L1 8L-9 6Z',metalLight);
+      shape(g,'M-13 -9L-9 -8L-6 -3L-10 -4ZM-13 9L-9 8L-6 3L-10 4Z',redCore);
       // 울트론 바이저 & 코어
       g.fillStyle = redCore;
       g.fillRect(4, -5, 4, 10);
@@ -547,6 +824,10 @@ window.IronGame = window.IronGame || {};
       g.fill();
     }
 
+    if (!isFlash) {
+      g.drawImage(type === 'turret' ? cache.glows.magenta : cache.glows.red,-6,-10,22,20);
+      disc(g,type === 'spider' ? 5 : -1,0,1.4,'#ffe3d7');
+    }
     g.restore();
     return c;
   }
@@ -600,6 +881,9 @@ window.IronGame = window.IronGame || {};
     buildCityTile();
     buildItemAndProjectileSprites();
     buildEnemySprites();
+    buildHangar();
+    cacheArmor();
+    cacheBattlefield();
     initRain();
     return getViewport();
   }
@@ -610,9 +894,10 @@ window.IronGame = window.IronGame || {};
     }
     var parent = canvas.parentElement || document.body;
     var rect = parent.getBoundingClientRect();
-    viewW = Math.max(320, Math.round(rect.width || window.innerWidth));
-    viewH = Math.max(480, Math.round(rect.height || window.innerHeight));
-    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    viewW = Math.max(1, Math.round(rect.width || window.innerWidth));
+    viewH = Math.max(1, Math.round(rect.height || window.innerHeight));
+    var limit = Math.sqrt(Data.CONFIG.pixelBudget / (viewW * viewH));
+    dpr = Math.min(window.devicePixelRatio || 1, 2, Math.max(1, limit));
 
     canvas.width = Math.round(viewW * dpr);
     canvas.height = Math.round(viewH * dpr);
@@ -634,16 +919,16 @@ window.IronGame = window.IronGame || {};
   /**
    * 밤도시 무한 스크롤 타일 배경 렌더링
    */
-  function drawScrollingCity(camX, camY) {
-    var tile = cache.cityTile;
+  function drawScrollingCity(camX, camY, layer) {
+    var tile = layer || cache.cityTile;
     if (!tile) {
       ctx.fillStyle = '#080B14';
       ctx.fillRect(0, 0, viewW, viewH);
       return;
     }
     var size = tile.width;
-    var startX = -(((camX % size) + size) % size);
-    var startY = -(((camY % size) + size) % size);
+    var startX = -(((Math.round(camX) % size) + size) % size);
+    var startY = -(((Math.round(camY) % size) + size) % size);
 
     for (var x = startX; x < viewW; x += size) {
       for (var y = startY; y < viewH; y += size) {
@@ -673,258 +958,441 @@ window.IronGame = window.IronGame || {};
     ctx.stroke();
   }
 
-  /**
-   * 비행하는 아이언맨 실루엣 직접 렌더링
-   * (부스터 화염, 잔상, 헬멧·눈빛, 아크 리액터, 비행 각도 기울기, 헐크버스터 아우라)
-   */
-  function drawIronManBody(x, y, angle, thrustPower, bank, fireFlash, timeSec, isGhost, ghostAlpha) {
-    ctx.save();
-    ctx.translate(x, y);
-    // angle은 이동 방향(0=우측, -PI/2=상단). 아머 머리 방향이 +X를 향하도록 그리므로 그대로 회전
-    ctx.rotate(angle);
-    // 선회 시 미세 뱅킹(기울기 압축) 연출
-    var rollScale = 1 - Math.min(0.18, Math.abs(bank || 0) * 0.18);
-    ctx.scale(1, rollScale);
-
-    if (isGhost) {
-      ctx.globalAlpha = ghostAlpha;
-      // 잔상 홀로그램 실루엣
-      ctx.fillStyle = '#00E5FF';
-      ctx.beginPath();
-      ctx.moveTo(17, 0);
-      ctx.lineTo(4, -13);
-      ctx.lineTo(-16, -8);
-      ctx.lineTo(-20, 0);
-      ctx.lineTo(-16, 8);
-      ctx.lineTo(4, 13);
-      ctx.closePath();
-      ctx.fill();
-      ctx.restore();
-      return;
-    }
-
-    // 아크 리액터 하부 광원
-    ctx.drawImage(cache.glows.cyan, -26, -26, 52, 52);
-
-    // 1) 발바닥 & 등 부스터 트윈 화염 플룸
-    var flicker = 0.85 + Math.sin(timeSec * 46) * 0.20;
-    var flameLen = (14 + thrustPower * 17) * flicker;
-
-    var nozzles = [-5.5, 5.5];
-    for (var n = 0; n < nozzles.length; n++) {
-      var ny = nozzles[n];
-      ctx.drawImage(cache.glows.gold, -20 - flameLen * 0.55, ny - 10, 22 + flameLen * 0.4, 20);
-
-      // 외곽 크림슨-골드 플라즈마 화염
-      ctx.fillStyle = '#FF3B30';
-      ctx.beginPath();
-      ctx.moveTo(-14, ny - 3.6);
-      ctx.lineTo(-14 - flameLen, ny);
-      ctx.lineTo(-14, ny + 3.6);
-      ctx.closePath();
-      ctx.fill();
-
-      ctx.fillStyle = '#FFE600';
-      ctx.beginPath();
-      ctx.moveTo(-14, ny - 2.4);
-      ctx.lineTo(-14 - flameLen * 0.72, ny);
-      ctx.lineTo(-14, ny + 2.4);
-      ctx.closePath();
-      ctx.fill();
-
-      // 내부 시안-화이트 고열 제트 코어
-      ctx.fillStyle = '#00E5FF';
-      ctx.beginPath();
-      ctx.moveTo(-13, ny - 1.5);
-      ctx.lineTo(-13 - flameLen * 0.45, ny);
-      ctx.lineTo(-13, ny + 1.5);
-      ctx.closePath();
-      ctx.fill();
-    }
-
-    // 등 보조 스태빌라이저 제트
-    ctx.fillStyle = 'rgba(0, 229, 255, 0.75)';
-    ctx.beginPath();
-    ctx.moveTo(-4, -9);
-    ctx.lineTo(-12 - thrustPower * 6, -12);
-    ctx.lineTo(-6, -6);
-    ctx.moveTo(-4, 9);
-    ctx.lineTo(-12 - thrustPower * 6, 12);
-    ctx.lineTo(-6, 6);
-    ctx.fill();
-
-    // 2) 뒤로 뻗은 비행 레그 아머 (크림슨 + 골드 허벅지 플레이트)
-    ctx.fillStyle = '#991520';
-    // 좌측 다리
-    ctx.beginPath();
-    ctx.moveTo(-3, -6.5);
-    ctx.lineTo(-16, -7.8);
-    ctx.lineTo(-16, -3.0);
-    ctx.lineTo(-3, -1.8);
-    ctx.closePath();
-    ctx.fill();
-    // 우측 다리
-    ctx.beginPath();
-    ctx.moveTo(-3, 6.5);
-    ctx.lineTo(-16, 7.8);
-    ctx.lineTo(-16, 3.0);
-    ctx.lineTo(-3, 1.8);
-    ctx.closePath();
-    ctx.fill();
-
-    // 골드 허벅지 장갑
-    ctx.fillStyle = '#F5C542';
-    ctx.fillRect(-11, -7.0, 5.5, 3.2);
-    ctx.fillRect(-11, 3.8, 5.5, 3.2);
-
-    // 3) 양팔 & 손바닥 리펄서 노드 (비행 안정 자세)
-    ctx.fillStyle = '#C81E2B';
-    ctx.beginPath();
-    ctx.moveTo(4, -9);
-    ctx.lineTo(-8, -14.5);
-    ctx.lineTo(-11, -11.2);
-    ctx.lineTo(0, -5.5);
-    ctx.closePath();
-    ctx.fill();
-
-    ctx.beginPath();
-    ctx.moveTo(4, 9);
-    ctx.lineTo(-8, 14.5);
-    ctx.lineTo(-11, 11.2);
-    ctx.lineTo(0, 5.5);
-    ctx.closePath();
-    ctx.fill();
-
-    // 골드 상완 플레이트
-    ctx.fillStyle = '#F5C542';
-    ctx.fillRect(-4, -12.6, 4.5, 2.5);
-    ctx.fillRect(-4, 10.1, 4.5, 2.5);
-
-    // 손바닥 리펄서 광원 (발사 시 밝게 점등)
-    var palmRadius = fireFlash > 0 ? 3.2 : 1.9;
-    ctx.fillStyle = fireFlash > 0 ? '#FFFFFF' : '#00E5FF';
-    ctx.beginPath();
-    ctx.arc(-9.5, -12.8, palmRadius, 0, Math.PI * 2);
-    ctx.arc(-9.5, 12.8, palmRadius, 0, Math.PI * 2);
-    ctx.fill();
-
-    // 4) 흉부 아머 & 어깨 폴드론
-    ctx.fillStyle = '#C81E2B';
-    ctx.beginPath();
-    ctx.moveTo(9, 0);
-    ctx.lineTo(5, -11.5);
-    ctx.lineTo(-5, -9.5);
-    ctx.lineTo(-7, 0);
-    ctx.lineTo(-5, 9.5);
-    ctx.lineTo(5, 11.5);
-    ctx.closePath();
-    ctx.fill();
-    ctx.lineWidth = 1.1;
-    ctx.strokeStyle = '#F5C542';
-    ctx.stroke();
-
-    // 흉부 골드 트림
-    ctx.fillStyle = '#F5C542';
-    ctx.beginPath();
-    ctx.moveTo(4, -8.5);
-    ctx.lineTo(0, -4.5);
-    ctx.lineTo(-4, -6.5);
-    ctx.moveTo(4, 8.5);
-    ctx.lineTo(0, 4.5);
-    ctx.lineTo(-4, 6.5);
-    ctx.stroke();
-
-    // 5) 가슴 중앙 아크 리액터
-    ctx.beginPath();
-    ctx.arc(2.5, 0, 4.2, 0, Math.PI * 2);
-    ctx.fillStyle = '#00E5FF';
-    ctx.fill();
-    ctx.beginPath();
-    ctx.arc(2.5, 0, 2.2, 0, Math.PI * 2);
-    ctx.fillStyle = '#FFFFFF';
-    ctx.fill();
-
-    // 6) 아이언맨 헬멧 & 골드 페이스플레이트 & 발광 아이슬릿
-    ctx.fillStyle = '#C81E2B';
-    ctx.beginPath();
-    ctx.moveTo(18, 0);
-    ctx.lineTo(13.5, -6.2);
-    ctx.lineTo(6.5, -5.6);
-    ctx.lineTo(6.5, 5.6);
-    ctx.lineTo(13.5, 6.2);
-    ctx.closePath();
-    ctx.fill();
-
-    // 골드 마스크 전면부
-    ctx.fillStyle = '#F5C542';
-    ctx.beginPath();
-    ctx.moveTo(17.2, 0);
-    ctx.lineTo(13.2, -4.4);
-    ctx.lineTo(9.2, -3.5);
-    ctx.lineTo(10.2, 0);
-    ctx.lineTo(9.2, 3.5);
-    ctx.lineTo(13.2, 4.4);
-    ctx.closePath();
-    ctx.fill();
-
-    // 시안-화이트 발광 눈빛
-    ctx.fillStyle = '#00E5FF';
-    ctx.fillRect(12.6, -3.4, 2.4, 1.7);
-    ctx.fillRect(12.6, 1.7, 2.4, 1.7);
-    ctx.fillStyle = '#FFFFFF';
-    ctx.fillRect(13.2, -3.0, 1.5, 1.0);
-    ctx.fillRect(13.2, 2.0, 1.5, 1.0);
-
-    ctx.restore();
+  // 전투용 슈트. 머리가 화면 위를 향하는 자세를 기준으로 구워 놓는다.
+  function flightArmor(c, ghost) {
+    return bake(48, 52, function (g) {
+      g.lineJoin = 'round';
+      var ink = '#060d1e';
+      var red = gradient(g, -15,-10,14,10,[c.light,c.body,c.dark,c.body,c.light]);
+      var gold = gradient(g,-6,-4,6,4,[c.trim,c.shine,c.trim]);
+      for (var i = -1; i <= 1; i += 2) {
+        g.save();
+        g.scale(i,1);
+        shape(g,'M1 3L8 4L9 19L4 19Z',red,ink,1.5);
+        shape(g,'M2 7L7 6L8 12L4 11Z',gold);
+        shape(g,'M3 13L9 12L8 18L4 18Z',c.body,ink,0.7);
+        shape(g,'M6 -9L13 -8L16 1L21 9L15 13L8 6Z',red,ink,1.4);
+        shape(g,'M11 -3L14 -2L16 2L13 4Z',gold);
+        shape(g,'M9 -9L14 -8L16 -2L10 -3Z',c.light,ink,0.7);
+        shape(g,'M13 6L17 2L21 10L16 12Z',c.body,c.trim,0.85);
+        disc(g,18,10,2.2,'#27eaff');
+        disc(g,18,10,1.25,'#fff');
+        g.fillStyle = '#a6ffff';
+        g.fillRect(4,18,4,1.8);
+        g.restore();
+      }
+      shape(g,'M-11 -7L-4 -11H4L11 -7L7 5L0 9L-7 5Z',red,ink,1.4);
+      shape(g,'M-10 -6L0 -3L10 -6L6 1L0 4L-6 1Z',c.body,c.trim,1);
+      shape(g,'M-7 -17L-4 -21H4L7 -17L6 -9L3 -6H-3L-6 -9Z',c.body,ink,1.2);
+      shape(g,'M-5 -17L-2 -18L-1 -15H1L2 -18L5 -17L4 -11L2 -8H-2L-4 -11Z',gold);
+      shape(g,'M-5 -14L0 -13L5 -14L4 -11H-4Z',ink);
+      shape(g,'M-4 -13L-1 -12M1 -12L4 -13',null,'#a6ffff',1.4);
+      disc(g,0,0,4.2,ink);
+      disc(g,0,0,3.5,'#00eaff');
+      disc(g,0,0,2.2,'white');
+      if (ghost) {
+        g.globalCompositeOperation = 'source-in';
+        g.fillStyle = '#45ecff';
+        g.fillRect(-24,-26,48,52);
+      }
+    },3);
   }
 
-  /**
-   * 타이틀 로비 화면용 아이언맨 야간 비행 프리뷰
-   */
-  function renderLobbyPreview(timeSec, dt) {
-    if (!ctx) {
-      return;
+  // 보스의 장갑과 코어는 단계별로 사전 합성한다.
+  function bossHull(id, phase) {
+    return bake(132,132,function (g) {
+      var tip = phase === 2 ? '#ff277c' : '#ff4039';
+      var dark = '#070b1a';
+      var steel = gradient(g,-32,-29,30,32,['#b1d1eb','#3c4b65','#11172a','#5b748a','#1d2133']);
+      g.lineJoin = 'round';
+      drawPolygon(g,0,0,43,id === 'sentinel' ? 8 : 6,0);
+      g.fillStyle = steel;
+      g.fill();
+      g.strokeStyle = dark;
+      g.lineWidth = 3;
+      g.stroke();
+      for (var side = -1; side <= 1; side += 2) {
+        g.save();
+        g.scale(1,side);
+        if (id === 'sentinel') {
+          shape(g,'M-36 -8L-50 -30L-39 -52L17 -45L43 -33L16 -21Z',steel,dark,2);
+          shape(g,'M-42 -38L-37 -47L8 -42L37 -34L-13 -37Z',tip);
+          shape(g,'M-38 -38L-32 -32L25 -32L7 -28L-32 -28Z',dark);
+        } else if (id === 'commander') {
+          shape(g,'M-18 -20L-26 -41L4 -46L54 -26L16 -23L5 -17Z',steel,dark,2);
+          shape(g,'M-6 -33L5 -43L52 -27L16 -29Z',tip);
+        } else {
+          shape(g,'M-32 -32L19 -36L37 -25L37 -18H-33Z',steel,dark,2);
+          shape(g,'M12 -32L35 -28V-21H12Z',tip);
+        }
+        shape(g,'M-30 -6L-24 -24L-8 -33L22 -27L31 -18L18 -6Z',steel,dark,2);
+        shape(g,'M-22 -22L-9 -31L15 -26L-11 -25Z','#b3c8db');
+        shape(g,'M-28 -12L-18 -23L5 -26L-9 -18Z',dark);
+        shape(g,'M-35 -9L-40 -17L-23 -15L-15 -7Z',tip,dark,1.6);
+        shape(g,'M9 -19L20 -27L37 -19L46 -5L38 0L16 1Z',steel,dark,2);
+        shape(g,'M20 -18L35 -13L40 -2L20 0Z',dark);
+        shape(g,'M22 -16L32 -12L37 -3L30 -4Z',tip);
+        shape(g,'M30 -12L35 -5L32 -6Z','#fffee0');
+        g.restore();
+      }
+      disc(g,-3,0,21,dark);
+      for (var k=0;k<12;k++) {
+        g.save();
+        g.translate(-3,0);
+        g.rotate(k*tau/12);
+        g.fillStyle = k%3 ? '#85aec4' : tip;
+        g.fillRect(-3,-20,6,4);
+        g.restore();
+      }
+      disc(g,-3,0,14,tip);
+      disc(g,-3,0,11,'#421329');
+      g.drawImage(phase===2?cache.glows.magenta:cache.glows.red,-24,-21,42,42);
+      disc(g,-3,0,7,tip);
+      disc(g,-3,0,4.6,'white');
+    },2);
+  }
+
+  function cacheArmor() {
+    cache.bosses = {};
+    Object.keys(Data.BOSSES).forEach(function (id) {
+      cache.bosses[id] = [bossHull(id,1),id === 'sentinel' ? bossHull(id,2) : null];
+    });
+    cache.armor = {};
+    Object.keys(Data.SUITS).forEach(function (id) {
+      cache.armor[id] = flightArmor(Data.SUITS[id].palette);
+    });
+    cache.ghost = flightArmor(Data.SUITS[Data.DEFAULT_SUIT].palette, true);
+    cache.plume = bake(15,42,function (g) {
+      g.drawImage(cache.glows.cyan,-7,-20,14,36);
+      shape(g,'M-4 -21H4L0 21Z',gradient(g,0,-20,0,21,['#fff','#19faff','#038dff00']));
+      shape(g,'M-2 -21H2L0 3Z','#fff');
+    },2);
+    cache.shell = bake(70,70,function (g) {
+      for (var i = -1; i <= 1; i+=2) {
+        g.save();
+        g.scale(i,1);
+        shape(g,'M7 -12L14 -20L26 -14L29 -4L26 7L30 14L22 24L12 20L7 28L1 25L3 -6Z',
+          gradient(g,4,-22,29,14,['#ff865a','#da1c26','#4e071c','#c52b20']),'#180b10',2);
+        shape(g,'M9 -12L16 -18L25 -12L26 -6L18 -2Z','#aa1221','#ffd05a',2);
+        shape(g,'M15 5L25 2L29 13L24 20L15 19Z','#ffb331','#480e1a',2);
+        shape(g,'M3 11L11 12L10 22L4 24Z','#e8462f','#fdbc51');
+        disc(g,22,13,4,'#38f3ff');
+        disc(g,22,13,2.2,'white');
+        g.restore();
+      }
+    },2);
+    cache.pods = [null];
+    cache.satellites = [null];
+    for (var rank = 1; rank <= 2; rank++) {
+      var trim = rank === 2 ? '#ffcf52' : '#9eb5d0';
+      cache.pods.push(bake(18,22,function (g) {
+        shape(g,'M-7 -6L-4 -9H5L7 -6V8L-6 7Z','#1d2d45',trim,1.6);
+        for (var j = 0; j < 6; j++) {
+          disc(g,j%2*6-3,Math.floor(j/2)*5-5,1.8,rank === 2 ? '#ffea61' : '#ff4a38');
+        }
+      },3));
+      cache.satellites.push(bake(34,28,function (g) {
+        g.drawImage(cache.glows.cyan,-14,-14,28,28);
+        shape(g,'M-15 -4H15L12 5H-12Z','#1b5384',trim);
+        shape(g,'M0 -10L6 -4L4 7L0 11L-5 7L-6 -4Z','#274364',trim,2);
+        disc(g,0,0,3.5,'#ceffff');
+      },2));
     }
-    lobbyScrollY -= 145 * dt;
-    var bobX = Math.sin(timeSec * 1.4) * 34;
-    var bobY = Math.cos(timeSec * 2.1) * 14;
-    var px = viewW * 0.5 + bobX;
-    var py = viewH * 0.40 + bobY;
-    var vx = Math.cos(timeSec * 1.4) * 34 * 1.4;
-    var angle = -Math.PI * 0.5 + vx * 0.0045;
+    cache.aura = bake(300,300,function (g) {
+      var a = g.createRadialGradient(0,0,30,0,0,150);
+      a.addColorStop(0,'#ffbd3c04');
+      a.addColorStop(0.78,'#ffbd3c1c');
+      a.addColorStop(1,'#e8403045');
+      disc(g,0,0,150,a);
+    });
+  }
 
-    drawScrollingCity(bobX * 0.35, lobbyScrollY);
-
-    // 홀로그램 레이더 링 장식
+  function drawSuit(x, y, angle, scale, id, p, time) {
     ctx.save();
-    ctx.translate(px, py);
-    ctx.strokeStyle = 'rgba(0, 229, 255, 0.16)';
-    ctx.lineWidth = 1.2;
-    ctx.setLineDash([8, 10]);
-    ctx.beginPath();
-    ctx.arc(0, 0, 74, timeSec * 0.6, timeSec * 0.6 + Math.PI * 1.7);
-    ctx.stroke();
-    ctx.setLineDash([]);
+    ctx.translate(x,y);
+    ctx.rotate(angle + Math.PI * 0.5);
+    ctx.scale(scale * (1 - (p ? Math.abs(p.bankAmount) * 0.14 : 0)),scale);
+    var boost = p && p.dashTime > 0;
+    var length = (boost ? 63 : p && (p.vx || p.vy) ? 36 : 21) + Math.sin(time * 45) * 4;
+    ctx.drawImage(cache.glows.cyan,-27,-27,54,54);
+    ctx.drawImage(cache.plume,-13,18,15,length);
+    ctx.drawImage(cache.plume,-2,18,15,length);
+    if (p && p.hasHulkbuster) {
+      var w = 70 + 68 * p.docking / Data.IMPACT.dockSec;
+      ctx.drawImage(cache.shell,-w/2,-w/2,w,w);
+    }
+    ctx.drawImage(cache.armor[id],-24,-26,48,52);
+    if (p && p.pods) {
+      ctx.drawImage(cache.pods[p.pods],-23,-17,15,18);
+      ctx.drawImage(cache.pods[p.pods],8,-17,15,18);
+    }
+    if (p && p.fireFlashTimer > 0) {
+      ctx.drawImage(cache.glows.cyan,-28,0,20,20);
+      ctx.drawImage(cache.glows.cyan,8,0,20,20);
+    }
+    ctx.restore();
+    if (p && p.satellite) {
+      var orbit = time * 2.4;
+      ctx.save();
+      ctx.translate(x + Math.cos(orbit) * 47, y + Math.sin(orbit) * 37);
+      ctx.rotate(orbit);
+      ctx.drawImage(cache.satellites[p.satellite],-14,-11,28,22);
+      ctx.restore();
+    }
+  }
+
+  function cacheBattlefield() {
+    var size = Data.CONFIG.tileSize;
+    cache.roofs = makeOffscreen(size,size);
+    var g = cache.roofs.getContext('2d');
+    function roof(x, y, w, h, warm) {
+      var c = warm ? '#ffbc59' : '#46defb';
+      g.save();
+      g.translate(x,y);
+      g.globalAlpha = 0.55;
+      shape(g,'M0 0H' + w + 'V' + h + 'L' + (w-22) + ' ' + (h+28) + 'H-14V23Z','#020918');
+      for (var j = 1; j < 6; j++) {
+        g.fillStyle = '#112941';
+        g.fillRect(-j * 3,h + j * 4,w,3);
+        g.fillStyle = warm ? '#ce74336c' : '#26c1eb61';
+        for (var k = 2; k < w - 6; k += 9) {
+          if ((k + j) % 4) g.fillRect(k-j*3,h+4*j,5,1.5);
+        }
+      }
+      g.fillStyle = gradient(g,0,0,w,h,['#152943','#081226','#152036']);
+      g.fillRect(0,0,w,h);
+      g.strokeStyle = '#2d4761';
+      g.strokeRect(3,3,w-6,h-6);
+      g.fillStyle = '#060f20';
+      g.fillRect(10,14,w-20,20);
+      g.fillRect(w-32,h-48,20,35);
+      g.strokeStyle = '#40516a';
+      for (var m = 0; m < 7; m++) {
+        g.beginPath();
+        g.moveTo(w-30,h-46+m*5);
+        g.lineTo(w-14,h-46+m*5);
+        g.stroke();
+      }
+      g.strokeStyle = c;
+      g.globalAlpha = 0.32;
+      g.strokeRect(10,14,w-20,20);
+      g.fillStyle = c;
+      for (var v = 0; v < w-32; v+=8) g.fillRect(v+15,18,4,5+v%8);
+      g.fillRect(0,2,2,h*0.46);
+      g.fillRect(0,0,w*0.52,2);
+      g.drawImage(warm ? cache.glows.gold : cache.glows.cyan,-32,-16,w+64,70);
+      g.globalAlpha = 0.54;
+      g.drawImage(cache.glows.red,w-9,h-9,16,16);
+      g.strokeStyle = '#4a769760';
+      g.strokeRect(9,h-42,34,32);
+      if (warm) {
+        disc(g,26,h-26,12,'#050b1c');
+        g.stroke();
+        g.translate(0,h-33);
+        shape(g,'M21 0V14M31 0V14M21 7H31',null,'#8bafce',2);
+      } else {
+        for (var line = 0; line < 6; line++) {
+          g.fillStyle = '#355374';
+          g.fillRect(13,h-38 + line * 4,26,2);
+        }
+      }
+      g.restore();
+    }
+    roof(30,32,108,146,false);
+    roof(375,72,103,118,true);
+    roof(50,334,85,127,true);
+    roof(372,319,115,140,false);
+
+    cache.cone = bake(235,780,function (g) {
+      shape(g,'M0 380L-116 -390H116Z',gradient(g,0,380,0,-380,['#a5f5ff52','#44bfff23','#78bbff00']));
+      g.drawImage(cache.glows.cyan,-10,370,20,20);
+    });
+    cache.crater = bake(150,150,function (g) {
+      var grad = g.createRadialGradient(0,0,1,0,0,73);
+      grad.addColorStop(0,'#010208f0');
+      grad.addColorStop(0.54,'#000103d0');
+      grad.addColorStop(1,'#02050900');
+      disc(g,0,0,74,grad);
+      for (var i = 0; i < 45; i++) {
+        g.rotate(2.4);
+        g.fillStyle = '#01030aaf';
+        g.fillRect(12,-2,16+i*43%41,1+i%4);
+        if (i % 4 === 0) {
+          g.fillStyle = '#fd7f314a';
+          g.fillRect(18+i%29,-1,1+i%7,1.3);
+        }
+      }
+    });
+    cache.cell = bake(60,66,function (g) {
+      g.drawImage(cache.glows.red,-30,-30,60,60);
+      shape(g,'M-13 -14L-8 -18H8L13 -14V14L8 18H-8L-13 14Z','#440f1b','#fa6e54',1.5);
+      g.fillStyle = gradient(g,-11,0,11,0,['#840a11','#ff3323','#ff9365','#c40518']);
+      g.fillRect(-11,-12,22,23);
+      g.fillStyle = '#160f19';
+      g.fillRect(-14,-13,28,4);
+      g.fillRect(-14,9,28,4);
+      shape(g,'M0 -7L8 6H-8Z','#30010a','#fff69c',1.4);
+      g.fillStyle = '#fffad6';
+      g.fillRect(-1,-3,2,4);
+      g.fillRect(-1,2,2,2);
+    },2);
+    cache.beacon = bake(74,96,function (g) {
+      g.drawImage(cache.glows.cyan,-37,-27,74,74);
+      shape(g,'M-19 6L0 -6L19 6V12L0 22L-19 12Z','#05233b','#76f5ff',2);
+      shape(g,'M-20 -46H20L7 9H-7Z',gradient(g,0,-46,0,10,['#15dfff00','#47f8ffa6']));
+      shape(g,'M0 -35L11 -28V-15L0 -8L-11 -15V-28Z','#002b43','#4defff',2);
+      shape(g,'M-6 -25H6L0 -15Z','#fff');
+    },2);
+    cache.warning = bake(128,128,function (g) {
+      disc(g,0,0,60,'#ff126225');
+      g.strokeStyle = '#ff568e';
+      g.lineWidth = 2;
+      g.setLineDash([10,5]);
+      g.stroke();
+      shape(g,'M-14 0H14M0 -14V14',null,'#ffa5c5',2);
+    });
+  }
+
+  function drawField(state, ox, oy) {
+    var i, x, y;
+    for (i = 0; i < state.decals.length; i++) {
+      var m = state.decals[i];
+      if (!m.active) continue;
+      ctx.save();
+      ctx.translate(m.x - ox,m.y - oy);
+      ctx.rotate(m.angle);
+      ctx.globalAlpha = Math.min(1, m.life / Data.IMPACT.craterSec * 1.6);
+      ctx.drawImage(cache.crater,-m.radius,-m.radius,m.radius*2,m.radius*2);
+      ctx.restore();
+    }
+    drawScrollingCity(ox * Data.SCENE.parallax, oy * Data.SCENE.parallax, cache.roofs);
+    var cfg = Data.FIELD.beacon;
+    for (i = 0; i < state.beacons.length; i++) {
+      var b = state.beacons[i];
+      if (!b.active) continue;
+      x = b.x - ox;
+      y = b.y - oy;
+      var progress = Math.min(1,b.progress / cfg.holdSec);
+      ctx.save();
+      disc(ctx,x,y,cfg.radius,'#00faff12');
+      ctx.strokeStyle = '#38f5ff88';
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+      ctx.drawImage(cache.beacon,x-37,y-48,74,96);
+      ctx.strokeStyle = '#9effff';
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.arc(x,y,cfg.radius,-Math.PI/2,progress*tau-Math.PI/2);
+      ctx.stroke();
+      ctx.textAlign = 'center';
+      ctx.font = 'bold 12px system-ui';
+      ctx.fillStyle = '#052139e6';
+      ctx.fillRect(x-42,y+cfg.radius-27,84,19);
+      ctx.fillStyle = '#8efbff';
+      ctx.fillText(progress ? '해킹 ' + Math.floor(progress*100) + '%' : '해킹 비콘', x,y+cfg.radius-14);
+      ctx.restore();
+    }
+    for (i = 0; i < state.cells.length; i++) {
+      var c = state.cells[i];
+      if (!c.active) continue;
+      x = c.x-ox;
+      y = c.y-oy;
+      ctx.drawImage(cache.cell,x-30,y-33,60,66);
+      if (c.fuse > 0) ctx.drawImage(cache.glows.gold,x-24,y-24,48,48);
+    }
+    for (i = 0; i < state.zones.length; i++) {
+      var z = state.zones[i];
+      if (!z.active) continue;
+      x = z.x-ox;
+      y = z.y-oy;
+      var radius = z.radius * 64 / 60;
+      ctx.drawImage(cache.warning,x-radius,y-radius,radius*2,radius*2);
+      var fill = 1 - z.remaining / z.duration;
+      disc(ctx,x,y,z.radius*fill,'#ff13645c');
+      ctx.strokeStyle = '#ff77a6';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+  }
+
+  function searchlights(time) {
+    for (var i = -1; i <= 1; i += 2) {
+      ctx.save();
+      ctx.translate(viewW * (0.5 + 0.54 * i),viewH * (0.76 + i * 0.18));
+      ctx.rotate(-i * (0.43 + Math.sin(time*0.47+i) * 0.32));
+      ctx.globalAlpha = 0.48;
+      ctx.drawImage(cache.cone,-117,-765,235,780);
+      ctx.restore();
+    }
+  }
+
+  function buildHangar() {
+    var panorama = document.getElementById('panorama');
+    skyline(panorama, false);
+    cache.sky = makeOffscreen(780, 1520);
+    skyline(cache.sky, true);
+    cache.portraits = {};
+    Object.keys(Data.SUITS).forEach(function (id) {
+      cache.portraits[id] = buildPortrait(Data.SUITS[id]);
+    });
+    cache.halo = bake(390, 390, function (g) {
+      g.strokeStyle = '#45caff70';
+      for (var i = 0; i < 120; i++) {
+        g.rotate(tau / 120);
+        g.fillStyle = i % 5 ? '#69dcff80' : '#8bfaff';
+        g.fillRect(154, -0.7, i % 5 ? 5 : 11, 1.4);
+        if (i % 15 === 0) {
+          g.beginPath();
+          g.arc(0,0,171,0.05,0.69);
+          g.stroke();
+          g.beginPath();
+          g.arc(0,0,145,0.27,0.7);
+          g.lineWidth = 2;
+          g.stroke();
+          g.lineWidth = 0.8;
+        }
+      }
+      g.beginPath();
+      g.arc(0,0,130,0,tau);
+      g.stroke();
+    },2);
+  }
+
+  function renderLobbyPreview(timeSec, dt, suitId) {
+    if (!ctx) return;
+    var t = quietMotion ? 0 : timeSec;
+    var w = viewW, h = viewH;
+    var scale = Math.min(h * 0.00137, w / 310);
+    var x = w * 0.5;
+    var y = h * 0.261 + Math.sin(t * 1.7) * 2.5;
+    var coreY = y + 218 * scale;
+    ctx.drawImage(cache.sky, 0, 0, w, h);
+    ctx.save();
+    ctx.translate(x, y + 118 * scale);
+    ctx.rotate(t * 0.07);
+    var diameter = Math.min(w * 0.94, h * 0.414);
+    ctx.drawImage(cache.halo,-diameter/2,-diameter/2,diameter,diameter);
+    ctx.restore();
+    drawRain(quietMotion ? 0 : dt * 0.42);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(scale,scale);
+    ctx.drawImage(cache.portraits[suitId || Data.DEFAULT_SUIT], -220, -7, 440, 330);
     ctx.restore();
 
-    // 비행 잔상 업데이트
-    lobbyTrail.unshift({ x: px, y: py + 6, angle: angle });
-    if (lobbyTrail.length > 6) {
-      lobbyTrail.pop();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = 0.5 + Math.sin(t * 3) * 0.14;
+    ctx.drawImage(cache.glows.cyan, x - w * 0.38, coreY - 4, w * 0.76, 8);
+    ctx.drawImage(cache.glows.cyan, x - 54, coreY - 54, 108, 108);
+    for (var k = 0; k < 44; k++) {
+      var prog = (k / 44 + t * (0.08 + k % 4 * 0.025)) % 1;
+      var ex = x + (k % 2 ? 1 : -1) * (w * (0.16 + k * 0.213 % 0.37) + Math.sin(k + t) * 9);
+      var ey = (0.715 - prog * 0.42) * h;
+      ctx.globalAlpha = Math.sin(prog * Math.PI) * 0.88;
+      ctx.drawImage(k % 5 ? cache.glows.gold : cache.glows.cyan, ex, ey, 2 + k % 3, 4 + k % 8);
     }
-    for (var i = lobbyTrail.length - 1; i >= 1; i--) {
-      var tr = lobbyTrail[i];
-      drawIronManBody(tr.x, tr.y + i * 7, tr.angle, 0.8, 0, 0, timeSec, true, (1 - i / lobbyTrail.length) * 0.18);
-    }
-
-    ctx.save();
-    ctx.translate(px, py);
-    ctx.scale(1.38, 1.38);
-    ctx.translate(-px, -py);
-    drawIronManBody(px, py, angle, 0.95, vx * 0.01, 0, timeSec, false, 1);
-    ctx.restore();
-
-    drawRain(dt);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
   }
 
   /**
@@ -943,9 +1411,9 @@ window.IronGame = window.IronGame || {};
       ctx.lineWidth = 2;
       ctx.translate(sx, sy);
       ctx.rotate(boss.telegraphAngle);
-      ctx.fillRect(0, -boss.radius * 0.75, 380, boss.radius * 1.5);
+      ctx.fillRect(0, -boss.radius, boss.def.dashSpeed * boss.def.dashDuration, boss.radius * 2);
       ctx.setLineDash([10, 6]);
-      ctx.strokeRect(0, -boss.radius * 0.75, 380, boss.radius * 1.5);
+      ctx.strokeRect(0, -boss.radius, boss.def.dashSpeed * boss.def.dashDuration, boss.radius * 2);
       ctx.setLineDash([]);
       ctx.restore();
     } else if (boss.telegraphType === 'laser' && boss.laserAngles) {
@@ -956,13 +1424,13 @@ window.IronGame = window.IronGame || {};
         ctx.rotate(la);
         var pulseAlpha = 0.35 + Math.sin(timeSec * 28) * 0.25;
         ctx.fillStyle = 'rgba(255, 42, 133, 0.14)';
-        ctx.fillRect(0, -13, boss.laserLength || 680, 26);
+        ctx.fillRect(0, -boss.laserWidth / 2, boss.laserLength, boss.laserWidth);
         ctx.strokeStyle = 'rgba(255, 42, 133, ' + (0.55 + pulseAlpha) + ')';
         ctx.lineWidth = 2.2;
         ctx.setLineDash([12, 8]);
         ctx.beginPath();
         ctx.moveTo(0, 0);
-        ctx.lineTo(boss.laserLength || 680, 0);
+        ctx.lineTo(boss.laserLength, 0);
         ctx.stroke();
         ctx.setLineDash([]);
         ctx.restore();
@@ -973,8 +1441,8 @@ window.IronGame = window.IronGame || {};
     if (boss.laserActive && boss.laserAngles) {
       for (var fi = 0; fi < boss.laserAngles.length; fi++) {
         var fa = boss.laserAngles[fi];
-        var len = boss.laserLength || 680;
-        var bw = boss.laserWidth || 26;
+        var len = boss.laserLength;
+        var bw = boss.laserWidth;
         ctx.save();
         ctx.translate(sx, sy);
         ctx.rotate(fa);
@@ -1009,48 +1477,12 @@ window.IronGame = window.IronGame || {};
     ctx.rotate(boss.angle || 0);
 
     var r = boss.radius;
-    var hullDark = isFlash ? '#FFFFFF' : '#1F2430';
-    var hullMid = isFlash ? '#FFFFFF' : '#4B5563';
-    var trimRed = isFlash ? '#FFFFFF' : (boss.phase === 2 ? '#FF2A85' : '#FF3B30');
-
-    // 중장갑 다각형 본체
-    drawPolygon(ctx, 0, 0, r, boss.id === 'sentinel' ? 8 : 6, 0);
-    ctx.fillStyle = hullDark;
-    ctx.fill();
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = trimRed;
-    ctx.stroke();
-
-    // 어깨 돌격 블레이드 혼
-    ctx.fillStyle = hullMid;
-    ctx.beginPath();
-    ctx.moveTo(r * 0.9, -r * 0.55);
-    ctx.lineTo(r * 0.1, -r * 1.05);
-    ctx.lineTo(-r * 0.7, -r * 0.75);
-    ctx.closePath();
-    ctx.fill();
-
-    ctx.beginPath();
-    ctx.moveTo(r * 0.9, r * 0.55);
-    ctx.lineTo(r * 0.1, r * 1.05);
-    ctx.lineTo(-r * 0.7, r * 0.75);
-    ctx.closePath();
-    ctx.fill();
-
-    // 코어 원자로 & 울트론 바이저
-    ctx.beginPath();
-    ctx.arc(0, 0, r * 0.42, 0, Math.PI * 2);
-    ctx.fillStyle = trimRed;
-    ctx.fill();
-    if (!isFlash) {
-      ctx.beginPath();
-      ctx.arc(0, 0, r * 0.20, 0, Math.PI * 2);
-      ctx.fillStyle = '#FFFFFF';
-      ctx.fill();
+    ctx.drawImage(cache.bosses[boss.id][boss.phase - 1], -r*1.5, -r*1.5, r*3, r*3);
+    if (isFlash || boss.telegraphType === 'laser') {
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = isFlash ? 0.82 : 0.58 + Math.sin(timeSec * 24) * 0.28;
+      ctx.drawImage(cache.glows.magenta, -r, -r, r * 2, r * 2);
     }
-    ctx.fillStyle = trimRed;
-    ctx.fillRect(r * 0.48, -r * 0.35, r * 0.22, r * 0.70);
-
     ctx.restore();
 
     // 미니보스(어설트 캐리어)는 기체 위 소형 HP 바도 함께 표시
@@ -1064,48 +1496,50 @@ window.IronGame = window.IronGame || {};
     }
   }
 
-  /**
-   * 화면 밖 중요 오브젝트(스타크 보급 상자 / 보스) 가장자리 방향 마커
-   */
-  function drawOffscreenMarker(targetX, targetY, ox, oy, color, label) {
-    var sx = targetX - ox;
-    var sy = targetY - oy;
-    var pad = 28;
-    if (sx >= pad && sx <= viewW - pad && sy >= pad + 56 && sy <= viewH - pad - 36) {
-      return;
-    }
-    var cx = viewW * 0.5;
-    var cy = viewH * 0.5;
-    var dx = sx - cx;
-    var dy = sy - cy;
-    var ang = Math.atan2(dy, dx);
+  // 화면 가장자리의 마커가 버튼, HUD, 다른 거리 표시를 가리지 않도록 보정한다.
+  var markerCount = 0;
+  var markerX = [], markerY = [];
 
-    var maxX = cx - pad;
-    var maxY = cy - 72;
-    var scale = Math.min(
-      Math.abs(dx) > 0.01 ? maxX / Math.abs(dx) : 999,
-      Math.abs(dy) > 0.01 ? maxY / Math.abs(dy) : 999
+  function marker(obj, p, ox, oy, color, label) {
+    var sx = obj.x - ox, sy = obj.y - oy;
+    if (sx >= 0 && sx <= viewW && sy >= 0 && sy <= viewH) return;
+    var dx = obj.x - p.x, dy = obj.y - p.y;
+    var angle = Math.atan2(dy,dx);
+    var cx = p.x-ox, cy = p.y-oy;
+    var minY = Math.min(viewH * 0.29, 159);
+    var maxY = viewH - Math.max(viewW * 0.30, 88);
+    var factor = Math.min(
+      dx ? (dx > 0 ? viewW-35-cx : 35-cx) / dx : Infinity,
+      dy ? (dy > 0 ? maxY-cy : minY-cy) / dy : Infinity
     );
-    var mx = cx + dx * scale;
-    var my = Math.max(76, Math.min(viewH - 54, cy + dy * scale));
-
+    var x = cx + dx * factor;
+    var y = cy + dy * factor;
+    for (var i = 0; i < markerCount; i++) {
+      if (Math.abs(markerX[i]-x) < 64 && Math.abs(markerY[i]-y) < 40) {
+        y = Math.max(minY, Math.min(maxY, markerY[i] + (y > viewH / 2 ? -42 : 42)));
+      }
+    }
+    markerX[markerCount] = x;
+    markerY[markerCount++] = y;
+    var meters = Math.round(Math.sqrt(dx*dx+dy*dy) / Data.SCENE.pixelsPerMeter);
     ctx.save();
-    ctx.translate(mx, my);
-    ctx.rotate(ang);
+    ctx.translate(x,y);
+    ctx.fillStyle = '#020b16df';
+    ctx.fillRect(-30,9,60,16);
+    ctx.font = 'bold 10px system-ui';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
     ctx.fillStyle = color;
+    ctx.fillText(label + ' ' + meters + 'm',0,17,59);
+    ctx.rotate(angle);
     ctx.beginPath();
-    ctx.moveTo(11, 0);
-    ctx.lineTo(-7, -7);
-    ctx.lineTo(-4, 0);
-    ctx.lineTo(-7, 7);
+    ctx.moveTo(10,0);
+    ctx.lineTo(-6,-6);
+    ctx.lineTo(-3,0);
+    ctx.lineTo(-6,6);
     ctx.closePath();
     ctx.fill();
     ctx.restore();
-
-    ctx.font = '700 10px system-ui, -apple-system, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillStyle = color;
-    ctx.fillText(label, mx, my + 17);
   }
 
   /**
@@ -1124,6 +1558,8 @@ window.IronGame = window.IronGame || {};
 
     // 1. 밤도시 배경 스크롤 타일
     drawScrollingCity(ox, oy);
+    drawField(state, ox, oy);
+    searchlights(timeSec);
 
     var player = state.player;
     var px = player.x - ox;
@@ -1134,15 +1570,7 @@ window.IronGame = window.IronGame || {};
       var ar = player.hulkbusterAuraRadius || 130;
       ctx.save();
       ctx.translate(px, py);
-      var auraGrad = ctx.createRadialGradient(0, 0, ar * 0.2, 0, 0, ar);
-      auraGrad.addColorStop(0, 'rgba(245, 197, 66, 0.03)');
-      auraGrad.addColorStop(0.75, 'rgba(245, 197, 66, 0.12)');
-      auraGrad.addColorStop(1, 'rgba(200, 30, 43, 0.22)');
-      ctx.fillStyle = auraGrad;
-      ctx.beginPath();
-      ctx.arc(0, 0, ar, 0, Math.PI * 2);
-      ctx.fill();
-
+      ctx.drawImage(cache.aura, -ar, -ar, ar * 2, ar * 2);
       ctx.strokeStyle = 'rgba(245, 197, 66, 0.55)';
       ctx.lineWidth = 2;
       ctx.setLineDash([14, 8]);
@@ -1176,9 +1604,6 @@ window.IronGame = window.IronGame || {};
       var item = pickups[pi];
       if (!item.active) {
         continue;
-      }
-      if (item.kind === 'crate') {
-        drawOffscreenMarker(item.x, item.y, ox, oy, '#FFE600', '보급 상자');
       }
       var isx = item.x - ox;
       var isy = item.y - oy + Math.sin(timeSec * 5 + (item.bobPhase || 0)) * 3;
@@ -1265,7 +1690,6 @@ window.IronGame = window.IronGame || {};
       if (!boss.active) {
         continue;
       }
-      drawOffscreenMarker(boss.x, boss.y, ox, oy, '#FF2A85', boss.isMiniBoss ? '지휘기' : 'BOSS');
       drawBoss(boss, ox, oy, timeSec);
     }
 
@@ -1325,31 +1749,29 @@ window.IronGame = window.IronGame || {};
     var trail = player.trail || [];
     for (var ti = trail.length - 1; ti >= 0; ti--) {
       var pt = trail[ti];
-      drawIronManBody(pt.x - ox, pt.y - oy, pt.angle, 0.7, 0, 0, timeSec, true, pt.alpha);
+      if (!pt.active) continue;
+      ctx.save();
+      ctx.translate(pt.x - ox, pt.y - oy);
+      ctx.rotate(pt.angle + Math.PI / 2);
+      ctx.globalAlpha = pt.alpha;
+      ctx.drawImage(cache.ghost, -24, -26, 48, 52);
+      ctx.restore();
     }
 
-    // 무적 점멸 처리
-    var hideBlink = player.invincibleTimer > 0 && Math.floor(player.invincibleTimer * 26) % 2 === 0;
-    if (!hideBlink) {
-      var speedMag = Math.hypot(player.vx, player.vy);
-      var thrustRatio = Math.min(1.2, 0.45 + speedMag / 220);
-      drawIronManBody(
-        px,
-        py,
-        player.facingAngle,
-        thrustRatio,
-        player.bankAmount,
-        player.fireFlashTimer,
-        timeSec,
-        false,
-        1
-      );
+    // 대시 후에는 본체를 유지하고 일반 피격 때만 점멸
+    var hideBlink = player.dashTime <= 0 && player.invincibleTimer > 0 && Math.floor(player.invincibleTimer * 26) % 2 === 0;
+    if (hideBlink) ctx.globalAlpha = 0.52;
+    drawSuit(px, py, player.facingAngle, 1, state.suit.id, player, timeSec);
+    ctx.globalAlpha = 1;
+    for (var dii = 0; dii < state.drones.length; dii++) {
+      var drone = state.drones[dii];
+      if (drone.active) drawSuit(drone.x - ox, drone.y - oy, drone.angle, 0.68, Data.DEFAULT_SUIT, null, timeSec);
     }
 
     // 아이언맨 발밑 소형 전술 HP 바 (시선 분산 방지)
     var hpRatio = Math.max(0, Math.min(1, player.hp / Math.max(1, player.maxHp)));
     var hpW = 38;
-    var hpY = py + 24;
+    var hpY = py + (player.hasHulkbuster ? 37 : 29);
     ctx.fillStyle = 'rgba(8, 11, 20, 0.82)';
     ctx.fillRect(px - hpW * 0.5 - 1, hpY - 1, hpW + 2, 5.5);
     ctx.fillStyle = hpRatio > 0.35 ? '#39FF14' : '#FF3B30';
@@ -1381,7 +1803,7 @@ window.IronGame = window.IronGame || {};
     var bolts = state.vfx.lightnings;
     for (var bli = 0; bli < bolts.length; bli++) {
       var bolt = bolts[bli];
-      if (!bolt.active || !bolt.points || bolt.points.length < 2) {
+      if (!bolt.active || bolt.pointCount < 2) {
         continue;
       }
       ctx.save();
@@ -1403,13 +1825,9 @@ window.IronGame = window.IronGame || {};
       ctx.lineWidth = bolt.width || 3.4;
       ctx.lineJoin = 'round';
       ctx.beginPath();
-      for (var bp = 0; bp < bolt.points.length; bp++) {
-        var lpt = bolt.points[bp];
-        if (bp === 0) {
-          ctx.moveTo(lpt.x - ox, lpt.y - oy);
-        } else {
-          ctx.lineTo(lpt.x - ox, lpt.y - oy);
-        }
+      ctx.moveTo(bolt.points[0] - ox, bolt.points[1] - oy);
+      for (var bp = 2; bp < bolt.pointCount * 2; bp += 2) {
+        ctx.lineTo(bolt.points[bp] - ox, bolt.points[bp + 1] - oy);
       }
       ctx.stroke();
 
@@ -1433,8 +1851,17 @@ window.IronGame = window.IronGame || {};
         continue;
       }
       ctx.globalAlpha = Math.max(0, ptc.alpha);
-      ctx.fillStyle = ptc.color;
-      ctx.fillRect(ksx - ptc.size * 0.5, ksy - ptc.size * 0.5, ptc.size, ptc.size);
+      if (ptc.spark) {
+        ctx.strokeStyle = ptc.color;
+        ctx.lineWidth = Math.max(1, ptc.size * 0.52);
+        ctx.beginPath();
+        ctx.moveTo(ksx, ksy);
+        ctx.lineTo(ksx - ptc.vx * 0.072, ksy - ptc.vy * 0.072);
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = ptc.color;
+        ctx.fillRect(ksx - ptc.size * 0.5, ksy - ptc.size * 0.5, ptc.size, ptc.size);
+      }
     }
     ctx.globalAlpha = 1;
 
@@ -1477,7 +1904,21 @@ window.IronGame = window.IronGame || {};
     }
 
     // 15. 사이버펑크 빗줄기 오버레이
-    drawRain(dt);
+    if (!quietMotion) drawRain(dt);
+
+    markerCount = 0;
+    for (var mk = 0; mk < pickups.length; mk++) {
+      var obj = pickups[mk];
+      if (obj.active && obj.kind === 'crate') marker(obj, player, ox, oy, '#ffe482', '보급');
+    }
+    for (mk = 0; mk < state.beacons.length; mk++) {
+      obj = state.beacons[mk];
+      if (obj.active) marker(obj, player, ox, oy, '#6effff', '비콘');
+    }
+    for (mk = 0; mk < bosses.length; mk++) {
+      obj = bosses[mk];
+      if (obj.active) marker(obj, player, ox, oy, '#ff649c', obj.isMiniBoss ? '지휘기' : '보스');
+    }
 
     // 16. 화면 섬광 (아크 폭탄 / 피격 레드 비네트)
     if (state.vfx.screenFlash && state.vfx.screenFlash.alpha > 0.01) {

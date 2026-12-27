@@ -7,12 +7,13 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="description" content="IRON MAN: SWARM SURVIVAL (아이언맨: 스웜 서바이벌) — 별도 설치 없이 브라우저에서 바로 즐기는 모바일 세로형 아이언맨 5분 탄막 서바이벌 웹 게임">
-  <title>IRON MAN: SWARM SURVIVAL | 아이언맨: 스웜 서바이벌</title>
+  <title>IRON MAN: SWARM SURVIVAL · v2.0 OVERDRIVE</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23080B14' stroke='%2300E5FF' stroke-width='4'/%3E%3Cpolygon points='32,14 50,46 14,46' fill='none' stroke='%2300E5FF' stroke-width='4'/%3E%3Ccircle cx='32' cy='34' r='8' fill='%23FFFFFF'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <main id="app-shell" class="app-shell">
+    <canvas id="panorama" width="1728" height="972" aria-hidden="true"></canvas>
     <div id="game-frame" class="game-frame">
       <!-- 메인 게임 & 로비 비행 프리뷰 캔버스 -->
       <canvas id="game-canvas" aria-label="아이언맨 스웜 서바이벌 게임 화면"></canvas>
@@ -22,42 +23,62 @@
            ================================================================= -->
       <section id="lobby-screen" class="lobby-screen" aria-label="메인 타이틀 로비">
         <header class="lobby-topbar">
-          <span class="jarvis-tag">STARK TACTICAL OS // J.A.R.V.I.S.</span>
-          <button type="button" id="btn-lobby-mute" class="icon-btn" aria-label="사운드 음소거 전환">🔊</button>
+          <div class="stark"><b>STARK</b><span>INDUSTRIES</span></div>
+          <span class="wallet" aria-label="보유 크레딧"><strong id="stat-total-credits">⬢ 0</strong></span>
+          <button type="button" id="btn-lobby-mute" class="icon-btn" aria-label="음소거 전환"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="sound-on"><path d="M3 9H7L12 5V19L7 15H3ZM16 8Q20 12 16 16M19 5Q26 12 19 19"/></svg><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="sound-off"><path d="M3 9H7L12 5V19L7 15H3ZM16 9L22 15M22 9L16 15"/></svg></button>
         </header>
-
         <div class="lobby-hero">
-          <p class="hero-kicker">NIGHT CITY DEFENSE PROTOCOL</p>
-          <h1 class="hero-title">IRON MAN<span>SWARM SURVIVAL</span></h1>
-          <p class="hero-ko-sub">아이언맨: 스웜 서바이벌</p>
+          <h1 class="hero-title" aria-label="아이언맨 스웜 서바이벌">
+            <svg viewBox="0 0 366 60" class="wordmark" aria-hidden="true">
+              <defs>
+                <linearGradient id="metal" x2="0" y2="1">
+                  <stop stop-color="#fffde1"/><stop offset=".12" stop-color="#fff1b2"/>
+                  <stop offset=".45" stop-color="#ffc451"/><stop offset=".47" stop-color="#c97926"/>
+                  <stop offset=".77" stop-color="#ffaa32"/><stop offset="1" stop-color="#fff19c"/>
+                </linearGradient>
+                <path id="title-plates" fill-rule="evenodd" d="
+                  M3 2H18V51H3Z
+                  M23 2H61L69 9V29L62 35L72 51H54L45 35H38V51H23Z M38 13V24H54V13Z
+                  M82 2H114L122 10V43L114 51H82L74 43V10Z M89 14V39H107V14Z
+                  M127 2H143L161 28V2H176V51H160L142 26V51H127Z
+                  M194 2H214L225 27L236 2H256V51H241V23L230 49H220L209 23V51H194Z
+                  M274 2H296L313 51H297L294 42H275L272 51H256Z M279 31H291L285 13Z
+                  M314 2H330L348 28V2H363V51H347L329 26V51H314Z"/>
+              </defs>
+              <use href="#title-plates" y="5" fill="#670c16" stroke="#38070f" stroke-width="2"/>
+              <use href="#title-plates" y="3" fill="#d82d1a" stroke="#ff7140" stroke-width="1.5"/>
+              <use href="#title-plates" fill="url(#metal)" stroke="#fff0a9" stroke-width="1.1"/>
+            </svg>
+            <span>SWARM SURVIVAL</span>
+          </h1>
+          <p class="edition">OVERDRIVE</p>
         </div>
-
-        <!-- 중앙 여백: 캔버스에서 비행하는 아이언맨 프리뷰가 직접 노출됨 -->
-        <div class="lobby-preview-window" aria-hidden="true"></div>
-
+        <nav class="suit-nav" aria-label="출격 슈트 선택">
+          <button type="button" id="suit-prev" aria-label="이전 슈트"><svg width="27" height="27" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><path d="M15 4L7 12L15 20"/></svg></button>
+          <button type="button" id="suit-next" aria-label="다음 슈트"><svg width="27" height="27" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><path d="M9 4L17 12L9 20"/></svg></button>
+        </nav>
         <div class="lobby-bottom-panel">
-          <div class="lobby-records" role="region" aria-label="최고 전투 기록">
-            <div class="record-box">
-              <span class="record-label">최고 생존</span>
-              <strong id="stat-best-time" class="record-value">00:00</strong>
-            </div>
-            <div class="record-box">
-              <span class="record-label">최고 처치</span>
-              <strong id="stat-best-kills" class="record-value">0</strong>
-            </div>
-            <div class="record-box credit-box">
-              <span class="record-label">보유 크레딧</span>
-              <strong id="stat-total-credits" class="record-value gold">⬢ 0</strong>
-            </div>
-          </div>
-
+          <section class="hangar" aria-label="스타크 격납고" aria-live="polite">
+            <div id="suit-index" aria-hidden="true"></div>
+            <h2 id="suit-name"></h2>
+            <div class="loadout"><span id="suit-role"></span><i></i><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><path d="M14 2L4 14H11L10 22L20 9H13Z"/></svg><span id="suit-weapon"></span></div>
+            <p id="suit-stats"></p>
+          </section>
           <div class="lobby-actions">
-            <button type="button" id="btn-start-game" class="btn-primary">게임 시작</button>
-            <button type="button" id="btn-open-shop" class="btn-secondary">스타크 아머 강화</button>
+            <button type="button" id="btn-start-game" class="launch">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><path d="M4 5L11 12L4 19M12 5L19 12L12 19"/></svg>
+              <span id="start-label">출격하기</span>
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><path d="M4 5L11 12L4 19M12 5L19 12L12 19"/></svg>
+            </button>
+            <button type="button" id="btn-open-shop" class="armory"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><path d="M12 2L21 6V13L12 22L3 13V6ZM8 14L12 10L16 14M8 10L12 6L16 10"/></svg>스타크 아머 강화</button>
           </div>
-
-          <p class="control-guide">모바일: 아무 곳이나 터치·드래그 비행 · PC: WASD / 방향키 · P 일시정지</p>
+          <div class="lobby-records">
+            <span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><path d="M12 7V12L15 14M21 12A9 9 0 1 0 3 12A9 9 0 1 0 21 12"/></svg>최고 생존 <strong id="stat-best-time">00:00</strong></span>
+            <span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><path d="M21 12A9 9 0 1 0 3 12A9 9 0 1 0 21 12M12 2V6M12 18V22M2 12H6M18 12H22M12 11V13"/></svg>최고 처치 <strong id="stat-best-kills">0</strong></span>
+          </div>
+          <p class="control-guide"><span>드래그 이동 · 자동 사격 · 우측 스킬 버튼</span><span>WASD 이동　SPACE 대시　Q 궁극기　P 정지</span></p>
         </div>
+        <div id="save-notice" class="hidden" role="alert">저장소를 이용할 수 없어 이번 창에서만 진행됩니다.</div>
       </section>
 
       <!-- =================================================================
@@ -93,12 +114,24 @@
               <strong id="hud-kills">0</strong>
             </div>
             <div class="hud-controls">
-              <button type="button" id="btn-hud-mute" class="icon-btn sm" aria-label="음소거 전환">🔊</button>
-              <button type="button" id="btn-pause" class="icon-btn sm" aria-label="일시정지">⏸</button>
+              <button type="button" id="btn-hud-mute" class="icon-btn sm" aria-label="음소거 전환"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="sound-on"><path d="M3 9H7L12 5V19L7 15H3ZM16 8Q20 12 16 16M19 5Q26 12 19 19"/></svg><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="sound-off"><path d="M3 9H7L12 5V19L7 15H3ZM16 9L22 15M22 9L16 15"/></svg></button>
+              <button type="button" id="btn-pause" class="icon-btn sm" aria-label="일시정지"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><path d="M6 4H9V20H6ZM15 4H18V20H15Z"/></svg></button>
             </div>
           </div>
         </div>
 
+        <div id="hud-combo" class="hidden"></div>
+        <div id="hud-buff"></div>
+        <div class="skills" aria-label="액티브 스킬">
+          <button type="button" class="skill" id="btn-overdrive" aria-label="하우스 파티 프로토콜 (Q 또는 E)">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><path d="M12 2L21 7V17L12 22L3 17V7ZM7 9H17L12 17Z"/></svg>
+            <b>OVERDRIVE</b><span>0%</span>
+          </button>
+          <button type="button" class="skill" id="btn-dash" aria-label="부스터 대시 (Space 또는 Shift)">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><path d="M3 5L10 12L3 19M11 5L18 12L11 19M2 12H5M18 6H22M18 18H22"/></svg>
+            <b>DASH</b><span>READY</span>
+          </button>
+        </div>
         <!-- 보스 등장 시 타이머 바로 아래 표시되는 보스 이름 & HP 게이지 -->
         <div id="boss-hud" class="boss-hud hidden" role="status">
           <div class="boss-hud-head">
@@ -136,6 +169,10 @@
             <p id="levelup-subtitle" class="modal-subtitle">강화할 무장 또는 보조 모듈을 선택하십시오</p>
           </div>
           <div id="levelup-cards" class="upgrade-cards-list"></div>
+          <div class="reroll-bar">
+            <button type="button" id="btn-reroll" class="btn-secondary">🎲 전술 재추첨</button>
+            <small id="reroll-info"></small>
+          </div>
         </div>
       </div>
 
@@ -147,7 +184,7 @@
           <div class="modal-header">
             <span class="modal-eyebrow gold-text">STARK INDUSTRIES SUPPLY DROP</span>
             <h2 id="roulette-heading" class="modal-title">스타크 전술 보급 상자</h2>
-            <p id="roulette-status" class="modal-subtitle">J.A.R.V.I.S. 오버차지 분석 중...</p>
+            <p id="roulette-status" class="modal-subtitle">J.A.R.V.I.S. 오버차지 분석 중</p>
           </div>
 
           <div id="roulette-reel" class="roulette-reel"></div>
@@ -171,6 +208,7 @@
           </div>
 
           <div id="pause-stats" class="pause-stats-grid"></div>
+          <p class="modal-subtitle">드래그 또는 WASD로 이동 · 자동 공격<br>Space / Shift 대시　Q / E 오버드라이브<br>비콘 안에서 해킹 · 붉은 셀을 쏴서 유폭</p>
 
           <div class="modal-actions vertical">
             <button type="button" id="btn-resume" class="btn-primary">전투 계속</button>
@@ -190,6 +228,7 @@
             <h2 id="result-title" class="modal-title">전투 결과 보고</h2>
           </div>
 
+          <strong id="result-combo"></strong>
           <div class="result-summary-grid">
             <div class="res-box">
               <span>생존 시간</span>
@@ -256,7 +295,7 @@
           <div class="modal-header">
             <span class="modal-eyebrow danger-text">SECURITY CONFIRMATION</span>
             <h2 id="confirm-heading" class="modal-title">저장 데이터 초기화</h2>
-            <p class="modal-subtitle">보유 스타크 크레딧, 아머 영구 강화 단계, 최고 기록이 모두 초기화됩니다. 계속하시겠습니까?</p>
+            <p class="modal-subtitle">보유 스타크 크레딧, 해금한 슈트, 아머 영구 강화 단계, 최고 기록이 모두 초기화됩니다. 계속하시겠습니까?</p>
           </div>
           <div class="modal-actions">
             <button type="button" id="btn-confirm-no" class="btn-secondary">취소</button>

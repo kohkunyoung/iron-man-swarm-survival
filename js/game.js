@@ -12,20 +12,11 @@ window.IronGame = window.IronGame || {};
   var Renderer = null;
 
   // 영구 저장 데이터 (localStorage 미지원 환경 대비 메모리 폴백 내장)
-  var saveData = {
-    credits: 0,
-    bestTime: 0,
-    bestKills: 0,
-    muted: false,
-    upgrades: {
-      damage: 0,
-      maxHp: 0,
-      moveSpeed: 0,
-      magnet: 0,
-      cooldown: 0,
-      startCredit: 0
-    }
-  };
+  var saveData;
+  var previewSuit;
+  var saveBlocked = false;
+  var suitIds;
+  var hudTimer = 0;
 
   // DOM 캐시
   var dom = {};
@@ -152,47 +143,70 @@ window.IronGame = window.IronGame || {};
     }
   };
 
+  var mergeBuffer = [];
+  var lastMode = '';
   var lastFrameTime = 0;
 
   /* =========================================================================
    * 1. 저장소(localStorage) 안전 입출력
    * ========================================================================= */
+  function safeNumber(value) {
+    var n = Number(value);
+    return Number.isFinite(n) && n >= 0 ? n : 0;
+  }
+
+  // v1 값과 알 수 없는 확장 필드도 보존한다. 손상된 원본은 명시적 초기화 전까지 쓰지 않는다.
   function loadSaveData() {
+    suitIds = Object.keys(Data.SUITS);
+    var saved = {};
     try {
       var raw = window.localStorage.getItem(Data.CONFIG.saveKey);
-      if (raw) {
+      if (raw !== null) {
         var parsed = JSON.parse(raw);
-        if (typeof parsed.credits === 'number') saveData.credits = Math.max(0, Math.floor(parsed.credits));
-        if (typeof parsed.bestTime === 'number') saveData.bestTime = Math.max(0, parsed.bestTime);
-        if (typeof parsed.bestKills === 'number') saveData.bestKills = Math.max(0, Math.floor(parsed.bestKills));
-        if (typeof parsed.muted === 'boolean') saveData.muted = parsed.muted;
-        if (parsed.upgrades && typeof parsed.upgrades === 'object') {
-          for (var i = 0; i < Data.SHOP_UPGRADES.length; i++) {
-            var uid = Data.SHOP_UPGRADES[i].id;
-            var maxLv = Data.SHOP_UPGRADES[i].maxLevel;
-            var val = Number(parsed.upgrades[uid] || 0);
-            saveData.upgrades[uid] = Math.max(0, Math.min(maxLv, Math.floor(val)));
-          }
-        }
+        if (!parsed || Array.isArray(parsed) || typeof parsed !== 'object') throw new Error('저장 형식 오류');
+        saved = parsed;
       }
     } catch (e) {
-      // 시크릿 모드·파일 프로토콜 제한 시 메모리 상태 유지
+      saveBlocked = true;
     }
+    saveData = saved;
+    saveData.credits = Math.floor(safeNumber(saved.credits));
+    saveData.bestTime = safeNumber(saved.bestTime);
+    saveData.bestKills = Math.floor(safeNumber(saved.bestKills));
+    saveData.muted = saved.muted === true;
+    if (!saved.upgrades || typeof saved.upgrades !== 'object' || Array.isArray(saved.upgrades)) {
+      saveData.upgrades = {};
+    }
+    Data.SHOP_UPGRADES.forEach(function (up) {
+      saveData.upgrades[up.id] = Math.min(up.maxLevel, Math.floor(safeNumber(saved.upgrades[up.id])));
+    });
+    var unlocked = saved.unlockedSuits;
+    saveData.unlockedSuits = suitIds.filter(function (id) {
+      return id === Data.DEFAULT_SUIT || (Array.isArray(unlocked) ? unlocked.indexOf(id) >= 0 : unlocked && unlocked[id] === true);
+    });
+    if (saveData.unlockedSuits.indexOf(saved.selectedSuit) < 0) saveData.selectedSuit = Data.DEFAULT_SUIT;
+    previewSuit = saveData.selectedSuit;
+    saveData.version = Data.META.version;
+    persistSaveData();
   }
 
   function persistSaveData() {
-    try {
-      window.localStorage.setItem(Data.CONFIG.saveKey, JSON.stringify(saveData));
-    } catch (e) {}
+    if (!saveBlocked) {
+      try {
+        window.localStorage.setItem(Data.CONFIG.saveKey, JSON.stringify(saveData));
+      } catch (e) {
+        saveBlocked = true;
+      }
+    }
+    dom.saveNotice.classList.toggle('hidden', !saveBlocked);
   }
 
   function resetAllSaveData() {
-    saveData.credits = 0;
-    saveData.bestTime = 0;
-    saveData.bestKills = 0;
-    for (var i = 0; i < Data.SHOP_UPGRADES.length; i++) {
-      saveData.upgrades[Data.SHOP_UPGRADES[i].id] = 0;
-    }
+    saveData.credits = saveData.bestTime = saveData.bestKills = 0;
+    saveData.selectedSuit = previewSuit = Data.DEFAULT_SUIT;
+    saveData.unlockedSuits = [previewSuit];
+    Data.SHOP_UPGRADES.forEach(function (up) { saveData.upgrades[up.id] = 0; });
+    saveBlocked = false;
     persistSaveData();
     updateLobbyStatsUI();
     renderShopUI();
@@ -201,10 +215,22 @@ window.IronGame = window.IronGame || {};
   /* =========================================================================
    * 2. 오브젝트 풀 초기화 및 할당 유틸리티
    * ========================================================================= */
+  function makePool(count) {
+    return Array.from({ length: count }, function () { return { active: false }; });
+  }
+
   function createPools() {
     var cfg = Data.CONFIG;
     var i;
 
+    state.bosses = makePool(cfg.maxBosses);
+    state.bosses.forEach(function (b) { b.laserAngles = []; });
+    state.player.trail = makePool(cfg.maxTrail);
+    state.drones = makePool(Data.OVERDRIVE.count);
+    state.beacons = makePool(Data.FIELD.beacon.capacity);
+    state.cells = makePool(Data.FIELD.cell.capacity);
+    state.zones = makePool(cfg.maxZones);
+    state.decals = makePool(cfg.maxDecals);
     state.enemiesPool = [];
     for (i = 0; i < cfg.maxEnemies; i++) {
       state.enemiesPool.push({
@@ -299,7 +325,7 @@ window.IronGame = window.IronGame || {};
     }
 
     state.vfx.shockwaves = [];
-    for (i = 0; i < 16; i++) {
+    for (i = 0; i < cfg.maxRings; i++) {
       state.vfx.shockwaves.push({
         active: false,
         x: 0, y: 0,
@@ -310,10 +336,14 @@ window.IronGame = window.IronGame || {};
     }
 
     state.vfx.lightnings = [];
-    for (i = 0; i < 24; i++) {
+    var maxPoints = Data.EVOLUTIONS.orbital_laser.stats.chains;
+    Data.WEAPONS.laser.levels.forEach(function (lv) {
+      maxPoints = Math.max(maxPoints, lv.chains + 1);
+    });
+    for (i = 0; i < cfg.maxBolts; i++) {
       state.vfx.lightnings.push({
         active: false,
-        points: [],
+        points: new Float64Array(maxPoints * 4), pointCount: 0,
         alpha: 1,
         color: '#00E5FF',
         width: 3.2,
@@ -328,6 +358,7 @@ window.IronGame = window.IronGame || {};
 
   function clearAllPools() {
     var pools = [
+      state.bosses, state.player.trail, state.drones, state.beacons, state.cells, state.zones, state.decals,
       state.enemiesPool,
       state.projectilesPool,
       state.particlesPool,
@@ -343,7 +374,6 @@ window.IronGame = window.IronGame || {};
         arr[i].active = false;
       }
     }
-    state.bosses = [];
     state.vfx.screenFlash.alpha = 0;
   }
 
@@ -354,11 +384,11 @@ window.IronGame = window.IronGame || {};
       }
     }
     if (reclaimOldest && pool.length > 0) {
-      // 중요 아이템(보급 상자)은 덮어쓰지 않음
+      // 중요한 보급 상자는 보존하고 나머지는 순환 재사용한다.
       for (var j = 0; j < pool.length; j++) {
-        if (!pool[j].important) {
-          return pool[j];
-        }
+        var cursor = pool.cursor || 0;
+        pool.cursor = (cursor + 1) % pool.length;
+        if (!pool[cursor].important) return pool[cursor];
       }
     }
     return null;
@@ -376,6 +406,7 @@ window.IronGame = window.IronGame || {};
   function startNewGame() {
     Audio.unlock();
     Audio.playUiClick();
+    Audio.setBgmIntensity('normal');
     Audio.startBgm();
 
     if (state.rouletteSpinTimer) {
@@ -387,6 +418,7 @@ window.IronGame = window.IronGame || {};
     hideAllModals();
 
     state.mode = 'playing';
+    lastMode = '';
     state.time = 0;
     state.endless = false;
     state.victoryAchieved = false;
@@ -418,12 +450,24 @@ window.IronGame = window.IronGame || {};
     p.nextXp = calcNextXp(1);
     p.invincibleTimer = 0;
     p.fireFlashTimer = 0;
-    p.trail = [];
+    state.suit = Data.SUITS[saveData.selectedSuit];
+    state.freeRerolls = Data.REROLL.free;
+    state.charge = state.overdrive = state.combo = state.comboTime = state.buff = 0;
+    state.fever = null;
+    state.hitStop = state.burstLock = state.rushUntil = 0;
+    state.nextBeacon = Data.FIELD.beacon.interval;
+    state.nextCell = Data.FIELD.cell.firstSec;
+    state.trailIndex = 0;
+    state.victoryPending = false;
+    state.barrierState.angle = 0;
+    p.hulkbusterTickTimer = p.docking = p.dashTime = p.dashCooldown = 0;
+    p.dashMax = Data.DASH.cooldown * state.suit.dash;
+    hudTimer = 0;
     p.trailTimer = 0;
 
-    // 기본 무기: 리펄서 빔 Lv.1 장착
+    // 출격 슈트의 전용 시작 무기
     state.weapons = [
-      { id: 'repulsor', level: 1, evolved: false, evolveId: null, timer: 0.15 }
+      { id: state.suit.weapon, level: 1, evolved: false, evolveId: null, timer: 0.15 }
     ];
     state.modules = [];
 
@@ -434,7 +478,7 @@ window.IronGame = window.IronGame || {};
     state.runStats = {
       kills: 0,
       credits: startBonusCredits,
-      weaponDamage: { repulsor: 0 }
+      bankedCredits: 0, maxCombo: 0, rerolls: 0, weaponDamage: {}
     };
 
     recomputePlayerStats(true);
@@ -521,24 +565,30 @@ window.IronGame = window.IronGame || {};
       modCreditPct += lvObj.creditPct || 0;
     }
 
-    p.maxHp = Math.round(base.maxHp + shopHpAdd + modHpAdd);
+    var suit = state.suit;
+    p.maxHp = Math.round((base.maxHp + shopHpAdd + modHpAdd) * suit.hp);
     if (fullHeal) {
       p.hp = p.maxHp;
     } else if (p.maxHp > prevMaxHp) {
       p.hp = Math.min(p.maxHp, p.hp + (p.maxHp - prevMaxHp));
     }
 
-    p.moveSpeed = base.moveSpeed * (1 + shopSpdPct + modSpdPct);
+    p.moveSpeed = base.moveSpeed * suit.speed * (1 + shopSpdPct + modSpdPct);
     p.damageMult = base.damageMult * (1 + shopDmgPct + modDmgPct);
     p.cooldownMult = Math.max(base.minCooldownMult, 1 - shopCdRed - modCdRed);
     p.magnetRadius = base.magnetRadius * (1 + shopMagPct + modMagPct);
-    p.critChance = Math.min(0.75, base.critChance + modCritAdd);
+    p.critChance = Math.min(0.75, base.critChance + modCritAdd + suit.crit);
     p.critMult = base.critMult;
     p.armor = base.armor + modArmor;
     p.xpMult = base.xpMult * (1 + modXpPct);
     p.creditMult = base.creditMult * (1 + modCreditPct);
 
     // 3) 지속형 무기(아크 배리어 / 헐크버스터 오버드라이브) 동기화
+    var missile = getWeaponSlot('missile');
+    var laser = getWeaponSlot('laser');
+    p.pods = missile ? (missile.evolved ? 2 : 1) : 0;
+    p.satellite = laser ? (laser.evolved ? 2 : 1) : 0;
+    var wasDocked = p.hasHulkbuster;
     p.hasHulkbuster = false;
     p.damageReduction = 0;
 
@@ -546,6 +596,7 @@ window.IronGame = window.IronGame || {};
     if (empSlot && empSlot.evolved) {
       var hbStats = Data.EVOLUTIONS.hulkbuster.stats;
       p.hasHulkbuster = true;
+      if (!wasDocked) p.docking = Data.IMPACT.dockSec;
       p.hulkbusterAuraRadius = hbStats.auraRadius;
       p.hulkbusterDps = hbStats.auraDps;
       p.hulkbusterSlow = hbStats.auraSlowFactor;
@@ -601,6 +652,8 @@ window.IronGame = window.IronGame || {};
       if (!pt) return;
       var ang = Math.random() * Math.PI * 2;
       var spd = (0.25 + Math.random() * 0.75) * (speedMax || 150);
+      pt.spark = i % 2 === 0;
+      pt.attractor = null;
       pt.active = true;
       pt.x = x;
       pt.y = y;
@@ -648,19 +701,22 @@ window.IronGame = window.IronGame || {};
     var bolt = allocFromPool(state.vfx.lightnings, true);
     if (!bolt) return;
     // 지그재그 세분화 좌표 생성
-    var jagged = [];
+    var coords = bolt.points;
+    var n = 0;
     for (var i = 0; i < points.length; i++) {
       var cur = points[i];
-      jagged.push({ x: cur.x, y: cur.y });
+      coords[n++] = cur.x;
+      coords[n++] = cur.y;
       if (i < points.length - 1) {
         var nxt = points[i + 1];
         var mx = (cur.x + nxt.x) * 0.5 + (Math.random() - 0.5) * 24;
         var my = (cur.y + nxt.y) * 0.5 + (Math.random() - 0.5) * 24;
-        jagged.push({ x: mx, y: my });
+        coords[n++] = mx;
+        coords[n++] = my;
       }
     }
     bolt.active = true;
-    bolt.points = jagged;
+    bolt.pointCount = n / 2;
     bolt.color = color || '#00E5FF';
     bolt.width = width || 3.4;
     bolt.isOrbital = !!isOrbital;
@@ -675,14 +731,11 @@ window.IronGame = window.IronGame || {};
    * 바닥 에너지 코어 160개 초과 시 하위 코어들을 상위 코어로 무손실 자동 병합
    */
   function mergeExcessCores() {
-    var order = [
-      { from: 'small', to: 'medium', count: 4 },
-      { from: 'medium', to: 'large', count: 4 },
-      { from: 'large', to: 'mega', count: 3 }
-    ];
+    var order = Data.DROPS.merge;
     for (var step = 0; step < order.length; step++) {
       var rule = order[step];
-      var found = [];
+      var found = mergeBuffer;
+      found.length = 0;
       for (var i = 0; i < state.coresPool.length; i++) {
         var c = state.coresPool[i];
         if (c.active && !c.magnetized && c.type === rule.from) {
@@ -706,13 +759,21 @@ window.IronGame = window.IronGame || {};
         return;
       }
     }
+    // 전부 압축 코어이거나 흡인 중이어도 두 슬롯의 합을 보존한다.
+    var first = state.coresPool[0];
+    var second = state.coresPool[1];
+    first.type = 'mega';
+    first.xp += second.xp;
+    first.magnetized = first.magnetized || second.magnetized;
+    first.pullSpeed = Math.max(first.pullSpeed, second.pullSpeed);
+    second.active = false;
   }
 
   function spawnCore(x, y, type) {
     var slot = allocFromPool(state.coresPool, false);
     if (!slot) {
       mergeExcessCores();
-      slot = allocFromPool(state.coresPool, true);
+      slot = allocFromPool(state.coresPool, false);
     }
     if (!slot) return;
     var def = Data.DROPS.cores[type] || Data.DROPS.cores.small;
@@ -832,7 +893,10 @@ window.IronGame = window.IronGame || {};
     var ang = -Math.PI * 0.5 + (Math.random() - 0.5) * 0.8;
     var scale = endlessScale || 1;
 
-    var boss = {
+    var boss = allocFromPool(state.bosses, false);
+    if (!boss) return;
+    boss.laserAngles.length = 0;
+    Object.assign(boss, {
       active: true,
       id: def.id,
       name: def.name,
@@ -852,7 +916,7 @@ window.IronGame = window.IronGame || {};
       barrierHitTimer: 0,
       phase: 1,
       stateName: 'chase',
-      patternTimer: 2.0,
+      patternTimer: def.firstAttack || def.patternInterval,
       actionTimer: 0,
       spiralAngle: 0,
       spiralShotTimer: 0,
@@ -860,7 +924,7 @@ window.IronGame = window.IronGame || {};
       telegraphType: null,
       telegraphAngle: 0,
       laserActive: false,
-      laserAngles: [],
+      cross: false, chargeTimer: 0,
       laserLength: def.laserLength || 680,
       laserWidth: def.laserWidth || 26,
       laserHitCooldown: 0,
@@ -871,8 +935,7 @@ window.IronGame = window.IronGame || {};
       creditReward: def.creditReward || 50,
       coreCount: def.coreCount || 8,
       def: def
-    };
-    state.bosses.push(boss);
+    });
     updateBossHud();
   }
 
@@ -892,7 +955,7 @@ window.IronGame = window.IronGame || {};
       var endlessFactor = 1.35 + ((state.time - 300) / 60) * 0.55;
       var nextBossId = Math.floor((state.time - 300) / 60) % 2 === 1 ? 'commander' : 'sentinel';
       spawnBoss(nextBossId, endlessFactor);
-      showWarningBanner('WARNING: ENDLESS OVERLORD');
+      showWarningBanner('WARNING: ENDLESS OVERLORD', nextBossId);
       Audio.playWarning();
       state.nextEndlessBossTime += 60;
     }
@@ -913,12 +976,13 @@ window.IronGame = window.IronGame || {};
   function triggerTimelineEvent(ev) {
     var wave = getCurrentWave();
     Audio.playWarning();
-    showWarningBanner(ev.bannerText);
+    showWarningBanner(ev.bannerText, ev.bossId);
     if (ev.jarvisKey) {
       showJarvisToast(ev.jarvisKey);
     }
 
     if (ev.type === 'rush') {
+      state.rushUntil = state.time + ev.duration;
       // 플레이어 주변 원형 포위망 스폰
       var vp = Renderer.getViewport();
       var ringR = Math.max(vp.width, vp.height) * 0.54;
@@ -1014,7 +1078,7 @@ window.IronGame = window.IronGame || {};
 
   function fireWeaponSlot(slot) {
     var p = state.player;
-    var cdMult = p.cooldownMult;
+    var cdMult = p.cooldownMult / (state.fever ? state.fever.speed : 1);
 
     if (slot.id === 'repulsor') {
       if (slot.evolved) {
@@ -1026,7 +1090,7 @@ window.IronGame = window.IronGame || {};
         return true;
       }
       var rLv = Data.WEAPONS.repulsor.levels[slot.level - 1];
-      var rTarget = findNearestTarget(p.x, p.y, 460);
+      var rTarget = projectileTarget(p.x, p.y, 460);
       if (!rTarget) return false;
 
       slot.timer = rLv.cooldown * cdMult;
@@ -1044,7 +1108,7 @@ window.IronGame = window.IronGame || {};
     if (slot.id === 'missile') {
       var isValkyrie = slot.evolved;
       var mStats = isValkyrie ? Data.EVOLUTIONS.valkyrie_missile.stats : Data.WEAPONS.missile.levels[slot.level - 1];
-      var mTarget = findNearestTarget(p.x, p.y, 520);
+      var mTarget = projectileTarget(p.x, p.y, 520);
       if (!mTarget) return false;
 
       slot.timer = mStats.cooldown * cdMult;
@@ -1139,7 +1203,7 @@ window.IronGame = window.IronGame || {};
     pr.vy = Math.sin(angle) * speed;
     pr.damage = damage;
     pr.pierce = pierce || 1;
-    pr.splashRadius = splashRadius || 0;
+    pr.splashRadius = (splashRadius || 0) * state.suit.blast;
     pr.turnRate = turnRate || 0;
     pr.radius = radius || 7;
     pr.knockback = knockback || 45;
@@ -1159,7 +1223,7 @@ window.IronGame = window.IronGame || {};
     u.width = uStats.beamWidth;
     u.tickDamage = uStats.tickDamage;
     u.burstDamage = uStats.burstDamage;
-    u.burstRadius = uStats.burstRadius;
+    u.burstRadius = uStats.burstRadius * state.suit.blast;
 
     // 보조 리펄서 볼트 동시 발사
     for (var s = 0; s < uStats.subBolts; s++) {
@@ -1203,6 +1267,7 @@ window.IronGame = window.IronGame || {};
         var t = hitTargets[i];
         applyWeaponDamage(t, u.tickDamage, 50, u.angle, 'repulsor');
         if (burstCount < 3) {
+          if (!burstCount) hitStop(true);
           burstCount++;
           spawnShockwave(t.x, t.y, u.burstRadius, '#00E5FF', 2.4, 0.18);
           damageArea(t.x, t.y, u.burstRadius, u.burstDamage * 0.5, 45, 'repulsor');
@@ -1213,6 +1278,7 @@ window.IronGame = window.IronGame || {};
 
   function fireOrbitalStormLaser(slot, cdMult) {
     var oStats = Data.EVOLUTIONS.orbital_laser.stats;
+    var impactRadius = oStats.strikeRadius * state.suit.blast;
     var p = state.player;
     var chosen = [];
     var fired = false;
@@ -1223,9 +1289,11 @@ window.IronGame = window.IronGame || {};
       chosen.push(root);
       fired = true;
 
+      hitStop(true);
+      crater(root.x, root.y, impactRadius);
       // 위성 착탄 충격파
-      spawnShockwave(root.x, root.y, oStats.strikeRadius, '#00E5FF', 3, 0.22);
-      damageArea(root.x, root.y, oStats.strikeRadius, oStats.damage * 0.55, oStats.knockback, 'laser');
+      spawnShockwave(root.x, root.y, impactRadius, '#00E5FF', 3, 0.22);
+      damageArea(root.x, root.y, impactRadius, oStats.damage * 0.55, oStats.knockback, 'laser');
 
       // 주변 연쇄 방전
       var chain = [root];
@@ -1258,8 +1326,11 @@ window.IronGame = window.IronGame || {};
 
   function emitEmpPulse(radius, damage, knockback, slowSec, color, isHulkbuster) {
     var p = state.player;
+    if (isHulkbuster) radius *= state.suit.blast;
     spawnShockwave(p.x, p.y, radius, color, isHulkbuster ? 5 : 3.6, 0.32);
     if (isHulkbuster) {
+      hitStop(true);
+      crater(p.x, p.y, radius * 0.55);
       triggerShake(0.14, 4);
     }
     Audio.playEmp(isHulkbuster);
@@ -1305,7 +1376,8 @@ window.IronGame = window.IronGame || {};
   function updateBarrierWeapon(dt) {
     var b = state.barrierState;
     var p = state.player;
-    b.angle = (b.angle + b.rotSpeed * dt) % (Math.PI * 2);
+    var rate = state.fever ? state.fever.speed : 1;
+    b.angle = (b.angle + b.rotSpeed * rate * dt) % (Math.PI * 2);
 
     // 하이퍼 아크 실드 진화 시 궤도 안쪽 적 탄환 차단
     if (b.blockBullets) {
@@ -1335,7 +1407,7 @@ window.IronGame = window.IronGame || {};
         var dy = en.y - oy;
         var rSum = b.orbSize + en.radius;
         if (dx * dx + dy * dy <= rSum * rSum) {
-          en.barrierHitTimer = b.hitInterval;
+          en.barrierHitTimer = b.hitInterval / rate;
           applyWeaponDamage(en, b.damage, b.knockback, Math.atan2(en.y - p.y, en.x - p.x), 'barrier');
         }
       }
@@ -1348,7 +1420,7 @@ window.IronGame = window.IronGame || {};
         var bdy = boss.y - oy;
         var brSum = b.orbSize + boss.radius;
         if (bdx * bdx + bdy * bdy <= brSum * brSum) {
-          boss.barrierHitTimer = b.hitInterval;
+          boss.barrierHitTimer = b.hitInterval / rate;
           applyWeaponDamage(boss, b.damage, b.knockback, Math.atan2(boss.y - p.y, boss.x - p.x), 'barrier');
         }
       }
@@ -1440,7 +1512,7 @@ window.IronGame = window.IronGame || {};
 
     var p = state.player;
     var isCrit = Math.random() < p.critChance;
-    var mult = p.damageMult * (isCrit ? p.critMult : 1);
+    var mult = p.damageMult * (isCrit ? p.critMult : 1) * (state.buff > 0 ? Data.FIELD.beacon.damageMult : 1);
     var dmg = Math.max(1, Math.round(rawBaseDmg * mult));
 
     target.hp -= dmg;
@@ -1474,7 +1546,8 @@ window.IronGame = window.IronGame || {};
 
   function onEnemyKilled(en) {
     en.active = false;
-    state.runStats.kills++;
+    registerKill(false);
+    if (en.type === 'heavy') crater(en.x, en.y, en.radius * 2);
 
     spawnParticles(en.x, en.y, en.type === 'heavy' ? 12 : 6, en.type === 'heavy' ? '#FF3B30' : '#F5C542', 170, 3.6);
     Audio.playExplosion(en.type === 'heavy');
@@ -1497,7 +1570,12 @@ window.IronGame = window.IronGame || {};
 
   function onBossKilled(boss) {
     boss.active = false;
-    state.runStats.kills++;
+    registerKill(true);
+    hitStop(false);
+    crater(boss.x, boss.y, boss.radius * 3);
+    for (var zi = 0; zi < state.zones.length; zi++) {
+      if (state.zones[zi].owner === boss) state.zones[zi].active = false;
+    }
 
     spawnParticles(boss.x, boss.y, 28, '#FFE600', 260, 5.2);
     spawnParticles(boss.x, boss.y, 20, '#FF3B30', 220, 4.5);
@@ -1512,7 +1590,7 @@ window.IronGame = window.IronGame || {};
       spawnCore(boss.x + Math.cos(ang) * dist, boss.y + Math.sin(ang) * dist, 'large');
     }
 
-    var gainedCredits = Math.round(boss.creditReward * state.player.creditMult);
+    var gainedCredits = Math.round(boss.creditReward * creditBonus());
     state.runStats.credits += gainedCredits;
     spawnDamageText(boss.x, boss.y - 24, '+' + gainedCredits + ' ⬢', true, false);
 
@@ -1528,31 +1606,311 @@ window.IronGame = window.IronGame || {};
       state.victoryAchieved = true;
       state.vfx.screenFlash.color = '#FFFFFF';
       state.vfx.screenFlash.alpha = 0.7;
-      openResultModal(true);
+      state.victoryPending = true;
     }
   }
 
   /* =========================================================================
    * 8. 프레임 시뮬레이션 루프 (플레이어·적·보스·투사체·아이템)
    * ========================================================================= */
-  function updateGameplay(dt) {
-    state.time += dt;
+  function hitStop(burst) {
+    if (burst && state.burstLock > 0) return;
+    state.hitStop = Data.IMPACT.stopSec;
+    state.burstLock = Data.IMPACT.burstGap;
+  }
 
+  function crater(x, y, radius) {
+    var mark = allocFromPool(state.decals, true);
+    mark.active = true;
+    mark.x = x;
+    mark.y = y;
+    mark.radius = radius;
+    mark.angle = Math.random() * Math.PI * 2;
+    mark.life = Data.IMPACT.craterSec;
+  }
+
+  function chargeArc(amount) {
+    var max = Data.OVERDRIVE.maxCharge;
+    if (state.charge >= max || state.overdrive > 0) return;
+    state.charge = Math.min(max, state.charge + amount);
+    if (state.charge >= max) showJarvisToast('overdriveReady');
+  }
+
+  function registerKill(isBoss) {
+    state.runStats.kills++;
+    state.combo = state.comboTime > 0 ? state.combo + 1 : 1;
+    state.comboTime = Data.COMBO.windowSec;
+    state.runStats.maxCombo = Math.max(state.runStats.maxCombo, state.combo);
+    var tiers = Data.COMBO.tiers;
+    for (var i = 0; i < tiers.length; i++) {
+      if (state.combo >= tiers[i].kills) state.fever = tiers[i];
+    }
+    chargeArc(isBoss ? Data.OVERDRIVE.bossCharge : Data.OVERDRIVE.killCharge);
+  }
+
+  function creditBonus() {
+    return state.player.creditMult * (state.fever ? state.fever.credits : 1);
+  }
+
+  function dash() {
+    var p = state.player;
+    var cfg = Data.DASH;
+    if (state.mode !== 'playing' || state.victoryPending || p.dashCooldown > 0) return;
+    var joy = state.joystick;
+    var dx = joy.active ? joy.dx : Number(!!(keys.KeyD || keys.ArrowRight)) - Number(!!(keys.KeyA || keys.ArrowLeft));
+    var dy = joy.active ? joy.dy : Number(!!(keys.KeyS || keys.ArrowDown)) - Number(!!(keys.KeyW || keys.ArrowUp));
+    if (!dx && !dy) {
+      var aim = findNearestTarget(p.x, p.y, cfg.aimRange);
+      if (aim) {
+        dx = aim.x - p.x;
+        dy = aim.y - p.y;
+      }
+    }
+    if (dx || dy) p.facingAngle = Math.atan2(dy, dx);
+    p.dashVx = Math.cos(p.facingAngle) * cfg.distance / cfg.duration;
+    p.dashVy = Math.sin(p.facingAngle) * cfg.distance / cfg.duration;
+    p.dashTime = cfg.duration;
+    p.dashCooldown = p.dashMax;
+    p.invincibleTimer = Math.max(p.invincibleTimer, cfg.invincible);
+    p.trailTimer = 0;
+    spawnShockwave(p.x, p.y, cfg.ringRadius, Data.PALETTE.arcCyan, 4, cfg.invincible);
+    spawnParticles(p.x, p.y, 14, '#82f7ff', 175, 3);
+    Audio.playDash();
+    updateHudNumbers();
+  }
+
+  function launchParty() {
+    var cfg = Data.OVERDRIVE;
+    if (state.mode !== 'playing' || state.victoryPending || state.overdrive > 0 || state.charge < cfg.maxCharge) return;
+    state.charge = 0;
+    state.overdrive = cfg.duration;
+    for (var i = 0; i < state.drones.length; i++) {
+      var d = state.drones[i];
+      d.active = true;
+      d.x = state.player.x;
+      d.y = state.player.y;
+      d.angle = state.player.facingAngle;
+      d.offset = Math.PI * 2 * i / cfg.count;
+      d.bolt = i * cfg.bolt.cooldown / cfg.count;
+      d.missile = i * cfg.missile.cooldown / cfg.count;
+    }
+    state.vfx.screenFlash.color = '#a4faff';
+    state.vfx.screenFlash.alpha = 0.64;
+    spawnShockwave(state.player.x, state.player.y, cfg.orbit * 2, '#ffda66', 5, cfg.deploySec);
+    showJarvisToast('overdrive');
+    Audio.playOverdrive();
+    updateHudNumbers();
+  }
+
+  function updateParty(dt) {
+    if (state.overdrive <= 0) return;
+    var cfg = Data.OVERDRIVE;
+    state.overdrive = Math.max(0, state.overdrive - dt);
+    var age = cfg.duration - state.overdrive;
+    var orbit = cfg.orbit * Math.min(1, age / cfg.deploySec, state.overdrive / cfg.deploySec);
+    for (var i = 0; i < state.drones.length; i++) {
+      var d = state.drones[i];
+      d.active = state.overdrive > 0;
+      if (!d.active) continue;
+      var angle = d.offset + cfg.rotation * age;
+      d.x = state.player.x + Math.cos(angle) * orbit;
+      d.y = state.player.y + Math.sin(angle) * orbit;
+      d.bolt -= dt;
+      d.missile -= dt;
+      if (d.bolt > 0 && d.missile > 0) continue;
+      var target = findNearestTarget(d.x, d.y, cfg.range);
+      if (!target) continue;
+      d.angle = Math.atan2(target.y - d.y, target.x - d.x);
+      if (d.bolt <= 0) {
+        var b = cfg.bolt;
+        spawnPlayerProjectile('repulsor', 'repulsor', d.x, d.y, d.angle, b.speed, b.damage, b.pierce, 0, 0, b.size, b.knockback);
+        d.bolt = b.cooldown;
+        Audio.playRepulsor();
+      }
+      if (d.missile <= 0) {
+        var m = cfg.missile;
+        spawnPlayerProjectile('missile', 'missile', d.x, d.y, d.angle, m.speed, m.damage, 1, m.splashRadius, m.turnRate, m.size, m.knockback);
+        d.missile = m.cooldown;
+        Audio.playMissile();
+      }
+    }
+  }
+
+  // 플레이어를 중심으로 투하한다. 셀은 서로 유폭할 수 있는 간격으로 배치한다.
+  function dropField(pool, cfg, count) {
+    var angle = Math.random() * Math.PI * 2;
+    var radius = cfg.minDistance + Math.random() * (cfg.maxDistance - cfg.minDistance);
+    for (var i = 0; i < count; i++) {
+      var obj = allocFromPool(pool, false);
+      if (!obj) break;
+      var side = (i - (count - 1) * 0.5) * (cfg.spacing || 0);
+      obj.active = true;
+      obj.x = state.player.x + Math.cos(angle) * radius - Math.sin(angle) * side;
+      obj.y = state.player.y + Math.sin(angle) * radius + Math.cos(angle) * side;
+      obj.life = cfg.lifetime;
+      obj.progress = obj.fuse = 0;
+      obj.hp = cfg.hp;
+    }
+  }
+
+  function detonateCell(cell) {
+    var cfg = Data.FIELD.cell;
+    var r = cfg.blast * state.suit.blast;
+    cell.active = false;
+    crater(cell.x, cell.y, r * 0.7);
+    spawnShockwave(cell.x, cell.y, r, '#ff6837', 5, 0.34);
+    spawnParticles(cell.x, cell.y, 22, '#ffbd56', 280, 4);
+    damageArea(cell.x, cell.y, r, cfg.damage, cfg.knockback, 'cell');
+    triggerShake(0.19, 5);
+    Audio.playChainExplosion();
+    for (var i = 0; i < state.cells.length; i++) {
+      var next = state.cells[i];
+      if (!next.active || next.fuse > 0) continue;
+      var dx = next.x - cell.x;
+      var dy = next.y - cell.y;
+      if (dx * dx + dy * dy <= r * r) next.fuse = cfg.chainDelay;
+    }
+  }
+
+  function updateField(dt) {
+    var p = state.player;
+    var cfg = Data.FIELD.beacon;
+    var cellCfg = Data.FIELD.cell;
+    state.buff = Math.max(0, state.buff - dt);
+    if (state.time >= state.nextBeacon) {
+      state.nextBeacon += cfg.interval;
+      dropField(state.beacons, cfg, 1);
+      showJarvisToast('beacon');
+    }
+    if (state.time >= state.nextCell) {
+      state.nextCell += cellCfg.interval;
+      dropField(state.cells, cellCfg, cellCfg.cluster);
+    }
+    var i, dx, dy;
+    for (i = 0; i < state.beacons.length; i++) {
+      var b = state.beacons[i];
+      if (!b.active) continue;
+      dx = p.x - b.x;
+      dy = p.y - b.y;
+      b.progress = dx * dx + dy * dy <= cfg.radius * cfg.radius ? b.progress + dt : 0;
+      if (b.progress >= cfg.holdSec) {
+        b.active = false;
+        state.buff = cfg.buffSec;
+        var credits = Math.round(cfg.credits * creditBonus());
+        state.runStats.credits += credits;
+        spawnDamageText(p.x, p.y - 20, '+' + credits + ' ⬢', true, false);
+        spawnShockwave(b.x, b.y, cfg.radius * 2, '#00e5ff', 4, 0.45);
+        showJarvisToast('hacked');
+        Audio.playBeaconComplete();
+      } else if ((b.life -= dt) <= 0 && !b.progress) {
+        b.active = false;
+      }
+    }
+    for (i = 0; i < state.cells.length; i++) {
+      var cell = state.cells[i];
+      if (!cell.active) continue;
+      if (cell.fuse > 0) {
+        cell.fuse -= dt;
+        if (cell.fuse <= 0) detonateCell(cell);
+      } else if ((cell.life -= dt) <= 0) {
+        cell.active = false;
+      }
+    }
+  }
+
+  // 셀을 인접한 적과 함께 맞힐 수 있을 때만 자동 사격을 유도한다.
+  function projectileTarget(x, y, range) {
+    var target = findNearestTarget(x, y, range);
+    if (!target) return null;
+    var r = Data.FIELD.cell.autoAimRadius;
+    for (var i = 0; i < state.cells.length; i++) {
+      var c = state.cells[i];
+      if (!c.active || c.fuse > 0) continue;
+      var dx = c.x - target.x, dy = c.y - target.y;
+      var sx = c.x - x, sy = c.y - y;
+      if (dx * dx + dy * dy < r * r && sx * sx + sy * sy <= range * range) return c;
+    }
+    return target;
+  }
+
+  function hitCell(pr, oldX, oldY) {
+    var radius = Data.FIELD.cell.radius + pr.radius;
+    for (var i = 0; i < state.cells.length; i++) {
+      var c = state.cells[i];
+      if (!c.active || c.fuse > 0) continue;
+      if (pointToSegmentDistSq(c.x, c.y, oldX, oldY, pr.x, pr.y) > radius * radius) continue;
+      c.hp -= pr.damage * state.player.damageMult;
+      if (c.hp <= 0) detonateCell(c);
+      if (pr.splashRadius > 0) explodeMissile(pr);
+      pr.active = false;
+      return true;
+    }
+    return false;
+  }
+
+  function updateBattleMusic() {
+    var intense = state.time < state.rushUntil;
+    for (var i = 0; !intense && i < state.bosses.length; i++) intense = state.bosses[i].active;
+    Audio.setBgmIntensity(intense ? 'intense' : 'normal');
+  }
+
+  function updateGameplay(dt) {
+    if (state.victoryPending) {
+      state.victoryPending = false;
+      openResultModal(true);
+      return;
+    }
+    state.time += dt;
+    state.burstLock = Math.max(0, state.burstLock - dt);
+    if (state.comboTime > 0 && (state.comboTime -= dt) <= 0) {
+      state.combo = 0;
+      state.fever = null;
+    }
     updatePlayerMovement(dt);
     updateWaveAndEvents(dt);
+    updateField(dt);
+    updateParty(dt);
     updateWeapons(dt);
     updateProjectiles(dt);
-    updateEnemies(dt);
-    updateBosses(dt);
-    updateCoresAndPickups(dt);
+    if (!state.victoryPending && state.mode === 'playing') updateEnemies(dt);
+    if (!state.victoryPending && state.mode === 'playing') updateBosses(dt);
+    if (!state.victoryPending && state.mode === 'playing') updateZones(dt);
+    if (!state.victoryPending && state.mode === 'playing') updateCoresAndPickups(dt);
     updateVfxAndCamera(dt);
-    updateHudNumbers();
+    if (state.mode !== 'result') updateBattleMusic();
+    hudTimer -= dt;
+    if (hudTimer <= 0 || state.mode !== 'playing') {
+      updateHudNumbers();
+      hudTimer = 1 / 30;
+    }
+  }
+
+  function recordTrail(p, isDash, offset) {
+    var tr = p.trail[state.trailIndex];
+    state.trailIndex = (state.trailIndex + 1) % p.trail.length;
+    tr.active = true;
+    tr.x = p.x + p.vx * offset;
+    tr.y = p.y + p.vy * offset;
+    tr.angle = p.facingAngle;
+    tr.dash = isDash;
+    tr.life = tr.maxLife = isDash ? Data.DASH.trailLife : 0.18;
+    tr.alpha = isDash ? 0.65 : 0.20;
   }
 
   function updatePlayerMovement(dt) {
     var p = state.player;
     if (p.invincibleTimer > 0) {
       p.invincibleTimer -= dt;
+    }
+
+    p.dashCooldown = Math.max(0, p.dashCooldown - dt);
+    p.docking = Math.max(0, p.docking - dt);
+    for (var t = 0; t < p.trail.length; t++) {
+      var tr = p.trail[t];
+      if (!tr.active) continue;
+      tr.life -= dt;
+      tr.active = tr.life > 0;
+      tr.alpha = (tr.dash ? 0.65 : 0.20) * tr.life / tr.maxLife;
     }
 
     var moveX = 0;
@@ -1575,37 +1933,37 @@ window.IronGame = window.IronGame || {};
       }
     }
 
-    p.vx = moveX * p.moveSpeed;
-    p.vy = moveY * p.moveSpeed;
-    p.x += p.vx * dt;
-    p.y += p.vy * dt;
-
-    // 비행 방향 각도 및 기울기(Banking) 보간
-    if (moveX * moveX + moveY * moveY > 0.01) {
-      var targetAng = Math.atan2(moveY, moveX);
-      var diff = normalizeAngle(targetAng - p.facingAngle);
-      p.bankAmount = Math.max(-1, Math.min(1, diff * 1.8));
-      p.facingAngle = normalizeAngle(p.facingAngle + diff * Math.min(1, dt * 14));
-
-      // 이동 시 비행 잔상 기록
-      p.trailTimer -= dt;
-      if (p.trailTimer <= 0) {
-        p.trailTimer = 0.045;
-        p.trail.unshift({ x: p.x, y: p.y, angle: p.facingAngle, alpha: 0.24 });
-        if (p.trail.length > 5) {
-          p.trail.pop();
-        }
+    // 마지막 프레임에 남은 돌진 시간만 소비하여 저주사율에서도 거리를 유지한다.
+    var boost = Math.min(dt, p.dashTime);
+    if (boost > 0) {
+      p.dashTime -= boost;
+      p.vx = p.dashVx;
+      p.vy = p.dashVy;
+      p.bankAmount = 0;
+      while (p.trailTimer < boost) {
+        recordTrail(p, true, p.trailTimer);
+        p.trailTimer += Data.DASH.trailInterval;
       }
+      p.trailTimer -= boost;
+      p.x += p.vx * boost;
+      p.y += p.vy * boost;
+      if (p.dashTime === 0) spawnShockwave(p.x, p.y, Data.DASH.ringRadius * 0.6, '#89faff', 2, 0.2);
     } else {
-      p.bankAmount *= Math.max(0, 1 - dt * 10);
+      p.vx = moveX * p.moveSpeed;
+      p.vy = moveY * p.moveSpeed;
+      if (moveX * moveX + moveY * moveY > 0.01) {
+        var diff = normalizeAngle(Math.atan2(moveY, moveX) - p.facingAngle);
+        p.bankAmount = Math.max(-1, Math.min(1, diff * 1.8));
+        p.facingAngle = normalizeAngle(p.facingAngle + diff * Math.min(1, dt * 14));
+        p.trailTimer -= dt;
+        if (p.trailTimer <= 0) {
+          p.trailTimer = 0.045;
+          recordTrail(p, false, 0);
+        }
+      } else p.bankAmount *= Math.max(0, 1 - dt * 10);
     }
-
-    for (var i = p.trail.length - 1; i >= 0; i--) {
-      p.trail[i].alpha -= dt * 1.1;
-      if (p.trail[i].alpha <= 0.01) {
-        p.trail.splice(i, 1);
-      }
-    }
+    p.x += moveX * p.moveSpeed * (dt - boost);
+    p.y += moveY * p.moveSpeed * (dt - boost);
 
     // 카메라가 아이언맨을 부드럽게 추적
     state.camera.x += (p.x - state.camera.x) * Math.min(1, dt * 16);
@@ -1614,7 +1972,7 @@ window.IronGame = window.IronGame || {};
 
   function damagePlayer(rawDmg) {
     var p = state.player;
-    if (p.invincibleTimer > 0 || state.mode !== 'playing') return;
+    if (state.victoryPending || p.invincibleTimer > 0 || state.mode !== 'playing') return;
 
     var reduced = rawDmg * (1 - (p.damageReduction || 0)) - (p.armor || 0);
     var finalDmg = Math.max(1, Math.round(reduced));
@@ -1655,6 +2013,7 @@ window.IronGame = window.IronGame || {};
 
     for (var i = 0; i < state.projectilesPool.length; i++) {
       var pr = state.projectilesPool[i];
+      if (state.mode === 'result') break;
       if (!pr.active) continue;
 
       pr.life -= dt;
@@ -1668,7 +2027,7 @@ window.IronGame = window.IronGame || {};
 
       // 유도 미사일 선회 추적
       if (!pr.isEnemy && pr.turnRate > 0) {
-        var homingTarget = findNearestTarget(pr.x, pr.y, 380);
+        var homingTarget = projectileTarget(pr.x, pr.y, 380);
         if (homingTarget) {
           var desired = Math.atan2(homingTarget.y - pr.y, homingTarget.x - pr.x);
           var diff = normalizeAngle(desired - pr.angle);
@@ -1679,6 +2038,7 @@ window.IronGame = window.IronGame || {};
         }
       }
 
+      var oldX = pr.x, oldY = pr.y;
       pr.x += pr.vx * dt;
       pr.y += pr.vy * dt;
 
@@ -1694,6 +2054,7 @@ window.IronGame = window.IronGame || {};
         continue;
       }
 
+      if (hitCell(pr, oldX, oldY)) continue;
       // 플레이어 탄환 → 보스 및 일반 적 충돌 (거리 제곱 비교)
       var hitTarget = null;
       var bi, boss, bdx, bdy, brSum;
@@ -1741,6 +2102,8 @@ window.IronGame = window.IronGame || {};
 
   function explodeMissile(pr) {
     var isValk = pr.kind === 'valkyrie';
+    if (isValk) hitStop(true);
+    crater(pr.x, pr.y, pr.splashRadius * 0.76);
     spawnShockwave(pr.x, pr.y, pr.splashRadius, isValk ? '#FFE600' : '#FF3B30', 3, 0.20);
     spawnParticles(pr.x, pr.y, isValk ? 9 : 6, isValk ? '#FFE600' : '#FF3B30', 150, 3.5);
     Audio.playExplosion(false);
@@ -1850,182 +2213,196 @@ window.IronGame = window.IronGame || {};
     }
   }
 
+  // 폭격 장판은 생성 시 위치를 고정한다. 예고와 피격 반경은 같은 데이터를 참조한다.
+  function markBarrage(boss) {
+    var cfg = boss.def.barrage;
+    var offset = Math.random() * Math.PI * 2;
+    for (var i = 0; i < cfg.count; i++) {
+      var z = allocFromPool(state.zones, false);
+      if (!z) break;
+      var a = offset + Math.PI * 2 * i / (cfg.count - 1);
+      z.active = true;
+      z.owner = boss;
+      z.x = state.player.x + (i ? Math.cos(a) * cfg.spread : 0);
+      z.y = state.player.y + (i ? Math.sin(a) * cfg.spread : 0);
+      z.radius = cfg.radius;
+      z.duration = z.remaining = cfg.warnSec + i * cfg.stagger;
+    }
+    Audio.playMissile();
+  }
+
+  function updateZones(dt) {
+    for (var i = 0; i < state.zones.length; i++) {
+      var z = state.zones[i];
+      if (!z.active) continue;
+      z.remaining -= dt;
+      if (z.remaining > 0) continue;
+      z.active = false;
+      var dx = z.x - state.player.x;
+      var dy = z.y - state.player.y;
+      var r = z.radius + Data.PLAYER_BASE.hitRadius;
+      if (dx * dx + dy * dy <= r * r) damagePlayer(z.owner.def.barrage.damage);
+      crater(z.x, z.y, z.radius);
+      spawnShockwave(z.x, z.y, z.radius, '#ff2a85', 4, 0.3);
+      spawnParticles(z.x, z.y, 15, '#ff6070', 195, 3);
+      triggerShake(0.1, 3);
+      Audio.playExplosion(false);
+    }
+  }
+
+  function startPattern(b, angle) {
+    var d = b.def;
+    var list = b.phase === 2 ? d.patternsP2 : d.patterns;
+    var pattern = list[b.patternIndex++ % list.length];
+    b.patternTimer = b.phase === 2 ? d.recoveryP2 : d.patternInterval;
+    b.telegraphAngle = angle;
+    if (pattern === 'barrage') {
+      markBarrage(b);
+    } else if (pattern === 'dash') {
+      b.stateName = 'dash_telegraph';
+      b.telegraphType = 'dash';
+      b.actionTimer = d.dashTelegraphSec;
+    } else if (pattern === 'ring') {
+      for (var i = 0; i < d.ringBulletCount; i++) {
+        spawnEnemyBullet(b.x, b.y, i * Math.PI * 2 / d.ringBulletCount, d.ringBulletSpeed, d.ringBulletDamage);
+      }
+      spawnShockwave(b.x, b.y, 95, '#FF3B30', 3, 0.24);
+    } else if (pattern === 'spiral') {
+      b.stateName = 'spiral';
+      b.actionTimer = d.spiralSec;
+      b.spiralShotTimer = 0;
+    } else {
+      b.cross = pattern === 'cross';
+      b.stateName = 'laser_telegraph';
+      b.telegraphType = 'laser';
+      b.chargeTimer = 0;
+      b.laserWidth = b.cross ? d.cross.width : d.laserWidth;
+      b.laserLength = b.cross ? d.cross.length : d.laserLength;
+      b.actionTimer = b.cross ? d.cross.warnSec : d.laserTelegraphSec;
+      var count = b.cross ? d.cross.arms : (b.phase === 2 ? d.laserCountP2 : d.laserCountP1);
+      b.laserAngles.length = count;
+      for (var j = 0; j < count; j++) {
+        b.laserAngles[j] = angle + (b.cross ? j * Math.PI * 2 / count : (j - (count - 1) / 2) * d.laserSpread);
+      }
+      Audio.playWarning();
+    }
+  }
+
+  function pullSpark(b) {
+    var pt = allocFromPool(state.particlesPool, true);
+    var a = Math.random() * Math.PI * 2;
+    pt.active = pt.spark = true;
+    pt.attractor = b;
+    pt.x = b.x + Math.cos(a) * Data.SCENE.chargeRadius;
+    pt.y = b.y + Math.sin(a) * Data.SCENE.chargeRadius;
+    pt.maxLife = pt.life = Math.min(b.actionTimer, Data.SCENE.chargeLife);
+    pt.color = '#ff77b6';
+    pt.size = 3;
+    pt.alpha = 1;
+    pt.vx = pt.vy = 0;
+  }
+
   function updateBosses(dt) {
     var p = state.player;
-    var pHitR = Data.PLAYER_BASE.hitRadius;
-
-    for (var i = state.bosses.length - 1; i >= 0; i--) {
-      var boss = state.bosses[i];
-      if (!boss.active) {
-        state.bosses.splice(i, 1);
-        continue;
+    for (var i = 0; i < state.bosses.length; i++) {
+      var b = state.bosses[i];
+      if (!b.active) continue;
+      var d = b.def;
+      b.flashTimer -= dt;
+      b.barrierHitTimer -= dt;
+      b.laserHitCooldown -= dt;
+      var dx = p.x - b.x, dy = p.y - b.y;
+      var dist = Math.sqrt(dx * dx + dy * dy) || 1;
+      var aim = Math.atan2(dy, dx);
+      if (b.id === 'sentinel' && b.phase === 1 && b.hp <= b.maxHp * d.phase2Threshold) {
+        b.phase = 2;
+        b.speed *= d.phase2Speed;
+        b.patternIndex = b.patternTimer = 0;
+        b.stateName = 'chase';
+        b.laserActive = false;
+        b.telegraphType = null;
+        spawnShockwave(b.x, b.y, 240, '#FF2A85', 5, 0.36);
+        triggerShake(0.3, 8);
+        showJarvisToast('cross');
+        updateBossHud();
       }
 
-      if (boss.flashTimer > 0) boss.flashTimer -= dt;
-      if (boss.barrierHitTimer > 0) boss.barrierHitTimer -= dt;
-      if (boss.laserHitCooldown > 0) boss.laserHitCooldown -= dt;
-
-      var dx = p.x - boss.x;
-      var dy = p.y - boss.y;
-      var dist = Math.hypot(dx, dy) || 1;
-      var toPlayerAng = Math.atan2(dy, dx);
-
-      // 1) 러시 지휘 기체 (어설트 캐리어)
-      if (boss.id === 'rush_carrier') {
-        boss.angle = toPlayerAng;
-        boss.x += (dx / dist) * boss.speed * dt;
-        boss.y += (dy / dist) * boss.speed * dt;
-        boss.patternTimer -= dt;
-        if (boss.patternTimer <= 0) {
-          boss.patternTimer = 2.8;
-          for (var s = -2; s <= 2; s++) {
-            spawnEnemyBullet(boss.x, boss.y, toPlayerAng + s * 0.24, 195, 13);
+      b.actionTimer -= dt;
+      if (b.stateName === 'chase') {
+        b.angle = aim;
+        b.x += dx / dist * b.speed * dt;
+        b.y += dy / dist * b.speed * dt;
+        b.patternTimer -= dt;
+        if (b.patternTimer <= 0) {
+          if (b.isMiniBoss) {
+            b.patternTimer = d.patternInterval;
+            for (var j = 0; j < d.fanCount; j++) {
+              var offset = (j - (d.fanCount - 1) / 2) * d.spread;
+              spawnEnemyBullet(b.x, b.y, aim + offset, d.bulletSpeed, d.bulletDamage);
+            }
+          } else startPattern(b, aim);
+        }
+      } else if (b.stateName === 'dash_telegraph' && b.actionTimer <= 0) {
+        b.stateName = 'dashing';
+        b.telegraphType = null;
+        b.actionTimer = d.dashDuration;
+        b.dashDirX = Math.cos(b.telegraphAngle);
+        b.dashDirY = Math.sin(b.telegraphAngle);
+        Audio.playMissile();
+      } else if (b.stateName === 'dashing') {
+        var travel = d.dashSpeed * Math.min(dt, b.actionTimer + dt);
+        b.x += b.dashDirX * travel;
+        b.y += b.dashDirY * travel;
+        if (b.actionTimer <= 0) b.stateName = 'chase';
+      } else if (b.stateName === 'spiral') {
+        b.x += dx / dist * b.speed * d.spiralMove * dt;
+        b.y += dy / dist * b.speed * d.spiralMove * dt;
+        b.spiralAngle += d.spiralRotation[b.phase - 1] * dt;
+        b.spiralShotTimer -= dt;
+        if (b.spiralShotTimer <= 0) {
+          b.spiralShotTimer += d.spiralGap[b.phase - 1];
+          var arms = b.phase === 2 ? d.spiralArmsP2 : d.spiralArmsP1;
+          for (var a = 0; a < arms; a++) {
+            var sa = b.spiralAngle + a * Math.PI * 2 / arms;
+            spawnEnemyBullet(b.x, b.y, sa, d.spiralBulletSpeed, d.spiralBulletDamage);
           }
         }
-      }
-
-      // 2) 2:30 중간 보스 — 울트론 커맨더 (돌진 + 원형 탄막)
-      else if (boss.id === 'commander') {
-        var cDef = boss.def;
-        if (boss.stateName === 'chase') {
-          boss.angle = toPlayerAng;
-          boss.x += (dx / dist) * boss.speed * dt;
-          boss.y += (dy / dist) * boss.speed * dt;
-          boss.patternTimer -= dt;
-          if (boss.patternTimer <= 0) {
-            if (boss.patternIndex % 2 === 0) {
-              // 돌진 예고 돌입
-              boss.stateName = 'dash_telegraph';
-              boss.telegraphType = 'dash';
-              boss.telegraphAngle = toPlayerAng;
-              boss.angle = toPlayerAng;
-              boss.actionTimer = cDef.dashTelegraphSec;
-            } else {
-              // 원형 탄막 방사
-              for (var r = 0; r < cDef.ringBulletCount; r++) {
-                var ra = (r * Math.PI * 2) / cDef.ringBulletCount;
-                spawnEnemyBullet(boss.x, boss.y, ra, cDef.ringBulletSpeed, cDef.ringBulletDamage);
-              }
-              spawnShockwave(boss.x, boss.y, 95, '#FF3B30', 3, 0.24);
-              boss.patternTimer = cDef.patternInterval * 0.75;
-            }
-            boss.patternIndex++;
-          }
-        } else if (boss.stateName === 'dash_telegraph') {
-          boss.actionTimer -= dt;
-          if (boss.actionTimer <= 0) {
-            boss.stateName = 'dashing';
-            boss.telegraphType = null;
-            boss.dashDirX = Math.cos(boss.telegraphAngle);
-            boss.dashDirY = Math.sin(boss.telegraphAngle);
-            boss.actionTimer = cDef.dashDuration;
-            Audio.playMissile();
-          }
-        } else if (boss.stateName === 'dashing') {
-          boss.x += boss.dashDirX * cDef.dashSpeed * dt;
-          boss.y += boss.dashDirY * cDef.dashSpeed * dt;
-          boss.actionTimer -= dt;
-          if (boss.actionTimer <= 0) {
-            boss.stateName = 'chase';
-            boss.patternTimer = cDef.patternInterval * 0.7;
+        if (b.actionTimer <= 0) b.stateName = 'chase';
+      } else if (b.stateName === 'laser_telegraph') {
+        b.chargeTimer -= dt;
+        if (b.actionTimer <= 0) {
+          b.stateName = 'laser_fire';
+          b.telegraphType = null;
+          b.laserActive = true;
+          b.actionTimer = b.cross ? d.cross.fireSec : d.laserFireSec;
+          triggerShake(0.25, 6);
+          Audio.playUnibeam();
+        } else if (b.chargeTimer <= 0) {
+          pullSpark(b);
+          b.chargeTimer += Data.SCENE.chargeInterval;
+        }
+      } else if (b.stateName === 'laser_fire') {
+        var hit = b.laserWidth * 0.5 + Data.PLAYER_BASE.hitRadius;
+        for (var li = 0; li < b.laserAngles.length; li++) {
+          if (b.cross) b.laserAngles[li] += d.cross.rotation * dt;
+          if (b.laserHitCooldown > 0) continue;
+          var la = b.laserAngles[li];
+          var x2 = b.x + Math.cos(la) * b.laserLength;
+          var y2 = b.y + Math.sin(la) * b.laserLength;
+          if (pointToSegmentDistSq(p.x, p.y, b.x, b.y, x2, y2) <= hit * hit) {
+            b.laserHitCooldown = d.laserInterval;
+            damagePlayer(b.cross ? d.cross.damage : d.laserTickDamage);
           }
         }
-      }
-
-      // 3) 5:00 최종 보스 — 울트론 센티널 (페이즈별 회전 탄막 + 예고선 고출력 레이저)
-      else if (boss.id === 'sentinel') {
-        var sDef = boss.def;
-        if (boss.phase === 1 && boss.hp <= boss.maxHp * sDef.phase2Threshold) {
-          boss.phase = 2;
-          boss.speed *= 1.18;
-          spawnShockwave(boss.x, boss.y, 240, '#FF2A85', 5, 0.36);
-          triggerShake(0.3, 8);
-          showJarvisToast('bossPhase2');
-          Audio.playWarning();
-        }
-
-        if (boss.stateName === 'chase') {
-          boss.angle = toPlayerAng;
-          boss.x += (dx / dist) * boss.speed * dt;
-          boss.y += (dy / dist) * boss.speed * dt;
-          boss.patternTimer -= dt;
-          if (boss.patternTimer <= 0) {
-            if (boss.patternIndex % 2 === 0) {
-              // 회전 탄막 페이즈
-              boss.stateName = 'spiral';
-              boss.actionTimer = 1.65;
-              boss.spiralShotTimer = 0;
-            } else {
-              // 고출력 레이저 조준 예고선
-              boss.stateName = 'laser_telegraph';
-              boss.telegraphType = 'laser';
-              var count = boss.phase === 2 ? sDef.laserCountP2 : sDef.laserCountP1;
-              boss.laserAngles = [];
-              for (var lc = 0; lc < count; lc++) {
-                var spreadA = (lc - (count - 1) * 0.5) * 0.52;
-                boss.laserAngles.push(toPlayerAng + spreadA);
-              }
-              boss.actionTimer = sDef.laserTelegraphSec;
-              Audio.playWarning();
-            }
-            boss.patternIndex++;
-          }
-        } else if (boss.stateName === 'spiral') {
-          boss.x += (dx / dist) * boss.speed * 0.45 * dt;
-          boss.y += (dy / dist) * boss.speed * 0.45 * dt;
-          boss.spiralAngle += (boss.phase === 2 ? 3.2 : 2.3) * dt;
-          boss.spiralShotTimer -= dt;
-          if (boss.spiralShotTimer <= 0) {
-            boss.spiralShotTimer = boss.phase === 2 ? 0.16 : 0.22;
-            var arms = boss.phase === 2 ? sDef.spiralArmsP2 : sDef.spiralArmsP1;
-            for (var a = 0; a < arms; a++) {
-              var sa = boss.spiralAngle + (a * Math.PI * 2) / arms;
-              spawnEnemyBullet(boss.x, boss.y, sa, sDef.spiralBulletSpeed, sDef.spiralBulletDamage);
-            }
-          }
-          boss.actionTimer -= dt;
-          if (boss.actionTimer <= 0) {
-            boss.stateName = 'chase';
-            boss.patternTimer = boss.phase === 2 ? 1.8 : 2.4;
-          }
-        } else if (boss.stateName === 'laser_telegraph') {
-          boss.actionTimer -= dt;
-          if (boss.actionTimer <= 0) {
-            boss.stateName = 'laser_fire';
-            boss.telegraphType = null;
-            boss.laserActive = true;
-            boss.actionTimer = sDef.laserFireSec;
-            triggerShake(0.25, 6);
-            Audio.playUnibeam();
-          }
-        } else if (boss.stateName === 'laser_fire') {
-          boss.actionTimer -= dt;
-          // 레이저 선분 vs 플레이어 충돌 검사
-          if (boss.laserHitCooldown <= 0) {
-            for (var li = 0; li < boss.laserAngles.length; li++) {
-              var la = boss.laserAngles[li];
-              var lx2 = boss.x + Math.cos(la) * boss.laserLength;
-              var ly2 = boss.y + Math.sin(la) * boss.laserLength;
-              if (pointToSegmentDistSq(p.x, p.y, boss.x, boss.y, lx2, ly2) <= Math.pow(boss.laserWidth * 0.48 + pHitR, 2)) {
-                boss.laserHitCooldown = 0.25;
-                damagePlayer(sDef.laserTickDamage);
-                break;
-              }
-            }
-          }
-          if (boss.actionTimer <= 0) {
-            boss.laserActive = false;
-            boss.stateName = 'chase';
-            boss.patternTimer = boss.phase === 2 ? 1.7 : 2.3;
-          }
+        if (b.actionTimer <= 0) {
+          b.laserActive = false;
+          b.stateName = 'chase';
         }
       }
-
-      // 보스 본체 접촉 피해
-      var hitSum = boss.radius + pHitR;
-      if (dx * dx + dy * dy <= hitSum * hitSum) {
-        damagePlayer(boss.damage);
-      }
+      dx = b.x - p.x;
+      dy = b.y - p.y;
+      var contact = b.radius + Data.PLAYER_BASE.hitRadius;
+      if (dx * dx + dy * dy <= contact * contact) damagePlayer(b.damage);
     }
   }
 
@@ -2075,6 +2452,7 @@ window.IronGame = window.IronGame || {};
       if (d2 <= pickR2) {
         core.active = false;
         Audio.playCore();
+        chargeArc(core.xp * Data.OVERDRIVE.chargePerXp);
         gainPlayerXp(core.xp * p.xpMult);
       }
     }
@@ -2082,6 +2460,7 @@ window.IronGame = window.IronGame || {};
     // 2) 스타크 크레딧·희귀 아이템·스타크 보급 상자 획득
     for (i = 0; i < state.pickupsPool.length; i++) {
       var item = state.pickupsPool[i];
+      if (state.victoryPending || state.mode !== 'playing') break;
       if (!item.active) continue;
       dx = p.x - item.x;
       dy = p.y - item.y;
@@ -2112,7 +2491,7 @@ window.IronGame = window.IronGame || {};
   function consumePickupItem(item) {
     var p = state.player;
     if (item.kind === 'credit') {
-      var gained = Math.max(1, Math.round(item.value * p.creditMult));
+      var gained = Math.max(1, Math.round(item.value * creditBonus()));
       state.runStats.credits += gained;
       Audio.playCredit();
       spawnDamageText(p.x, p.y - 20, '+' + gained + ' ⬢', true, false);
@@ -2136,9 +2515,11 @@ window.IronGame = window.IronGame || {};
       Audio.playPickupSpecial('magnet');
       showJarvisToast('magnet');
     } else if (item.kind === 'bomb') {
+      hitStop(false);
+      crater(p.x, p.y, 145);
       // 아크 폭탄: 화면 및 주변 일반 적 즉시 전멸 + 보스 강타 + 섬광
       var vp = Renderer.getViewport();
-      var wipeR2 = Math.pow(Math.max(vp.width, vp.height) * 0.8, 2);
+      var wipeR2 = Math.pow(Math.max(vp.width, vp.height) * 0.8 * state.suit.blast, 2);
       for (var ei = 0; ei < state.enemiesPool.length; ei++) {
         var en = state.enemiesPool[ei];
         if (!en.active) continue;
@@ -2150,7 +2531,7 @@ window.IronGame = window.IronGame || {};
       }
       for (var bi = 0; bi < state.bosses.length; bi++) {
         if (state.bosses[bi].active) {
-          applyWeaponDamage(state.bosses[bi], Data.DROPS.bombBossDamage, 0, 0, 'repulsor');
+          applyWeaponDamage(state.bosses[bi], Data.DROPS.bombBossDamage, 0, 0, 'bomb');
         }
       }
       state.vfx.screenFlash.color = '#00E5FF';
@@ -2165,6 +2546,10 @@ window.IronGame = window.IronGame || {};
 
   function updateVfxAndCamera(dt) {
     var i;
+    for (i = 0; i < state.decals.length; i++) {
+      var mark = state.decals[i];
+      if (mark.active && (mark.life -= dt) <= 0) mark.active = false;
+    }
     // 충격파 업데이트
     for (i = 0; i < state.vfx.shockwaves.length; i++) {
       var sw = state.vfx.shockwaves[i];
@@ -2199,6 +2584,14 @@ window.IronGame = window.IronGame || {};
       if (pt.life <= 0) {
         pt.active = false;
         continue;
+      }
+      if (pt.attractor) {
+        if (!pt.attractor.active) {
+          pt.active = false;
+          continue;
+        }
+        pt.vx = (pt.attractor.x - pt.x) / (pt.life + dt);
+        pt.vy = (pt.attractor.y - pt.y) / (pt.life + dt);
       }
       pt.x += pt.vx * dt;
       pt.y += pt.vy * dt;
@@ -2254,7 +2647,7 @@ window.IronGame = window.IronGame || {};
       state.pendingLevelUps++;
       leveled = true;
     }
-    if (leveled && state.mode === 'playing') {
+    if (leveled && !state.victoryPending && state.mode === 'playing') {
       openNextLevelUpModal();
     }
   }
@@ -2345,6 +2738,34 @@ window.IronGame = window.IronGame || {};
     resetJoystick();
     Audio.playLevelUp();
 
+    dealCards(false);
+  }
+
+  function availableCredits() {
+    return saveData.credits + state.runStats.credits - state.runStats.bankedCredits;
+  }
+
+  function rerollCards() {
+    if (state.mode !== 'levelup' || !state.canReroll) return;
+    var cost = state.freeRerolls ? 0 : Data.REROLL.cost;
+    if (availableCredits() < cost) return;
+    if (state.freeRerolls > 0) state.freeRerolls--;
+    if (cost > 0) {
+      var run = state.runStats;
+      var fromRun = Math.min(cost, run.credits - run.bankedCredits);
+      run.credits -= fromRun;
+      if (fromRun < cost) {
+        saveData.credits -= cost - fromRun;
+        persistSaveData();
+      }
+    }
+    state.runStats.rerolls++;
+    Audio.playRouletteTick(state.runStats.rerolls);
+    dealCards(true);
+    updateHudNumbers();
+  }
+
+  function dealCards(reroll) {
     var pool = buildCandidateUpgrades();
     // 셔플 후 최대 3장 추출
     for (var i = pool.length - 1; i > 0; i--) {
@@ -2354,7 +2775,20 @@ window.IronGame = window.IronGame || {};
       pool[r] = tmp;
     }
 
-    var picks = pool.slice(0, 3);
+    var cfg = Data.REROLL;
+    state.canReroll = pool.length > cfg.cards;
+    if (reroll) {
+      var previous = state.currentCards.map(function (card) { return card.id; });
+      var fresh = pool.filter(function (card) { return previous.indexOf(card.id) < 0; });
+      var rest = pool.filter(function (card) { return previous.indexOf(card.id) >= 0; });
+      pool = fresh.concat(rest);
+    }
+    var picks = pool.slice(0, cfg.cards);
+    var balance = availableCredits();
+    dom.reroll.disabled = !state.canReroll || (!state.freeRerolls && balance < cfg.cost);
+    dom.reroll.textContent = !state.canReroll ? '다른 후보 없음' :
+      '🎲 전술 재추첨  ·  ' + (state.freeRerolls ? '무료 ' + state.freeRerolls + '회 남음 / 이후 ⬢ ' : '⬢ ') + cfg.cost;
+    dom.rerollInfo.textContent = '사용 가능 ⬢ ' + balance.toLocaleString() + '  ·  이번 판 수입 먼저 사용';
 
     // 모든 슬롯이 만렙이거나 후보가 3장 미만이면 회복/크레딧 보너스 카드로 채움
     var fallbacks = [
@@ -2393,7 +2827,7 @@ window.IronGame = window.IronGame || {};
       }
     ];
     var fIdx = 0;
-    while (picks.length < 3 && fIdx < fallbacks.length) {
+    while (picks.length < cfg.cards && fIdx < fallbacks.length) {
       picks.push(fallbacks[fIdx++]);
     }
 
@@ -2466,10 +2900,10 @@ window.IronGame = window.IronGame || {};
     } else if (opt.category === 'fallback_heal') {
       healPlayer(45);
     } else if (opt.category === 'fallback_credit') {
-      state.runStats.credits += Math.round(35 * state.player.creditMult);
+      state.runStats.credits += Math.round(35 * creditBonus());
     } else if (opt.category === 'fallback_hybrid') {
       healPlayer(25);
-      state.runStats.credits += Math.round(20 * state.player.creditMult);
+      state.runStats.credits += Math.round(20 * creditBonus());
     }
   }
 
@@ -2477,6 +2911,7 @@ window.IronGame = window.IronGame || {};
    * 스타크 보급 상자 획득 → 자비스 룰렛 연출 & 오버차지 진화 최우선 지급
    */
   function openStarkCrateRoulette() {
+    state.rouletteSettled = false;
     state.mode = 'roulette';
     resetJoystick();
     showJarvisToast('crate');
@@ -2543,7 +2978,7 @@ window.IronGame = window.IronGame || {};
     }
 
     // 보너스 크레딧 + 아머 수리 항상 동봉
-    var bonusCredits = Math.round((45 + rewardCount * 20) * state.player.creditMult);
+    var bonusCredits = Math.round((45 + rewardCount * 20) * creditBonus());
     state.rouletteRewards = rewards;
     state.rouletteBonusCredits = bonusCredits;
     state.rouletteHasEvolution = hasEvolution;
@@ -2593,7 +3028,7 @@ window.IronGame = window.IronGame || {};
     dom.rouletteResults.classList.add('hidden');
     dom.btnRouletteSkip.classList.remove('hidden');
     dom.btnRouletteClose.classList.add('hidden');
-    dom.rouletteStatus.textContent = 'J.A.R.V.I.S. 오버차지 모듈 매칭 분석 중...';
+    dom.rouletteStatus.textContent = 'J.A.R.V.I.S. 오버차지 모듈 매칭 분석 중';
     dom.rouletteModal.classList.remove('hidden');
 
     var step = 0;
@@ -2629,6 +3064,8 @@ window.IronGame = window.IronGame || {};
       }
     }
 
+    if (state.mode !== 'roulette' || state.rouletteSettled) return;
+    state.rouletteSettled = true;
     // 보상 실제 반영
     for (var i = 0; i < state.rouletteRewards.length; i++) {
       applyUpgradeOption(state.rouletteRewards[i]);
@@ -2674,7 +3111,7 @@ window.IronGame = window.IronGame || {};
   }
 
   function closeRouletteModal() {
-    if (state.mode !== 'roulette') return;
+    if (state.mode !== 'roulette' || !state.rouletteSettled) return;
     Audio.playUiClick();
     dom.rouletteModal.classList.add('hidden');
     if (state.rouletteHasEvolution) {
@@ -2691,7 +3128,8 @@ window.IronGame = window.IronGame || {};
    * 10. 일시정지, 게임오버/승리 결과 모달(누적 피해량 막대그래프), 무한 모드, 상점
    * ========================================================================= */
   function togglePause() {
-    if (state.mode === 'playing') {
+    if (state.mode === 'playing' && !state.victoryPending) {
+      Audio.stopBgm();
       state.mode = 'paused';
       resetJoystick();
       Audio.playUiClick();
@@ -2712,11 +3150,16 @@ window.IronGame = window.IronGame || {};
   function resumeGame() {
     if (state.mode !== 'paused') return;
     Audio.playUiClick();
+    Audio.unlock();
+    Audio.startBgm();
     dom.pauseModal.classList.add('hidden');
     state.mode = 'playing';
   }
 
   function openResultModal(isVictory) {
+    if (state.mode === 'result') return;
+    Audio.stopBgm();
+    Audio.setBgmIntensity('normal');
     state.mode = 'result';
     resetJoystick();
 
@@ -2752,6 +3195,7 @@ window.IronGame = window.IronGame || {};
     dom.resTime.textContent = formatTime(state.time);
     dom.resKills.textContent = state.runStats.kills.toLocaleString();
     dom.resLevel.textContent = 'LV. ' + state.player.level;
+    dom.resultCombo.textContent = '최고 콤보 ×' + state.runStats.maxCombo;
     dom.resCredits.textContent = '⬢ ' + state.runStats.credits.toLocaleString();
 
     renderWeaponDamageChart();
@@ -2779,6 +3223,19 @@ window.IronGame = window.IronGame || {};
       });
     }
 
+    // 미장착 무기의 지원 편대 피해와 환경 피해도 누락하지 않는다.
+    Object.keys(state.runStats.weaponDamage).forEach(function (key) {
+      if (getWeaponSlot(key)) return;
+      var dmg = state.runStats.weaponDamage[key];
+      var def = Data.WEAPONS[key];
+      rows.push({
+        name: def ? def.name : (key === 'cell' ? '에너지 셀' : '아크 폭탄'),
+        label: def ? '지원 편대' : '전술', color: def ? def.color : '#ff904b', damage: dmg
+      });
+      maxDmg = Math.max(maxDmg, dmg);
+      totalDmg += dmg;
+    });
+
     rows.sort(function (a, b) {
       return b.damage - a.damage;
     });
@@ -2786,9 +3243,9 @@ window.IronGame = window.IronGame || {};
     var html = '';
     for (var r = 0; r < rows.length; r++) {
       var item = rows[r];
-      var widthPct = Math.max(4, Math.round((item.damage / maxDmg) * 100));
+      var widthPct = Math.round((item.damage / maxDmg) * 100);
       var sharePct = totalDmg > 0 ? Math.round((item.damage / totalDmg) * 100) : 0;
-      var tag = item.evolved ? '★ OVERCHARGE' : 'LV.' + item.level;
+      var tag = item.label || (item.evolved ? '★ OVERCHARGE' : 'LV.' + item.level);
       html +=
         '<div class="dmg-bar-item">' +
           '<div class="dmg-bar-label">' +
@@ -2804,9 +3261,11 @@ window.IronGame = window.IronGame || {};
   }
 
   function continueEndlessMode() {
-    if (state.mode !== 'result') return;
+    if (state.mode !== 'result' || !state.victoryAchieved || state.endless) return;
     Audio.playUiClick();
     dom.resultModal.classList.add('hidden');
+    updateBattleMusic();
+    Audio.startBgm();
     state.endless = true;
     state.mode = 'playing';
     state.nextEndlessBossTime = Math.floor(state.time / 60) * 60 + 60;
@@ -2823,6 +3282,9 @@ window.IronGame = window.IronGame || {};
     }
     hideAllModals();
     clearAllPools();
+    Audio.stopBgm();
+    Audio.setBgmIntensity('normal');
+    previewSuit = saveData.selectedSuit;
     state.mode = 'lobby';
     dom.hudLayer.classList.add('hidden');
     dom.lobbyScreen.classList.remove('hidden');
@@ -2909,7 +3371,61 @@ window.IronGame = window.IronGame || {};
   /* =========================================================================
    * 11. HUD 및 토스트·카드 UI 업데이트
    * ========================================================================= */
+  function cycleSuit(step) {
+    if (state.mode !== 'lobby' || !dom.shopModal.classList.contains('hidden')) return;
+    Audio.unlock();
+    Audio.playUiClick();
+    previewSuit = suitIds[(suitIds.indexOf(previewSuit) + step + suitIds.length) % suitIds.length];
+    if (saveData.unlockedSuits.indexOf(previewSuit) >= 0) {
+      saveData.selectedSuit = previewSuit;
+      persistSaveData();
+    }
+    updateLobbyStatsUI();
+  }
+
+  function launchOrUnlock() {
+    if (state.mode !== 'lobby') return;
+    var suit = Data.SUITS[previewSuit];
+    if (saveData.unlockedSuits.indexOf(suit.id) < 0) {
+      if (saveData.credits < suit.cost) return;
+      Audio.unlock();
+      saveData.credits -= suit.cost;
+      saveData.unlockedSuits.push(suit.id);
+      saveData.selectedSuit = suit.id;
+      persistSaveData();
+      Audio.playEvolution();
+      updateLobbyStatsUI();
+      return;
+    }
+    startNewGame();
+  }
+
+  function suitSummary(suit) {
+    var result = [];
+    function add(label, amount) {
+      if (amount) result.push(label + (amount > 0 ? ' +' : ' ') + Math.round(amount * 100) + '%');
+    }
+    add('폭발', suit.blast - 1);
+    add('HP', suit.hp - 1);
+    add('속도', suit.speed - 1);
+    add('치명타', suit.crit);
+    add('대시 쿨타임', suit.dash - 1);
+    return result.join('  ·  ') || '균형 잡힌 화력과 기동성';
+  }
+
   function updateLobbyStatsUI() {
+    var s = Data.SUITS[previewSuit];
+    var locked = saveData.unlockedSuits.indexOf(s.id) < 0;
+    dom.suitName.textContent = s.name;
+    dom.suitRole.textContent = s.role;
+    dom.suitWeapon.textContent = Data.WEAPONS[s.weapon].name;
+    dom.suitStats.textContent = suitSummary(s);
+    dom.suitIndex.innerHTML = suitIds.map(function (id) {
+      return '<i class="' + (id === previewSuit ? 'selected' : '') + '"></i>';
+    }).join('');
+    dom.btnStartGame.classList.toggle('locked', locked);
+    dom.btnStartGame.disabled = locked && saveData.credits < s.cost;
+    dom.startLabel.textContent = locked ? '슈트 해금  ⬢ ' + s.cost : '출격하기';
     dom.statBestTime.textContent = formatTime(saveData.bestTime);
     dom.statBestKills.textContent = saveData.bestKills.toLocaleString();
     dom.statTotalCredits.textContent = '⬢ ' + saveData.credits.toLocaleString();
@@ -2952,15 +3468,45 @@ window.IronGame = window.IronGame || {};
     dom.moduleSlots.innerHTML = mHtml;
   }
 
+  function setText(node, value) {
+    if (node.textContent !== value) node.textContent = value;
+  }
+
+  function skillMeter(button, value, ready, text) {
+    var percent = Math.floor(value * 100);
+    if (button.meter !== percent) {
+      button.meter = percent;
+      button.style.setProperty('--progress', percent + '%');
+    }
+    if (button.ready !== ready) {
+      button.ready = ready;
+      button.classList.toggle('ready', ready);
+      button.setAttribute('aria-disabled', String(!ready));
+    }
+    setText(button.lastElementChild, text);
+  }
+
   function updateHudNumbers() {
     var p = state.player;
     var xpPct = Math.min(100, Math.round((p.xp / Math.max(1, p.nextXp)) * 100));
     dom.xpBarFill.style.width = xpPct + '%';
-    dom.hudLevel.textContent = 'LV. ' + pad2(p.level);
-    dom.hudTimer.textContent = formatTime(state.time);
-    dom.hudHpText.textContent = 'HP ' + Math.ceil(p.hp) + ' / ' + p.maxHp;
-    dom.hudKills.textContent = state.runStats.kills.toLocaleString();
-    dom.hudRunCredits.textContent = '⬢ ' + state.runStats.credits.toLocaleString();
+    setText(dom.hudLevel, 'LV. ' + pad2(p.level));
+    setText(dom.hudTimer, formatTime(state.time));
+    setText(dom.hudHpText, 'HP ' + Math.ceil(p.hp) + ' / ' + p.maxHp);
+    setText(dom.hudKills, state.runStats.kills.toLocaleString());
+    setText(dom.hudRunCredits, '⬢ ' + state.runStats.credits.toLocaleString());
+    var cd = p.dashCooldown;
+    skillMeter(dom.dash, 1 - cd / p.dashMax, !cd, cd ? (Math.ceil(cd * 10) / 10).toFixed(1) + 's' : 'READY');
+    var od = state.overdrive;
+    var ratio = state.charge / Data.OVERDRIVE.maxCharge;
+    skillMeter(dom.party, od ? od / Data.OVERDRIVE.duration : ratio, !od && ratio >= 1,
+      od ? od.toFixed(1) + 's' : (ratio >= 1 ? 'READY' : Math.floor(ratio * 100) + '%'));
+    dom.party.classList.toggle('active', od > 0);
+    dom.combo.classList.toggle('hidden', state.combo < 2);
+    dom.combo.classList.toggle('fever', !!state.fever);
+    setText(dom.combo, (state.fever ? 'FEVER  ' : '') + 'COMBO ×' + state.combo);
+    dom.combo.style.setProperty('--left', Math.max(0, state.comboTime / Data.COMBO.windowSec * 100) + '%');
+    setText(dom.buff, state.buff > 0 ? '화력 증폭  ' + state.buff.toFixed(1) + 's' : '');
   }
 
   function updateBossHud() {
@@ -2969,7 +3515,7 @@ window.IronGame = window.IronGame || {};
       var b = state.bosses[i];
       if (b.active && !b.isMiniBoss) {
         mainBoss = b;
-        break;
+        if (b.id === 'sentinel') break;
       }
     }
     if (!mainBoss) {
@@ -2977,7 +3523,7 @@ window.IronGame = window.IronGame || {};
       return;
     }
     dom.bossHud.classList.remove('hidden');
-    dom.bossName.textContent = mainBoss.name + (mainBoss.phase === 2 ? ' [OVERDRIVE]' : '');
+    setText(dom.bossName, mainBoss.name + (mainBoss.phase === 2 ? ' · P2' : ''));
     var pct = Math.max(0, Math.min(100, (mainBoss.hp / mainBoss.maxHp) * 100));
     dom.bossHpFill.style.width = pct + '%';
   }
@@ -3028,18 +3574,23 @@ window.IronGame = window.IronGame || {};
     }
     state.toastTimer = window.setTimeout(function () {
       dom.jarvisToast.classList.add('hidden');
-    }, 2200);
+    }, Data.SCENE.toastSec * 1000);
   }
 
-  function showWarningBanner(text) {
-    dom.warningBanner.textContent = text;
+  function showWarningBanner(text, id) {
+    var def = Data.BOSSES[id];
+    dom.warningBanner.classList.toggle('rush-banner', !def);
+    dom.warningBanner.classList.toggle('cut-in', !!def);
+    dom.warningBanner.innerHTML = '<small>J.A.R.V.I.S. &nbsp; // &nbsp; ' +
+      (def ? 'BOSS ALERT' : 'THREAT DETECTED') + '</small><strong>' + (def ? def.name : '스웜 러시') +
+      '</strong><span>' + text + '</span>';
     dom.warningBanner.classList.remove('hidden');
     if (state.bannerTimer) {
       window.clearTimeout(state.bannerTimer);
     }
     state.bannerTimer = window.setTimeout(function () {
       dom.warningBanner.classList.add('hidden');
-    }, 2800);
+    }, Data.SCENE.cutInSec * 1000);
   }
 
   function hideAllModals() {
@@ -3052,14 +3603,25 @@ window.IronGame = window.IronGame || {};
   }
 
   function syncMuteButtons() {
-    var icon = Audio.isMuted() ? '🔇' : '🔊';
-    dom.btnLobbyMute.textContent = icon;
-    dom.btnHudMute.textContent = icon;
+    [dom.btnLobbyMute, dom.btnHudMute].forEach(function (btn) {
+      btn.classList.toggle('muted', Audio.isMuted());
+      btn.setAttribute('aria-pressed', String(Audio.isMuted()));
+    });
   }
 
-  /* =========================================================================
-   * 12. 입력 바인딩 (플로팅 홀로그램 조이스틱 & 키보드 & 브라우저 제스처 차단)
-   * ========================================================================= */
+  // 캔버스의 포인터 캡처와 별도의 경로로 처리한다. 키보드·보조기기 클릭도 지원한다.
+  function bindSkill(button, action) {
+    button.addEventListener('pointerdown', function (ev) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      Audio.unlock();
+      action();
+    });
+    button.addEventListener('click', function (ev) {
+      if (ev.detail === 0) action();
+    });
+  }
+
   function resetJoystick() {
     state.joystick.active = false;
     state.joystick.pointerId = null;
@@ -3130,6 +3692,7 @@ window.IronGame = window.IronGame || {};
         resetJoystick();
       }
     }
+    canvasEl.addEventListener('lostpointercapture', onPointerEnd);
     canvasEl.addEventListener('pointerup', onPointerEnd);
     canvasEl.addEventListener('pointercancel', onPointerEnd);
 
@@ -3146,6 +3709,23 @@ window.IronGame = window.IronGame || {};
     window.addEventListener('keydown', function (ev) {
       keys[ev.code] = true;
       Audio.unlock();
+
+      if (ev.repeat) {
+        if (state.mode === 'playing') ev.preventDefault();
+        return;
+      }
+      if (state.mode === 'lobby' && (ev.code === 'ArrowLeft' || ev.code === 'ArrowRight')) {
+        cycleSuit(ev.code === 'ArrowRight' ? 1 : -1);
+      }
+      if (state.mode === 'playing') {
+        if (ev.code === 'Space' || ev.code === 'ShiftLeft' || ev.code === 'ShiftRight') {
+          ev.preventDefault();
+          dash();
+        } else if (ev.code === 'KeyQ' || ev.code === 'KeyE') {
+          ev.preventDefault();
+          launchParty();
+        }
+      }
 
       if (ev.code === 'KeyP' || ev.code === 'Escape') {
         if (!dom.confirmModal.classList.contains('hidden')) {
@@ -3184,10 +3764,16 @@ window.IronGame = window.IronGame || {};
 
     window.addEventListener('resize', function () {
       Renderer.resize();
+      lastMode = '';
     });
 
     // UI 버튼 이벤트
-    dom.btnStartGame.addEventListener('click', startNewGame);
+    dom.btnStartGame.addEventListener('click', launchOrUnlock);
+    dom.prevSuit.addEventListener('click', function () { cycleSuit(-1); });
+    dom.nextSuit.addEventListener('click', function () { cycleSuit(1); });
+    dom.reroll.addEventListener('click', rerollCards);
+    bindSkill(dom.dash, dash);
+    bindSkill(dom.party, launchParty);
     dom.btnOpenShop.addEventListener('click', openShopModal);
     dom.btnCloseShop.addEventListener('click', closeShopModal);
 
@@ -3259,20 +3845,29 @@ window.IronGame = window.IronGame || {};
     var dt = Math.min(Math.max((nowMs - lastFrameTime) / 1000, 0), Data.CONFIG.maxDt);
     lastFrameTime = nowMs;
 
+    // 정지 모달에서는 마지막 프레임을 재사용한다.
     if (state.mode === 'lobby') {
-      Renderer.renderLobbyPreview(nowMs * 0.001, dt);
+      Renderer.renderLobbyPreview(nowMs * 0.001, dt, previewSuit);
     } else {
       if (state.mode === 'playing') {
-        updateGameplay(dt);
-      }
-      Renderer.renderGame(state, state.mode === 'playing' ? dt : 0);
+        var frozen = Math.min(state.hitStop, dt);
+        state.hitStop -= frozen;
+        dt -= frozen;
+        if (dt > 0) updateGameplay(dt);
+      } else dt = 0;
+      if (state.mode === 'playing' || state.mode !== lastMode) Renderer.renderGame(state, dt);
     }
-
+    lastMode = state.mode;
     window.requestAnimationFrame(mainLoop);
   }
 
   function cacheDomElements() {
     var ids = {
+      prevSuit: 'suit-prev', nextSuit: 'suit-next', suitName: 'suit-name',
+      suitRole: 'suit-role', suitWeapon: 'suit-weapon', suitStats: 'suit-stats',
+      suitIndex: 'suit-index', startLabel: 'start-label', saveNotice: 'save-notice',
+      dash: 'btn-dash', party: 'btn-overdrive', combo: 'hud-combo', buff: 'hud-buff',
+      reroll: 'btn-reroll', rerollInfo: 'reroll-info',
       canvas: 'game-canvas',
       lobbyScreen: 'lobby-screen',
       btnLobbyMute: 'btn-lobby-mute',
@@ -3318,6 +3913,7 @@ window.IronGame = window.IronGame || {};
 
       resultModal: 'result-modal',
       resultBadge: 'result-badge',
+      resultCombo: 'result-combo',
       resultTitle: 'result-title',
       resTime: 'res-time',
       resKills: 'res-kills',

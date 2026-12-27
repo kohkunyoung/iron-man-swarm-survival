@@ -14,7 +14,8 @@ window.IronGame.Data = {
   META: {
     title: 'IRON MAN: SWARM SURVIVAL',
     koTitle: '아이언맨: 스웜 서바이벌',
-    version: '1.0.0',
+    version: '2.0.0',
+    edition: 'OVERDRIVE',
     targetSurvivalSec: 300 // 목표 생존 시간: 5분 (300초)
   },
 
@@ -39,6 +40,13 @@ window.IronGame.Data = {
     saveKey: 'ironman_swarm_save_v1', // localStorage 저장 키
     maxDt: 0.05,                      // 프레임 델타타임 상한 (초) — 탭 전환 복귀 시 폭주 방지
     hitFlashDuration: 0.07,           // 적 피격 시 화이트 플래시 지속시간 (초)
+    maxBosses: 8,                     // 동시 보스 상한 (무한 모드 포함)
+    maxDecals: 24,                    // 바닥 그을음 수
+    maxZones: 40,                     // 폭격 예고 원 수
+    maxTrail: 12,                     // 슈트 잔상 수
+    maxBolts: 24,                     // 연쇄 번개 효과 풀
+    maxRings: 16,                     // 충격파 링 풀
+    pixelBudget: 1100000,             // 캔버스 해상도 상한 (실제 픽셀 수)
     maxEnemies: 180,                  // 일반 적 동시 존재 최대 수 (오브젝트 풀 크기)
     maxProjectiles: 200,              // 플레이어 + 적 투사체 최대 수
     maxParticles: 150,                // 폭발·스파크 파티클 최대 수
@@ -51,6 +59,90 @@ window.IronGame.Data = {
     despawnDistance: 980,             // 플레이어로부터 너무 멀어진 일반 적 재배치 거리 (px)
     tileSize: 512                     // 밤도시 무한 스크롤 오프스크린 타일 크기 (px)
   },
+
+  // 격납고. 각 슈트의 배율은 영구 강화와 모듈 합산 후 곱하고, 치명타는 확률에 더함.
+  DEFAULT_SUIT: 'interceptor',
+  SUITS: {
+    // 기본 제공. 표준 기동력과 관통 화력
+    interceptor: {
+      id: 'interceptor', name: 'Mk-스웜 인터셉터', role: '밸런스형', code: 'MK · SWARM',
+      cost: 0, weapon: 'repulsor',
+      hp: 1, speed: 1, blast: 1, crit: 0, dash: 1,
+      palette: { dark: '#50091a', body: '#ce1726', light: '#ff6450', trim: '#ffbb42', shine: '#fff3ad' }
+    },
+    // 중화기형. 폭발 반경 +25%, 최대 체력 +20%, 이동 속도 -6%
+    patriot: {
+      id: 'patriot', name: '워머신 패트리어트', role: '중화기 폭격형', code: 'WM · PATRIOT',
+      cost: 350, weapon: 'missile',
+      hp: 1.20, speed: 0.94, blast: 1.25, crit: 0, dash: 1,
+      palette: { dark: '#0b121e', body: '#414f63', light: '#9bb2ce', trim: '#9aacbf', shine: '#effaff' }
+    },
+    // 블레이드형. 속도 +14%, 치명타 +10%p, 대시 대기 시간 -25%
+    centurion: {
+      id: 'centurion', name: '실버 센츄리온', role: '초고속 블레이드형', code: 'SC · SILVER',
+      cost: 500, weapon: 'barrier',
+      hp: 1, speed: 1.14, blast: 1, crit: 0.10, dash: 0.75,
+      palette: { dark: '#540c29', body: '#ba0b34', light: '#ff4d68', trim: '#bbcadd', shine: '#f9ffff' }
+    }
+  },
+
+  // 부스터 대시. 이동은 고정 거리, 무적은 돌진 직후까지 유지 (초, px)
+  DASH: {
+    aimRange: 490, // 정지 상태의 자동 조준 거리
+    cooldown: 3.2, duration: 0.16, distance: 128, invincible: 0.28,
+    trailInterval: 0.017, trailLife: 0.21, ringRadius: 98
+  },
+
+  // 하우스 파티 프로토콜. 코어 충전은 경험치 배율 적용 전의 원래 XP에 비례
+  OVERDRIVE: {
+    name: '하우스 파티 프로토콜',
+    maxCharge: 100, killCharge: 1.3, bossCharge: 12, chargePerXp: 0.09,
+    duration: 6, count: 3, // 편대 유지 시간과 기체 수
+    orbit: 72, rotation: 2.7, deploySec: 0.35, range: 490, // 편대 반경, 각속도, 전개 시간, 사거리
+    // 기체별 발사 간격, 탄속, 피해, 충돌 크기와 넉백
+    bolt: { cooldown: 0.24, speed: 650, damage: 24, pierce: 2, size: 6, knockback: 42 },
+    missile: { cooldown: 0.95, speed: 415, damage: 44, turnRate: 9, splashRadius: 62, size: 8, knockback: 90 }
+  },
+
+  // 연속 처치 피버. 두 구간 중 가장 높은 한 단계만 적용
+  COMBO: {
+    windowSec: 2.2,
+    tiers: [
+      { kills: 50, speed: 1.08, credits: 1.10 },
+      { kills: 100, speed: 1.16, credits: 1.20 }
+    ]
+  },
+
+  // 강한 타격에만 적용. 같은 일제 사격의 연속 폭발은 한 번으로 합침
+  IMPACT: { stopSec: 0.035, burstGap: 0.42, craterSec: 5, dockSec: 0.65 },
+
+  // 전술 재추첨. 매 출격마다 무료 횟수 초기화, 유료분은 미정산 수입부터 사용
+  REROLL: { free: 2, cost: 15, cards: 3 },
+
+  FIELD: {
+    // 스타크 해킹 비콘. 이탈하면 진행도 초기화, 성공 시 크레딧과 한시적 피해 증폭
+    beacon: {
+      name: '스타크 해킹 비콘', capacity: 2, interval: 45, lifetime: 80,
+      minDistance: 200, maxDistance: 275, radius: 68,
+      holdSec: 3, credits: 55, buffSec: 8, damageMult: 1.35
+    },
+    // 불안정 셀. 가까운 셀끼리 시차를 두고 연쇄 폭발하며 플레이어는 피해를 입지 않음
+    cell: {
+      name: '불안정 울트론 에너지 셀', capacity: 14,
+      firstSec: 5, interval: 11, lifetime: 52, cluster: 2,
+      minDistance: 145, maxDistance: 220, spacing: 84, radius: 14,
+      hp: 18, blast: 128, damage: 175, knockback: 300, chainDelay: 0.12,
+      autoAimRadius: 100 // 적이 반경 안에 있을 때만 자동 사격 표적으로 선택
+    }
+  },
+
+  // 표시와 사운드. 나침반 환산 거리, 옥상 시차, 경보 유지, 레이저 흡입 입자
+  SCENE: {
+    pixelsPerMeter: 10, parallax: 1.25, cutInSec: 2.6, toastSec: 2.3,
+    chargeInterval: 0.035, chargeLife: 0.32, chargeRadius: 98
+  },
+  // 사운드 합성 시퀀서. 게임 시간과 독립적으로 오디오 시계 사용
+  AUDIO: { bpm: 118, lookAhead: 0.105, pollMs: 25, master: 0.80, music: 0.30, sfx: 0.82 },
 
   // 플레이어(아이언맨 Mk-Swarm 슈트) 기본 스탯
   PLAYER_BASE: {
@@ -459,6 +551,7 @@ window.IronGame.Data = {
       id: 'rush_carrier',
       name: '울트론 어설트 캐리어',
       isMiniBoss: true,
+      patternInterval: 2.8, fanCount: 5, spread: 0.24, bulletSpeed: 195, bulletDamage: 13, // 부채꼴 포격
       hp: 950,
       speed: 64,
       damage: 18,
@@ -469,12 +562,16 @@ window.IronGame.Data = {
       coreCount: 5
     },
 
-    // 2:30 중간 보스 — 울트론 커맨더 (돌진 + 원형 탄막 + 스타크 보급 상자 드롭)
+    // 2:30 중간 보스 — 울트론 커맨더 (원형 폭격 + 돌진 + 탄막 + 보급 상자)
     commander: {
       id: 'commander',
       name: '울트론 커맨더',
       subtitle: '중간 보스 · 강습 지휘관',
-      hp: 3400,
+      // 원형 폭격 → 돌진 → 방사 탄막. 폭격 위치는 예고 시작 때 고정
+      patterns: ['barrage', 'dash', 'ring'],
+      barrage: { count: 4, spread: 100, radius: 48, warnSec: 1.18, stagger: 0.09, damage: 24 },
+      firstAttack: 1.2, // 첫 패턴 대기 시간
+      hp: 7600, // 편대 화력을 고려한 중간 보스 체력
       speed: 82,
       damage: 22,
       radius: 34,
@@ -496,7 +593,18 @@ window.IronGame.Data = {
       id: 'sentinel',
       name: '울트론 센티널',
       subtitle: '최종 보스 · 프라임 코어',
-      hp: 9200,
+      // 1페이즈 폭격과 레이저, 2페이즈 진입 즉시 십자 스윕 예고
+      patterns: ['barrage', 'spiral', 'laser'],
+      patternsP2: ['cross', 'barrage', 'spiral', 'laser'],
+      firstAttack: 1.1, phase2Speed: 1.18, // 첫 패턴 대기 시간과 폭주 이동 배율
+      barrage: { count: 6, spread: 120, radius: 55, warnSec: 1.15, stagger: 0.08, damage: 28 },
+      // 십자선 수, 예고·조사 시간, 각속도(rad/s), 폭, 길이, 접촉 피해
+      cross: { arms: 4, warnSec: 1.25, fireSec: 2.25, rotation: 0.82, width: 20, length: 740, damage: 21 },
+      laserInterval: 0.25, laserSpread: 0.52, // 레이저 재타격 간격과 조준 각도 차이
+      spiralMove: 0.45, // 회전 탄막 중 이동 배율
+      spiralSec: 1.65, spiralRotation: [2.3, 3.2], spiralGap: [0.22, 0.16], // 단계별 회전 탄막
+      recoveryP2: 1.65, // 폭주 중 다음 패턴까지의 시간
+      hp: 24000, // 진화 무기 교전에서도 2페이즈를 경험할 수 있도록 보정
       speed: 66,
       damage: 28,
       radius: 44,
@@ -559,6 +667,7 @@ window.IronGame.Data = {
       id: 'rush_1',
       time: 90, // 1:30
       type: 'rush',
+      duration: 15, // 포위 러시 테마 최소 유지 시간
       bannerText: 'WARNING: SWARM DETECTED',
       ringCount: 22,          // 원형 포위 스폰 마릿수
       ringEnemy: 'spider',    // 포위 주력 기체
@@ -578,6 +687,7 @@ window.IronGame.Data = {
       id: 'rush_2',
       time: 210, // 3:30
       type: 'rush',
+      duration: 15, // 포위 러시 테마 최소 유지 시간
       bannerText: 'WARNING: SWARM DETECTED',
       ringCount: 30,
       ringEnemy: 'drone',
@@ -599,6 +709,12 @@ window.IronGame.Data = {
    * 드롭 아이템 & 에너지 코어 설정
    */
   DROPS: {
+    // 등급별 병합 조건. 실제 경험치는 합산하여 그대로 전달
+    merge: [
+      { from: 'small', to: 'medium', count: 4 },
+      { from: 'medium', to: 'large', count: 4 },
+      { from: 'large', to: 'mega', count: 3 }
+    ],
     // 에너지 코어(XP 칩) 등급 정의 — 160개 초과 시 하위 코어들이 상위 코어로 자동 병합됨
     cores: {
       small:  { id: 'small',  name: '소형 에너지 코어', xp: 6,   color: '#00E5FF', radius: 6  },
@@ -698,6 +814,11 @@ window.IronGame.Data = {
    * 자비스(J.A.R.V.I.S.) 전술 한 줄 알림 토스트 문구
    */
   JARVIS_LINES: {
+    overdriveReady: ['J.A.R.V.I.S.  아크 충전 완료. 오버드라이브를 가동할 수 있습니다.'],
+    overdrive: ['J.A.R.V.I.S.  하우스 파티 프로토콜 가동! 지원 편대 출격.'],
+    beacon: ['J.A.R.V.I.S.  비콘 투하 완료. 원 안에 머물러 해킹하십시오.'],
+    hacked: ['J.A.R.V.I.S.  해킹 성공. 크레딧 회수 및 화력 오버클럭 가동!'],
+    cross: ['J.A.R.V.I.S.  센티널 코어 폭주! 회전하는 십자 레이저에 주의하십시오.'],
     start: [
       'J.A.R.V.I.S.: 아크 리액터 출력 정상. 야간 방어 프로토콜을 개시합니다.',
       'J.A.R.V.I.S.: 비행 제어 및 자동 화기 시스템 온라인. 행운을 빕니다, Sir.'

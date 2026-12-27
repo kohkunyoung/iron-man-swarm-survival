@@ -10,7 +10,13 @@ window.IronGame = window.IronGame || {};
 (function () {
   'use strict';
 
+  var cfg = window.IronGame.Data.AUDIO;
   var ctx = null;
+  var intensity = 'normal';
+  var nextBeat = 0;
+  var accentGain = null;
+  var stepSec = 60 / cfg.bpm / 4;
+  var pendingResume = false;
   var masterGain = null;
   var sfxGain = null;
   var bgmGain = null;
@@ -46,7 +52,7 @@ window.IronGame = window.IronGame || {};
   var noiseBuffer = null;
 
   function ensureContext() {
-    if (ctx) {
+    if (ctx && ctx.state !== 'closed') {
       return true;
     }
     try {
@@ -59,13 +65,24 @@ window.IronGame = window.IronGame || {};
       sfxGain = ctx.createGain();
       bgmGain = ctx.createGain();
 
-      masterGain.gain.value = muted ? 0 : 0.82;
-      sfxGain.gain.value = 0.85;
-      bgmGain.gain.value = 0.24;
+      accentGain = ctx.createGain();
+      accentGain.connect(bgmGain);
+      accentGain.gain.value = intensity === 'intense' ? 1 : 0;
+      masterGain.gain.value = muted || document.hidden ? 0 : cfg.master;
+      sfxGain.gain.value = cfg.sfx;
+      bgmGain.gain.value = bgmActive ? cfg.music : 0;
+      var limiter = ctx.createDynamicsCompressor();
+      limiter.threshold.value = -9;
+      limiter.ratio.value = 8;
+      limiter.attack.value = 0.004;
+      limiter.release.value = 0.15;
+      masterGain.connect(limiter);
+      limiter.connect(ctx.destination);
+      nextBeat = 0;
 
       sfxGain.connect(masterGain);
       bgmGain.connect(masterGain);
-      masterGain.connect(ctx.destination);
+
 
       buildNoiseBuffer();
       return true;
@@ -98,22 +115,19 @@ window.IronGame = window.IronGame || {};
     if (!ensureContext()) {
       return;
     }
-    if (ctx.state === 'suspended') {
-      ctx.resume().catch(function () {});
-    }
     unlocked = true;
+    if (ctx.state !== 'running' && !pendingResume) {
+      pendingResume = true;
+      ctx.resume().then(function () {
+        pendingResume = false;
+        syncBgm();
+      }, function () { pendingResume = false; });
+    }
+    syncBgm();
   }
 
   function canPlay(key, minGapMs) {
-    if (muted || !ensureContext()) {
-      return false;
-    }
-    if (ctx.state === 'suspended') {
-      ctx.resume().catch(function () {});
-      if (!unlocked) {
-        return false;
-      }
-    }
+    if (muted || document.hidden || !unlocked || !ctx || ctx.state === 'closed') return false;
     var now = performance.now();
     if (minGapMs && lastPlayMap[key] && now - lastPlayMap[key] < minGapMs) {
       return false;
@@ -149,7 +163,7 @@ window.IronGame = window.IronGame || {};
   }
 
   // 필터링된 노이즈 재생 헬퍼 (폭발/추진음)
-  function playNoise(duration, volume, filterType, cutoffStart, cutoffEnd, delay) {
+  function playNoise(duration, volume, filterType, cutoffStart, cutoffEnd, delay, dest) {
     if (!ctx || !noiseBuffer) {
       return;
     }
@@ -171,7 +185,7 @@ window.IronGame = window.IronGame || {};
 
       src.connect(filter);
       filter.connect(gain);
-      gain.connect(sfxGain);
+      gain.connect(dest || sfxGain);
 
       src.start(t0);
       src.stop(t0 + duration + 0.02);
@@ -370,57 +384,131 @@ window.IronGame = window.IronGame || {};
     playTone('sine', 920, 1240, 0.045, 0.09, 0);
   }
 
-  /**
-   * 신스웨이브 BGM 루프 제어 (118 BPM 16분음표 스텝 시퀀서)
-   */
+  // 부스터 순간 가속, 편대 점화, 비콘 잠금 해제, 셀 유폭
+  function playDash() {
+    if (!canPlay('dash', 100)) return;
+    playNoise(0.23, 0.33, 'bandpass', 410, 4800, 0);
+    playTone('triangle', 100, 860, 0.14, 0.19, 0);
+    playTone('sine', 172, 39, 0.22, 0.3, 0.055);
+  }
+
+  function playOverdrive() {
+    if (!canPlay('overdrive', 450)) return;
+    playTone('sine', 280, 45, 0.56, 0.39, 0);
+    playNoise(0.42, 0.26, 'highpass', 400, 4200, 0);
+    for (var i = 0; i < 3; i++) {
+      var f = [293.66, 440, 698.46][i];
+      playTone('triangle', f * 0.5, f * 2, 0.31, 0.22, i * 0.11);
+      playTone('sine', f, f, 0.49, 0.18, i * 0.11 + 0.13);
+      playNoise(0.18, 0.2, 'bandpass', 2650, 300, i * 0.11 + 0.09);
+    }
+  }
+
+  function playBeaconComplete() {
+    if (!canPlay('beacon', 150)) return;
+    [660, 988, 1320, 1760].forEach(function (f, i) {
+      playTone('sine', f, f, i === 3 ? 0.36 : 0.1, 0.17, i * 0.065);
+    });
+  }
+
+  function playChainExplosion() {
+    if (!canPlay('cell', 60)) return;
+    playNoise(0.46, 0.42, 'lowpass', 4800, 110, 0.012);
+    playTone('triangle', 920, 75, 0.105, 0.22, 0);
+    playTone('sine', 162, 32, 0.47, 0.37, 0.025);
+    playNoise(0.2, 0.13, 'bandpass', 2200, 400, 0.135);
+  }
+
+  // 원곡의 16분음표 진행을 유지하고 전투 파트만 별도 버스로 혼합
+  function mix(bus, value, seconds) {
+    if (!ctx || !bus) return;
+    var now = ctx.currentTime;
+    bus.gain.cancelScheduledValues(now);
+    bus.gain.setTargetAtTime(value, now, seconds);
+  }
+
+  function setBgmIntensity(mode) {
+    if (mode !== 'normal' && mode !== 'intense') return intensity;
+    if (mode !== intensity) {
+      intensity = mode;
+      mix(accentGain, mode === 'intense' ? 1 : 0, 0.055);
+    }
+    return intensity;
+  }
+
+  function scheduleStep(idx, delay) {
+    var bass = BASS_NOTES[idx];
+    var note = LEAD_NOTES[idx];
+    var beat = idx % 16;
+    playTone('sawtooth', bass, bass * 0.995, 0.12, 0.15, delay, bgmGain);
+    if (idx % 2 === 0) playTone('triangle', bass * 0.5, bass * 0.5, 0.14, 0.17, delay, bgmGain);
+    if (note) playTone('triangle', note, note, 0.19, 0.12, delay, bgmGain);
+    if (intensity !== 'intense') return;
+
+    // 킥의 빠른 피치 하강과 어택
+    if (beat % 4 === 0 || beat === 10) {
+      playTone('sine', 164, 40, 0.22, 0.73, delay, accentGain);
+      playNoise(0.026, 0.17, 'highpass', 2400, 930, delay, accentGain);
+    }
+    // 스네어와 엇박 하이햇
+    if (beat === 4 || beat === 12) {
+      playTone('triangle', 244, 118, 0.135, 0.32, delay, accentGain);
+      playNoise(0.19, 0.48, 'bandpass', 3600, 1320, delay, accentGain);
+    } else if (beat % 2) {
+      playNoise(beat % 4 === 3 ? 0.09 : 0.045, 0.105, 'highpass', 6200, 4500, delay, accentGain);
+    }
+    // 상단 옥타브 리드와 지연 응답
+    if (note) {
+      playTone('sawtooth', note * 1.98, note * 2, 0.195, 0.105, delay, accentGain);
+      playTone('triangle', note, note, 0.18, 0.12, delay + stepSec * 1.5, accentGain);
+    }
+  }
+
+  function pump() {
+    if (!ctx || ctx.state !== 'running' || !bgmActive || muted || document.hidden) return;
+    var now = ctx.currentTime;
+    // 탭 복귀 시 밀린 노트를 한꺼번에 재생하지 않음
+    if (nextBeat < now) nextBeat = now + 0.012;
+    while (nextBeat < now + cfg.lookAhead) {
+      scheduleStep(bgmStep, Math.max(0, nextBeat - ctx.currentTime));
+      nextBeat += stepSec;
+      bgmStep = (bgmStep + 1) % BASS_NOTES.length;
+    }
+  }
+
+  function syncBgm() {
+    var enabled = ctx && unlocked && bgmActive && !muted && !document.hidden;
+    if (enabled && bgmTimer === null) {
+      mix(bgmGain, cfg.music, 0.04);
+      pump();
+      bgmTimer = window.setInterval(pump, cfg.pollMs);
+    } else if (!enabled && bgmTimer !== null) {
+      window.clearInterval(bgmTimer);
+      bgmTimer = null;
+      mix(bgmGain, 0, 0.012);
+    }
+  }
+
   function startBgm() {
     bgmActive = true;
-    if (bgmTimer) {
-      return;
-    }
-    var stepMs = 127; // 약 118 BPM 16분음표
-    bgmTimer = window.setInterval(function () {
-      if (!bgmActive || muted || !ctx || ctx.state !== 'running' || document.hidden) {
-        return;
-      }
-      var idx = bgmStep % BASS_NOTES.length;
-      var bassFreq = BASS_NOTES[idx];
-      var leadFreq = LEAD_NOTES[idx];
-
-      // 드라이빙 신스 베이스
-      playTone('sawtooth', bassFreq, bassFreq * 0.995, 0.11, 0.16, 0, bgmGain);
-      if (idx % 2 === 0) {
-        playTone('triangle', bassFreq * 0.5, bassFreq * 0.5, 0.10, 0.14, 0, bgmGain);
-      }
-
-      // 은은한 홀로그램 아르페지오 리드
-      if (leadFreq > 0) {
-        playTone('triangle', leadFreq, leadFreq, 0.14, 0.075, 0, bgmGain);
-      }
-
-      bgmStep = (bgmStep + 1) % BASS_NOTES.length;
-    }, stepMs);
+    syncBgm();
   }
 
   function stopBgm() {
     bgmActive = false;
-    if (bgmTimer) {
-      window.clearInterval(bgmTimer);
-      bgmTimer = null;
-    }
+    syncBgm();
   }
 
   function setMuted(nextMuted) {
     muted = !!nextMuted;
-    if (ctx && masterGain) {
-      try {
-        masterGain.gain.setValueAtTime(muted ? 0 : 0.82, ctx.currentTime);
-      } catch (e) {
-        masterGain.gain.value = muted ? 0 : 0.82;
-      }
-    }
+    mix(masterGain, muted || document.hidden ? 0 : cfg.master, 0.008);
+    syncBgm();
     return muted;
   }
+
+  document.addEventListener('visibilitychange', function () {
+    setMuted(muted);
+  });
 
   function toggleMute() {
     unlock();
@@ -436,6 +524,12 @@ window.IronGame = window.IronGame || {};
     setMuted: setMuted,
     toggleMute: toggleMute,
     isMuted: isMuted,
+    setBgmIntensity: setBgmIntensity,
+    getBgmIntensity: function () { return intensity; },
+    playDash: playDash,
+    playOverdrive: playOverdrive,
+    playBeaconComplete: playBeaconComplete,
+    playChainExplosion: playChainExplosion,
     startBgm: startBgm,
     stopBgm: stopBgm,
     playRepulsor: playRepulsor,
