@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#080B14">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="description" content="IRON MAN: SWARM SURVIVAL (아이언맨: 스웜 서바이벌) — 별도 설치 없이 브라우저에서 바로 즐기는 모바일 세로형 아이언맨 5분 탄막 서바이벌 웹 게임">
+  <title>IRON MAN: SWARM SURVIVAL | 아이언맨: 스웜 서바이벌</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23080B14' stroke='%2300E5FF' stroke-width='4'/%3E%3Cpolygon points='32,14 50,46 14,46' fill='none' stroke='%2300E5FF' stroke-width='4'/%3E%3Ccircle cx='32' cy='34' r='8' fill='%23FFFFFF'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main id="app-shell" class="app-shell">
+    <div id="game-frame" class="game-frame">
+      <!-- 메인 게임 & 로비 비행 프리뷰 캔버스 -->
+      <canvas id="game-canvas" aria-label="아이언맨 스웜 서바이벌 게임 화면"></canvas>
+
+      <!-- =================================================================
+           1단계: 타이틀 & 아머 강화 로비 오버레이
+           ================================================================= -->
+      <section id="lobby-screen" class="lobby-screen" aria-label="메인 타이틀 로비">
+        <header class="lobby-topbar">
+          <span class="jarvis-tag">STARK TACTICAL OS // J.A.R.V.I.S.</span>
+          <button type="button" id="btn-lobby-mute" class="icon-btn" aria-label="사운드 음소거 전환">🔊</button>
+        </header>
+
+        <div class="lobby-hero">
+          <p class="hero-kicker">NIGHT CITY DEFENSE PROTOCOL</p>
+          <h1 class="hero-title">IRON MAN<span>SWARM SURVIVAL</span></h1>
+          <p class="hero-ko-sub">아이언맨: 스웜 서바이벌</p>
+        </div>
+
+        <!-- 중앙 여백: 캔버스에서 비행하는 아이언맨 프리뷰가 직접 노출됨 -->
+        <div class="lobby-preview-window" aria-hidden="true"></div>
+
+        <div class="lobby-bottom-panel">
+          <div class="lobby-records" role="region" aria-label="최고 전투 기록">
+            <div class="record-box">
+              <span class="record-label">최고 생존</span>
+              <strong id="stat-best-time" class="record-value">00:00</strong>
+            </div>
+            <div class="record-box">
+              <span class="record-label">최고 처치</span>
+              <strong id="stat-best-kills" class="record-value">0</strong>
+            </div>
+            <div class="record-box credit-box">
+              <span class="record-label">보유 크레딧</span>
+              <strong id="stat-total-credits" class="record-value gold">⬢ 0</strong>
+            </div>
+          </div>
+
+          <div class="lobby-actions">
+            <button type="button" id="btn-start-game" class="btn-primary">게임 시작</button>
+            <button type="button" id="btn-open-shop" class="btn-secondary">스타크 아머 강화</button>
+          </div>
+
+          <p class="control-guide">모바일: 아무 곳이나 터치·드래그 비행 · PC: WASD / 방향키 · P 일시정지</p>
+        </div>
+      </section>
+
+      <!-- =================================================================
+           2단계: 인게임 자비스 홀로그램 HUD
+           ================================================================= -->
+      <section id="hud-layer" class="hud-layer hidden" aria-label="전투 HUD">
+        <!-- 최상단 전체 폭 시안 홀로그램 경험치 바 + 우측 LV -->
+        <div class="xp-header">
+          <div class="xp-bar-track">
+            <div id="xp-bar-fill" class="xp-bar-fill"></div>
+          </div>
+          <span id="hud-level" class="hud-level">LV. 01</span>
+        </div>
+
+        <!-- 상단 3열 정보 영역 -->
+        <div class="hud-top-grid">
+          <!-- 좌측 상단: 보유 무기 5칸 + 보조 모듈 5칸 슬롯 -->
+          <div class="hud-slots-col">
+            <div id="weapon-slots" class="slot-row" aria-label="보유 무기 슬롯"></div>
+            <div id="module-slots" class="slot-row" aria-label="보유 보조 모듈 슬롯"></div>
+          </div>
+
+          <!-- 상단 중앙: 생존 타이머 + 체력 + 보스 HP 바 -->
+          <div class="hud-center-col">
+            <div id="hud-timer" class="hud-timer">00:00</div>
+            <div id="hud-hp-text" class="hud-hp-pill">HP 120 / 120</div>
+          </div>
+
+          <!-- 우측 상단: 처치 수 + 일시정지 + 음소거 -->
+          <div class="hud-right-col">
+            <div class="kill-badge" title="격파한 울트론 기체 수">
+              <span class="kill-label">처치</span>
+              <strong id="hud-kills">0</strong>
+            </div>
+            <div class="hud-controls">
+              <button type="button" id="btn-hud-mute" class="icon-btn sm" aria-label="음소거 전환">🔊</button>
+              <button type="button" id="btn-pause" class="icon-btn sm" aria-label="일시정지">⏸</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 보스 등장 시 타이머 바로 아래 표시되는 보스 이름 & HP 게이지 -->
+        <div id="boss-hud" class="boss-hud hidden" role="status">
+          <div class="boss-hud-head">
+            <span class="boss-tag">BOSS</span>
+            <strong id="boss-name">울트론 커맨더</strong>
+          </div>
+          <div class="boss-hp-track">
+            <div id="boss-hp-fill" class="boss-hp-fill"></div>
+          </div>
+        </div>
+
+        <!-- 러시 / 보스 상단 경고 배너 -->
+        <div id="warning-banner" class="warning-banner hidden" role="alert">WARNING: SWARM DETECTED</div>
+
+        <!-- 자비스 한 줄 상태 알림 토스트 (2초 표시, 터치 투과) -->
+        <div id="jarvis-toast" class="jarvis-toast hidden" role="status"></div>
+
+        <!-- 하단 여백: 현재 판 획득 스타크 크레딧 -->
+        <div class="hud-bottom-bar">
+          <div class="run-credit-pill">
+            <span>획득 크레딧</span>
+            <strong id="hud-run-credits">⬢ 0</strong>
+          </div>
+        </div>
+      </section>
+
+      <!-- =================================================================
+           3단계: 레벨업 자비스 홀로그램 카드 선택 모달
+           ================================================================= -->
+      <div id="levelup-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="levelup-heading">
+        <div class="glass-modal">
+          <div class="modal-header">
+            <span class="modal-eyebrow">J.A.R.V.I.S. TACTICAL UPGRADE</span>
+            <h2 id="levelup-heading" class="modal-title">아머 모듈 업그레이드</h2>
+            <p id="levelup-subtitle" class="modal-subtitle">강화할 무장 또는 보조 모듈을 선택하십시오</p>
+          </div>
+          <div id="levelup-cards" class="upgrade-cards-list"></div>
+        </div>
+      </div>
+
+      <!-- =================================================================
+           스타크 보급 상자 자비스 룰렛 모달
+           ================================================================= -->
+      <div id="roulette-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="roulette-heading">
+        <div class="glass-modal">
+          <div class="modal-header">
+            <span class="modal-eyebrow gold-text">STARK INDUSTRIES SUPPLY DROP</span>
+            <h2 id="roulette-heading" class="modal-title">스타크 전술 보급 상자</h2>
+            <p id="roulette-status" class="modal-subtitle">J.A.R.V.I.S. 오버차지 분석 중...</p>
+          </div>
+
+          <div id="roulette-reel" class="roulette-reel"></div>
+          <div id="roulette-results" class="roulette-results hidden"></div>
+
+          <div class="modal-actions">
+            <button type="button" id="btn-roulette-skip" class="btn-secondary">즉시 확인</button>
+            <button type="button" id="btn-roulette-close" class="btn-primary hidden">전투 복귀</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- =================================================================
+           일시정지 모달
+           ================================================================= -->
+      <div id="pause-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="pause-heading">
+        <div class="glass-modal compact">
+          <div class="modal-header">
+            <span class="modal-eyebrow">SYSTEM PAUSED</span>
+            <h2 id="pause-heading" class="modal-title">전술 일시정지</h2>
+          </div>
+
+          <div id="pause-stats" class="pause-stats-grid"></div>
+
+          <div class="modal-actions vertical">
+            <button type="button" id="btn-resume" class="btn-primary">전투 계속</button>
+            <button type="button" id="btn-pause-restart" class="btn-secondary">처음부터 다시</button>
+            <button type="button" id="btn-pause-lobby" class="btn-ghost">메인 로비로 귀환</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- =================================================================
+           4단계: 게임오버 / 승리 결과 리포트 모달 (무기별 누적 피해량 그래프)
+           ================================================================= -->
+      <div id="result-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="result-title">
+        <div class="glass-modal scrollable">
+          <div class="modal-header">
+            <span id="result-badge" class="result-badge">MISSION REPORT</span>
+            <h2 id="result-title" class="modal-title">전투 결과 보고</h2>
+          </div>
+
+          <div class="result-summary-grid">
+            <div class="res-box">
+              <span>생존 시간</span>
+              <strong id="res-time">00:00</strong>
+            </div>
+            <div class="res-box">
+              <span>처치 수</span>
+              <strong id="res-kills">0</strong>
+            </div>
+            <div class="res-box">
+              <span>달성 레벨</span>
+              <strong id="res-level">LV. 1</strong>
+            </div>
+            <div class="res-box gold-box">
+              <span>획득 크레딧</span>
+              <strong id="res-credits">⬢ 0</strong>
+            </div>
+          </div>
+
+          <div class="damage-report-box">
+            <h3 class="section-label">무기별 누적 피해량 분석</h3>
+            <div id="damage-chart" class="damage-chart"></div>
+          </div>
+
+          <div class="modal-actions vertical">
+            <button type="button" id="btn-endless" class="btn-gold hidden">무한 모드 계속</button>
+            <button type="button" id="btn-result-retry" class="btn-primary">다시 도전</button>
+            <button type="button" id="btn-result-shop" class="btn-secondary">스타크 아머 강화</button>
+            <button type="button" id="btn-result-lobby" class="btn-ghost">메인 로비</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- =================================================================
+           스타크 아머 강화 상점 모달 (localStorage 영구 저장)
+           ================================================================= -->
+      <div id="shop-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="shop-heading">
+        <div class="glass-modal shop-dialog">
+          <div class="modal-header shop-header">
+            <div>
+              <span class="modal-eyebrow">STARK ARMORY LAB</span>
+              <h2 id="shop-heading" class="modal-title">스타크 아머 강화</h2>
+            </div>
+            <div class="shop-wallet">
+              <span>보유 크레딧</span>
+              <strong id="shop-credits">⬢ 0</strong>
+            </div>
+          </div>
+
+          <div id="shop-list" class="shop-list"></div>
+
+          <div class="shop-footer">
+            <button type="button" id="btn-reset-save" class="btn-danger-ghost">데이터 초기화</button>
+            <button type="button" id="btn-close-shop" class="btn-primary">닫기</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- =================================================================
+           데이터 초기화 확인창 모달
+           ================================================================= -->
+      <div id="confirm-modal" class="modal-backdrop confirm-layer hidden" role="alertdialog" aria-modal="true" aria-labelledby="confirm-heading">
+        <div class="glass-modal compact">
+          <div class="modal-header">
+            <span class="modal-eyebrow danger-text">SECURITY CONFIRMATION</span>
+            <h2 id="confirm-heading" class="modal-title">저장 데이터 초기화</h2>
+            <p class="modal-subtitle">보유 스타크 크레딧, 아머 영구 강화 단계, 최고 기록이 모두 초기화됩니다. 계속하시겠습니까?</p>
+          </div>
+          <div class="modal-actions">
+            <button type="button" id="btn-confirm-no" class="btn-secondary">취소</button>
+            <button type="button" id="btn-confirm-yes" class="btn-danger">초기화 실행</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- 로컬 file:// 직접 실행 시에도 CORS 에러가 발생하지 않는 순차 스크립트 로드 -->
+  <script src="js/data.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/renderer.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>
