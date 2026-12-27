@@ -1,11 +1,11 @@
 /**
  * IRON MAN: SWARM SURVIVAL (아이언맨: 스웜 서바이벌)
- * js/data.js — 게임 기획·밸런스·텍스트 순수 데이터 모듈
+ * js/data.js — v3.0 MULTIVERSE OVERLORD 기획·밸런스·캐릭터·보스 순수 데이터 모듈
  *
- * [GPT / 기획자 협업 가이드]
+ * [GPT / Codex / 기획자 협업 가이드]
  * 이 파일은 게임 로직(js/game.js)과 완전히 분리된 순수 데이터 테이블입니다.
- * 무기 피해량, 쿨타임, 웨이브 스폰량, 보스 HP, 상점 가격 등을 수정할 때
- * 다른 파일을 건드리지 않고 이 파일의 수치만 조정하면 즉시 게임에 반영됩니다.
+ * 난이도 배율, 캐릭터(아이언맨 슈트·키자루·고죠 사토루), 전용 무기·진화,
+ * 다층(Multi-Layer) 보스 패턴, 웨이브 스폰량, 상점 가격을 이 파일에서 바로 조정할 수 있습니다.
  */
 window.IronGame = window.IronGame || {};
 
@@ -14,21 +14,27 @@ window.IronGame.Data = {
   META: {
     title: 'IRON MAN: SWARM SURVIVAL',
     koTitle: '아이언맨: 스웜 서바이벌',
-    version: '2.0.0',
-    edition: 'OVERDRIVE',
+    version: '3.0.0',
+    edition: 'OVERLORD',
     targetSurvivalSec: 300 // 목표 생존 시간: 5분 (300초)
   },
 
-  // 핵심 색상 팔레트 (렌더러 및 UI 차트 공통 참조)
+  // 핵심 색상 팔레트 (아군과 적 공격 색상을 명확히 분리)
   PALETTE: {
     bgDark: '#080B14',         // 밤도시 심연 배경
     bgMid: '#0E1525',          // 젖은 아스팔트 미드톤
     armorRed: '#C81E2B',       // 아이언맨 크림슨 레드
     armorGold: '#F5C542',      // 아이언맨 티타늄 골드
     arcCyan: '#00E5FF',        // 아크 리액터 & 자비스 홀로그램 시안
+    kizaruGold: '#FFE94D',     // 키자루 번쩍번쩍 광자 골드
+    gojoBlue: '#38B6FF',       // 고죠 사토루 술식순전 창(蒼)
+    gojoRed: '#FF2E63',        // 고죠 사토루 술식반전 혁(赫)
+    gojoPurple: '#B54CFF',     // 고죠 사토루 허식 자(茈)
     ultronMetal: '#4B5563',    // 울트론 건메탈 바디
     ultronRed: '#FF3B30',      // 울트론 크림슨 광학 코어
-    warningMagenta: '#FF2A85', // 조준 예고선 & 러시 마젠타 경고
+    enemyDanger: '#FF1E56',    // 적 탄환 고대비 스칼렛 코어
+    enemyWarn: '#FF6B00',      // 적 돌진/조준 고대비 오렌지-마젠타 경고
+    warningMagenta: '#FF2A85', // 보스 위험 경고
     xpCyan: '#00E5FF',         // 소형 에너지 코어 (XP)
     healGreen: '#39FF14',      // 중형 코어 & 리페어 회복 애시드 그린
     electricGold: '#FFE600',   // 치명타 & 스타크 크레딧 & 대형 코어
@@ -37,180 +43,327 @@ window.IronGame.Data = {
 
   // 엔진 성능 상한 및 시스템 상수
   CONFIG: {
-    saveKey: 'ironman_swarm_save_v1', // localStorage 저장 키
-    maxDt: 0.05,                      // 프레임 델타타임 상한 (초) — 탭 전환 복귀 시 폭주 방지
+    saveKey: 'ironman_swarm_save_v1', // localStorage 저장 키 (v1/v2 완벽 호환)
+    maxDt: 0.05,                      // 프레임 델타타임 상한 (초)
     hitFlashDuration: 0.07,           // 적 피격 시 화이트 플래시 지속시간 (초)
-    maxBosses: 8,                     // 동시 보스 상한 (무한 모드 포함)
+    maxBosses: 10,                    // 동시 보스 상한 (트윈 보스 & 무한 모드 포함)
     maxDecals: 24,                    // 바닥 그을음 수
-    maxZones: 40,                     // 폭격 예고 원 수
-    maxTrail: 12,                     // 슈트 잔상 수
-    maxBolts: 24,                     // 연쇄 번개 효과 풀
-    maxRings: 16,                     // 충격파 링 풀
-    pixelBudget: 1100000,             // 캔버스 해상도 상한 (실제 픽셀 수)
-    maxEnemies: 180,                  // 일반 적 동시 존재 최대 수 (오브젝트 풀 크기)
-    maxProjectiles: 200,              // 플레이어 + 적 투사체 최대 수
-    maxParticles: 150,                // 폭발·스파크 파티클 최대 수
+    maxZones: 48,                     // 폭격 예고 원 수
+    maxTrail: 14,                     // 캐릭터 이동/대시 잔상 수
+    maxBolts: 28,                     // 연쇄 번개 & 광속 레이저 빔 효과 풀
+    maxRings: 24,                     // 충격파 & 참격 링 풀
+    maxSpecialOrbs: 16,               // 고죠 창(Blue)/혁(Red)/허식 자(Purple) & 키자루 거울 광선 풀
+    pixelBudget: 1100000,             // 캔버스 해상도 상한 (모바일 60fps 보장)
+    maxEnemies: 190,                  // 일반 적 동시 존재 최대 수
+    maxProjectiles: 240,              // 플레이어 + 적 투사체 최대 수
+    maxParticles: 170,                // 폭발·스파크 파티클 최대 수
     maxDamageTexts: 50,               // 플로팅 데미지 숫자 최대 수
-    maxCores: 160,                    // 바닥 에너지 코어 상한 (초과 시 상위 코어로 자동 병합)
+    maxCores: 160,                    // 바닥 에너지 코어 상한 (초과 시 상위 코어로 무손실 병합)
     maxPickups: 60,                   // 크레딧·특수 아이템 드롭 최대 수
     maxWeaponSlots: 5,                // 무기 동시 보유 최대 슬롯
     maxModuleSlots: 5,                // 보조 모듈 동시 보유 최대 슬롯
     spawnMargin: 75,                  // 화면 바깥 스폰 여백 (px)
-    despawnDistance: 980,             // 플레이어로부터 너무 멀어진 일반 적 재배치 거리 (px)
+    despawnDistance: 980,             // 플레이어로부터 멀어진 일반 적 재배치 거리 (px)
     tileSize: 512                     // 밤도시 무한 스크롤 오프스크린 타일 크기 (px)
   },
 
-  // 격납고. 각 슈트의 배율은 영구 강화와 모듈 합산 후 곱하고, 치명타는 확률에 더함.
+  /**
+   * 난이도 선택 시스템 (로비에서 즉시 전환 가능, 기본값: 상향된 STANDARD, 숙련자용 OVERLOAD / APOCALYPSE)
+   */
+  DEFAULT_DIFFICULTY: 'standard',
+  DIFFICULTIES: {
+    standard: {
+      id: 'standard',
+      name: 'STANDARD',
+      koName: '작전 표준',
+      badgeColor: '#00E5FF',
+      enemyHpMult: 1.22,      // v2.0 대비 기본 적 체력 22% 상향
+      enemyDmgMult: 1.15,     // 적 공격력 15% 상향
+      enemySpeedMult: 1.06,   // 적 기동성 및 탄속 소폭 상향
+      spawnRateMult: 1.15,    // 웨이브 물량 스폰 가속
+      bossHpMult: 1.15,       // 다층 보스 체력 보정
+      creditMult: 1.00,
+      desc: '강화된 스웜 물량과 다층 보스가 등장하는 표준 전장'
+    },
+    overload: {
+      id: 'overload',
+      name: 'OVERLOAD',
+      koName: '오버로드 (고난도)',
+      badgeColor: '#FFB800',
+      enemyHpMult: 1.68,
+      enemyDmgMult: 1.38,
+      enemySpeedMult: 1.15,
+      spawnRateMult: 1.32,
+      bossHpMult: 1.50,
+      creditMult: 1.45,
+      desc: '적 체력·탄속·물량 대폭 상승 · 크레딧 보상 +45%'
+    },
+    apocalypse: {
+      id: 'apocalypse',
+      name: 'APOCALYPSE',
+      koName: '아포칼립스 (극한)',
+      badgeColor: '#FF2A6D',
+      enemyHpMult: 2.30,
+      enemyDmgMult: 1.65,
+      enemySpeedMult: 1.24,
+      spawnRateMult: 1.50,
+      bossHpMult: 2.00,
+      creditMult: 2.00,
+      desc: '극한의 탄막 지옥과 초고밀도 스웜 · 크레딧 보상 2배'
+    }
+  },
+
+  /**
+   * 출격 캐릭터 & 슈트 격납고 (아이언맨 3종 + 원피스 키자루 + 주술회전 고죠 사토루)
+   * - 키자루와 고죠 사토루는 즉시 플레이 가능하도록 기본 해금(cost: 0) 제공
+   */
   DEFAULT_SUIT: 'interceptor',
   SUITS: {
-    // 기본 제공. 표준 기동력과 관통 화력
+    // 1. 아이언맨 기본형
     interceptor: {
-      id: 'interceptor', name: 'Mk-스웜 인터셉터', role: '밸런스형', code: 'MK · SWARM',
-      cost: 0, weapon: 'repulsor',
-      hp: 1, speed: 1, blast: 1, crit: 0, dash: 1,
+      id: 'interceptor',
+      archetype: 'ironman',
+      name: 'Mk-스웜 인터셉터',
+      role: '스타크 표준 밸런스형',
+      code: 'MK · SWARM',
+      cost: 0,
+      weapon: 'repulsor',
+      dashLabel: 'DASH',
+      overdriveLabel: 'OVERDRIVE',
+      passiveDesc: '균형 잡힌 비행 기동과 하우스 파티 드론 지원',
+      hp: 1.00, speed: 1.00, blast: 1.00, crit: 0.00, dash: 1.00,
       palette: { dark: '#50091a', body: '#ce1726', light: '#ff6450', trim: '#ffbb42', shine: '#fff3ad' }
     },
-    // 중화기형. 폭발 반경 +25%, 최대 체력 +20%, 이동 속도 -6%
+
+    // 2. 원피스 해군 대장 키자루 (보르살리노 · 번쩍번쩍 열매)
+    kizaru: {
+      id: 'kizaru',
+      archetype: 'kizaru',
+      name: '보르살리노 (키자루)',
+      role: '번쩍번쩍 열매 · 광속 섬광형',
+      code: 'ADM · KIZARU',
+      cost: 0, // 즉시 선택 플레이 가능
+      weapon: 'pika_laser',
+      dashLabel: '팔척경',
+      overdriveLabel: '천총운검',
+      passiveDesc: '야타의 거울 굴절 광속 이동 · 대시 후 2.4초간 공속 +25%',
+      hp: 1.04, speed: 1.20, blast: 1.15, crit: 0.12, dash: 0.72,
+      palette: { dark: '#5c4304', body: '#eab308', light: '#fef08a', trim: '#f8fafc', shine: '#ffffff' }
+    },
+
+    // 3. 주술회전 고죠 사토루 (무하한 주술 & 육안)
+    gojo: {
+      id: 'gojo',
+      archetype: 'gojo',
+      name: '고죠 사토루',
+      role: '무하한 주술 · 공간 지배형',
+      code: 'JJK · SATORU',
+      cost: 0, // 즉시 선택 플레이 가능
+      weapon: 'limitless',
+      dashLabel: '공간도약',
+      overdriveLabel: '무량공처',
+      passiveDesc: '무하한 역장(근접 적·탄환 58% 감속) · 영역전개 시 전장 시간 정지',
+      hp: 1.08, speed: 1.14, blast: 1.28, crit: 0.15, dash: 0.80,
+      infinityRadius: 74,     // 무하한 근접 감속 역장 반경 (px)
+      infinitySlow: 0.42,     // 역장 내부 적 및 적 탄환 속도 배율 (58% 감속)
+      palette: { dark: '#090d1a', body: '#161f38', light: '#3b82f6', trim: '#e2e8f0', shine: '#7dd3fc' }
+    },
+
+    // 4. 워머신 패트리어트 (중화기 폭격형)
     patriot: {
-      id: 'patriot', name: '워머신 패트리어트', role: '중화기 폭격형', code: 'WM · PATRIOT',
-      cost: 350, weapon: 'missile',
-      hp: 1.20, speed: 0.94, blast: 1.25, crit: 0, dash: 1,
+      id: 'patriot',
+      archetype: 'ironman',
+      name: '워머신 패트리어트',
+      role: '중화기 탄막 폭격형',
+      code: 'WM · PATRIOT',
+      cost: 350,
+      weapon: 'missile',
+      dashLabel: 'DASH',
+      overdriveLabel: 'OVERDRIVE',
+      passiveDesc: '폭발 반경 +25% · 최대 HP +22%',
+      hp: 1.22, speed: 0.95, blast: 1.25, crit: 0.00, dash: 1.00,
       palette: { dark: '#0b121e', body: '#414f63', light: '#9bb2ce', trim: '#9aacbf', shine: '#effaff' }
     },
-    // 블레이드형. 속도 +14%, 치명타 +10%p, 대시 대기 시간 -25%
+
+    // 5. 실버 센츄리온 (초고속 블레이드형)
     centurion: {
-      id: 'centurion', name: '실버 센츄리온', role: '초고속 블레이드형', code: 'SC · SILVER',
-      cost: 500, weapon: 'barrier',
-      hp: 1, speed: 1.14, blast: 1, crit: 0.10, dash: 0.75,
+      id: 'centurion',
+      archetype: 'ironman',
+      name: '실버 센츄리온',
+      role: '초고속 아크 블레이드형',
+      code: 'SC · SILVER',
+      cost: 500,
+      weapon: 'barrier',
+      dashLabel: 'DASH',
+      overdriveLabel: 'OVERDRIVE',
+      passiveDesc: '이동속도 +15% · 치명타 +12% · 대시 쿨타임 -25%',
+      hp: 1.00, speed: 1.15, blast: 1.00, crit: 0.12, dash: 0.75,
       palette: { dark: '#540c29', body: '#ba0b34', light: '#ff4d68', trim: '#bbcadd', shine: '#f9ffff' }
     }
   },
 
-  // 부스터 대시. 이동은 고정 거리, 무적은 돌진 직후까지 유지 (초, px)
+  // 부스터 대시 / 팔척경 광속 이동 / 무하한 공간 도약
   DASH: {
-    aimRange: 490, // 정지 상태의 자동 조준 거리
-    cooldown: 3.2, duration: 0.16, distance: 128, invincible: 0.28,
-    trailInterval: 0.017, trailLife: 0.21, ringRadius: 98
+    aimRange: 490,
+    cooldown: 3.1,
+    duration: 0.16,
+    distance: 136,
+    invincible: 0.30,
+    trailInterval: 0.016,
+    trailLife: 0.24,
+    ringRadius: 102,
+    // 키자루 팔척경(야타의 거울): 굴절 광속 순간이동 + 경로 타격
+    kizaruDistance: 178,
+    kizaruSlashDamage: 62,
+    kizaruHasteSec: 2.4,
+    kizaruHasteMult: 1.25,
+    // 고죠 무하한 공간 압축 워프: 즉시 도약 + 착지 인력 파동
+    gojoDistance: 165,
+    gojoPulseRadius: 105,
+    gojoPulseDamage: 58
   },
 
-  // 하우스 파티 프로토콜. 코어 충전은 경험치 배율 적용 전의 원래 XP에 비례
+  // 캐릭터별 궁극기 (하우스 파티 프로토콜 / 천총운검·곡옥 / 영역전개 무량공처)
   OVERDRIVE: {
     name: '하우스 파티 프로토콜',
-    maxCharge: 100, killCharge: 1.3, bossCharge: 12, chargePerXp: 0.09,
-    duration: 6, count: 3, // 편대 유지 시간과 기체 수
-    orbit: 72, rotation: 2.7, deploySec: 0.35, range: 490, // 편대 반경, 각속도, 전개 시간, 사거리
-    // 기체별 발사 간격, 탄속, 피해, 충돌 크기와 넉백
-    bolt: { cooldown: 0.24, speed: 650, damage: 24, pierce: 2, size: 6, knockback: 42 },
-    missile: { cooldown: 0.95, speed: 415, damage: 44, turnRate: 9, splashRadius: 62, size: 8, knockback: 90 }
+    maxCharge: 100,
+    killCharge: 1.15,
+    bossCharge: 14,
+    chargePerXp: 0.08,
+    duration: 6.0,
+    count: 3,
+    orbit: 74,
+    rotation: 2.8,
+    deploySec: 0.35,
+    range: 500,
+    bolt: { cooldown: 0.24, speed: 660, damage: 26, pierce: 2, size: 6, knockback: 42 },
+    missile: { cooldown: 0.92, speed: 425, damage: 46, turnRate: 9, splashRadius: 64, size: 8, knockback: 90 },
+    // 키자루 궁극기: 천총운검 회전 광검 + 상공 광자 기둥 폭격
+    kizaru: {
+      name: '천총운검 & 팔척경 극대 폭격',
+      swordRadius: 132,
+      swordDamage: 74,
+      swordInterval: 0.16,
+      rainInterval: 0.14,
+      rainDamage: 68,
+      rainRadius: 64
+    },
+    // 고죠 사토루 궁극기: 영역전개 무량공처 (전장 시간 정지 + 공간 절단 폭격)
+    gojo: {
+      name: '영역전개 · 무량공처',
+      duration: 5.5,
+      freezeFactor: 0.08,     // 적·보스·적 탄환 속도 92% 정지
+      slashInterval: 0.20,    // 공간 절단 타격 주기
+      slashCount: 4,          // 1회 절단 표적 수
+      slashDamage: 92         // 표적당 방어 무시급 공간 절단 피해
+    }
   },
 
-  // 연속 처치 피버. 두 구간 중 가장 높은 한 단계만 적용
+  // 연속 처치 피버
   COMBO: {
     windowSec: 2.2,
     tiers: [
       { kills: 50, speed: 1.08, credits: 1.10 },
-      { kills: 100, speed: 1.16, credits: 1.20 }
+      { kills: 100, speed: 1.16, credits: 1.22 }
     ]
   },
 
-  // 강한 타격에만 적용. 같은 일제 사격의 연속 폭발은 한 번으로 합침
-  IMPACT: { stopSec: 0.035, burstGap: 0.42, craterSec: 5, dockSec: 0.65 },
+  // 타격 히트스톱 & 크레이터 유지 시간
+  IMPACT: { stopSec: 0.036, burstGap: 0.40, craterSec: 4.8, dockSec: 0.65 },
 
-  // 전술 재추첨. 매 출격마다 무료 횟수 초기화, 유료분은 미정산 수입부터 사용
+  // 레벨업 전술 재추첨
   REROLL: { free: 2, cost: 15, cards: 3 },
 
+  // 살아있는 전장 오브젝트
   FIELD: {
-    // 스타크 해킹 비콘. 이탈하면 진행도 초기화, 성공 시 크레딧과 한시적 피해 증폭
     beacon: {
       name: '스타크 해킹 비콘', capacity: 2, interval: 45, lifetime: 80,
       minDistance: 200, maxDistance: 275, radius: 68,
-      holdSec: 3, credits: 55, buffSec: 8, damageMult: 1.35
+      holdSec: 3, credits: 60, buffSec: 8, damageMult: 1.35
     },
-    // 불안정 셀. 가까운 셀끼리 시차를 두고 연쇄 폭발하며 플레이어는 피해를 입지 않음
     cell: {
       name: '불안정 울트론 에너지 셀', capacity: 14,
-      firstSec: 5, interval: 11, lifetime: 52, cluster: 2,
-      minDistance: 145, maxDistance: 220, spacing: 84, radius: 14,
-      hp: 18, blast: 128, damage: 175, knockback: 300, chainDelay: 0.12,
-      autoAimRadius: 100 // 적이 반경 안에 있을 때만 자동 사격 표적으로 선택
+      firstSec: 6, interval: 12, lifetime: 52, cluster: 2,
+      minDistance: 145, maxDistance: 225, spacing: 84, radius: 14,
+      hp: 22, blast: 130, damage: 190, knockback: 300, chainDelay: 0.12,
+      autoAimRadius: 100
     }
   },
 
-  // 표시와 사운드. 나침반 환산 거리, 옥상 시차, 경보 유지, 레이저 흡입 입자
   SCENE: {
     pixelsPerMeter: 10, parallax: 1.25, cutInSec: 2.6, toastSec: 2.3,
     chargeInterval: 0.035, chargeLife: 0.32, chargeRadius: 98
   },
-  // 사운드 합성 시퀀서. 게임 시간과 독립적으로 오디오 시계 사용
-  AUDIO: { bpm: 118, lookAhead: 0.105, pollMs: 25, master: 0.80, music: 0.30, sfx: 0.82 },
 
-  // 플레이어(아이언맨 Mk-Swarm 슈트) 기본 스탯
+  AUDIO: { bpm: 120, lookAhead: 0.105, pollMs: 25, master: 0.80, music: 0.30, sfx: 0.82 },
+
+  // 플레이어 기본 스탯
   PLAYER_BASE: {
-    maxHp: 120,              // 기본 최대 체력
-    moveSpeed: 215,          // 기본 비행 이동속도 (px/sec)
-    damageMult: 1.0,         // 기본 공격력 배율
-    cooldownMult: 1.0,       // 기본 쿨타임 배율 (낮을수록 공격 주기 단축)
-    minCooldownMult: 0.35,   // 쿨타임 감소 최대 한계치 (최대 65% 단축)
-    magnetRadius: 95,        // 에너지 코어 기본 자석 흡수 반경 (px)
-    critChance: 0.08,        // 기본 치명타 확률 (8%)
-    critMult: 1.85,          // 기본 치명타 피해 배율 (185%)
-    armor: 0,                // 기본 방어력 (고정 피해 감소)
-    damageReduction: 0,      // 비율 피해 감소 (헐크버스터 진화 시 추가)
-    xpMult: 1.0,             // 경험치 획득 배율
-    creditMult: 1.0,         // 스타크 크레딧 획득 배율
-    hitRadius: 14,           // 플레이어 피격 판정 반경 (px)
-    pickupRadius: 22,        // 코어·아이템 최종 획득 반경 (px)
-    invincibleDuration: 0.45 // 피격 후 무적 및 점멸 지속시간 (초)
+    maxHp: 120,
+    moveSpeed: 218,
+    damageMult: 1.0,
+    cooldownMult: 1.0,
+    minCooldownMult: 0.35,
+    magnetRadius: 96,
+    critChance: 0.08,
+    critMult: 1.85,
+    armor: 0,
+    damageReduction: 0,
+    xpMult: 1.0,
+    creditMult: 1.0,
+    hitRadius: 13,           // 탄막 회피 손맛을 위해 정밀 피격 반경 적용
+    pickupRadius: 23,
+    invincibleDuration: 0.46
   },
 
-  // 레벨업 필요 경험치 공식 파라미터: base + (level - 1) * linear + (level - 1)^2 * quad
+  // 레벨업 필요 경험치 곡선
   XP_CURVE: {
-    base: 20,   // Lv.1 → Lv.2 필요 경험치
-    linear: 14, // 레벨당 선형 증가량
-    quad: 2.4   // 후반 레벨 가속 계수
+    base: 20,
+    linear: 15,
+    quad: 2.5
   },
 
   /**
-   * 무기 5종 정의 (최대 Lv.5, 조건 충족 후 스타크 보급 상자 획득 시 오버차지 진화)
+   * 무기 7종 (공용 무기 5종 + 키자루 전용 광속 레이저 + 고죠 전용 무하한 창·혁)
    */
   WEAPONS: {
-    // 1. 기본 무기: 리펄서 빔
+    // 1. 리펄서 빔
     repulsor: {
       id: 'repulsor',
       name: '리펄서 빔',
       shortCode: 'REP',
       color: '#00E5FF',
-      evolveModule: 'jarvis_overclock', // 진화 조합 보조 모듈
-      evolveId: 'unibeam',              // 오버차지 진화 결과 ID
-      summary: '가장 가까운 적에게 고속 관통 아크 볼트를 발사합니다.',
+      evolveModule: 'jarvis_overclock',
+      evolveId: 'unibeam',
+      summary: '가장 가까운 적에게 플라즈마 테일을 남기는 고속 관통 볼트를 발사합니다.',
       levels: [
-        { level: 1, damage: 18, cooldown: 0.68, count: 1, pierce: 1, speed: 560, size: 7, knockback: 55, desc: '고속 관통 에너지 볼트 1발 발사' },
-        { level: 2, damage: 23, cooldown: 0.64, count: 2, pierce: 2, speed: 590, size: 7, knockback: 60, desc: '발사 수 2발 · 관통력 +1 · 피해 증가' },
-        { level: 3, damage: 29, cooldown: 0.58, count: 2, pierce: 3, speed: 620, size: 8, knockback: 65, desc: '관통력 +1 · 연사력 및 피해 강화' },
-        { level: 4, damage: 35, cooldown: 0.54, count: 3, pierce: 4, speed: 650, size: 8, knockback: 72, desc: '발사 수 3발 · 관통력 +1 · 피해 증가' },
-        { level: 5, damage: 44, cooldown: 0.48, count: 4, pierce: 5, speed: 690, size: 9, knockback: 80, desc: '발사 수 4발 · 최대 출력 달성 (진화 준비)' }
+        { level: 1, damage: 19, cooldown: 0.66, count: 1, pierce: 1, speed: 580, size: 7, knockback: 55, desc: '고속 관통 플라즈마 볼트 1발 발사' },
+        { level: 2, damage: 24, cooldown: 0.62, count: 2, pierce: 2, speed: 610, size: 7, knockback: 60, desc: '발사 수 2발 · 관통력 +1 · 피해 증가' },
+        { level: 3, damage: 30, cooldown: 0.57, count: 2, pierce: 3, speed: 640, size: 8, knockback: 65, desc: '관통력 +1 · 연사력 및 피해 강화' },
+        { level: 4, damage: 37, cooldown: 0.52, count: 3, pierce: 4, speed: 670, size: 8, knockback: 72, desc: '발사 수 3발 · 관통력 +1 · 피해 증가' },
+        { level: 5, damage: 46, cooldown: 0.46, count: 4, pierce: 5, speed: 710, size: 9, knockback: 80, desc: '발사 수 4발 · 최대 출력 달성 (진화 준비)' }
       ]
     },
 
-    // 2. 유도 폭발 무기: 마이크로 미사일
+    // 2. 마이크로 미사일
     missile: {
       id: 'missile',
       name: '마이크로 미사일',
       shortCode: 'MSL',
-      color: '#FF3B30',
+      color: '#38BDF8',
       evolveModule: 'energy_recycler',
       evolveId: 'valkyrie_missile',
-      summary: '주변 적을 자동 추적하여 범위 폭발을 일으키는 유도 미사일입니다.',
+      summary: '유도 연기 궤적을 남기며 적을 추적해 다단 화염 폭발을 일으킵니다.',
       levels: [
-        { level: 1, damage: 26, cooldown: 1.55, count: 2, splashRadius: 50, speed: 340, turnRate: 6.5, knockback: 75, desc: '유도 폭발 미사일 2발 발사' },
-        { level: 2, damage: 32, cooldown: 1.42, count: 3, splashRadius: 58, speed: 360, turnRate: 7.0, knockback: 82, desc: '미사일 3발 · 폭발 반경 증가' },
-        { level: 3, damage: 39, cooldown: 1.28, count: 4, splashRadius: 66, speed: 380, turnRate: 7.5, knockback: 90, desc: '미사일 4발 · 재장전 단축 및 화력 상승' },
-        { level: 4, damage: 47, cooldown: 1.16, count: 5, splashRadius: 74, speed: 400, turnRate: 8.2, knockback: 98, desc: '미사일 5발 · 광역 폭발 반경 확대' },
-        { level: 5, damage: 58, cooldown: 1.02, count: 7, splashRadius: 86, speed: 430, turnRate: 9.0, knockback: 110, desc: '미사일 7발 일제 사격 (진화 준비)' }
+        { level: 1, damage: 27, cooldown: 1.50, count: 2, splashRadius: 52, speed: 350, turnRate: 6.8, knockback: 75, desc: '유도 폭발 미사일 2발 발사' },
+        { level: 2, damage: 34, cooldown: 1.38, count: 3, splashRadius: 60, speed: 370, turnRate: 7.2, knockback: 82, desc: '미사일 3발 · 폭발 반경 증가' },
+        { level: 3, damage: 41, cooldown: 1.25, count: 4, splashRadius: 68, speed: 390, turnRate: 7.8, knockback: 90, desc: '미사일 4발 · 재장전 단축 및 화력 상승' },
+        { level: 4, damage: 50, cooldown: 1.13, count: 5, splashRadius: 76, speed: 410, turnRate: 8.4, knockback: 98, desc: '미사일 5발 · 광역 폭발 반경 확대' },
+        { level: 5, damage: 62, cooldown: 0.98, count: 7, splashRadius: 88, speed: 440, turnRate: 9.2, knockback: 110, desc: '미사일 7발 일제 사격 (진화 준비)' }
       ]
     },
 
-    // 3. 근접 회전 방어 무기: 아크 배리어
+    // 3. 아크 배리어
     barrier: {
       id: 'barrier',
       name: '아크 배리어',
@@ -218,17 +371,17 @@ window.IronGame.Data = {
       color: '#00E5FF',
       evolveModule: 'arc_amplifier',
       evolveId: 'hyper_shield',
-      summary: '아이언맨 주변을 회전하며 접근하는 적을 베고 밀어내는 시안 에너지 링입니다.',
+      summary: '초승달 플라즈마 검기 궤적을 그리며 주변 적을 베고 밀어냅니다.',
       levels: [
-        { level: 1, damage: 15, hitInterval: 0.42, count: 2, orbitRadius: 66, orbSize: 12, rotSpeed: 2.8, knockback: 95, desc: '회전 아크 에너지 블레이드 2개 전개' },
-        { level: 2, damage: 20, hitInterval: 0.38, count: 3, orbitRadius: 72, orbSize: 13, rotSpeed: 3.2, knockback: 105, desc: '블레이드 3개 · 회전 속도 및 피해 증가' },
-        { level: 3, damage: 26, hitInterval: 0.35, count: 4, orbitRadius: 78, orbSize: 15, rotSpeed: 3.6, knockback: 115, desc: '블레이드 4개 · 궤도 및 크기 확대' },
-        { level: 4, damage: 33, hitInterval: 0.32, count: 5, orbitRadius: 84, orbSize: 16, rotSpeed: 4.1, knockback: 125, desc: '블레이드 5개 · 고속 회전 타격' },
-        { level: 5, damage: 42, hitInterval: 0.28, count: 6, orbitRadius: 90, orbSize: 18, rotSpeed: 4.7, knockback: 140, desc: '블레이드 6개 완전 방호진 (진화 준비)' }
+        { level: 1, damage: 16, hitInterval: 0.40, count: 2, orbitRadius: 68, orbSize: 13, rotSpeed: 3.0, knockback: 95, desc: '회전 아크 블레이드 2개 전개' },
+        { level: 2, damage: 22, hitInterval: 0.36, count: 3, orbitRadius: 74, orbSize: 14, rotSpeed: 3.4, knockback: 105, desc: '블레이드 3개 · 회전 속도 및 피해 증가' },
+        { level: 3, damage: 28, hitInterval: 0.33, count: 4, orbitRadius: 80, orbSize: 15, rotSpeed: 3.8, knockback: 115, desc: '블레이드 4개 · 궤도 및 검기 확대' },
+        { level: 4, damage: 36, hitInterval: 0.30, count: 5, orbitRadius: 86, orbSize: 17, rotSpeed: 4.3, knockback: 125, desc: '블레이드 5개 · 고속 회전 타격' },
+        { level: 5, damage: 45, hitInterval: 0.26, count: 6, orbitRadius: 92, orbSize: 19, rotSpeed: 4.9, knockback: 140, desc: '블레이드 6개 완전 방호진 (진화 준비)' }
       ]
     },
 
-    // 4. 연쇄 번개 레이저: 스마트 레이저
+    // 4. 스마트 레이저
     laser: {
       id: 'laser',
       name: '스마트 레이저',
@@ -236,17 +389,17 @@ window.IronGame.Data = {
       color: '#FFE600',
       evolveModule: 'booster_core',
       evolveId: 'orbital_laser',
-      summary: '가까운 적에서 주변 적들로 연쇄 방전되는 고출력 지그재그 레이저입니다.',
+      summary: '가까운 적에서 주변 적들로 다중 분기 방전되는 고전압 레이저입니다.',
       levels: [
-        { level: 1, damage: 22, cooldown: 1.30, beams: 1, chains: 3, range: 250, chainRange: 145, knockback: 35, desc: '3회 연쇄되는 고출력 스마트 레이저 1줄기' },
-        { level: 2, damage: 28, cooldown: 1.20, beams: 1, chains: 4, range: 265, chainRange: 155, knockback: 40, desc: '연쇄 수 4회 · 피해량 및 사거리 증가' },
-        { level: 3, damage: 34, cooldown: 1.12, beams: 2, chains: 4, range: 280, chainRange: 165, knockback: 45, desc: '동시 발사 2줄기 · 다중 표적 타격' },
-        { level: 4, damage: 42, cooldown: 1.02, beams: 2, chains: 6, range: 295, chainRange: 180, knockback: 50, desc: '연쇄 수 6회 · 연사 속도 및 출력 강화' },
-        { level: 5, damage: 52, cooldown: 0.92, beams: 3, chains: 7, range: 320, chainRange: 195, knockback: 58, desc: '3줄기 × 7연쇄 고전압 폭격 (진화 준비)' }
+        { level: 1, damage: 23, cooldown: 1.26, beams: 1, chains: 3, range: 255, chainRange: 150, knockback: 35, desc: '3회 연쇄되는 고출력 스마트 레이저 1줄기' },
+        { level: 2, damage: 30, cooldown: 1.16, beams: 1, chains: 4, range: 270, chainRange: 160, knockback: 40, desc: '연쇄 수 4회 · 피해량 및 사거리 증가' },
+        { level: 3, damage: 36, cooldown: 1.08, beams: 2, chains: 4, range: 285, chainRange: 170, knockback: 45, desc: '동시 발사 2줄기 · 다중 표적 타격' },
+        { level: 4, damage: 45, cooldown: 0.98, beams: 2, chains: 6, range: 300, chainRange: 185, knockback: 50, desc: '연쇄 수 6회 · 연사 속도 및 출력 강화' },
+        { level: 5, damage: 56, cooldown: 0.88, beams: 3, chains: 7, range: 325, chainRange: 200, knockback: 58, desc: '3줄기 × 7연쇄 고전압 폭격 (진화 준비)' }
       ]
     },
 
-    // 5. 광역 방어 펄스: EMP 쇼크웨이브
+    // 5. EMP 쇼크웨이브
     emp: {
       id: 'emp',
       name: 'EMP 쇼크웨이브',
@@ -254,22 +407,59 @@ window.IronGame.Data = {
       color: '#39FF14',
       evolveModule: 'titanium_armor',
       evolveId: 'hulkbuster',
-      summary: '아크 리액터에서 충격파를 방출해 적을 밀쳐내고 적 탄환을 소거합니다.',
+      summary: '다중 전자기 파동을 방출해 적을 밀쳐내고 적 탄환을 소거합니다.',
       levels: [
-        { level: 1, damage: 24, cooldown: 2.50, radius: 118, knockback: 165, slowSec: 0.9, clearBullets: true, desc: '주변 충격파 방출 · 넉백 및 적 탄환 소거' },
-        { level: 2, damage: 32, cooldown: 2.30, radius: 138, knockback: 185, slowSec: 1.1, clearBullets: true, desc: '충격파 반경 확대 · 피해 및 감속 증가' },
-        { level: 3, damage: 42, cooldown: 2.10, radius: 160, knockback: 205, slowSec: 1.3, clearBullets: true, desc: '방출 주기 단축 · 강력한 전자기 넉백' },
-        { level: 4, damage: 54, cooldown: 1.90, radius: 186, knockback: 225, slowSec: 1.5, clearBullets: true, desc: '대형 EMP 펄스 · 광역 탄막 완전 차단' },
-        { level: 5, damage: 70, cooldown: 1.70, radius: 215, knockback: 255, slowSec: 1.8, clearBullets: true, desc: '최대 반경 중력장 충격파 (진화 준비)' }
+        { level: 1, damage: 26, cooldown: 2.45, radius: 120, knockback: 165, slowSec: 0.9, clearBullets: true, desc: '주변 충격파 방출 · 넉백 및 적 탄환 소거' },
+        { level: 2, damage: 34, cooldown: 2.25, radius: 140, knockback: 185, slowSec: 1.1, clearBullets: true, desc: '충격파 반경 확대 · 피해 및 감속 증가' },
+        { level: 3, damage: 44, cooldown: 2.05, radius: 164, knockback: 205, slowSec: 1.3, clearBullets: true, desc: '방출 주기 단축 · 강력한 전자기 넉백' },
+        { level: 4, damage: 57, cooldown: 1.85, radius: 190, knockback: 225, slowSec: 1.5, clearBullets: true, desc: '대형 EMP 펄스 · 광역 탄막 완전 차단' },
+        { level: 5, damage: 74, cooldown: 1.65, radius: 220, knockback: 255, slowSec: 1.8, clearBullets: true, desc: '최대 반경 중력장 충격파 (진화 준비)' }
+      ]
+    },
+
+    // 6. [키자루 전용] 광속 레이저 (번쩍번쩍 열매)
+    pika_laser: {
+      id: 'pika_laser',
+      exclusiveSuit: 'kizaru',
+      name: '광속 손가락 레이저',
+      shortCode: 'PIKA',
+      color: '#FFE94D',
+      evolveModule: 'jarvis_overclock',
+      evolveId: 'yasakani',
+      summary: '검지 끝에서 빛의 속도로 황금 레이저를 쏘아 착탄 지점에 십자 광자 폭발을 일으킵니다.',
+      levels: [
+        { level: 1, damage: 26, cooldown: 0.72, beams: 2, range: 430, blastRadius: 42, knockback: 60, desc: '광속 황금 레이저 2줄기 + 십자 광자 폭발' },
+        { level: 2, damage: 33, cooldown: 0.67, beams: 3, range: 450, blastRadius: 48, knockback: 66, desc: '광속 레이저 3줄기 · 폭발 반경 증가' },
+        { level: 3, damage: 41, cooldown: 0.61, beams: 4, range: 470, blastRadius: 54, knockback: 72, desc: '광속 레이저 4줄기 · 조사 속도 강화' },
+        { level: 4, damage: 50, cooldown: 0.56, beams: 5, range: 495, blastRadius: 60, knockback: 78, desc: '광속 레이저 5줄기 · 고밀도 황금 섬광' },
+        { level: 5, damage: 62, cooldown: 0.50, beams: 7, range: 520, blastRadius: 68, knockback: 88, desc: '광속 레이저 7줄기 집중 포화 (팔척경 곡옥 진화 준비)' }
+      ]
+    },
+
+    // 7. [고죠 사토루 전용] 무하한 술식 창(蒼) & 혁(赫)
+    limitless: {
+      id: 'limitless',
+      exclusiveSuit: 'gojo',
+      name: '술식순전 창 · 반전 혁',
+      shortCode: 'INF',
+      color: '#38B6FF',
+      evolveModule: 'arc_amplifier',
+      evolveId: 'hollow_purple',
+      summary: '적들을 끌어모으는 인력 구체 『창(蒼)』과 폭발적으로 튕겨내는 『혁(赫)』을 교차 발동합니다.',
+      levels: [
+        { level: 1, blueDamage: 16, redDamage: 44, cooldown: 1.32, pullRadius: 105, redRadius: 74, duration: 1.05, count: 1, desc: '인력 구체 『창』 흡입 & 척력 『혁』 폭발 교차 발사' },
+        { level: 2, blueDamage: 21, cooldown: 1.22, redDamage: 56, pullRadius: 118, redRadius: 84, duration: 1.15, count: 1, desc: '창 흡입 범위 확대 · 혁 충격파 화력 증가' },
+        { level: 3, blueDamage: 27, cooldown: 1.12, redDamage: 70, pullRadius: 130, redRadius: 94, duration: 1.20, count: 2, desc: '창·혁 동시 전개 수 증가 · 주력 출력 상승' },
+        { level: 4, blueDamage: 34, cooldown: 1.02, redDamage: 86, pullRadius: 144, redRadius: 106, duration: 1.28, count: 2, desc: '강력한 공간 압축 흡입 및 광역 척력 파열' },
+        { level: 5, blueDamage: 44, cooldown: 0.92, redDamage: 108, pullRadius: 160, redRadius: 120, duration: 1.35, count: 3, desc: '극대 출력 창·혁 연격 (허식 『자』 진화 준비)' }
       ]
     }
   },
 
   /**
-   * 보조 모듈 5종 정의 (최대 Lv.5, 대응 무기 Lv.5 진화 열쇠 역할 겸임)
+   * 보조 모듈 5종 (캐릭터 전용 무기와도 진화 시너지 공유)
    */
   MODULES: {
-    // 1. 티타늄 아머 (EMP 쇼크웨이브 진화 파트너)
     titanium_armor: {
       id: 'titanium_armor',
       name: '티타늄 아머',
@@ -287,7 +477,6 @@ window.IronGame.Data = {
       ]
     },
 
-    // 2. 부스터 코어 (스마트 레이저 진화 파트너)
     booster_core: {
       id: 'booster_core',
       name: '부스터 코어',
@@ -297,41 +486,41 @@ window.IronGame.Data = {
       evolveId: 'orbital_laser',
       summary: '비행 이동속도와 에너지 코어 자석 흡수 범위를 동시에 확장합니다.',
       levels: [
-        { level: 1, speedPct: 0.09, magnetPct: 0.25, desc: '비행 속도 +9% · 코어 자석 범위 +25%' },
-        { level: 2, speedPct: 0.17, magnetPct: 0.50, desc: '비행 속도 +17% · 코어 자석 범위 +50%' },
-        { level: 3, speedPct: 0.25, magnetPct: 0.78, desc: '비행 속도 +25% · 코어 자석 범위 +78%' },
-        { level: 4, speedPct: 0.33, magnetPct: 1.05, desc: '비행 속도 +33% · 코어 자석 범위 +105%' },
-        { level: 5, speedPct: 0.42, magnetPct: 1.40, desc: '비행 속도 +42% · 코어 자석 범위 +140%' }
+        { level: 1, speedPct: 0.09, magnetPct: 0.25, desc: '이동 속도 +9% · 코어 자석 범위 +25%' },
+        { level: 2, speedPct: 0.17, magnetPct: 0.50, desc: '이동 속도 +17% · 코어 자석 범위 +50%' },
+        { level: 3, speedPct: 0.25, magnetPct: 0.78, desc: '이동 속도 +25% · 코어 자석 범위 +78%' },
+        { level: 4, speedPct: 0.33, magnetPct: 1.05, desc: '이동 속도 +33% · 코어 자석 범위 +105%' },
+        { level: 5, speedPct: 0.42, magnetPct: 1.40, desc: '이동 속도 +42% · 코어 자석 범위 +140%' }
       ]
     },
 
-    // 3. 자비스 오버클럭 (리펄서 빔 진화 파트너)
     jarvis_overclock: {
       id: 'jarvis_overclock',
       name: '자비스 오버클럭',
       shortCode: 'JRV',
       color: '#00E5FF',
       partnerWeapon: 'repulsor',
+      altPartners: [{ weapon: 'pika_laser', evolveId: 'yasakani' }],
       evolveId: 'unibeam',
-      summary: '사격 통제 연산을 가속해 모든 무기의 공격 쿨타임을 감소시킵니다.',
+      summary: '전투 연산을 가속해 모든 무기 및 술식·능력의 쿨타임을 감소시킵니다.',
       levels: [
-        { level: 1, cooldownReduction: 0.08, desc: '모든 무기 쿨타임 -8%' },
-        { level: 2, cooldownReduction: 0.15, desc: '모든 무기 쿨타임 -15%' },
-        { level: 3, cooldownReduction: 0.22, desc: '모든 무기 쿨타임 -22%' },
-        { level: 4, cooldownReduction: 0.29, desc: '모든 무기 쿨타임 -29%' },
-        { level: 5, cooldownReduction: 0.36, desc: '모든 무기 쿨타임 -36%' }
+        { level: 1, cooldownReduction: 0.08, desc: '모든 공격 쿨타임 -8%' },
+        { level: 2, cooldownReduction: 0.15, desc: '모든 공격 쿨타임 -15%' },
+        { level: 3, cooldownReduction: 0.22, desc: '모든 공격 쿨타임 -22%' },
+        { level: 4, cooldownReduction: 0.29, desc: '모든 공격 쿨타임 -29%' },
+        { level: 5, cooldownReduction: 0.36, desc: '모든 공격 쿨타임 -36%' }
       ]
     },
 
-    // 4. 아크 증폭기 (아크 배리어 진화 파트너)
     arc_amplifier: {
       id: 'arc_amplifier',
       name: '아크 증폭기',
       shortCode: 'AMP',
-      color: '#FF3B30',
+      color: '#38BDF8',
       partnerWeapon: 'barrier',
+      altPartners: [{ weapon: 'limitless', evolveId: 'hollow_purple' }],
       evolveId: 'hyper_shield',
-      summary: '아크 리액터 출력을 증폭하여 공격력과 치명타 확률을 높입니다.',
+      summary: '코어 출력을 증폭하여 공격력과 치명타 확률을 높입니다.',
       levels: [
         { level: 1, damagePct: 0.12, critBonus: 0.05, desc: '공격력 +12% · 치명타 확률 +5%' },
         { level: 2, damagePct: 0.24, critBonus: 0.10, desc: '공격력 +24% · 치명타 확률 +10%' },
@@ -341,7 +530,6 @@ window.IronGame.Data = {
       ]
     },
 
-    // 5. 에너지 리사이클러 (마이크로 미사일 진화 파트너)
     energy_recycler: {
       id: 'energy_recycler',
       name: '에너지 리사이클러',
@@ -361,10 +549,9 @@ window.IronGame.Data = {
   },
 
   /**
-   * 오버차지 진화 무기 5종 (무기 Lv.5 + 대응 모듈 Lv.1 이상 + 스타크 보급 상자 획득)
+   * 오버차지 / 각성 진화 무기 7종
    */
   EVOLUTIONS: {
-    // 1. 리펄서 빔 + 자비스 오버클럭 → 오버차지 유니빔
     unibeam: {
       id: 'unibeam',
       baseWeapon: 'repulsor',
@@ -372,22 +559,21 @@ window.IronGame.Data = {
       name: '오버차지 유니빔',
       shortCode: 'UNI',
       color: '#00E5FF',
-      desc: '가슴 아크 리액터에서 초대형 연속 관통 유니빔을 발사하고 피격 적에게 연쇄 폭발을 일으킵니다.',
+      desc: '나선 플라즈마 파동이 흐르는 초대형 연속 관통 유니빔과 연쇄 아크 폭발을 일으킵니다.',
       stats: {
-        cooldown: 1.35,       // 유니빔 발사 주기 (초)
-        beamDuration: 0.52,   // 빔 유지 시간 (초)
-        tickInterval: 0.10,   // 빔 유지 중 다단 히트 간격 (초)
-        tickDamage: 38,       // 틱당 관통 피해량
-        beamLength: 620,      // 빔 사거리 (px)
-        beamWidth: 30,        // 빔 두께 (px)
-        burstDamage: 46,      // 피격 시 연쇄 아크 폭발 피해
-        burstRadius: 58,      // 연쇄 폭발 반경 (px)
-        subBolts: 3,          // 보조 고속 리펄서 동시 사격 수
-        subBoltDamage: 34     // 보조 볼트 피해량
+        cooldown: 1.32,
+        beamDuration: 0.56,
+        tickInterval: 0.10,
+        tickDamage: 42,
+        beamLength: 640,
+        beamWidth: 32,
+        burstDamage: 50,
+        burstRadius: 62,
+        subBolts: 3,
+        subBoltDamage: 36
       }
     },
 
-    // 2. 마이크로 미사일 + 에너지 리사이클러 → 스웜 발키리 미사일
     valkyrie_missile: {
       id: 'valkyrie_missile',
       baseWeapon: 'missile',
@@ -395,19 +581,18 @@ window.IronGame.Data = {
       name: '스웜 발키리 미사일',
       shortCode: 'VLK',
       color: '#FFE600',
-      desc: '초고속 유도 마이크로 미사일 편대를 연속 난사하여 전장을 초토화합니다.',
+      desc: '황금 리본 궤적을 남기는 초고속 유도 미사일 편대를 난사하여 전장을 초토화합니다.',
       stats: {
-        cooldown: 0.78,       // 포드 사출 주기 (초)
-        count: 10,            // 1회 발사 미사일 수
-        damage: 64,           // 발당 폭발 피해량
-        splashRadius: 94,     // 광역 폭발 반경 (px)
-        speed: 490,           // 비행 속도 (px/sec)
-        turnRate: 11.0,       // 초고속 유도 선회율
+        cooldown: 0.76,
+        count: 10,
+        damage: 68,
+        splashRadius: 96,
+        speed: 500,
+        turnRate: 11.2,
         knockback: 120
       }
     },
 
-    // 3. 아크 배리어 + 아크 증폭기 → 하이퍼 아크 실드
     hyper_shield: {
       id: 'hyper_shield',
       baseWeapon: 'barrier',
@@ -415,20 +600,19 @@ window.IronGame.Data = {
       name: '하이퍼 아크 실드',
       shortCode: 'HYP',
       color: '#FFE600',
-      desc: '초대형 고속 회전 플라즈마 링이 적을 갈아버리고 접근하는 적 탄환을 소멸시킵니다.',
+      desc: '초대형 고속 회전 플라즈마 검기 링이 적을 갈아버리고 적 탄환을 소멸시킵니다.',
       stats: {
-        damage: 58,
-        hitInterval: 0.20,    // 초고속 다단 타격 간격
-        count: 8,             // 대형 플라즈마 블레이드 8개
-        orbitRadius: 104,     // 방어 궤도 반경 (px)
-        orbSize: 22,          // 블레이드 크기 (px)
-        rotSpeed: 6.2,        // 회전 속도 (rad/s)
+        damage: 62,
+        hitInterval: 0.19,
+        count: 8,
+        orbitRadius: 106,
+        orbSize: 22,
+        rotSpeed: 6.4,
         knockback: 165,
-        blockBullets: true    // 궤도 내 적 투사체 자동 소거
+        blockBullets: true
       }
     },
 
-    // 4. 스마트 레이저 + 부스터 코어 → 오비탈 스톰 레이저
     orbital_laser: {
       id: 'orbital_laser',
       baseWeapon: 'laser',
@@ -436,20 +620,19 @@ window.IronGame.Data = {
       name: '오비탈 스톰 레이저',
       shortCode: 'ORB',
       color: '#00E5FF',
-      desc: '스타크 궤도 위성에서 전 화면 다중 낙뢰 레이저를 폭격하고 주변 적에게 연쇄 방전합니다.',
+      desc: '궤도 위성 포털에서 다중 낙뢰 레이저를 폭격하고 8연쇄 분기 방전을 일으킵니다.',
       stats: {
-        cooldown: 0.76,
-        strikes: 4,           // 동시 위성 수직 타격 수
-        chains: 8,            // 각 타격당 연쇄 방전 수
-        damage: 66,           // 기본 타격 피해
-        strikeRadius: 56,     // 위성 착탄 충격 반경
-        range: 390,           // 전 화면 탐색 반경
-        chainRange: 215,
+        cooldown: 0.75,
+        strikes: 4,
+        chains: 8,
+        damage: 70,
+        strikeRadius: 58,
+        range: 400,
+        chainRange: 220,
         knockback: 70
       }
     },
 
-    // 5. EMP 쇼크웨이브 + 티타늄 아머 → 헐크버스터 오버드라이브
     hulkbuster: {
       id: 'hulkbuster',
       baseWeapon: 'emp',
@@ -457,47 +640,91 @@ window.IronGame.Data = {
       name: '헐크버스터 오버드라이브',
       shortCode: 'HBK',
       color: '#F5C542',
-      desc: '거대 헐크버스터 홀로그램 아우라로 주변 적을 감속·소각하고 받는 피해를 줄이며 중력 충격파를 방출합니다.',
+      desc: '거대 헐크버스터 장갑을 도킹해 주변 적을 감속·소각하고 중력 충격파를 방출합니다.',
       stats: {
-        cooldown: 1.45,        // 강화 충격파 주기
-        shockDamage: 105,      // 충격파 피해량
-        shockRadius: 245,      // 충격파 반경 (px)
-        knockback: 295,        // 초대형 넉백
-        auraRadius: 130,       // 상시 헐크버스터 아우라 반경 (px)
-        auraDps: 42,           // 아우라 초당 지속 피해
-        auraSlowFactor: 0.58,  // 아우라 내 적 이동속도 배율 (42% 감속)
-        damageReduction: 0.25, // 플레이어 받는 피해 25% 감소
+        cooldown: 1.42,
+        shockDamage: 112,
+        shockRadius: 248,
+        knockback: 300,
+        auraRadius: 132,
+        auraDps: 46,
+        auraSlowFactor: 0.58,
+        damageReduction: 0.25,
         clearBullets: true
+      }
+    },
+
+    // 6. 키자루 전용 진화: 팔척경 곡옥 (야사카니의 곡옥)
+    yasakani: {
+      id: 'yasakani',
+      baseWeapon: 'pika_laser',
+      requiredModule: 'jarvis_overclock',
+      name: '팔척경 곡옥 (야사카니)',
+      shortCode: 'YSK',
+      color: '#FFE94D',
+      desc: '공중에 황금 거울 진을 전개해 무수한 광속 광탄(곡옥)과 굴절 레이저를 비처럼 쏟아붓습니다.',
+      stats: {
+        cooldown: 0.44,
+        volleys: 11,          // 1회 사출되는 황금 곡옥 광탄 수
+        beamBursts: 3,        // 동시 히트스캔 굴절 광선 수
+        damage: 54,
+        beamDamage: 68,
+        speed: 780,
+        splashRadius: 62,
+        range: 540,
+        knockback: 82
+      }
+    },
+
+    // 7. 고죠 사토루 전용 진화: 허식 『자(茈)』 (Hollow Purple)
+    hollow_purple: {
+      id: 'hollow_purple',
+      baseWeapon: 'limitless',
+      requiredModule: 'arc_amplifier',
+      name: '허식 『자 (茈)』',
+      shortCode: 'PRP',
+      color: '#B54CFF',
+      desc: '순전 『창』과 반전 『혁』을 충돌시켜 경로상의 모든 적과 탄막을 소멸시키는 허식 구체를 날립니다.',
+      stats: {
+        cooldown: 1.25,
+        orbSpeed: 310,
+        orbRadius: 46,        // 거대 공간 소멸 구체 반경
+        tickInterval: 0.09,   // 구체 접촉 다단 소멸 틱
+        tickDamage: 76,
+        pullRadius: 145,      // 구체 주변 미세 공간 흡입 반경
+        life: 2.1,
+        eraseBullets: true,   // 경로상 적 탄환 완전 소멸
+        knockback: 95
       }
     }
   },
 
   /**
-   * 일반 적 4종 스탯 데이터
+   * 일반 및 위협 엘리트 적군 7종 (기존 4종 상향 + 신규 위협 3종 추가)
    */
   ENEMIES: {
-    // 1. 울트론 드론: 표준 근접 양산기
+    // 1. 울트론 드론
     drone: {
       id: 'drone',
       name: '울트론 드론',
-      hp: 28,
-      speed: 74,
-      damage: 10,
+      hp: 34,
+      speed: 78,
+      damage: 11,
       radius: 14,
       mass: 1.0,
-      knockbackResist: 0.1,
+      knockbackResist: 0.12,
       xpType: 'small',
       creditChance: 0.09,
-      rareChance: 0.012
+      rareChance: 0.011
     },
 
-    // 2. 정찰 스파이더봇: 고속 소형 침투기
+    // 2. 정찰 스파이더봇
     spider: {
       id: 'spider',
       name: '정찰 스파이더봇',
-      hp: 16,
-      speed: 134,
-      damage: 8,
+      hp: 20,
+      speed: 144,
+      damage: 9,
       radius: 10,
       mass: 0.65,
       knockbackResist: 0.0,
@@ -506,201 +733,397 @@ window.IronGame.Data = {
       rareChance: 0.009
     },
 
-    // 3. 울트론 헤비 센티널: 고체력 중장갑 돌격기 (상단 붉은 경고등)
+    // 3. 울트론 헤비 센티널
     heavy: {
       id: 'heavy',
       name: '울트론 헤비 센티널',
-      hp: 125,
-      speed: 48,
-      damage: 18,
+      hp: 155,
+      speed: 52,
+      damage: 20,
       radius: 22,
       mass: 2.6,
-      knockbackResist: 0.68,
+      knockbackResist: 0.70,
       xpType: 'medium',
       creditChance: 0.28,
-      rareChance: 0.035
+      rareChance: 0.032
     },
 
-    // 4. 터렛 슈터: 원거리 정지 후 붉은 예고선 조준 사격기
+    // 4. 터렛 슈터 (고대비 조준선 + 발사 직전 락온 섬광)
     turret: {
       id: 'turret',
       name: '터렛 슈터',
-      hp: 48,
-      speed: 68,
-      damage: 11,
+      hp: 58,
+      speed: 70,
+      damage: 12,
       radius: 15,
       mass: 1.2,
       knockbackResist: 0.25,
-      stopRange: 235,       // 플레이어와 이 거리 이내 진입 시 정지하여 사격 준비
-      fireCooldown: 2.75,   // 사격 주기 (초)
-      aimDuration: 0.85,    // 마젠타/레드 조준 예고선 표시 시간 (초)
-      bulletSpeed: 235,     // 발사 탄환 속도 (px/sec)
-      bulletDamage: 14,     // 발사 탄환 피해량
+      stopRange: 245,
+      fireCooldown: 2.50,
+      aimDuration: 0.85,
+      bulletSpeed: 248,
+      bulletDamage: 15,
+      bulletKind: 'enemy',
       xpType: 'medium',
       creditChance: 0.18,
-      rareChance: 0.022
+      rareChance: 0.020
+    },
+
+    // 5. [신규] 블리츠 자폭 돌격봇 — 짧은 돌진 레인 예고 후 초고속 돌진!
+    rusher: {
+      id: 'rusher',
+      name: '블리츠 어설터',
+      hp: 46,
+      speed: 96,
+      damage: 19,
+      radius: 13,
+      mass: 1.1,
+      knockbackResist: 0.35,
+      chargeRange: 210,      // 이 거리 내 진입 시 돌진 예고 시작
+      chargeWarnSec: 0.62,   // 주황색 화살표 돌진 레인 예고 시간
+      chargeSec: 0.44,       // 초고속 돌진 지속 시간
+      chargeSpeed: 420,      // 돌진 속도
+      chargeCooldown: 2.6,
+      xpType: 'medium',
+      creditChance: 0.16,
+      rareChance: 0.018
+    },
+
+    // 6. [신규] 이지스 실드 가드 — 전면 에너지 실드로 원거리 피해를 경감하며 전진
+    shielder: {
+      id: 'shielder',
+      name: '이지스 실드 가드',
+      hp: 210,
+      speed: 58,
+      damage: 21,
+      radius: 20,
+      mass: 2.8,
+      knockbackResist: 0.78,
+      frontShieldReduction: 0.45, // 전면 피격 시 피해 45% 경감
+      xpType: 'medium',
+      creditChance: 0.32,
+      rareChance: 0.035
+    },
+
+    // 7. [신규] 레일 스나이퍼 — 장거리 정밀 조준 후 초고속 대구경 스칼렛 탄환 저격
+    sniper: {
+      id: 'sniper',
+      name: '레일 스나이퍼',
+      hp: 68,
+      speed: 66,
+      damage: 13,
+      radius: 16,
+      mass: 1.3,
+      knockbackResist: 0.30,
+      stopRange: 315,
+      fireCooldown: 3.10,
+      aimDuration: 1.05,
+      bulletSpeed: 375,
+      bulletDamage: 22,
+      bulletKind: 'enemyFast',
+      xpType: 'medium',
+      creditChance: 0.24,
+      rareChance: 0.025
     }
   },
 
   /**
-   * 보스 및 러시 지휘 기체 데이터
+   * 다층(Multi-Layer) 보스 시스템 데이터
+   * - layers: 총 체력 층 수 (각 층이 파괴될 때마다 장갑 파편 폭발 + 탄막 소거 충격파 + 다음 층 패턴 해금!)
+   * - layerNames: 현재 활성 층의 전술 상태명 (보스 HUD에 표시)
    */
   BOSSES: {
-    // 러시 이벤트(1:30, 3:30) 포위 부대 지휘 기체 — 처치 시 스타크 보급 상자 드롭
+    // 러시 이벤트 포위 지휘 기체
     rush_carrier: {
       id: 'rush_carrier',
       name: '울트론 어설트 캐리어',
       isMiniBoss: true,
-      patternInterval: 2.8, fanCount: 5, spread: 0.24, bulletSpeed: 195, bulletDamage: 13, // 부채꼴 포격
-      hp: 950,
-      speed: 64,
-      damage: 18,
+      layers: 1,
+      patternInterval: 2.4, fanCount: 5, spread: 0.24, bulletSpeed: 215, bulletDamage: 15,
+      hp: 1350,
+      speed: 68,
+      damage: 19,
       radius: 27,
       knockbackResist: 0.82,
       dropsCrate: true,
-      creditReward: 35,
-      coreCount: 5
+      creditReward: 40,
+      coreCount: 6
     },
 
-    // 2:30 중간 보스 — 울트론 커맨더 (원형 폭격 + 돌진 + 탄막 + 보급 상자)
+    // 1:00 1차 선봉 다층 보스 — 울트론 뱅가드 (2층 장갑)
+    vanguard: {
+      id: 'vanguard',
+      name: '울트론 뱅가드',
+      subtitle: '선봉 보스 · 중장갑 돌격기',
+      layers: 2,
+      layerNames: ['외장 돌격 실드', '오버클럭 어설트 코어'],
+      layerColors: ['#00E5FF', '#FF3B30'],
+      patternsByLayer: [
+        ['dash', 'fan'],             // 1층(외장) 패턴
+        ['dash', 'ring', 'barrage']  // 2층(코어 노출) 패턴
+      ],
+      barrage: { count: 3, spread: 88, radius: 46, warnSec: 1.12, stagger: 0.08, damage: 22 },
+      fanCount: 7, fanSpread: 0.20, fanSpeed: 235, fanDamage: 16,
+      firstAttack: 1.0,
+      hp: 4600,
+      speed: 84,
+      damage: 20,
+      radius: 31,
+      knockbackResist: 0.86,
+      dashTelegraphSec: 0.82,
+      dashDuration: 0.52,
+      dashSpeed: 440,
+      ringBulletCount: 12,
+      ringBulletSpeed: 215,
+      ringBulletDamage: 16,
+      patternInterval: 2.7,
+      recoveryFinal: 2.0,
+      dropsCrate: true,
+      creditReward: 65,
+      coreCount: 8
+    },
+
+    // 2:30 2차 중간 다층 보스 — 울트론 커맨더 (3층 장갑)
     commander: {
       id: 'commander',
       name: '울트론 커맨더',
       subtitle: '중간 보스 · 강습 지휘관',
-      // 원형 폭격 → 돌진 → 방사 탄막. 폭격 위치는 예고 시작 때 고정
-      patterns: ['barrage', 'dash', 'ring'],
-      barrage: { count: 4, spread: 100, radius: 48, warnSec: 1.18, stagger: 0.09, damage: 24 },
-      firstAttack: 1.2, // 첫 패턴 대기 시간
-      hp: 7600, // 편대 화력을 고려한 중간 보스 체력
-      speed: 82,
-      damage: 22,
-      radius: 34,
+      layers: 3,
+      layerNames: ['전술 지휘 배리어', '중장갑 강습 프레임', '커맨더 폭주 코어'],
+      layerColors: ['#38BDF8', '#FFB800', '#FF2A6D'],
+      patternsByLayer: [
+        ['barrage', 'dash', 'fan'],
+        ['dash', 'ring', 'barrage', 'laser'],
+        ['barrage', 'dash', 'spiral', 'laser']
+      ],
+      barrage: { count: 5, spread: 106, radius: 50, warnSec: 1.12, stagger: 0.08, damage: 26 },
+      fanCount: 9, fanSpread: 0.17, fanSpeed: 250, fanDamage: 18,
+      firstAttack: 1.0,
+      hp: 12600,
+      speed: 86,
+      damage: 24,
+      radius: 35,
       knockbackResist: 0.90,
-      dashTelegraphSec: 0.90, // 돌진 전 경로 예고 시간 (초)
-      dashDuration: 0.58,     // 고속 돌진 시간 (초)
-      dashSpeed: 430,         // 돌진 속도 (px/sec)
-      ringBulletCount: 14,    // 원형 탄막 발사 수
-      ringBulletSpeed: 205,   // 원형 탄막 속도
-      ringBulletDamage: 16,   // 원형 탄막 피해
-      patternInterval: 3.1,   // 패턴 전환 주기 (초)
-      dropsCrate: true,       // 처치 시 스타크 보급 상자 확정 드롭
-      creditReward: 80,
-      coreCount: 10
+      dashTelegraphSec: 0.82,
+      dashDuration: 0.56,
+      dashSpeed: 465,
+      ringBulletCount: 16,
+      ringBulletSpeed: 225,
+      ringBulletDamage: 18,
+      spiralMove: 0.5,
+      spiralSec: 1.5,
+      spiralRotation: [2.5, 3.0, 3.5],
+      spiralGap: [0.22, 0.19, 0.16],
+      spiralArmsP1: 3,
+      spiralArmsP2: 4,
+      spiralBulletSpeed: 230,
+      spiralBulletDamage: 18,
+      laserTelegraphSec: 0.95,
+      laserFireSec: 0.46,
+      laserLength: 660,
+      laserWidth: 24,
+      laserTickDamage: 22,
+      laserInterval: 0.25,
+      laserSpread: 0.46,
+      laserCountP1: 2,
+      laserCountP2: 3,
+      patternInterval: 2.8,
+      recoveryFinal: 1.9,
+      dropsCrate: true,
+      creditReward: 105,
+      coreCount: 12
     },
 
-    // 5:00 최종 보스 — 울트론 센티널 (페이즈별 회전 탄막 + 예고선 고출력 레이저)
+    // 3:45 3차 쌍둥이 다층 보스 — 울트론 인퀴지터 (2기 동시 협공, 각 2층)
+    inquisitor: {
+      id: 'inquisitor',
+      name: '울트론 인퀴지터',
+      subtitle: '쌍둥이 처형관 · 교차 포위기',
+      layers: 2,
+      layerNames: ['처형관 위상 실드', '크림슨 심판 코어'],
+      layerColors: ['#FFB800', '#FF1E56'],
+      patternsByLayer: [
+        ['laser', 'fan', 'dash'],
+        ['cross', 'barrage', 'dash', 'laser']
+      ],
+      barrage: { count: 4, spread: 98, radius: 48, warnSec: 1.08, stagger: 0.08, damage: 25 },
+      cross: { arms: 3, warnSec: 1.15, fireSec: 1.85, rotation: 0.92, width: 18, length: 700, damage: 22 },
+      fanCount: 7, fanSpread: 0.20, fanSpeed: 255, fanDamage: 19,
+      firstAttack: 1.1,
+      hp: 8400,
+      speed: 92,
+      damage: 24,
+      radius: 30,
+      knockbackResist: 0.88,
+      dashTelegraphSec: 0.78,
+      dashDuration: 0.50,
+      dashSpeed: 480,
+      laserTelegraphSec: 0.92,
+      laserFireSec: 0.45,
+      laserLength: 680,
+      laserWidth: 22,
+      laserTickDamage: 22,
+      laserInterval: 0.25,
+      laserSpread: 0.48,
+      laserCountP1: 1,
+      laserCountP2: 2,
+      patternInterval: 2.7,
+      recoveryFinal: 1.85,
+      dropsCrate: true,
+      creditReward: 85,
+      coreCount: 9
+    },
+
+    // 5:00 최종 4층 보스 — 울트론 프라임 센티널 (외장 배리어 → 궤도 장갑 → 중력 코어 → 아포칼립스 폭주)
     sentinel: {
       id: 'sentinel',
-      name: '울트론 센티널',
-      subtitle: '최종 보스 · 프라임 코어',
-      // 1페이즈 폭격과 레이저, 2페이즈 진입 즉시 십자 스윕 예고
-      patterns: ['barrage', 'spiral', 'laser'],
-      patternsP2: ['cross', 'barrage', 'spiral', 'laser'],
-      firstAttack: 1.1, phase2Speed: 1.18, // 첫 패턴 대기 시간과 폭주 이동 배율
-      barrage: { count: 6, spread: 120, radius: 55, warnSec: 1.15, stagger: 0.08, damage: 28 },
-      // 십자선 수, 예고·조사 시간, 각속도(rad/s), 폭, 길이, 접촉 피해
-      cross: { arms: 4, warnSec: 1.25, fireSec: 2.25, rotation: 0.82, width: 20, length: 740, damage: 21 },
-      laserInterval: 0.25, laserSpread: 0.52, // 레이저 재타격 간격과 조준 각도 차이
-      spiralMove: 0.45, // 회전 탄막 중 이동 배율
-      spiralSec: 1.65, spiralRotation: [2.3, 3.2], spiralGap: [0.22, 0.16], // 단계별 회전 탄막
-      recoveryP2: 1.65, // 폭주 중 다음 패턴까지의 시간
-      hp: 24000, // 진화 무기 교전에서도 2페이즈를 경험할 수 있도록 보정
-      speed: 66,
-      damage: 28,
-      radius: 44,
-      knockbackResist: 0.95,
-      phase2Threshold: 0.50,  // HP 50% 이하 시 2페이즈 돌입
-      spiralArmsP1: 3,        // 1페이즈 회전 탄막 갈래 수
-      spiralArmsP2: 5,        // 2페이즈 회전 탄막 갈래 수
-      spiralBulletSpeed: 215,
-      spiralBulletDamage: 17,
-      laserTelegraphSec: 1.05, // 레이저 조준 예고선 표시 시간 (초)
-      laserFireSec: 0.48,      // 고출력 레이저 조사 시간 (초)
-      laserLength: 680,
-      laserWidth: 26,
-      laserTickDamage: 20,     // 레이저 접촉 피해
-      laserCountP1: 2,         // 1페이즈 동시 레이저 줄기
-      laserCountP2: 3,         // 2페이즈 동시 레이저 줄기
-      patternInterval: 3.4,
+      name: '울트론 프라임 센티널',
+      subtitle: '최종 보스 · 4층 오버로드 코어',
+      layers: 4,
+      layerNames: [
+        'L4 · 이지스 외장 배리어',
+        'L3 · 궤도 심판 아머',
+        'L2 · 중력 특이점 반응로',
+        'L1 · 아포칼립스 프라임 코어'
+      ],
+      layerColors: ['#00E5FF', '#FFB800', '#FF3B30', '#D946EF'],
+      patternsByLayer: [
+        ['barrage', 'spiral', 'laser'],
+        ['cross', 'barrage', 'ring', 'laser'],
+        ['gravity_barrage', 'cross', 'spiral', 'laser'],
+        ['cross', 'gravity_barrage', 'spiral', 'ring', 'laser']
+      ],
+      firstAttack: 1.0,
+      phase2Speed: 1.10,
+      barrage: { count: 7, spread: 125, radius: 56, warnSec: 1.10, stagger: 0.07, damage: 30 },
+      cross: { arms: 4, warnSec: 1.18, fireSec: 2.35, rotation: 0.90, width: 22, length: 760, damage: 24 },
+      gravityPullSpeed: 74,   // L2~L1 중력 폭격 패턴 시 플레이어를 끌어당기는 인력
+      laserInterval: 0.24,
+      laserSpread: 0.46,
+      spiralMove: 0.48,
+      spiralSec: 1.75,
+      spiralRotation: [2.4, 2.8, 3.3, 3.9],
+      spiralGap: [0.21, 0.18, 0.16, 0.13],
+      recoveryP2: 1.55,
+      recoveryFinal: 1.35,
+      hp: 36000,              // 4층 합산 총 체력 (층당 9,000 × 난이도 배율)
+      speed: 70,
+      damage: 30,
+      radius: 45,
+      knockbackResist: 0.96,
+      phase2Threshold: 0.50,
+      spiralArmsP1: 4,
+      spiralArmsP2: 6,
+      spiralBulletSpeed: 235,
+      spiralBulletDamage: 20,
+      ringBulletCount: 20,
+      ringBulletSpeed: 240,
+      ringBulletDamage: 20,
+      laserTelegraphSec: 0.98,
+      laserFireSec: 0.52,
+      laserLength: 720,
+      laserWidth: 28,
+      laserTickDamage: 24,
+      laserCountP1: 2,
+      laserCountP2: 4,
+      patternInterval: 2.8,
       dropsCrate: true,
-      triggersVictory: true,   // 처치 시 승리 모달 호출
-      creditReward: 180,
-      coreCount: 18
+      triggersVictory: true,
+      creditReward: 240,
+      coreCount: 22
     }
   },
 
   /**
-   * 5분(0:00 ~ 5:00) 30초 단위 웨이브 밸런스 테이블
-   * - spawnInterval: 스폰 주기(초)
-   * - batchSize: 1회 스폰 시 등장 마릿수
-   * - hpMult / speedMult: 시간 경과에 따른 적 체력·속도 보정 배율
-   * - weights: 적 종류별 등장 가중치 (합계 비율로 추첨)
+   * 5분(0:00 ~ 5:00) 전면 상향된 웨이브 밸런스 테이블 (신규 엘리트 3종 편입)
    */
   WAVES: [
-    // 0:00 ~ 0:30 — 워밍업: 울트론 드론 위주 탐색전
-    { start: 0,   end: 30,  spawnInterval: 1.15, batchSize: 2, hpMult: 1.00, speedMult: 1.00, weights: { drone: 88, spider: 12, heavy: 0,  turret: 0  }, note: '초반 적응 구간' },
-    // 0:30 ~ 1:00 — 정찰 스파이더봇 합류
-    { start: 30,  end: 60,  spawnInterval: 0.98, batchSize: 3, hpMult: 1.12, speedMult: 1.02, weights: { drone: 65, spider: 35, heavy: 0,  turret: 0  }, note: '고속 스파이더봇 접근' },
-    // 1:00 ~ 1:30 — 터렛 슈터 첫 등장 (예고선 회피 유도)
-    { start: 60,  end: 90,  spawnInterval: 0.88, batchSize: 3, hpMult: 1.25, speedMult: 1.04, weights: { drone: 54, spider: 30, heavy: 4,  turret: 12 }, note: '원거리 터렛 등장' },
-    // 1:30 ~ 2:00 — 1차 스웜 러시 직후 압박 + 헤비 센티널 본격 합류
-    { start: 90,  end: 120, spawnInterval: 0.78, batchSize: 4, hpMult: 1.42, speedMult: 1.06, weights: { drone: 44, spider: 32, heavy: 12, turret: 12 }, note: '1차 러시 및 중장갑 투입' },
-    // 2:00 ~ 2:30 — 중간 보스 전초전 (복합 편제)
-    { start: 120, end: 150, spawnInterval: 0.74, batchSize: 4, hpMult: 1.62, speedMult: 1.08, weights: { drone: 40, spider: 28, heavy: 16, turret: 16 }, note: '커맨더 출현 직전 압박' },
-    // 2:30 ~ 3:00 — 중간 보스(울트론 커맨더) 교전 구간 (일반 스폰 약간 완화해 보스전 집중)
-    { start: 150, end: 180, spawnInterval: 0.92, batchSize: 3, hpMult: 1.80, speedMult: 1.08, weights: { drone: 46, spider: 30, heavy: 10, turret: 14 }, note: '중간 보스전 구간' },
-    // 3:00 ~ 3:30 — 중후반 화력 시험 구간 (오버차지 진화 체감)
-    { start: 180, end: 210, spawnInterval: 0.68, batchSize: 5, hpMult: 2.05, speedMult: 1.11, weights: { drone: 36, spider: 30, heavy: 18, turret: 16 }, note: '진화 화력 검증 구간' },
-    // 3:30 ~ 4:00 — 2차 대규모 스웜 러시 + 고밀도 물량전
-    { start: 210, end: 240, spawnInterval: 0.60, batchSize: 5, hpMult: 2.35, speedMult: 1.14, weights: { drone: 32, spider: 34, heavy: 18, turret: 16 }, note: '2차 대규모 포위 러시' },
-    // 4:00 ~ 4:30 — 헤비 센티널 방벽 + 터렛 십자포화
-    { start: 240, end: 270, spawnInterval: 0.56, batchSize: 6, hpMult: 2.70, speedMult: 1.16, weights: { drone: 28, spider: 28, heavy: 24, turret: 20 }, note: '중장갑 + 터렛 십자포화' },
-    // 4:30 ~ 5:00 — 최종 결전 직전 총공세
-    { start: 270, end: 300, spawnInterval: 0.52, batchSize: 6, hpMult: 3.10, speedMult: 1.18, weights: { drone: 25, spider: 30, heavy: 25, turret: 20 }, note: '센티널 강림 전 최종 공세' }
+    // 0:00 ~ 0:30 — 초반부터 기민한 드론 + 스파이더 압박
+    { start: 0,   end: 30,  spawnInterval: 0.96, batchSize: 3, hpMult: 1.05, speedMult: 1.02, weights: { drone: 76, spider: 24, heavy: 0,  turret: 0,  rusher: 0,  shielder: 0,  sniper: 0  }, note: '초반 교전 개시' },
+    // 0:30 ~ 1:00 — 블리츠 돌격봇 첫 투입
+    { start: 30,  end: 60,  spawnInterval: 0.84, batchSize: 4, hpMult: 1.22, speedMult: 1.05, weights: { drone: 52, spider: 32, heavy: 0,  turret: 6,  rusher: 10, shielder: 0,  sniper: 0  }, note: '돌격봇 & 터렛 합류' },
+    // 1:00 ~ 1:30 — 1차 선봉 보스(뱅가드) 등장 + 중장갑 투입
+    { start: 60,  end: 90,  spawnInterval: 0.78, batchSize: 4, hpMult: 1.42, speedMult: 1.07, weights: { drone: 44, spider: 28, heavy: 8,  turret: 12, rusher: 8,  shielder: 0,  sniper: 0  }, note: '뱅가드 보스 교전' },
+    // 1:30 ~ 2:00 — 1차 스웜 러시 + 이지스 실드 가드 등장
+    { start: 90,  end: 120, spawnInterval: 0.68, batchSize: 5, hpMult: 1.68, speedMult: 1.10, weights: { drone: 34, spider: 28, heavy: 12, turret: 12, rusher: 8,  shielder: 6,  sniper: 0  }, note: '1차 러시 & 실드병 등장' },
+    // 2:00 ~ 2:30 — 레일 스나이퍼 저격 개시
+    { start: 120, end: 150, spawnInterval: 0.64, batchSize: 5, hpMult: 1.95, speedMult: 1.12, weights: { drone: 30, spider: 24, heavy: 12, turret: 12, rusher: 10, shielder: 6,  sniper: 6  }, note: '장거리 스나이퍼 투입' },
+    // 2:30 ~ 3:00 — 3층 중간 보스(울트론 커맨더) 전면전
+    { start: 150, end: 180, spawnInterval: 0.76, batchSize: 4, hpMult: 2.25, speedMult: 1.13, weights: { drone: 34, spider: 24, heavy: 10, turret: 12, rusher: 8,  shielder: 6,  sniper: 6  }, note: '커맨더 3층 보스전' },
+    // 3:00 ~ 3:30 — 진화 화력 대결 & 고밀도 복합 스웜
+    { start: 180, end: 210, spawnInterval: 0.56, batchSize: 6, hpMult: 2.65, speedMult: 1.16, weights: { drone: 24, spider: 24, heavy: 14, turret: 12, rusher: 10, shielder: 8,  sniper: 8  }, note: '고밀도 엘리트 혼합군' },
+    // 3:30 ~ 4:00 — 2차 대규모 러시 + 3:45 쌍둥이 인퀴지터 협공
+    { start: 210, end: 240, spawnInterval: 0.52, batchSize: 6, hpMult: 3.10, speedMult: 1.18, weights: { drone: 22, spider: 26, heavy: 14, turret: 12, rusher: 12, shielder: 7,  sniper: 7  }, note: '2차 러시 & 트윈 보스' },
+    // 4:00 ~ 4:30 — 실드 방벽 + 스나이퍼 십자포화
+    { start: 240, end: 270, spawnInterval: 0.47, batchSize: 7, hpMult: 3.65, speedMult: 1.21, weights: { drone: 18, spider: 22, heavy: 16, turret: 14, rusher: 12, shielder: 10, sniper: 8  }, note: '실드 방벽 & 십자 저격' },
+    // 4:30 ~ 5:00 — 프라임 센티널 강림 직전 총공세
+    { start: 270, end: 300, spawnInterval: 0.43, batchSize: 8, hpMult: 4.25, speedMult: 1.24, weights: { drone: 16, spider: 22, heavy: 18, turret: 14, rusher: 12, shielder: 10, sniper: 8  }, note: '최종 결전 총공세' }
   ],
 
   /**
-   * 고정 시간 타임라인 이벤트 (러시 경보 & 보스 출현)
+   * 고정 시간 타임라인 이벤트 (다층 보스 4구간 + 스웜 러시 2구간)
    */
   EVENTS: [
     {
-      id: 'rush_1',
-      time: 90, // 1:30
-      type: 'rush',
-      duration: 15, // 포위 러시 테마 최소 유지 시간
-      bannerText: 'WARNING: SWARM DETECTED',
-      ringCount: 22,          // 원형 포위 스폰 마릿수
-      ringEnemy: 'spider',    // 포위 주력 기체
-      spawnCarrier: true,     // 스타크 상자 드롭 지휘 기체 동반 등장
-      jarvisKey: 'rush'
-    },
-    {
-      id: 'mid_boss',
-      time: 150, // 2:30
+      id: 'vanguard_boss',
+      time: 60, // 1:00 선봉 다층 보스
       type: 'boss',
-      bossId: 'commander',
-      bannerText: 'WARNING: ULTRON COMMANDER',
-      escortCount: 10,
-      jarvisKey: 'midBoss'
+      bossId: 'vanguard',
+      count: 1,
+      bannerText: 'ALERT: ULTRON VANGUARD',
+      escortCount: 8,
+      jarvisKey: 'vanguardBoss'
     },
     {
-      id: 'rush_2',
-      time: 210, // 3:30
+      id: 'rush_1',
+      time: 90, // 1:30 1차 스웜 러시
       type: 'rush',
-      duration: 15, // 포위 러시 테마 최소 유지 시간
+      duration: 15,
       bannerText: 'WARNING: SWARM DETECTED',
-      ringCount: 30,
-      ringEnemy: 'drone',
+      ringCount: 26,
+      ringEnemy: 'spider',
       spawnCarrier: true,
       jarvisKey: 'rush'
     },
     {
+      id: 'mid_boss',
+      time: 150, // 2:30 3층 중간 보스
+      type: 'boss',
+      bossId: 'commander',
+      count: 1,
+      bannerText: 'WARNING: ULTRON COMMANDER',
+      escortCount: 12,
+      jarvisKey: 'midBoss'
+    },
+    {
+      id: 'rush_2',
+      time: 210, // 3:30 2차 대규모 러시
+      type: 'rush',
+      duration: 15,
+      bannerText: 'WARNING: APEX SWARM SURGE',
+      ringCount: 34,
+      ringEnemy: 'rusher',
+      spawnCarrier: true,
+      jarvisKey: 'rush'
+    },
+    {
+      id: 'twin_boss',
+      time: 225, // 3:45 쌍둥이 처형관 보스 2기 동시 협공
+      type: 'boss',
+      bossId: 'inquisitor',
+      count: 2,
+      bannerText: 'DANGER: TWIN INQUISITORS',
+      escortCount: 10,
+      jarvisKey: 'twinBoss'
+    },
+    {
       id: 'final_boss',
-      time: 300, // 5:00
+      time: 300, // 5:00 4층 최종 보스
       type: 'boss',
       bossId: 'sentinel',
-      bannerText: 'CRITICAL: ULTRON SENTINEL',
-      escortCount: 12,
+      count: 1,
+      bannerText: 'CRITICAL: PRIME SENTINEL',
+      escortCount: 14,
       jarvisKey: 'finalBoss'
     }
   ],
@@ -709,37 +1132,33 @@ window.IronGame.Data = {
    * 드롭 아이템 & 에너지 코어 설정
    */
   DROPS: {
-    // 등급별 병합 조건. 실제 경험치는 합산하여 그대로 전달
     merge: [
       { from: 'small', to: 'medium', count: 4 },
       { from: 'medium', to: 'large', count: 4 },
       { from: 'large', to: 'mega', count: 3 }
     ],
-    // 에너지 코어(XP 칩) 등급 정의 — 160개 초과 시 하위 코어들이 상위 코어로 자동 병합됨
     cores: {
       small:  { id: 'small',  name: '소형 에너지 코어', xp: 6,   color: '#00E5FF', radius: 6  },
       medium: { id: 'medium', name: '중형 에너지 코어', xp: 20,  color: '#39FF14', radius: 8  },
       large:  { id: 'large',  name: '대형 에너지 코어', xp: 70,  color: '#FFE600', radius: 10 },
       mega:   { id: 'mega',   name: '압축 아크 코어',   xp: 240, color: '#FFFFFF', radius: 12 }
     },
-    // 스타크 크레딧 (노란 육각형 코인)
     credit: {
       baseValue: 6,
-      heavyValue: 14
+      heavyValue: 15
     },
-    // 희귀 전술 드롭 가중치 (rareChance 당첨 시 추첨)
     rareWeights: {
-      repair: 52, // 리페어 키트 (HP 32% 회복, 최소 36)
-      magnet: 30, // 마그넷 펄스 (맵 전체 에너지 코어 & 크레딧 즉시 흡수)
-      bomb: 18    // 아크 폭탄 (화면 일반 적 전멸 + 보스 강타 + 섬광)
+      repair: 52,
+      magnet: 30,
+      bomb: 18
     },
     repairHealRatio: 0.32,
     repairMinHeal: 36,
-    bombBossDamage: 480
+    bombBossDamage: 920
   },
 
   /**
-   * 스타크 아머 강화 상점 (localStorage 영구 저장, 각 5단계)
+   * 스타크 아머 강화 상점 (localStorage 영구 저장, 모든 캐릭터 공통 적용)
    */
   SHOP_UPGRADES: [
     {
@@ -748,10 +1167,10 @@ window.IronGame.Data = {
       statLabel: '기본 공격력',
       icon: '⚡',
       maxLevel: 5,
-      perLevel: 0.08, // 단계당 공격력 +8% (최대 +40%)
+      perLevel: 0.08,
       unitText: '+8% / 단계',
       costs: [50, 110, 210, 350, 540],
-      desc: '아크 리액터 코어 전압을 높여 모든 무기의 기본 피해량을 영구 증가시킵니다.'
+      desc: '코어 및 술식 출력을 높여 모든 캐릭터의 기본 피해량을 영구 증가시킵니다.'
     },
     {
       id: 'maxHp',
@@ -759,10 +1178,10 @@ window.IronGame.Data = {
       statLabel: '최대 HP',
       icon: '🛡️',
       maxLevel: 5,
-      perLevel: 20, // 단계당 최대 HP +20 (최대 +100)
+      perLevel: 20,
       unitText: '+20 HP / 단계',
       costs: [45, 95, 180, 300, 460],
-      desc: '고밀도 나노 합금 플레이트를 증설하여 출격 시 최대 체력을 영구 상승시킵니다.'
+      desc: '방호력을 강화하여 출격 시 최대 체력을 영구 상승시킵니다.'
     },
     {
       id: 'moveSpeed',
@@ -770,10 +1189,10 @@ window.IronGame.Data = {
       statLabel: '비행 이동속도',
       icon: '🔥',
       maxLevel: 5,
-      perLevel: 0.06, // 단계당 비행 속도 +6% (최대 +30%)
+      perLevel: 0.06,
       unitText: '+6% / 단계',
       costs: [45, 95, 180, 300, 460],
-      desc: '부스터 노즐 분사 효율을 개선하여 비행 속도 및 탄막 회피 기동성을 높입니다.'
+      desc: '기동 효율을 개선하여 이동 속도 및 탄막 회피력을 높입니다.'
     },
     {
       id: 'magnet',
@@ -781,10 +1200,10 @@ window.IronGame.Data = {
       statLabel: '코어 자석 범위',
       icon: '🧲',
       maxLevel: 5,
-      perLevel: 0.18, // 단계당 자석 흡수 범위 +18% (최대 +90%)
+      perLevel: 0.18,
       unitText: '+18% / 단계',
       costs: [40, 85, 160, 270, 420],
-      desc: '슈트 외피 자기장을 확장해 더 먼 거리의 에너지 코어와 크레딧을 끌어당깁니다.'
+      desc: '수집 자기장을 확장해 더 먼 거리의 에너지 코어와 크레딧을 끌어당깁니다.'
     },
     {
       id: 'cooldown',
@@ -792,10 +1211,10 @@ window.IronGame.Data = {
       statLabel: '무기 쿨타임 감소',
       icon: '💠',
       maxLevel: 5,
-      perLevel: 0.04, // 단계당 쿨타임 -4% (최대 -20%)
+      perLevel: 0.04,
       unitText: '-4% / 단계',
       costs: [65, 140, 260, 430, 660],
-      desc: '전술 보조 프로세서를 증설해 모든 무기의 재사용 대기시간을 영구 단축합니다.'
+      desc: '전투 연산을 가속해 모든 무기와 고유 기술의 재사용 대기시간을 단축합니다.'
     },
     {
       id: 'startCredit',
@@ -803,58 +1222,89 @@ window.IronGame.Data = {
       statLabel: '출격 보너스 크레딧',
       icon: '⬢',
       maxLevel: 5,
-      perLevel: 15, // 단계당 시작 크레딧 +15 (최대 +75)
+      perLevel: 15,
       unitText: '+15 ⬢ / 단계',
       costs: [35, 80, 150, 250, 390],
-      desc: '매 출격 시작 시 스타크 인더스트리 지원 크레딧을 즉시 지급받습니다.'
+      desc: '매 출격 시작 시 지원 크레딧을 즉시 지급받습니다.'
     }
   ],
 
   /**
-   * 자비스(J.A.R.V.I.S.) 전술 한 줄 알림 토스트 문구
+   * 자비스 및 캐릭터 전용 전술 알림 토스트 대사
    */
   JARVIS_LINES: {
-    overdriveReady: ['J.A.R.V.I.S.  아크 충전 완료. 오버드라이브를 가동할 수 있습니다.'],
-    overdrive: ['J.A.R.V.I.S.  하우스 파티 프로토콜 가동! 지원 편대 출격.'],
-    beacon: ['J.A.R.V.I.S.  비콘 투하 완료. 원 안에 머물러 해킹하십시오.'],
-    hacked: ['J.A.R.V.I.S.  해킹 성공. 크레딧 회수 및 화력 오버클럭 가동!'],
-    cross: ['J.A.R.V.I.S.  센티널 코어 폭주! 회전하는 십자 레이저에 주의하십시오.'],
     start: [
-      'J.A.R.V.I.S.: 아크 리액터 출력 정상. 야간 방어 프로토콜을 개시합니다.',
-      'J.A.R.V.I.S.: 비행 제어 및 자동 화기 시스템 온라인. 행운을 빕니다, Sir.'
+      'J.A.R.V.I.S.: 아크 리액터 출력 정상. 강화된 다층 스웜 방어전을 개시합니다.',
+      'J.A.R.V.I.S.: 적 공격 시인성 필터 활성화. 붉은 탄막과 경고선을 회피하십시오.'
+    ],
+    startKizaru: [
+      '키자루: 오오~ 무섭네 무서워~ 빛의 속도로 정리해 볼까~',
+      'J.A.R.V.I.S.: 번쩍번쩍 광자 파장 동기화 완료. 팔척경 광속 기동 준비.'
+    ],
+    startGojo: [
+      '고죠 사토루: 괜찮아, 내가 최강이니까.',
+      'J.A.R.V.I.S.: 무하한 공간 감속 역장 전개 확인. 특급 주술 전투를 기록합니다.'
+    ],
+    overdriveReady: [
+      'J.A.R.V.I.S.: 궁극기 게이지 100% 충전 완료! (우측 버튼 또는 Q · E)'
+    ],
+    overdrive: [
+      'J.A.R.V.I.S.: 하우스 파티 프로토콜 가동 — 자율 전투 편대가 합류합니다!'
+    ],
+    overdriveKizaru: [
+      '키자루: 천총운검… 팔척경 곡옥!! 빛의 비를 피할 수 있을까~?'
+    ],
+    overdriveGojo: [
+      '고죠 사토루: 영역전개 — 『무량공처 (無量空處)』.'
+    ],
+    beacon: [
+      'J.A.R.V.I.S.: 스타크 해킹 비콘 투하. 반경 내부를 3초간 사수하십시오.'
+    ],
+    hacked: [
+      'J.A.R.V.I.S.: 비콘 해킹 성공 — 8초간 모든 공격 화력이 35% 증폭됩니다!'
+    ],
+    layerBreak: [
+      'J.A.R.V.I.S.: 보스 외장 장갑층 격파! 내부 코어 패턴이 강화됩니다!',
+      'J.A.R.V.I.S.: 장갑 파괴 확인! 다음 방어층이 노출되었습니다!'
+    ],
+    vanguardBoss: [
+      'J.A.R.V.I.S.: 2층 장갑 선봉 보스 [울트론 뱅가드] 접근! 돌진 레인을 주의하십시오.'
+    ],
+    twinBoss: [
+      'J.A.R.V.I.S.: 경고! 쌍둥이 처형관 [울트론 인퀴지터] 2기가 동시 포위 중입니다!'
+    ],
+    cross: [
+      'J.A.R.V.I.S.: 회전 십자 레이저 충전 감지! 안전 각도로 기동하십시오!'
     ],
     rush: [
-      'J.A.R.V.I.S.: 다수의 울트론 스웜 신호 포착! 포위망 돌파에 집중하십시오.',
-      'J.A.R.V.I.S.: 전방위 접근 경보! 기동 공간을 확보하십시오.'
+      'J.A.R.V.I.S.: 고밀도 울트론 스웜 포위망 감지! 대시로 돌파구를 확보하십시오.'
     ],
     midBoss: [
-      'J.A.R.V.I.S.: 고출력 반응 감지 — 울트론 커맨더가 전장에 진입했습니다!',
-      'J.A.R.V.I.S.: 커맨더 돌진 궤적을 주의하십시오. 처치 시 스타크 보급품이 확보됩니다.'
+      'J.A.R.V.I.S.: 3층 장갑 지휘기 [울트론 커맨더] 진입! 시차 폭격을 회피하십시오!'
     ],
     finalBoss: [
-      'J.A.R.V.I.S.: 프라임 코어 출현! 최종 표적 [울트론 센티널]과의 교전을 시작합니다!',
-      'J.A.R.V.I.S.: 센티널 고출력 레이저 충전 감지! 예고선을 즉시 이탈하십시오!'
+      'J.A.R.V.I.S.: 4층 오버로드 코어 [울트론 프라임 센티널] 강림! 최종 결전입니다!'
     ],
     bossPhase2: [
-      'J.A.R.V.I.S.: 경고! 울트론 센티널 코어 폭주 — 2페이즈 탄막 패턴으로 전환됩니다!'
+      'J.A.R.V.I.S.: 센티널 최종 코어 폭주! 중력 흡입과 회전 레이저를 회피하십시오!'
     ],
     evolution: [
-      'J.A.R.V.I.S.: 아크 리액터 오버차지 완료! 진화 무기가 최대 출력으로 가동됩니다!'
+      'J.A.R.V.I.S.: 한계 돌파 진화 완료! 최상위 필살 무장이 최대 출력으로 가동됩니다!'
     ],
     crate: [
-      'J.A.R.V.I.S.: 스타크 전술 보급 상자 회수. 아머 모듈 재구성을 시작합니다.'
+      'J.A.R.V.I.S.: 스타크 전술 보급 상자 회수. 무장 각성 매칭을 시작합니다.'
     ],
     lowHp: [
-      'J.A.R.V.I.S.: 아머 손상률 위험 수위! 리페어 키트 확보 및 회피 기동을 권장합니다.'
+      'J.A.R.V.I.S.: 체력 위험 수위! 적의 붉은 예고선 이탈 및 리페어 키트 확보를 권장합니다.'
     ],
     magnet: [
-      'J.A.R.V.I.S.: 전자기 펄스 최대 출력 — 구역 내 모든 에너지 코어를 회수합니다.'
+      'J.A.R.V.I.S.: 전자기 펄스 최대 출력 — 전 구역 에너지 코어를 흡수합니다.'
     ],
     bomb: [
-      'J.A.R.V.I.S.: 아크 과부하 폭탄 기폭! 주변 스웜 개체를 일소했습니다.'
+      'J.A.R.V.I.S.: 아크 과부하 폭탄 기폭! 주변 스웜을 일소했습니다.'
     ],
     endless: [
-      'J.A.R.V.I.S.: 한계 돌파 무한 서바이벌 모드 진입. 스웜 증원 강도가 계속 상승합니다.'
+      'J.A.R.V.I.S.: 무한 오버로드 서바이벌 진입. 다층 보스 증원이 계속 강화됩니다.'
     ]
   }
 };

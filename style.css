@@ -362,11 +362,37 @@ button:not(.muted) .sound-off, button.muted .sound-on { display: none; }
   .control-guide span:last-child { display: none; }
 }
 #save-notice { position: absolute; top: 52%; background: #331725e8; padding: 8px; font-size: 12px; }
+
+/* v3.0 작전 난이도 전환 버튼 (STANDARD / OVERLOAD / APOCALYPSE) */
+.difficulty-btn {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 2cqw;
+  height: 4.6cqh;
+  min-height: 34px;
+  padding: 0 4cqw;
+  border: 1px solid #00E5FF;
+  color: #00E5FF;
+  background: linear-gradient(100deg, #04141fdd, #0a1c2bdd 60%, #04121bdd);
+  clip-path: polygon(0 8px, 8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%);
+  font-size: 3.3cqw;
+  font-weight: 700;
+  transition: filter .15s ease, transform .12s ease;
+}
+.difficulty-btn span { color: #cfe6f3; }
+.difficulty-btn b { color: inherit; font-weight: 900; letter-spacing: .02em; }
+.difficulty-btn small { font: 800 2.9cqw var(--font-mono); color: inherit; opacity: .9; }
+.difficulty-btn:hover { filter: brightness(1.15); }
+.difficulty-btn:active { transform: scale(.98); }
+
 @container (max-height: 660px) {
   .control-guide { display: none; }
   .launch { min-height: 44px; }
   .armory { min-height: 40px; }
-  .lobby-bottom-panel { gap: 1.3cqh; }
+  .difficulty-btn { min-height: 30px; height: 4.2cqh; }
+  .lobby-bottom-panel { gap: 1.1cqh; }
+  #suit-stats { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 }
 @container (min-aspect-ratio: 3/5) {
   .lobby-hero { width: 83%; margin-top: .3cqh; }
@@ -571,22 +597,42 @@ button:not(.muted) .sound-off, button.muted .sound-on { display: none; }
   gap: 5px;
 }
 
-/* 보스 HP 게이지 */
+/* v3.0 HUD 난이도 배지 */
+.hud-diff-badge {
+  font: 900 2.1cqw var(--font-mono);
+  letter-spacing: .12em;
+  color: #00E5FF;
+  border: 1px solid #00E5FF;
+  background: rgba(8, 11, 20, 0.72);
+  padding: 1px 1.6cqw;
+  border-radius: 4px;
+}
+
+/* 다층(Multi-Layer) 보스 HP 게이지 */
 .boss-hud {
-  margin: 8px 10px 0;
-  width: 51%;
-  background: rgba(15, 10, 20, 0.86);
-  border: 1px solid rgba(255, 42, 133, 0.55);
-  border-radius: 10px;
-  padding: 6px 10px;
+  margin: 8px auto 0;
+  width: 78%;
+  background: linear-gradient(180deg, rgba(26, 6, 18, 0.92), rgba(12, 6, 16, 0.88));
+  border: 1px solid rgba(255, 42, 133, 0.65);
+  border-radius: 6px;
+  padding: 6px 10px 7px;
+  box-shadow: 0 0 18px rgba(255, 30, 86, 0.25);
 }
 
 .boss-hud-head {
   display: flex;
   align-items: center;
   gap: 6px;
-  margin-bottom: 4px;
-  font-size: 2.8cqw;
+  margin-bottom: 3px;
+  font-size: 3cqw;
+}
+
+.boss-hud-head strong {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .boss-tag {
@@ -599,18 +645,59 @@ button:not(.muted) .sound-off, button.muted .sound-on { display: none; }
   border-radius: 4px;
 }
 
+.boss-layer-count {
+  font: 900 italic 4.2cqw/1 Arial, sans-serif;
+  color: #FFE600;
+  text-shadow: 0 0 8px rgba(255, 184, 0, 0.7), 0 1px 0 #000;
+}
+
+.boss-hud-sub {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+
+.boss-layer-name {
+  font-size: 2.5cqw;
+  color: #ffc2d6;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.boss-layer-pips {
+  display: flex;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.boss-layer-pips i {
+  width: 3.4cqw;
+  height: 5px;
+  transform: skew(-25deg);
+  background: #3b2a36;
+}
+
+.boss-layer-pips i.on { box-shadow: 0 0 6px currentColor; }
+.boss-layer-pips i.off { background: #2a1f28; opacity: .6; }
+
 .boss-hp-track {
   width: 100%;
-  height: 7px;
+  height: 10px;
   background: rgba(255, 255, 255, 0.12);
-  border-radius: 999px;
+  border: 1px solid rgba(0, 0, 0, 0.6);
+  border-radius: 2px;
   overflow: hidden;
+  transition: background 0.25s ease;
 }
 
 .boss-hp-fill {
   width: 100%;
   height: 100%;
   background: linear-gradient(90deg, #FF3B30 0%, #FF2A85 100%);
+  box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.28), inset 0 2px 0 rgba(255, 255, 255, 0.35);
   transition: width 0.1s linear;
 }
 
