@@ -94,13 +94,6 @@ window.IronGame.icon = (function () {
     return path('M5 43L17 17L32 32Z', color) + path('M10 37L22 15L30 25Z', white) +
       core(30, 17, 12, center, color) + glint(35, 10, 0.68);
   }
-  var blade = path('M4 40Q28 42 38 4Q52 25 26 39Q16 44 4 40Z', '#52deff', '#c0fbff') +
-    path('M11 39Q34 36 39 9Q42 35 11 39Z', white);
-  icons.CRES = blade + turn(180, blade) + core(24, 24, 5, ink, cyan);
-  icons.BLADES = icons.CRES + turn(45, scaled(6, 6, 0.75, icons.CRES));
-  icons.SLASH = blade + path('M5 39L39 5L28 24Z', white, cyan) + glint(25, 18, 0.75);
-  icons.SHARD = path('M3 44L20 16L45 3L29 30Z', '#187bcb', cyan) +
-    path('M4 43L44 4L24 28Z', white) + glint(36, 10, 0.8);
   icons.CHARGE = comet('#40ecff', '#175eff');
   icons.SMALL = comet('#c08aff', '#732bf2');
   icons.HOLE = ring(24, 24, 19, '#643fae', '#7aeaff', 2) +
@@ -112,17 +105,9 @@ window.IronGame.icon = (function () {
   icons.FLASH = ring(24, 24, 20, '#995300', gold, 3) + scaled(7, 7, 0.71, icons.PIKA);
   icons.LIGHTS = turn(35, '<ellipse cx="24" cy="24" rx="13" ry="22" stroke="#ffd84a" stroke-width="3" fill="none"/>') +
     scaled(3, 3, 0.9, icons.SWD) + glint(11, 11, 0.6);
-  icons.MINE = path('M6 7L42 41M41 7L7 42M24 0V48M0 24H48', null, '#f58e38', 4) +
-    path('M8 14L24 4L40 14V34L24 44L8 34Z', '#343858', '#ffd695', 2) +
-    core(24, 24, 10, '#ad2d22', '#ff851f');
-  icons.TRACK = sight(gold, core(24, 24, 8, '#e83a26', '#ff6b2d'));
   icons.DRONE = path('M2 15L17 21L24 14L31 21L46 15L40 34L26 41H22L8 34Z', '#3375ad', '#8bedff', 2) +
     path('M8 6L15 19M40 6L33 19', null, cyan, 3) + core(24, 27, 9, '#1842ad', cyan);
   icons.GRID = sight(cyan, scaled(14, 14, 0.42, icons.LZR));
-  icons.SHELL = turn(40, path('M17 39V17Q18 8 24 3Q30 8 31 17V39Z', '#cf752f', '#ffe1ac', 2) +
-    path('M18 14L24 5L30 14M15 35H33V41H15Z', '#ffdf65') +
-    path('M20 17V31', null, white, 2.6)) + glint(36, 11, 0.7);
-  icons.CARPET = scaled(1, 1, 0.7, icons.MSL) + scaled(21, 18, 0.55, icons.RED);
   icons.HYP = icons.ARM + glint(32, 15, 1);
   icons.maxHp = icons['HP+'];
   icons.moveSpeed = icons.BST;

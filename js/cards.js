@@ -27,8 +27,6 @@ window.IronGame.Cards = (function (game) {
     var n = item.levels[lv - 1][key];
     if (suit === 'interceptor' && ((id === 'barrier' && key === 'count') || (id === 'laser' && key === 'beams'))) n++;
     if (suit === 'gojo' && id === 'laser' && key === 'damage') n = Math.round(n * 0.75);
-    if (suit === 'patriot' && id === 'emp' && key === 'radius') n *= 1.25;
-    if (id === 'barrier' && key === 'damage') n *= suit === 'patriot' ? 1.35 : suit === 'centurion' ? 1.18 : 1;
     if (/Pct$|cooldownReduction|critBonus/.test(key)) return Math.round(n * 100) + '%';
     return String(Math.round(n));
   }
@@ -49,9 +47,7 @@ window.IronGame.Cards = (function (game) {
     var partner = data.MODULES[def.evolveModule];
     var signature = data.SUITS[suit].weapon === def.id;
     if (signature) {
-      if (suit === 'interceptor') desc = ['고속 관통탄 발사', '두 표적을 따로 조준', '관통력 증가 · 전투 특화 선택', '명중 시 주변 적에 연쇄 방전', '네 표적을 동시 조준'][level - 1];
-      if (suit === 'patriot') desc = ['다중 미사일 유도', '파편 폭발 범위 확대', '미사일 특화 선택', '첫 표적에 추가 폭격', '미사일 7발 동시 발사'][level - 1];
-      if (suit === 'centurion') desc = ['검기 2개 전개', '검기 회전 속도 상승', '탄환 차단 · 35% 확률로 반사', '검기 확대 · 재타격 가속', '검기 6개 동시 전개'][level - 1];
+      if (suit === 'interceptor') desc = ['양손에서 2발 연사', '두 표적을 따로 조준', '관통력 증가 · 전투 특화 선택', '명중 시 주변 적에 연쇄 방전', '네 표적을 동시 조준'][level - 1];
     } else desc = item.desc;
     return {
       category: 'weapon', id: def.id, name: item.name, shortCode: item.shortCode, color: item.color,

@@ -6,17 +6,18 @@
 
 ## 1. 현재 최신 상태 요약
 
-- **현재 버전:** `v4.0.0 AWAKENING` (`Data.META.version = '4.0.0'`, `Data.META.edition = 'AWAKENING'`)
-- **저장소 키:** `ironman_swarm_save_v1` (v1 · v2 · v3 하위 호환 유지). 캐릭터별 `records`, 달성한 `achievements`, 컷인 옵션 `cutIns` 추가
-- **빠른 무결성 검증 명령:** `node .agents/skills/swarm-collab/scripts/verify.js`
+- 현재 버전은 **v5.0.0 SKYLINE**이다. `Data.META.version`은 `5.0.0`, `edition`은 `SKYLINE`이다.
+- 모바일 종스크롤 슈팅으로 개편했다. 세 캐릭터와 세 전장을 지원한다. `index.html` 옆에 `js/`, `art/`, `style.css`가 있어야 한다.
+- 기존 저장 키 `ironman_swarm_save_v1`을 유지한다. 명단에 없는 선택값은 아이언맨으로 복구한다. `reducedEffects`는 화면 흔들림과 섬광을 줄이는 옵션이다.
+- 빠른 검증은 `node .agents/skills/swarm-collab/scripts/verify.js`, 전체 실행 절차는 [점검표](TODO.md)에 있다.
 
 ---
 
-## 2. 핵심 인터페이스 & DOM 계약 메모 (수정 시 주의)
+## 2. 핵심 인터페이스와 DOM 계약
 
-- **캐릭터 5종 (`Data.SUITS`):**
-  - 기본 무료 해금(`cost: 0`): `interceptor`(아이언맨), `kizaru`(보르살리노/키자루), `gojo`(고죠 사토루)
-  - 크레딧 해금: `patriot`(워머신, `350`), `centurion`(실버 센츄리온, `500`)
+- **출격 명단**은 `Data.SUITS`의 `interceptor`(아이언맨), `kizaru`(키자루), `gojo`(고죠 사토루)다. 세 캐릭터 모두 즉시 출격한다. `Progression.kits`에서 특화 9개, `forms`에서 보조 무기 14개를 관리한다.
+- **세로 전장**은 `Data.FLIGHT`, `Data.CHAPTERS`와 `state.field`를 사용한다. 원점은 위쪽 중앙이다. `Tactics.field`가 화면 비율에 맞춰 높이를 정하고 `contain`이 이동 범위를 제한한다. `position`은 편대 좌표, `muzzle`은 기울기를 반영한 발사 위치를 반환한다.
+- **캔버스**는 `Stages.draw`, `Stages.hull`, `Stages.drawRails`를 사용한다. `art/`의 로컬 WebP 6장을 읽는다. 스크롤 타일을 합성할 때 `destination-in`의 클립 영역을 유지해야 한다. `cache.plume`이 준비된 후 `bakeFlight`가 정지 자세와 잔상을 만든다.
 - **무기 7종 & 진화 7종 (`Data.WEAPONS` / `Data.EVOLUTIONS`):**
   - 공용 5종: `repulsor`→`unibeam`, `missile`→`valkyrie_missile`, `barrier`→`hyper_shield`, `laser`→`orbital_laser`, `emp`→`hulkbuster`
   - 캐릭터 전용(`exclusiveSuit`): `pika_laser`(`kizaru`)→`light_sword`(`jarvis_overclock`), `limitless`(`gojo`)→`hollow_purple`(`arc_amplifier`)
@@ -24,7 +25,7 @@
 - **다층 보스 & 적 위험 전경 레이어:**
   - 타임라인 보스(`vanguard` 2층, `commander` 3층, `inquisitor` 2층×2, `sentinel` 4층)는 `layerHp` / `layerIndex` 기반으로 [`onBossLayerBreak`](js/game.js)를 거쳐 마지막 층 파괴 시에만 [`onBossKilled`](js/game.js)가 호출된다.
   - 적 탄환·돌진 레인·수렴 조준선·폭격 카운트다운 링은 아군 이펙트와 데미지 텍스트 **위**에 그려지는 `drawEnemyDangerForeground` 패스에서 렌더링된다.
-- **v4.0 DOM 계약** — HTML ID 106개, `cacheDomElements` 96개
+- **v5.0 DOM 계약**은 HTML ID 107개와 `cacheDomElements` 연결 97개다. 일시정지 체크박스 `#reduced-effects`를 `dom.reduceFx`에 연결했다.
   - 전투에 `#boss-parts`, `#hud-chapter`, `#combat-notice`, `#btn-awaken` 추가
   - 일시정지와 결과에 `#pause-loadout`, `#cinema-enabled`, `#run-awards`, `#extra-stats` 추가
   - 연구소에 `#lab-nav` 추가. 기존 `#levelup-heading`도 매핑해 특화 선택과 일반 강화를 구별한다.
@@ -37,6 +38,13 @@
 ---
 
 ## 3. 최근 에이전트 인계 로그 (최신순)
+
+### [Codex] v5.0 SKYLINE — 세로 스크롤 슈팅과 3인 출격 명단
+
+- `state.chapter`의 범위는 0~2다. 뱅가드를 격파하면 기계 병기 공장으로, 커맨더를 격파하면 우주 궤도로 이동한다. V자 편대, 두 열과 레일 포격, 교차 편대와 나선 탄막 순서로 진행한다. `state.scroll`은 전장 이동 거리, `state.rails`는 경고와 착탄 상태를 담는다. 일반 적과 보스는 위쪽에서 진입한다.
+- `patriot`, `centurion`을 출격 명단, 도감, 보상과 해금 처리에서 제외했다. 이전 저장에서 이들을 선택한 경우 `interceptor`로 시작한다. 크레딧, 강화, 난이도, 업적과 남은 캐릭터의 기록은 유지한다.
+- `Data.SUITS[id].arm`의 길이와 각도를 비행 자세와 발사 위치가 공유한다. 피격 반경은 13px이다. 팔척경공옥은 0.17초간 펼친 뒤 추적한다. 무량공처 중 상쇄된 적탄은 `frozenHit`로 표시하고 영역이 해제될 때 지운다. `Data.EVENTS`의 `ringCount`와 `ringEnemy`는 러시 편대의 수량과 기종이다.
+- 기존 스크립트 순서와 전역 인터페이스를 유지했다. `COLLAB_VERIFY_OK`, 규칙 9건, 표준 난이도 특화 9개 캠페인 및 무한 모드, 브라우저 3종의 UI와 이전 저장 복원을 확인했다. 상세 범위는 [점검표](TODO.md)에 있다.
 
 ### [Codex] v4.0 AWAKENING — 전용 무기 특화, 궁극기, 5개 전장과 성장 시스템
 - 5명의 주 무기에 Lv.3 특화 15개를 추가했다. Lv.5와 파트너 모듈을 갖추고 보급 상자를 회수하면 진화한다. 보조 무기 변형 22개, 강화 카드, 전투 도감은 `IronGame.Progression.kits`와 `forms`를 함께 사용한다.

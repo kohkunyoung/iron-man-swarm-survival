@@ -4,17 +4,60 @@ window.IronGame.Tactics = (function (data) {
 
   // 모든 부위의 요구 피해량 합은 보스 HP를 넘는다. 초반 조준 순서에 따라 남는 패턴이 달라진다.
   var parts = [
-    { name: '왼팔', effect: '미사일 폭격 차단', portion: 0.29, x: -1, y: 0 },
-    { name: '오른팔', effect: '레이저·부채꼴 포 차단', portion: 0.30, x: 1, y: 0 },
-    { name: '날개', effect: '이동·돌진 속도 −35%', portion: 0.23, x: 0, y: -1 },
+    { name: '좌측 포', effect: '미사일 폭격 차단', portion: 0.29, x: -1, y: 0 },
+    { name: '우측 포', effect: '레이저·부채꼴 포 차단', portion: 0.30, x: 1, y: 0 },
+    { name: '추진기', effect: '이동·돌진 속도 −35%', portion: 0.23, x: 0, y: -1 },
     { name: '보호막', effect: '받는 피해 +15%', portion: 0.26, x: 0, y: 1 },
     { name: '코어', effect: '치명타 피해 2배', portion: 0.27, x: 0, y: 0 }
   ];
 
+  function clamp(value, low, high) {
+    return Math.max(low, Math.min(high, value));
+  }
+
+  function field(viewport) {
+    var cfg = data.FLIGHT;
+    var height = clamp(Math.round(cfg.width * viewport.height / viewport.width), 610, 980);
+    return { width: cfg.width, height: height, edge: cfg.width / 2 - cfg.margin,
+      top: cfg.top, bottom: height - cfg.bottom };
+  }
+
+  function contain(p, bounds) {
+    p.x = clamp(p.x, -bounds.edge, bounds.edge);
+    p.y = clamp(p.y, bounds.top, bounds.bottom);
+  }
+
+  // 한 편대가 같은 속도로 진입해야 선두와 양 날개의 대열이 유지된다.
+  function position(chapter, turn, index, count) {
+    var slot = index - (count - 1) / 2;
+    var side = turn % 2 ? -1 : 1;
+    var spread = Math.min(58, 286 / Math.max(1, count - 1));
+    var bias = Math.sin(turn * 2.1) * 20;
+    if (chapter === 0) {
+      return { x: slot * spread + bias, y: -26 - Math.abs(slot) * 38, sway: 14, phase: turn };
+    }
+    if (chapter === 1) {
+      var column = index % 2 ? 1 : -1;
+      return { x: column * (turn % 3 === 0 ? 52 : 110) + bias,
+        y: -26 - Math.floor(index / 2) * 59, sway: 8, phase: turn };
+    }
+    return { x: slot * spread * 0.76, y: -25 - index * 28,
+      sway: side * 49, phase: index * 0.58 + turn };
+  }
+
+  // 사격 자세의 손 위치를 기울어진 기체 좌표에서 전장 좌표로 옮긴다.
+  function muzzle(p, id, side) {
+    var arm = data.SUITS[id].arm;
+    var lift = arm.aim - side * p.lean * 0.25;
+    var x = side * (11 + Math.sin(lift) * arm.length) * (1 - Math.abs(p.lean) * 0.15);
+    var y = Math.cos(lift) * arm.length - 9;
+    var cos = Math.cos(p.lean), sin = Math.sin(p.lean);
+    return { x: p.x + x * cos - y * sin, y: p.y + y * cos + x * sin };
+  }
+
   function partPosition(b, index) {
     var part = parts[index], scale = b.radius * 0.82;
-    var c = Math.cos(b.angle + Math.PI / 2), s = Math.sin(b.angle + Math.PI / 2);
-    return { x: b.x + (part.x * c - part.y * s) * scale, y: b.y + (part.x * s + part.y * c) * scale };
+    return { x: b.x + part.x * (b.span || scale), y: b.y + part.y * scale };
   }
 
   function nextPart(boss, start) {
@@ -48,6 +91,11 @@ window.IronGame.Tactics = (function (data) {
       var z = s.zones[i];
       if (z.active && z.remaining <= t && inPath(z.x - p.x, z.y - p.y, 0, 0, z.radius + r)) return true;
     }
+    for (i = 0; s.rails && i < s.rails.length; i++) {
+      var rail = s.rails[i];
+      if (rail.remaining > 0 && rail.remaining <= t &&
+          Math.abs(rail.x - p.x) <= rail.width * 0.5 + r) return true;
+    }
     for (i = 0; i < s.bosses.length; i++) {
       b = s.bosses[i];
       if (!b.active) continue;
@@ -73,7 +121,7 @@ window.IronGame.Tactics = (function (data) {
       if (!enemy.active || enemy.stun > 0) continue;
       dx = enemy.x - p.x; dy = enemy.y - p.y;
       var speed = enemy.speed, windowSec = t;
-      a = Math.atan2(-dy, -dx);
+      a = enemy.angle;
       if (enemy.chargeActive > 0 || enemy.chargeWarn > 0) {
         a = enemy.chargeAngle;
         windowSec = enemy.chargeActive > 0 ? Math.min(enemy.chargeActive, t) : Math.max(0, t - enemy.chargeWarn);
@@ -85,5 +133,6 @@ window.IronGame.Tactics = (function (data) {
     }
     return false;
   }
-  return { parts: parts, partPosition: partPosition, nextPart: nextPart, danger: danger };
+  return { field: field, contain: contain, position: position, muzzle: muzzle, clamp: clamp,
+    parts: parts, partPosition: partPosition, nextPart: nextPart, danger: danger };
 })(window.IronGame.Data);

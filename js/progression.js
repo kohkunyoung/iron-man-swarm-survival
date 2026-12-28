@@ -15,7 +15,7 @@ window.IronGame.Progression = (function (Data) {
       ]
     },
     kizaru: {
-      ultimateIcon: 'YSK', ultimate: '유도 광탄 250발을 쏩니다. 보스가 있으면 5발 중 2발이 보스를 추적하고 마지막 폭발이 주변 탄막을 지웁니다.',
+      ultimateIcon: 'YSK', ultimate: '부채꼴로 광탄 250발을 쏩니다. 보스가 있으면 5발 중 2발이 보스를 추적하고 마지막 폭발이 주변 탄막을 지웁니다.',
       dash: '광속 이동 경로의 적을 베고 2초 동안 공격 속도가 50% 오릅니다.',
       awakening: '빛의 분신', effect: '이동 속도 +40% · 분신 2기 추가 사격',
       counter: '광자 반사', color: '#ffe354', icon: 'PIKA',
@@ -34,28 +34,6 @@ window.IronGame.Progression = (function (Data) {
         ['pull', '창 · 압축', 'BLUE', '흡입 범위 +40% · 진화 시 추가 표적에 창 생성'],
         ['burst', '혁 · 파열', 'RED', '혁의 피해 +60% · 진화 시 즉시 추가 폭발'],
         ['void', '자 · 관통', 'PRP', '결합 시 관통탄 추가 · 허식 자 크기 +35%']
-      ]
-    },
-    patriot: {
-      ultimateIcon: 'CARPET', ultimate: '기관포 사격과 동시에 유도 미사일을 쏘고 표적 위로 폭격을 가합니다.',
-      dash: '돌진을 마친 지점에서 큰 폭발을 일으킵니다.',
-      awakening: '무한 탄창', effect: '탄막 연사 · 미사일 폭발 반경 2배',
-      counter: '보복 포격', color: '#ffac5c', icon: 'MSL',
-      branches: [
-        ['cluster', '다탄두', 'MSL', '첫 미사일이 자탄 4발을 추가로 발사'],
-        ['siege', '벙커 버스터', 'VLK', '보스 미사일 피해 +60% · 보스 우선 추적'],
-        ['napalm', '연쇄 폭격', 'RED', '미사일 착탄 시 2차 폭발 · 반경 +25%']
-      ]
-    },
-    centurion: {
-      ultimateIcon: 'SLASH', ultimate: '근처 보스를 우선해 적 사이를 연속으로 이동하며 경로의 적을 벱니다.',
-      dash: '적을 관통하며 추적 칼날과 섬광 연쇄를 즉시 재충전합니다.',
-      awakening: '한계 돌파', effect: '대시 무제한 · 검기 속도 2배',
-      counter: '은빛 절단', color: '#9ef7fc', icon: 'ARC',
-      branches: [
-        ['reflect', '반사 장갑', 'HYP', '접근한 탄환을 전부 반사 · 반사 피해 2배'],
-        ['blade', '비상 검기', 'SLASH', '0.7초마다 가까운 적에게 관통 검기 발사'],
-        ['rush', '섬광 돌진', 'BST', '대시 충전 시간 절반 · 관통 돌진 피해 2배']
       ]
     }
   };
@@ -81,23 +59,7 @@ window.IronGame.Progression = (function (Data) {
       barrier: ['방어 드론', 'DRONE', '#65f7ff', '회전 드론 1기 추가', '전술 방어망'],
       laser: ['다중 조준 레이저', 'GRID', '#77f6ff', '보조 표적에 광선 1줄기 추가', '궤도 집중포'],
       emp: ['리액터 펄스', 'EMP', '#38eaff', '발동 시 궁극기 충전 +2', '리액터 아머']
-    },
-    patriot: {
-      repulsor: ['폭발 철갑탄', 'SHELL', '#ffc071', '착탄 지점에서 추가 폭발', '철갑 유니빔'],
-      barrier: ['방어 기뢰', 'MINE', '#ffb452', '기뢰 충돌 피해 +35%', '중장갑 기뢰'],
-      laser: ['포격 유도선', 'TRACK', '#ffe194', '첫 타격 지점에 소형 폭격', '위성 융단폭격'],
-      emp: ['고폭 충격파', 'RED', '#ffb657', '중폭발 반경 +25%', '중장갑 충격파']
-    },
-    centurion: {
-      repulsor: ['은빛 검기', 'SLASH', '#d1fbff', '관통 +2 · 빠른 검기 발사', '초승달 광검'],
-      missile: ['추적 칼날', 'SHARD', '#a4ebff', '대시 중 미사일 재장전', '폭풍 칼날'],
-      laser: ['섬광 연쇄', 'LZR', '#8ffaff', '대시 후 레이저 즉시 충전', '섬광 낙뢰'],
-      emp: ['칼날 파동', 'EMP', '#b3e8ff', '발동 시 대시 대기 시간 0.5초 감소', '은빛 파동']
     }
-  };
-  var signatureEvos = {
-    patriot: ['융단폭격', '미사일 10발과 함께 전방 세 지점을 연속 폭격합니다.'],
-    centurion: ['플라즈마 블레이드', '검기 8개가 탄환을 반사하고 주기적으로 관통 검기를 날립니다.']
   };
 
   function weapon(suit, id, level, evolved) {
@@ -107,13 +69,6 @@ window.IronGame.Progression = (function (Data) {
     if (variant) {
       return { name: evolved ? variant[4] : variant[0], shortCode: variant[1], color: variant[2],
         desc: evolved ? variant[3] + ' · 최종 출력으로 강화' : variant[3] };
-    }
-    if (evolved && signatureEvos[suit]) {
-      return { name: signatureEvos[suit][0], desc: signatureEvos[suit][1],
-        shortCode: suit === 'centurion' ? 'BLADES' : 'CARPET', color: kits[suit].color };
-    }
-    if (suit === 'centurion' && !evolved && id === 'barrier') {
-      return { name: '회전 아크 블레이드', shortCode: 'CRES', color: kits[suit].color, desc: base.desc };
     }
     if (!evolved && id === 'limitless') {
       return { name: level === 1 ? '술식순전 창' : level < 4 ? '창 · 반전 혁' : '창 · 혁 결합',
@@ -164,6 +119,7 @@ window.IronGame.Progression = (function (Data) {
       return Array.isArray(save.achievements) && save.achievements.indexOf(g[0]) >= 0;
     }).map(function (g) { return g[0]; });
     save.cutIns = save.cutIns !== false;
+    save.reducedEffects = save.reducedEffects === true;
   }
 
   function bank(s, save) {

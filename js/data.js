@@ -1,6 +1,6 @@
 /**
  * IRON MAN: SWARM SURVIVAL (아이언맨: 스웜 서바이벌)
- * js/data.js — v4.0 AWAKENING 기획·밸런스·캐릭터·보스 순수 데이터 모듈
+ * js/data.js — v5.0 SKYLINE 기획·밸런스·캐릭터·보스 순수 데이터 모듈
  *
  * [GPT / Codex / 기획자 협업 가이드]
  * 이 파일은 게임 로직(js/game.js)과 완전히 분리된 순수 데이터 테이블입니다.
@@ -14,8 +14,8 @@ window.IronGame.Data = {
   META: {
     title: 'IRON MAN: SWARM SURVIVAL',
     koTitle: '아이언맨: 스웜 서바이벌',
-    version: '4.0.0',
-    edition: 'AWAKENING',
+    version: '5.0.0',
+    edition: 'SKYLINE',
     targetSurvivalSec: 300 // 목표 생존 시간: 5분 (300초)
   },
 
@@ -53,7 +53,7 @@ window.IronGame.Data = {
     maxBolts: 28,                     // 연쇄 번개 & 광속 레이저 빔 효과 풀
     maxRings: 24,                     // 충격파 & 참격 링 풀
     maxSpecialOrbs: 48,               // 고죠 창(Blue)/혁(Red)/허식 자(Purple) & 키자루 거울 광선 풀
-    pixelBudget: 1100000,             // 캔버스 해상도 상한 (모바일 60fps 보장)
+    pixelBudget: 1100000,             // 캔버스 해상도 상한
     maxEnemies: 190,                  // 일반 적 동시 존재 최대 수
     maxProjectiles: 320,              // 플레이어 + 적 투사체 최대 수
     maxParticles: 170,                // 폭발·스파크 파티클 최대 수
@@ -61,10 +61,7 @@ window.IronGame.Data = {
     maxCores: 160,                    // 바닥 에너지 코어 상한 (초과 시 상위 코어로 무손실 병합)
     maxPickups: 60,                   // 크레딧·특수 아이템 드롭 최대 수
     maxWeaponSlots: 5,                // 무기 동시 보유 최대 슬롯
-    maxModuleSlots: 5,                // 보조 모듈 동시 보유 최대 슬롯
-    spawnMargin: 75,                  // 화면 바깥 스폰 여백 (px)
-    despawnDistance: 980,             // 플레이어로부터 멀어진 일반 적 재배치 거리 (px)
-    tileSize: 512                     // 밤도시 무한 스크롤 오프스크린 타일 크기 (px)
+    maxModuleSlots: 5                 // 보조 모듈 동시 보유 최대 슬롯
   },
 
   /**
@@ -114,7 +111,7 @@ window.IronGame.Data = {
   },
 
   /**
-   * 출격 캐릭터 & 슈트 격납고 (아이언맨 3종 + 원피스 키자루 + 주술회전 고죠 사토루)
+   * 출격 캐릭터 & 슈트 격납고 (아이언맨 · 키자루 · 고죠 사토루)
    * - 키자루와 고죠 사토루는 즉시 플레이 가능하도록 기본 해금(cost: 0) 제공
    */
   DEFAULT_SUIT: 'interceptor',
@@ -122,9 +119,10 @@ window.IronGame.Data = {
     // 1. 아이언맨 기본형
     interceptor: {
       id: 'interceptor',
+      arm: { length: 18, aim: 2.94 },
       archetype: 'ironman',
-      name: 'Mk-스웜 인터셉터',
-      role: '스타크 표준 밸런스형',
+      name: '아이언맨',
+      role: '인터셉터 · 고속 연사형',
       code: 'MK · SWARM',
       cost: 0,
       weapon: 'repulsor',
@@ -138,6 +136,7 @@ window.IronGame.Data = {
     // 2. 원피스 해군 대장 키자루 (보르살리노 · 번쩍번쩍 열매)
     kizaru: {
       id: 'kizaru',
+      arm: { length: 22, aim: 2.99 },
       archetype: 'kizaru',
       name: '보르살리노 (키자루)',
       role: '번쩍번쩍 열매 · 광속 섬광형',
@@ -154,6 +153,7 @@ window.IronGame.Data = {
     // 3. 주술회전 고죠 사토루 (무하한 주술 & 육안)
     gojo: {
       id: 'gojo',
+      arm: { length: 21, aim: 2.2 },
       archetype: 'gojo',
       name: '고죠 사토루',
       role: '무하한 주술 · 공간 지배형',
@@ -167,44 +167,11 @@ window.IronGame.Data = {
       infinityRadius: 74,     // 무하한 근접 감속 역장 반경 (px)
       infinitySlow: 0.42,     // 역장 내부 적 및 적 탄환 속도 배율 (58% 감속)
       palette: { dark: '#090d1a', body: '#161f38', light: '#3b82f6', trim: '#e2e8f0', shine: '#7dd3fc' }
-    },
-
-    // 4. 워머신 패트리어트 (중화기 폭격형)
-    patriot: {
-      id: 'patriot',
-      archetype: 'ironman',
-      name: '워머신 패트리어트',
-      role: '중화기 탄막 폭격형',
-      code: 'WM · PATRIOT',
-      cost: 350,
-      weapon: 'missile',
-      dashLabel: '충격 돌진',
-      overdriveLabel: '전면전',
-      passiveDesc: '폭발 반경 +25% · 최대 HP +22% · 다탄두 폭격',
-      hp: 1.22, speed: 0.95, blast: 1.25, crit: 0.00, dash: 1.00,
-      palette: { dark: '#0b121e', body: '#414f63', light: '#9bb2ce', trim: '#9aacbf', shine: '#effaff' }
-    },
-
-    // 5. 실버 센츄리온 (초고속 블레이드형)
-    centurion: {
-      id: 'centurion',
-      archetype: 'ironman',
-      name: '실버 센츄리온',
-      role: '초고속 아크 블레이드형',
-      code: 'SC · SILVER',
-      cost: 500,
-      weapon: 'barrier',
-      dashLabel: '관통',
-      overdriveLabel: '초고속 섬멸',
-      passiveDesc: '처치 시 대시 충전 · 치명타 +12% · 탄환 반사',
-      hp: 1.00, speed: 1.15, blast: 1.00, crit: 0.12, dash: 0.75,
-      palette: { dark: '#540c29', body: '#ba0b34', light: '#ff4d68', trim: '#bbcadd', shine: '#f9ffff' }
     }
   },
 
   // 부스터 대시 / 팔척경 광속 이동 / 무하한 공간 도약
   DASH: {
-    aimRange: 490,
     cooldown: 3.1,
     duration: 0.16,
     distance: 136,
@@ -227,9 +194,9 @@ window.IronGame.Data = {
   OVERDRIVE: {
     name: '하우스 파티 프로토콜',
     maxCharge: 100,
-    killCharge: 0.48,
+    killCharge: 1.26,
     bossCharge: 14,
-    chargePerXp: 0.025,
+    chargePerXp: 0.045,
     duration: 6.0,
     count: 8,
     orbit: 84,
@@ -242,19 +209,17 @@ window.IronGame.Data = {
       name: '팔척경공옥', duration: 5, interval: 0.10, volley: 5,
       damage: 19, radius: 34, speed: 620, finale: 350
     },
-    gojo: { name: '영역전개 · 무량공처', duration: 6, bossSpeed: 0.10, damageMult: 3 },
-    patriot: { name: '전면전', duration: 6, gunInterval: 0.075, bombInterval: 0.42 },
-    centurion: { name: '초고속 섬멸', duration: 4, strikeInterval: 0.18 }
+    gojo: { name: '영역전개 · 무량공처', duration: 6, bossSpeed: 0.10, damageMult: 3 }
   },
 
-  AWAKENING: { duration: 12, kill: 0.24, boss: 10, dodge: 6, max: 100 },
+  AWAKENING: { duration: 12, kill: 0.48, boss: 10, dodge: 6, max: 100 },
   PERFECT: { window: 0.16, slowSec: 0.7, slowRate: 0.28, charge: 10, refund: 0.5 },
+  // 화면의 가로를 390 단위로 고정한다. 세로는 기기의 화면비를 따른다.
+  FLIGHT: { width: 390, margin: 24, top: 199, bottom: 139, targetY: 146, railWarning: 1.45, railWidth: 46 },
   CHAPTERS: [
-    { name: '네온 시티', color: '#40e2ff', hint: '도심 옥상 · 비콘을 점령하세요' },
-    { name: '기계 병기 공장', color: '#ffb553', hint: '주황색 운송 벨트에서 이동 가속' },
-    { name: '공중 요새', color: '#87efff', hint: '상승 기류 · 대시 재충전 가속' },
-    { name: '붕괴된 도시', color: '#ff885d', hint: '운석 낙하 · 붉은 원을 벗어나세요' },
-    { name: '우주 궤도', color: '#aca1ff', hint: '최종 결전 · 코어를 파괴하세요' }
+    { name: '네온 시티', art: 'city', speed: 148, color: '#62e9ff', hint: 'V자 편대의 선두를 노리세요' },
+    { name: '기계 병기 공장', art: 'factory', speed: 108, color: '#ffb553', hint: '붉은 레일 밖으로 대시하세요' },
+    { name: '우주 궤도', art: 'void', speed: 24, color: '#c5adff', hint: '나선 탄막을 피해 코어를 파괴하세요' }
   ],
 
   // 연속 처치 피버
@@ -275,21 +240,21 @@ window.IronGame.Data = {
   // 살아있는 전장 오브젝트
   FIELD: {
     beacon: {
-      name: '스타크 해킹 비콘', capacity: 2, interval: 45, lifetime: 80,
-      minDistance: 200, maxDistance: 275, radius: 68,
-      holdSec: 3, credits: 60, buffSec: 8, damageMult: 1.35
+      name: '스타크 해킹 비콘', capacity: 2, interval: 45, lifetime: 18,
+      radius: 68,
+      holdSec: 1.4, credits: 60, buffSec: 8, damageMult: 1.35
     },
     cell: {
       name: '불안정 울트론 에너지 셀', capacity: 14,
       firstSec: 6, interval: 12, lifetime: 52, cluster: 2,
-      minDistance: 145, maxDistance: 225, spacing: 84, radius: 14,
+      spacing: 84, radius: 14,
       hp: 22, blast: 130, damage: 190, knockback: 300, chainDelay: 0.12,
       autoAimRadius: 100
     }
   },
 
   SCENE: {
-    pixelsPerMeter: 10, parallax: 1.25, cutInSec: 2.6, toastSec: 2.3,
+    pixelsPerMeter: 10, cutInSec: 2.6, toastSec: 2.3,
     chargeInterval: 0.035, chargeLife: 0.32, chargeRadius: 98
   },
 
@@ -317,8 +282,8 @@ window.IronGame.Data = {
   // 레벨업 필요 경험치 곡선
   XP_CURVE: {
     base: 20,
-    linear: 15,
-    quad: 2.5
+    linear: 10,
+    quad: 1.15
   },
 
   /**
@@ -333,13 +298,13 @@ window.IronGame.Data = {
       color: '#00E5FF',
       evolveModule: 'jarvis_overclock',
       evolveId: 'unibeam',
-      summary: '가장 가까운 적에게 플라즈마 테일을 남기는 고속 관통 볼트를 발사합니다.',
+      summary: '상단의 적을 자동 조준해 양손에서 플라즈마 볼트를 연사합니다.',
       levels: [
-        { level: 1, damage: 19, cooldown: 0.66, count: 1, pierce: 1, speed: 580, size: 7, knockback: 55, desc: '고속 관통 플라즈마 볼트 1발 발사' },
-        { level: 2, damage: 24, cooldown: 0.62, count: 2, pierce: 2, speed: 610, size: 7, knockback: 60, desc: '발사 수 2발 · 관통력 +1 · 피해 증가' },
-        { level: 3, damage: 30, cooldown: 0.57, count: 2, pierce: 3, speed: 640, size: 8, knockback: 65, desc: '관통력 +1 · 연사력 및 피해 강화' },
-        { level: 4, damage: 37, cooldown: 0.52, count: 3, pierce: 4, speed: 670, size: 8, knockback: 72, desc: '발사 수 3발 · 관통력 +1 · 피해 증가' },
-        { level: 5, damage: 46, cooldown: 0.46, count: 4, pierce: 5, speed: 710, size: 9, knockback: 80, desc: '발사 수 4발 · 최대 출력 달성 (진화 준비)' }
+        { level: 1, damage: 22, cooldown: 0.28, count: 2, pierce: 1, speed: 580, size: 7, knockback: 55, desc: '양손 리펄서 2발 동시 발사' },
+        { level: 2, damage: 24, cooldown: 0.26, count: 2, pierce: 2, speed: 610, size: 7, knockback: 60, desc: '발사 수 2발 · 관통력 +1 · 피해 증가' },
+        { level: 3, damage: 30, cooldown: 0.25, count: 2, pierce: 3, speed: 640, size: 8, knockback: 65, desc: '관통력 +1 · 연사력 및 피해 강화' },
+        { level: 4, damage: 37, cooldown: 0.24, count: 3, pierce: 4, speed: 670, size: 8, knockback: 72, desc: '발사 수 3발 · 관통력 +1 · 피해 증가' },
+        { level: 5, damage: 46, cooldown: 0.22, count: 4, pierce: 5, speed: 710, size: 9, knockback: 80, desc: '발사 수 4발 · 최대 출력 달성 (진화 준비)' }
       ]
     },
 
@@ -426,11 +391,11 @@ window.IronGame.Data = {
       evolveId: 'light_sword',
       summary: '검지 끝에서 빛의 속도로 황금 레이저를 쏘아 착탄 지점에 십자 광자 폭발을 일으킵니다.',
       levels: [
-        { level: 1, damage: 26, cooldown: 0.72, beams: 2, range: 430, blastRadius: 42, knockback: 60, desc: '황금 레이저 2줄기로 가까운 적을 저격' },
-        { level: 2, damage: 33, cooldown: 0.67, beams: 3, range: 450, blastRadius: 48, knockback: 66, desc: '광선이 적을 관통하고 착탄점에서 폭발' },
-        { level: 3, damage: 41, cooldown: 0.61, beams: 4, range: 470, blastRadius: 54, knockback: 72, desc: '인접한 적에게 빛이 한 번 더 굴절' },
-        { level: 4, damage: 50, cooldown: 0.56, beams: 5, range: 495, blastRadius: 60, knockback: 78, desc: '대시 후 빛의 분신이 추가 사격' },
-        { level: 5, damage: 62, cooldown: 0.50, beams: 6, range: 520, blastRadius: 68, knockback: 88, desc: '6줄기 집중 포화 · 연쇄 폭발' }
+        { level: 1, damage: 26, cooldown: 0.48, beams: 2, range: 430, blastRadius: 42, knockback: 60, desc: '황금 레이저 2줄기로 가까운 적을 저격' },
+        { level: 2, damage: 33, cooldown: 0.46, beams: 3, range: 450, blastRadius: 48, knockback: 66, desc: '광선이 적을 관통하고 착탄점에서 폭발' },
+        { level: 3, damage: 41, cooldown: 0.43, beams: 4, range: 470, blastRadius: 54, knockback: 72, desc: '인접한 적에게 빛이 한 번 더 굴절' },
+        { level: 4, damage: 50, cooldown: 0.40, beams: 5, range: 495, blastRadius: 60, knockback: 78, desc: '대시 후 빛의 분신이 추가 사격' },
+        { level: 5, damage: 62, cooldown: 0.38, beams: 6, range: 520, blastRadius: 68, knockback: 88, desc: '6줄기 집중 포화 · 연쇄 폭발' }
       ]
     },
 
@@ -563,7 +528,7 @@ window.IronGame.Data = {
         beamDuration: 0.56,
         tickInterval: 0.10,
         tickDamage: 42,
-        beamLength: 640,
+        beamLength: 900,
         beamWidth: 32,
         burstDamage: 50,
         burstRadius: 62,
@@ -851,8 +816,8 @@ window.IronGame.Data = {
       ],
       barrage: { count: 3, spread: 88, radius: 46, warnSec: 1.12, stagger: 0.08, damage: 22 },
       fanCount: 7, fanSpread: 0.20, fanSpeed: 235, fanDamage: 16,
-      firstAttack: 1.0,
-      hp: 4600,
+      firstAttack: 0.7,
+      hp: 7400,
       speed: 84,
       damage: 20,
       radius: 31,
@@ -885,8 +850,8 @@ window.IronGame.Data = {
       ],
       barrage: { count: 5, spread: 106, radius: 50, warnSec: 1.12, stagger: 0.08, damage: 26 },
       fanCount: 9, fanSpread: 0.17, fanSpeed: 250, fanDamage: 18,
-      firstAttack: 1.0,
-      hp: 12600,
+      firstAttack: 0.7,
+      hp: 19500,
       speed: 86,
       damage: 24,
       radius: 35,
@@ -937,7 +902,7 @@ window.IronGame.Data = {
       cross: { arms: 3, warnSec: 1.15, fireSec: 1.85, rotation: 0.92, width: 18, length: 700, damage: 22 },
       fanCount: 7, fanSpread: 0.20, fanSpeed: 255, fanDamage: 19,
       firstAttack: 1.1,
-      hp: 8400,
+      hp: 10800,
       speed: 92,
       damage: 24,
       radius: 30,
@@ -975,12 +940,12 @@ window.IronGame.Data = {
       ],
       layerColors: ['#00E5FF', '#FFB800', '#FF3B30', '#D946EF'],
       patternsByLayer: [
-        ['barrage', 'spiral', 'laser'],
+        ['spiral', 'barrage', 'laser'],
         ['cross', 'barrage', 'ring', 'laser'],
         ['gravity_barrage', 'cross', 'spiral', 'laser'],
         ['cross', 'gravity_barrage', 'spiral', 'ring', 'laser']
       ],
-      firstAttack: 1.0,
+      firstAttack: 0.45,
       phase2Speed: 1.10,
       barrage: { count: 7, spread: 125, radius: 56, warnSec: 1.10, stagger: 0.07, damage: 30 },
       cross: { arms: 4, warnSec: 1.18, fireSec: 2.35, rotation: 0.90, width: 22, length: 760, damage: 24 },
@@ -993,7 +958,7 @@ window.IronGame.Data = {
       spiralGap: [0.21, 0.18, 0.16, 0.13],
       recoveryP2: 1.55,
       recoveryFinal: 1.35,
-      hp: 36000,              // 4층 합산 총 체력 (층당 9,000 × 난이도 배율)
+      hp: 56000,              // 4층 합산 총 체력 (층당 14,000 × 난이도 배율)
       speed: 70,
       damage: 30,
       radius: 45,
@@ -1022,29 +987,29 @@ window.IronGame.Data = {
   },
 
   /**
-   * 5분(0:00 ~ 5:00) 전면 상향된 웨이브 밸런스 테이블 (신규 엘리트 3종 편입)
+   * 5분(0:00 ~ 5:00) 전면 종스크롤 편대. 각 진입 간격은 초 단위이며, 보스전은 증원 간격을 늘린다.
    */
   WAVES: [
     // 0:00 ~ 0:30 — 초반부터 기민한 드론 + 스파이더 압박
-    { start: 0,   end: 30,  spawnInterval: 0.96, batchSize: 3, hpMult: 1.05, speedMult: 1.02, weights: { drone: 76, spider: 24, heavy: 0,  turret: 0,  rusher: 0,  shielder: 0,  sniper: 0  }, note: '초반 교전 개시' },
+    { start: 0,   end: 30,  spawnInterval: 2.4, batchSize: 5, hpMult: 1.05, speedMult: 1.02, weights: { drone: 76, spider: 24, heavy: 0,  turret: 0,  rusher: 0,  shielder: 0,  sniper: 0  }, note: '초반 교전 개시' },
     // 0:30 ~ 1:00 — 블리츠 돌격봇 첫 투입
-    { start: 30,  end: 60,  spawnInterval: 0.84, batchSize: 4, hpMult: 1.22, speedMult: 1.05, weights: { drone: 52, spider: 32, heavy: 0,  turret: 6,  rusher: 10, shielder: 0,  sniper: 0  }, note: '돌격봇 & 터렛 합류' },
+    { start: 30,  end: 60,  spawnInterval: 2.1, batchSize: 5, hpMult: 1.22, speedMult: 1.05, weights: { drone: 52, spider: 32, heavy: 0,  turret: 6,  rusher: 10, shielder: 0,  sniper: 0  }, note: '돌격봇 & 터렛 합류' },
     // 1:00 ~ 1:30 — 1차 선봉 보스(뱅가드) 등장 + 중장갑 투입
-    { start: 60,  end: 90,  spawnInterval: 0.78, batchSize: 4, hpMult: 1.42, speedMult: 1.07, weights: { drone: 44, spider: 28, heavy: 8,  turret: 12, rusher: 8,  shielder: 0,  sniper: 0  }, note: '뱅가드 보스 교전' },
+    { start: 60,  end: 90,  spawnInterval: 2.1, batchSize: 5, hpMult: 1.42, speedMult: 1.07, weights: { drone: 44, spider: 28, heavy: 8,  turret: 12, rusher: 8,  shielder: 0,  sniper: 0  }, note: '뱅가드 보스 교전' },
     // 1:30 ~ 2:00 — 1차 스웜 러시 + 이지스 실드 가드 등장
-    { start: 90,  end: 120, spawnInterval: 0.68, batchSize: 5, hpMult: 1.68, speedMult: 1.10, weights: { drone: 34, spider: 28, heavy: 12, turret: 12, rusher: 8,  shielder: 6,  sniper: 0  }, note: '1차 러시 & 실드병 등장' },
+    { start: 90,  end: 120, spawnInterval: 1.93, batchSize: 5, hpMult: 1.68, speedMult: 1.10, weights: { drone: 34, spider: 28, heavy: 12, turret: 12, rusher: 8,  shielder: 6,  sniper: 0  }, note: '1차 러시 & 실드병 등장' },
     // 2:00 ~ 2:30 — 레일 스나이퍼 저격 개시
-    { start: 120, end: 150, spawnInterval: 0.64, batchSize: 5, hpMult: 1.95, speedMult: 1.12, weights: { drone: 30, spider: 24, heavy: 12, turret: 12, rusher: 10, shielder: 6,  sniper: 6  }, note: '장거리 스나이퍼 투입' },
+    { start: 120, end: 150, spawnInterval: 1.88, batchSize: 6, hpMult: 1.95, speedMult: 1.12, weights: { drone: 30, spider: 24, heavy: 12, turret: 12, rusher: 10, shielder: 6,  sniper: 6  }, note: '장거리 스나이퍼 투입' },
     // 2:30 ~ 3:00 — 3층 중간 보스(울트론 커맨더) 전면전
-    { start: 150, end: 180, spawnInterval: 0.76, batchSize: 4, hpMult: 2.25, speedMult: 1.13, weights: { drone: 34, spider: 24, heavy: 10, turret: 12, rusher: 8,  shielder: 6,  sniper: 6  }, note: '커맨더 3층 보스전' },
+    { start: 150, end: 180, spawnInterval: 1.9, batchSize: 6, hpMult: 2.25, speedMult: 1.13, weights: { drone: 34, spider: 24, heavy: 10, turret: 12, rusher: 8,  shielder: 6,  sniper: 6  }, note: '커맨더 3층 보스전' },
     // 3:00 ~ 3:30 — 진화 화력 대결 & 고밀도 복합 스웜
-    { start: 180, end: 210, spawnInterval: 0.56, batchSize: 6, hpMult: 2.65, speedMult: 1.16, weights: { drone: 24, spider: 24, heavy: 14, turret: 12, rusher: 10, shielder: 8,  sniper: 8  }, note: '고밀도 엘리트 혼합군' },
+    { start: 180, end: 210, spawnInterval: 1.75, batchSize: 6, hpMult: 2.65, speedMult: 1.16, weights: { drone: 24, spider: 24, heavy: 14, turret: 12, rusher: 10, shielder: 8,  sniper: 8  }, note: '고밀도 엘리트 혼합군' },
     // 3:30 ~ 4:00 — 2차 대규모 러시 + 3:45 쌍둥이 인퀴지터 협공
-    { start: 210, end: 240, spawnInterval: 0.52, batchSize: 6, hpMult: 3.10, speedMult: 1.18, weights: { drone: 22, spider: 26, heavy: 14, turret: 12, rusher: 12, shielder: 7,  sniper: 7  }, note: '2차 러시 & 트윈 보스' },
+    { start: 210, end: 240, spawnInterval: 1.62, batchSize: 6, hpMult: 3.10, speedMult: 1.18, weights: { drone: 22, spider: 26, heavy: 14, turret: 12, rusher: 12, shielder: 7,  sniper: 7  }, note: '2차 러시 & 트윈 보스' },
     // 4:00 ~ 4:30 — 실드 방벽 + 스나이퍼 십자포화
-    { start: 240, end: 270, spawnInterval: 0.47, batchSize: 7, hpMult: 3.65, speedMult: 1.21, weights: { drone: 18, spider: 22, heavy: 16, turret: 14, rusher: 12, shielder: 10, sniper: 8  }, note: '실드 방벽 & 십자 저격' },
+    { start: 240, end: 270, spawnInterval: 1.54, batchSize: 7, hpMult: 3.65, speedMult: 1.21, weights: { drone: 18, spider: 22, heavy: 16, turret: 14, rusher: 12, shielder: 10, sniper: 8  }, note: '실드 방벽 & 십자 저격' },
     // 4:30 ~ 5:00 — 프라임 센티널 강림 직전 총공세
-    { start: 270, end: 300, spawnInterval: 0.43, batchSize: 8, hpMult: 4.25, speedMult: 1.24, weights: { drone: 16, spider: 22, heavy: 18, turret: 14, rusher: 12, shielder: 10, sniper: 8  }, note: '최종 결전 총공세' }
+    { start: 270, end: 300, spawnInterval: 1.47, batchSize: 7, hpMult: 4.25, speedMult: 1.24, weights: { drone: 16, spider: 22, heavy: 18, turret: 14, rusher: 12, shielder: 10, sniper: 8  }, note: '최종 결전 총공세' }
   ],
 
   /**
@@ -1058,7 +1023,7 @@ window.IronGame.Data = {
       bossId: 'vanguard',
       count: 1,
       bannerText: 'ALERT: ULTRON VANGUARD',
-      escortCount: 8,
+      escortCount: 6,
       jarvisKey: 'vanguardBoss'
     },
     {
@@ -1067,7 +1032,7 @@ window.IronGame.Data = {
       type: 'rush',
       duration: 15,
       bannerText: 'WARNING: SWARM DETECTED',
-      ringCount: 26,
+      ringCount: 5,
       ringEnemy: 'spider',
       spawnCarrier: true,
       jarvisKey: 'rush'
@@ -1079,7 +1044,7 @@ window.IronGame.Data = {
       bossId: 'commander',
       count: 1,
       bannerText: 'WARNING: ULTRON COMMANDER',
-      escortCount: 12,
+      escortCount: 6,
       jarvisKey: 'midBoss'
     },
     {
@@ -1088,7 +1053,7 @@ window.IronGame.Data = {
       type: 'rush',
       duration: 15,
       bannerText: 'WARNING: APEX SWARM SURGE',
-      ringCount: 34,
+      ringCount: 6,
       ringEnemy: 'rusher',
       spawnCarrier: true,
       jarvisKey: 'rush'
@@ -1100,7 +1065,7 @@ window.IronGame.Data = {
       bossId: 'inquisitor',
       count: 2,
       bannerText: 'DANGER: TWIN INQUISITORS',
-      escortCount: 10,
+      escortCount: 6,
       jarvisKey: 'twinBoss'
     },
     {
@@ -1110,7 +1075,7 @@ window.IronGame.Data = {
       bossId: 'sentinel',
       count: 1,
       bannerText: 'CRITICAL: PRIME SENTINEL',
-      escortCount: 14,
+      escortCount: 6,
       jarvisKey: 'finalBoss'
     }
   ],
@@ -1221,8 +1186,8 @@ window.IronGame.Data = {
    */
   JARVIS_LINES: {
     start: [
-      'J.A.R.V.I.S.: 아크 리액터 출력 정상. 강화된 다층 스웜 방어전을 개시합니다.',
-      'J.A.R.V.I.S.: 적 공격 시인성 필터 활성화. 붉은 탄막과 경고선을 회피하십시오.'
+      'J.A.R.V.I.S.: 아크 리액터 출력 정상. 도심 상공에서 적 편대를 요격하세요.',
+      'J.A.R.V.I.S.: 전방 자동 조준 가동. 붉은 탄막 사이로 이동하세요.'
     ],
     startKizaru: [
       '키자루: 오오~ 무섭네 무서워~ 빛의 속도로 정리해 볼까~',
@@ -1245,7 +1210,7 @@ window.IronGame.Data = {
       '고죠 사토루: 영역전개 — 『무량공처 (無量空處)』.'
     ],
     beacon: [
-      'J.A.R.V.I.S.: 스타크 해킹 비콘 투하. 반경 내부를 3초간 사수하십시오.'
+      'J.A.R.V.I.S.: 해킹 비콘 안에서 1.4초간 버티세요.'
     ],
     hacked: [
       'J.A.R.V.I.S.: 비콘 해킹 성공 — 8초간 모든 공격 화력이 35% 증폭됩니다!'
@@ -1258,13 +1223,13 @@ window.IronGame.Data = {
       'J.A.R.V.I.S.: 2층 장갑 선봉 보스 [울트론 뱅가드] 접근! 돌진 레인을 주의하십시오.'
     ],
     twinBoss: [
-      'J.A.R.V.I.S.: 경고! 쌍둥이 처형관 [울트론 인퀴지터] 2기가 동시 포위 중입니다!'
+      'J.A.R.V.I.S.: 경고! 쌍둥이 처형관 [울트론 인퀴지터] 2기가 좌우에서 접근합니다!'
     ],
     cross: [
       'J.A.R.V.I.S.: 회전 십자 레이저 충전 감지! 안전 각도로 기동하십시오!'
     ],
     rush: [
-      'J.A.R.V.I.S.: 고밀도 울트론 스웜 포위망 감지! 대시로 돌파구를 확보하십시오.'
+      'J.A.R.V.I.S.: 대규모 적 편대 접근! 대시로 돌파구를 확보하십시오.'
     ],
     midBoss: [
       'J.A.R.V.I.S.: 3층 장갑 지휘기 [울트론 커맨더] 진입! 시차 폭격을 회피하십시오!'

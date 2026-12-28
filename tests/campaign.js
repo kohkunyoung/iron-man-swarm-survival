@@ -24,6 +24,7 @@
     'titanium_armor', 'missile', 'emp', 'barrier', 'arc_amplifier', 'jarvis_overclock',
     'laser', 'repulsor', 'energy_recycler', 'nano_repair'];
   const chapters = [0];
+  let sawRail = false, sawScroll = false, usedUltimate = false;
   function choose() {
     check(!/undefined|NaN/.test(document.querySelector('#levelup-cards').textContent), '강화 문구 오류');
     const index = state.branchPending ? branch : priority
@@ -38,8 +39,7 @@
       return;
     }
     check(state.mode === 'playing', '전투가 진행되지 않음');
-    const crate = state.pickupsPool.find(item => item.active && item.kind === 'crate');
-    const angle = crate ? Math.atan2(crate.y - p.y, crate.x - p.x) : state.time * 1.24;
+    const angle = Math.atan2(state.field.height * 0.72 - p.y, 120 * Math.sin(state.time * 1.05) - p.x);
     Object.assign(state.joystick, { active: true, dx: Math.cos(angle), dy: Math.sin(angle) });
     if (!p.dashCooldown && Tactics.danger(state)) click('#btn-dash');
     if (state.charge >= 100 && !state.overdrive) {
@@ -49,11 +49,17 @@
     if (state.awakeCharge >= 100 && state.focusBoss) click('#btn-awaken');
     tick(1, 1000 / 30);
     check(Number.isFinite(p.x + p.y + p.hp), '좌표 또는 HP 오류');
+    check(Math.abs(p.x) <= state.field.edge && p.y >= state.field.top && p.y <= state.field.bottom,
+      '플레이어가 전장을 벗어남');
+    if (state.scroll > state.field.height) sawScroll = true;
+    if (state.rails.length && state.chapter === 1) sawRail = true;
+    if (state.overdrive > 0) usedUltimate = true;
     if (state.chapter !== chapters.at(-1)) chapters.push(state.chapter);
   }
   for (let i = 0; i < 16000 && state.mode !== 'result'; i++) step();
   check(state.mode === 'result' && state.victoryAchieved, '최종 보스 미격파');
-  check(chapters.join() === '0,1,2,3,4', '전장 전환 오류 ' + chapters);
+  check(sawScroll && sawRail && usedUltimate, '스크롤·레일·궁극기 미확인');
+  check(chapters.join() === '0,1,2', '전장 전환 오류 ' + chapters);
   check(state.branch === state.kit.branches[branch][0], '전용 특화 누락');
   check(state.weapons[0].evolved, '전용 무기 미진화');
   check(state.awakeUsed && state.runStats.parts > 0, '각성 또는 부위 파괴 누락');
@@ -62,7 +68,7 @@
   const first = readSave();
   check(first.records[id].total === old.total + state.runStats.kills, '처치 정산 오류');
   click('#btn-endless');
-  check(state.endless && state.chapter !== 4, '무한 모드 전장 미전환');
+  check(state.endless && state.chapter !== 2, '무한 모드 전장 미전환');
   const next = state.nextEndlessBossTime;
   for (let i = 0; state.time < next + 1 && i < 3500 && state.mode !== 'result'; i++) step();
   check(state.time >= next && state.nextEndlessBossTime === next + 60, '무한 모드 보스 누락');

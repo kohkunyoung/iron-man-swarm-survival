@@ -42,8 +42,8 @@ function setup(id) {
   return { s, ability, calls, boss };
 }
 
-test('5명 모두 고유 특화 3종, 전용·보조 장비와 유효한 진화 경로 보유', () => {
-  assert.equal(ids.length, 5);
+test('3명 모두 고유 특화 3종, 전용·보조 장비와 유효한 진화 경로 보유', () => {
+  assert.deepEqual(ids, ['interceptor', 'kizaru', 'gojo']);
   const branches = new Set();
   for (const id of ids) {
     const kit = progress.kits[id];
@@ -77,7 +77,7 @@ test('5명 모두 고유 특화 3종, 전용·보조 장비와 유효한 진화 
       });
     }
   }
-  assert.equal(branches.size, 15);
+  assert.equal(branches.size, 9);
 });
 
 test('팔척경공옥은 20~120fps에서 5초간 250발, 보스 고정 100발, 마지막 폭발 1회', () => {
@@ -88,6 +88,9 @@ test('팔척경공옥은 20~120fps에서 5초간 250발, 보스 고정 100발, �
     for (let i = 0; i < 5 * fps; i++) ability.update(1 / fps);
     assert.equal(s.overdrive, 0);
     assert.equal(calls.shots.length, 250);
+    const fan = calls.shots.slice(0, 5);
+    assert.equal(new Set(fan.map(b => b.args[4])).size, 5);
+    assert.ok(fan.every(b => Math.sin(b.args[4]) < 0 && b.straightTime > 0));
     assert.equal(calls.shots.filter(b => b.lock === boss).length, 100);
     ability.update(1 / fps);
     assert.equal(calls.areas.length, 1);
@@ -108,20 +111,40 @@ test('무량공처는 6초간 유지되고 해제 직전에 대형 허식 자를
   assert.equal(calls.purple.length, 1);
 });
 
-test('슈트 편대 8기, 전면전의 기관포·미사일·폭격, 센츄리온 연속 참격', () => {
-  for (const id of ['interceptor', 'patriot', 'centurion']) {
-    const { s, ability, calls } = setup(id);
-    ability.launch();
-    if (id === 'interceptor') assert.equal(s.drones.filter(d => d.active).length, 8);
-    for (let i = 0; i < 360; i++) ability.update(1 / 60);
-    if (id === 'centurion') assert.ok(calls.lines.length >= 18);
-    else {
-      assert.ok(calls.shots.some(x => x.args[0] === 'repulsor'));
-      assert.ok(calls.shots.some(x => x.args[0] === (id === 'patriot' ? 'valkyrie' : 'missile')));
-      if (id === 'patriot') assert.ok(calls.areas.length > 6);
-      assert.equal(s.drones.filter(d => d.active).length, 0);
-    }
-  }
+test('아이언맨 편대 8기가 리펄서와 미사일을 발사하고 귀환한다', () => {
+  const { s, ability, calls } = setup('interceptor');
+  ability.launch();
+  assert.equal(s.drones.filter(d => d.active).length, 8);
+  for (let i = 0; i < 360; i++) ability.update(1 / 60);
+  for (const kind of ['repulsor', 'missile']) assert.ok(calls.shots.some(x => x.args[0] === kind));
+  assert.equal(s.drones.filter(d => d.active).length, 0);
+});
+
+test('세로 전장 경계, 도시 V자 편대, 공장 두 열, 궤도 교차 진입', () => {
+  const field = tactics.field({ width: 390, height: 844 });
+  const p = { x: -1000, y: 900 };
+  tactics.contain(p, field);
+  assert.deepEqual(p, { x: -field.edge, y: field.bottom });
+  const formation = chapter => Array.from({ length: 5 }, (_, i) => tactics.position(chapter, 0, i, 5));
+  const v = formation(0);
+  assert.equal(v[0].y, v[4].y);
+  assert.ok(v[2].y > v[1].y && v[1].y > v[0].y && v.every(e => e.y < 0));
+  assert.equal(new Set(formation(1).map(e => e.x)).size, 2);
+  assert.equal(new Set(formation(2).map(e => e.phase)).size, 5);
+});
+
+test('레일의 범위 안에서 착탄 직전에만 완벽 회피가 발동한다', () => {
+  const { s } = setup('interceptor');
+  const rail = { x: 20, width: data.FLIGHT.railWidth, remaining: data.FLIGHT.railWarning };
+  Object.assign(s, { enemiesPool: [], bosses: [], zones: [], projectilesPool: [], rails: [rail] });
+  assert.equal(tactics.danger(s), false);
+  rail.remaining = 0.1;
+  assert.equal(tactics.danger(s), true);
+  s.player.x = 80;
+  assert.equal(tactics.danger(s), false);
+  s.player.x = 0;
+  rail.remaining = -0.1;
+  assert.equal(tactics.danger(s), false);
 });
 
 test('전환·일시정지 중 발동 금지, 각성은 판당 한 번, 완벽 회피 보상', () => {

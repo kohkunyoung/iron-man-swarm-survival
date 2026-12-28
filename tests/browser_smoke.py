@@ -41,9 +41,40 @@ def check_ui(page, url):
     page.add_init_script(INIT)
     page.goto(url)
     run = page.evaluate
+    page.wait_for_function("""['vanguard','commander','sentinel'].every(id => IronGame.Stages.hull(id))""")
+    # 혼합 영역 밖을 투명하게 만들면 WebP가 열려도 배경 대부분이 단색으로 남는다.
+    run("""() => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 390; canvas.height = 844;
+      const g = canvas.getContext('2d', {willReadFrequently: true});
+      for (let chapter = 0; chapter < 3; chapter++) {
+        for (const scroll of [0, 455, 1077]) {
+          IronGame.Stages.draw(g, 390, 844, -195, 0, {chapter, scroll}, true);
+          for (let y = 0; y < 844; y += 72) {
+            const row = g.getImageData(0, y, 390, 1).data;
+            if (new Set(new Uint32Array(row.buffer)).size < 8) throw Error('전장 공백 ' + chapter);
+          }
+        }
+      }
+    }""")
+    for removed in ("patriot", "centurion"):
+        run('''id => {
+          const old = readSave();
+          old.selectedSuit = id;
+          old.unlockedSuits = id === 'patriot' ? {patriot:true} : ['interceptor','centurion','gojo'];
+          localStorage.setItem('ironman_swarm_save_v1', JSON.stringify(old));
+        }''', removed)
+        page.reload()
+        assert run("readSave().selectedSuit === 'interceptor' && readSave().credits === 1000")
+        assert run("readSave().records.gojo.total === 430 && readSave().bestKills === 81")
+        assert run("readSave().unlockedSuits.join() === 'interceptor,kizaru,gojo'")
+        assert page.locator("#suit-index button").count() == 3
+        page.tap("#btn-start-game")
+        assert run("IronGame.Game.getState().suit.id === 'interceptor'")
+        page.reload()
     run("() => {window.s = IronGame.Game.getState(); tick()}")
+    page.locator("#suit-index button").nth(2).tap()
     assert run("readSave().bestTime === 92 && readSave().upgrades.damage === 2")
-    assert run("readSave().unlockedSuits.includes('patriot')")
     page.tap("#btn-open-shop")
     page.tap('[data-tab="guide"]')
     assert "무량공처" in page.locator(".guide-skills").inner_text()
@@ -60,6 +91,17 @@ def check_ui(page, url):
     page.tap("#btn-close-shop")
     page.tap("#btn-start-game")
     assert run("s.suit.id === 'gojo' && s.awakeDuration === 14 && s.talents[1] === 1")
+    canvas = page.locator("#game-canvas")
+    touch = {"pointerType": "touch", "pointerId": 7, "clientY": 400}
+    canvas.dispatch_event("pointerdown", {**touch, "clientX": 170})
+    canvas.dispatch_event("pointermove", {**touch, "clientX": 250})
+    run("tick(3)")
+    assert run("s.player.x > 0 && s.joystick.active && s.scroll > 0")
+    canvas.dispatch_event("pointerup", touch)
+    page.keyboard.down("ArrowLeft")
+    run("tick(7)")
+    page.keyboard.up("ArrowLeft")
+    assert run("s.player.x < 0 && !s.joystick.active")
     run("() => {s.charge = 100; tick()}")
     page.tap("#btn-overdrive")
     assert run("s.cutIn > 0 && s.overdrive === 6")
@@ -68,6 +110,8 @@ def check_ui(page, url):
     run("tick(3)")
     assert run("s.time") == stamp
     page.uncheck("#cinema-enabled")
+    page.check("#reduced-effects")
+    assert run("s.reducedEffects && readSave().reducedEffects")
     page.tap("#btn-resume")
     run("""() => {
       tick(10);
@@ -78,12 +122,12 @@ def check_ui(page, url):
       const shot = s.projectilesPool[0];
       Object.assign(shot, {active:true, isEnemy:true, life:1.5, x:80, y:80, vx:120, vy:0, radius:6});
       const boss = s.focusBoss;
-      const x = enemy.x, y = enemy.y, bx = boss.x, by = boss.y;
+      const x = enemy.x, y = enemy.y, before = boss.flightTime, scroll = s.scroll;
       tick(5);
-      if (enemy.x !== x || enemy.y !== y || shot.life !== 1.5 || shot.x !== 80)
+      if (s.scroll !== scroll || enemy.x !== x || enemy.y !== y || shot.life !== 1.5 || shot.x !== 80)
         throw Error('무량공처 정지 오류');
-      const distance = Math.hypot(boss.x - bx, boss.y - by);
-      if (Math.abs(distance - boss.speed * 0.2 * 0.1) > 0.01) throw Error('보스 감속 오류');
+      const elapsed = boss.flightTime - before;
+      if (Math.abs(elapsed - 0.2 * 0.1) > 0.01) throw Error('보스 감속 오류');
     }""")
     page.tap('[data-part="4"]')
     assert run("s.focusBoss.targetPart === 4")
@@ -95,8 +139,8 @@ def check_ui(page, url):
     # 20fps에서 프레임 두 끝점이 모두 표적 밖이어도 경로 중간에서 맞아야 한다.
     run("""() => {
       const e = s.enemiesPool[0];
-      Object.assign(e, {active: true, x: 80, y: 120, hp: 1200, radius: 8, speed: 0, type: 'drone'});
-      Object.assign(s.projectilesPool[0], {active:true, isEnemy:false, x:60, y:120,
+      Object.assign(e, {active: true, x: 80, y: 190, hp: 1200, radius: 8, speed: 0, age: 0, sway: 0, phase: 0, type: 'drone'});
+      Object.assign(s.projectilesPool[0], {active:true, isEnemy:false, x:60, y:190,
         vx:800, vy:0, life:1, angle:0, damage:25, radius:5, turnRate:0,
         splashRadius:0, kind:'repulsor', weaponKey:'repulsor', pierce:1});
       tick(1, 50);
@@ -106,7 +150,7 @@ def check_ui(page, url):
     # 전용 무기 강화, 강제 특화 선택, 터치와 키보드 양쪽의 입력
     run("""() => {
       window.level = () => {
-        Object.assign(s.coresPool[0], {active: true, x: 0, y: 0, xp: s.player.nextXp});
+        Object.assign(s.coresPool[0], {active: true, x: s.player.x, y: s.player.y, age: 0, xp: s.player.nextXp});
         tick();
       };
       level();
@@ -134,7 +178,7 @@ def check_ui(page, url):
       s.charge=100;
       s.awakeCharge=100;
       s.player.invincibleTimer=0;
-      Object.assign(s.projectilesPool[0], {active:true, isEnemy:true, x:-39, y:0,
+      Object.assign(s.projectilesPool[0], {active:true, isEnemy:true, x:s.player.x-39, y:s.player.y,
         vx:230, vy:0, life:1.2, damage:12, radius:6});
     }""")
     page.tap("#btn-dash")
