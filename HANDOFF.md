@@ -6,7 +6,7 @@
 
 ## 1. 현재 최신 상태 요약
 
-- 현재 버전은 **v6.0.0 RIFT**다. `Data.META.targetSurvivalSec`은 630초다. 캠페인 마지막 보스 넥서스를 격파하면 승리한다.
+- 현재 버전은 **v6.0.1 RIFT**다. `Data.META.targetSurvivalSec`은 630초다. 캠페인 마지막 보스 넥서스를 격파하면 승리한다.
 - 세 캐릭터로 캠페인, 보스 러시, 무한 탄막, 하드코어를 플레이한다. 일곱 전장에 보스 17종 18기가 등장한다. `index.html` 옆에 `js/`, `art/`, `style.css`가 있어야 한다.
 - 세이브 키는 `ironman_swarm_save_v1`이다. 모드와 표시·음량 옵션을 기존 저장에 추가했다. 같은 브라우저와 같은 출처에서 이전 기록을 이어받는다.
 - 빠른 검증은 `node .agents/skills/swarm-collab/scripts/verify.js`, 전체 실행 절차는 [점검표](TODO.md)에 있다.
@@ -38,6 +38,12 @@
 ---
 
 ## 3. 최근 에이전트 인계 로그 (최신순)
+
+### [Codex] v6.0.1 RIFT — 로비 초상화와 전투 스프라이트 개편
+
+- `js/renderer.js`에서 아이언맨의 정면 면갑과 리펄서 손, 키자루의 얼굴과 코트, 고죠의 검은 안대와 손동작을 다시 그렸다. 로비와 캐릭터 선택 버튼, 궁극기 컷인에 같은 초상화 캐시를 사용한다.
+- 인게임은 기존 `bakeFlight`와 `drawFlight`의 파츠 조립을 사용한다. 원형 반응로와 접힌 견갑, 줄무늬 양복과 흰 코트, 하이넥과 시전 자세로 세 실루엣을 구별한다. 몸통 중심의 피격 표시와 전투 수치는 유지한다.
+- 레퍼런스는 [아이언맨 영화 포스터](https://en.wikipedia.org/wiki/File:Iron_Man_(2008_film)_poster.jpg), [키자루 애니메이션 이미지](https://myanimelist.net/character/21093/Borsalino), [고죠 공식 캐릭터 설정화](https://jujutsukaisen.jp/character/shibuyajihen.php)다. 게임용 그림은 캔버스에서 그리며 참고 이미지를 로드하지 않는다.
 
 ### [Codex] v6.0 RIFT — 일곱 전장과 보스 무기 흡수
 
