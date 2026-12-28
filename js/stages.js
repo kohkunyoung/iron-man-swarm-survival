@@ -11,7 +11,10 @@ window.IronGame.Stages = (function () {
     lance: 'art/lance.webp', reaper: 'art/reaper.webp', eclipse: 'art/eclipse.webp',
     nexus: 'art/nexus.webp',
     rush_carrier: 'art/assault.webp', inquisitor: 'art/twins.webp',
-    vanguard: 'art/wing.webp', commander: 'art/tank.webp', sentinel: 'art/eye.webp'
+    vanguard: 'art/wing.webp', commander: 'art/tank.webp', sentinel: 'art/eye.webp',
+    interceptorPortrait: 'art/interceptor-portrait.webp', interceptorFlight: 'art/interceptor-flight.webp',
+    kizaruPortrait: 'art/kizaru-portrait.webp', kizaruFlight: 'art/kizaru-flight.webp',
+    gojoPortrait: 'art/gojo-portrait.webp', gojoFlight: 'art/gojo-flight.webp'
   };
   var images = {};
   var surfaces = {};
@@ -106,6 +109,13 @@ window.IronGame.Stages = (function () {
     return sprite && sprite.naturalWidth ? sprite : null;
   }
 
+  function onArtReady(id, useImage) {
+    var image = images[id];
+    if (!image) return;
+    if (image.naturalWidth) useImage(image);
+    else image.addEventListener('load', function () { useImage(image); }, { once: true });
+  }
+
   function drawRails(g, rails, ox, h) {
     if (!rails.length) return;
     g.save();
@@ -138,5 +148,5 @@ window.IronGame.Stages = (function () {
     g.restore();
   }
 
-  return { draw: draw, hull: hull, drawRails: drawRails };
+  return { draw: draw, hull: hull, onArtReady: onArtReady, drawRails: drawRails };
 })();

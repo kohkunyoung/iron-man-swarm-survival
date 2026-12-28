@@ -34,6 +34,7 @@ window.IronGame = window.IronGame || {};
   var RAIN_COUNT = 46;
 
   var Data = window.IronGame.Data;
+  var Stages = window.IronGame.Stages;
   var tau = Math.PI * 2;
   var quietMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -1118,13 +1119,34 @@ function buildPortrait(suit, headOnly) {
     }, 3);
 
     parts.still = bake(88, 88, function (g) { drawFlight(g, parts, suit, null, 0, 0, false); }, 2);
-    parts.ghost = bake(88, 88, function (g) {
-      g.drawImage(parts.still, -44, -44, 88, 88);
+    parts.ghost = bakeFlightGhost(parts.still, suit.id);
+    return parts;
+  }
+
+  function bakeFlightGhost(frame, id) {
+    return bake(88, 88, function (g) {
+      g.drawImage(frame, -44, -44, 88, 88);
       g.globalCompositeOperation = 'source-in';
-      g.fillStyle = window.IronGame.Progression.kits[suit.id].color;
+      g.fillStyle = window.IronGame.Progression.kits[id].color;
       g.fillRect(-44, -44, 88, 88);
     }, 2);
-    return parts;
+  }
+
+  // 한 아틀라스에서 같은 몸통 좌표를 쓰는 비행·공격 자세를 꺼낸다.
+  function loadFlightArt(id, parts) {
+    Stages.onArtReady(id + 'Flight', function (sheet) {
+      var size = sheet.naturalHeight;
+      if (sheet.naturalWidth !== size * 2) return;
+      function frame(index) {
+        return bake(88, 88, function (g) {
+          g.imageSmoothingQuality = 'high';
+          g.drawImage(sheet, size * index, 0, size, size, -44, -44, 88, 88);
+        }, 3);
+      }
+      parts.still = frame(0);
+      parts.attack = frame(1);
+      parts.ghost = bakeFlightGhost(parts.still, id);
+    });
   }
 
   function drawFlight(g, parts, suit, p, time, lean, ultimate) {
@@ -1302,6 +1324,7 @@ function buildPortrait(suit, headOnly) {
     cache.armor = {};
     Object.keys(Data.SUITS).forEach(function (id) {
       cache.armor[id] = bakeFlight(Data.SUITS[id]);
+      loadFlightArt(id, cache.armor[id]);
     });
 
     cache.shell = bake(70, 70, function (g) {
@@ -1479,6 +1502,10 @@ function buildPortrait(suit, headOnly) {
       g.fillRect(0, 0, face.width, face.height);
       g.restore();
       cache.portraits[id] = face;
+      Stages.onArtReady(id + 'Portrait', function (portrait) {
+        cache.portraits[id] = portrait;
+        stageDirty = true;
+      });
     });
     cache.ember = bake(20, 32, function (g) {
       g.rotate(.6);
@@ -1510,15 +1537,23 @@ function buildPortrait(suit, headOnly) {
     }, 2);
   }
 
-  // 선택창에는 포트레이트 캐시의 얼굴 부분만 한 번 복사한다.
+  // 디코딩 전에 만들어진 버튼에도 원화가 준비되면 실제 얼굴 썸네일을 넣는다.
   function drawThumbnail(target, id) {
-    var face = cache.portraits[id];
     var g = target.getContext('2d');
-    var size = id === 'kizaru' ? 144 : 158;
-    var unit = face.width / 440;
-    g.imageSmoothingQuality = 'high';
-    g.drawImage(face, (220 - size / 2) * unit, 0, size * unit, size * unit,
-      0, 0, target.width, target.height);
+    function paint(face, isIllustration) {
+      var size = isIllustration ? 172 : id === 'kizaru' ? 144 : 158;
+      var unit = (face.naturalWidth || face.width) / 440;
+      var x = (440 - size) / 2 * unit;
+      g.clearRect(0, 0, target.width, target.height);
+      g.imageSmoothingQuality = 'high';
+      g.drawImage(face, x, 0, size * unit, size * unit, 0, 0, target.width, target.height);
+    }
+    var portrait = Stages.hull(id + 'Portrait');
+    if (portrait) paint(portrait, true);
+    else {
+      paint(cache.portraits[id], false);
+      Stages.onArtReady(id + 'Portrait', function (image) { paint(image, true); });
+    }
   }
 
   function initRain() {
@@ -1615,10 +1650,11 @@ function buildPortrait(suit, headOnly) {
     ctx.rotate(t * .045);
     var diameter = Math.min(w * .98, scale * 253);
     ctx.drawImage(glow, -diameter * .55, -diameter * .55, diameter * 1.1, diameter * 1.1);
+    ctx.globalAlpha = 0.65;
     ctx.drawImage(cache.halo, -diameter / 2, -diameter / 2, diameter, diameter);
     var fx = window.IronGame.Effects;
     ctx.globalCompositeOperation = 'lighter';
-    ctx.globalAlpha = 0.54;
+    ctx.globalAlpha = 0.29;
     if (suit.id === 'gojo') {
       for (var band = 0; band < 7; band++) {
         var phase = t * 0.38 + band * 0.95;
@@ -1644,8 +1680,8 @@ function buildPortrait(suit, headOnly) {
 
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    for (var k = 0; k < 50; k++) {
-      var prog = (k / 50 + t * (.08 + (k % 4) * .025)) % 1;
+    for (var k = 0; k < 28; k++) {
+      var prog = (k / 28 + t * (.08 + (k % 4) * .025)) % 1;
       var ex = x + (k % 2 ? 1 : -1) * (w * (.18 + ((k * .213) % .37)) + Math.sin(k + t) * 12);
       var ey = stageTop + (1.15 - prog * 1.22) * stage;
       ctx.globalAlpha = Math.sin(prog * Math.PI) * .92;
@@ -1774,8 +1810,18 @@ function buildPortrait(suit, headOnly) {
       var w = 70 + 68 * (p.docking / Data.IMPACT.dockSec);
       ctx.drawImage(cache.shell, -w / 2, -w / 2, w, w);
     }
-    if (p) drawFlight(ctx, parts, suit, p, time, lean, ultimate);
-    else ctx.drawImage(parts.still, -44, -44, 88, 88);
+    if (parts.attack) {
+      if (arch === 'ironman') {
+        ctx.drawImage(cache.plume, -8, 28, 9, length);
+        ctx.drawImage(cache.plume, -1, 28, 9, length * 0.86);
+      }
+      var frame = p && !boost && (p.fireFlashTimer > 0 || ultimate) ? parts.attack : parts.still;
+      ctx.drawImage(frame, -44, -44, 88, 88);
+    } else if (p) {
+      drawFlight(ctx, parts, suit, p, time, lean, ultimate);
+    } else {
+      ctx.drawImage(parts.still, -44, -44, 88, 88);
+    }
 
     if (p && arch === 'ironman' && p.pods) {
       ctx.drawImage(cache.pods[p.pods], -26, -15, 15, 18);

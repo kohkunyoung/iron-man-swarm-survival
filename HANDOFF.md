@@ -6,7 +6,7 @@
 
 ## 1. 현재 최신 상태 요약
 
-- 현재 버전은 **v6.0.1 RIFT**다. `Data.META.targetSurvivalSec`은 630초다. 캠페인 마지막 보스 넥서스를 격파하면 승리한다.
+- 현재 버전은 **v6.0.2 RIFT**다. `Data.META.targetSurvivalSec`은 630초다. 캠페인 마지막 보스 넥서스를 격파하면 승리한다.
 - 세 캐릭터로 캠페인, 보스 러시, 무한 탄막, 하드코어를 플레이한다. 일곱 전장에 보스 17종 18기가 등장한다. `index.html` 옆에 `js/`, `art/`, `style.css`가 있어야 한다.
 - 세이브 키는 `ironman_swarm_save_v1`이다. 모드와 표시·음량 옵션을 기존 저장에 추가했다. 같은 브라우저와 같은 출처에서 이전 기록을 이어받는다.
 - 빠른 검증은 `node .agents/skills/swarm-collab/scripts/verify.js`, 전체 실행 절차는 [점검표](TODO.md)에 있다.
@@ -17,7 +17,7 @@
 
 - **출격 명단**은 `Data.SUITS`의 `interceptor`(아이언맨), `kizaru`(키자루), `gojo`(고죠 사토루)다. 세 캐릭터 모두 즉시 출격한다. `Progression.kits`에서 특화 9개, `forms`에서 보조 무기 14개를 관리한다.
 - **세로 전장**은 `Data.FLIGHT`, `Data.CHAPTERS`와 `state.field`를 사용한다. 원점은 위쪽 중앙이다. `Tactics.field`가 화면 비율에 맞춰 높이를 정하고 `contain`이 이동 범위를 제한한다. `position`은 편대 좌표, `muzzle`은 기울기를 반영한 발사 위치를 반환한다.
-- **캔버스**는 `Stages.draw`, `Stages.hull`, `Stages.drawRails`를 사용한다. `art/`의 로컬 WebP 24장을 읽는다. 스크롤 타일을 합성할 때 `destination-in`의 클립 영역을 유지해야 한다. `cache.plume`이 준비된 후 `bakeFlight`가 정지 자세와 잔상을 만든다.
+- **캔버스**는 `Stages.draw`, `Stages.hull`, `Stages.drawRails`를 사용한다. `art/`의 로컬 WebP 30장을 읽는다. 스크롤 타일을 합성할 때 `destination-in`의 클립 영역을 유지해야 한다. `cache.plume`이 준비된 후 `bakeFlight`가 정지 자세와 잔상을 만든다.
 - **기본 무기와 진화 7종**은 `Data.WEAPONS`와 `Data.EVOLUTIONS`, 추가 진화 기술 30종은 `Arsenal.paths`를 사용한다.
   - 공용 5종: `repulsor`→`unibeam`, `missile`→`valkyrie_missile`, `barrier`→`hyper_shield`, `laser`→`orbital_laser`, `emp`→`hulkbuster`
   - 캐릭터 전용(`exclusiveSuit`): `pika_laser`(`kizaru`)→`light_sword`(`jarvis_overclock`), `limitless`(`gojo`)→`hollow_purple`(`arc_amplifier`)
@@ -38,6 +38,13 @@
 ---
 
 ## 3. 최근 에이전트 인계 로그 (최신순)
+
+### [Codex] v6.0.2 RIFT — 캐릭터 원화와 비행 자세 교체
+
+- 로비, 선택 썸네일과 궁극기 컷인이 3종의 새 `*-portrait.webp`를 공유한다. 원화는 880×660이며 얼굴을 위쪽 중앙에 맞춘다.
+- `*-flight.webp` 3장은 264×264의 기본 비행/공격 자세를 가로로 배치한 아틀라스다. `loadFlightArt`가 두 자세를 미리 잘라 캐싱하고 기본 자세에서 잔상을 만든다. 두 자세의 몸통을 화면 피격점에 맞췄다.
+- 키자루와 고죠는 기존 게임 디자인을 참고해 얼굴과 원단의 명암을 새로 그렸다. 아이언맨은 붉은 장갑과 청색 반응로를 쓰는 프로젝트 전용 헬멧과 슈트로 적용했다. 효과와 배경을 약하게 조정해 새 초상화가 먼저 보이게 했다.
+- `Stages.onArtReady`에서 로딩이 끝난 이미지를 렌더러에 연결한다. 디코딩 전이나 파일 로딩 실패 시 기존 캔버스 그림을 사용한다. 외부 호출과 저장 데이터 변경은 없다.
 
 ### [Codex] v6.0.1 RIFT — 로비 초상화와 전투 스프라이트 개편
 
