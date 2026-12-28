@@ -1,9 +1,16 @@
-/* 세 전장의 바닥과 보스 기체. 로컬 이미지의 디코딩이 끝나기 전에도 게임은 진행된다. */
+/* 일곱 전장의 바닥과 보스 기체. 로컬 이미지의 디코딩이 끝나기 전에도 게임은 진행된다. */
 window.IronGame.Stages = (function () {
   'use strict';
 
   var paths = {
     city: 'art/city.webp', factory: 'art/factory.webp', void: 'art/void.webp',
+    sea: 'art/sea.webp', sky: 'art/sky.webp', ruins: 'art/ruins.webp',
+    rift: 'art/rift.webp', talon: 'art/talon.webp', crusher: 'art/crusher.webp',
+    reef: 'art/reef.webp', dread: 'art/dread.webp', volt: 'art/volt.webp',
+    citadel: 'art/citadel.webp', stalker: 'art/stalker.webp', furnace: 'art/furnace.webp',
+    lance: 'art/lance.webp', reaper: 'art/reaper.webp', eclipse: 'art/eclipse.webp',
+    nexus: 'art/nexus.webp',
+    rush_carrier: 'art/assault.webp', inquisitor: 'art/twins.webp',
     vanguard: 'art/wing.webp', commander: 'art/tank.webp', sentinel: 'art/eye.webp'
   };
   var images = {};
@@ -62,12 +69,33 @@ window.IronGame.Stages = (function () {
     if (quiet) return;
     // 가까운 창문 반사광·불티·별은 지면보다 빠르게 이동한다.
     g.save();
-    g.fillStyle = ['#8edfff', '#ffb05b', '#ece4ff'][state.chapter];
+    var tint = window.IronGame.Data.CHAPTERS[state.chapter].color;
+    var phase = state.scroll / 208 + state.chapter;
+    var light = g.createLinearGradient(0, 0, w, h);
+    light.addColorStop(0, tint + '33');
+    light.addColorStop(0.5 + Math.sin(phase) * 0.3, '#07142800');
+    light.addColorStop(1, '#020817a8');
+    g.fillStyle = light; g.fillRect(0, 0, w, h);
+    g.fillStyle = tint;
+    if (state.chapter === 3 || state.chapter === 2) {
+      for (var c = 0; c < 5; c++) {
+        var cloud = (c * 283 + state.scroll * 1.5) % (h + 360) - 180;
+        var mist = g.createRadialGradient(c % 2 * w, cloud, 0, c % 2 * w, cloud, 172);
+        mist.addColorStop(0, '#f4fdff35'); mist.addColorStop(1, '#d5e4ff00');
+        g.fillStyle = mist; g.fillRect(0, cloud - 180, w, 360);
+      }
+      g.fillStyle = tint;
+    }
     for (var i = 0; i < 49; i++) {
       var depth = (i % 7) / 7;
       var x = (i * 151.7) % w;
       var y = (i * 95.3 + state.scroll * (1.5 + depth * 2)) % (h + 12);
       g.globalAlpha = (0.08 + depth * 0.45) * (Math.abs(x - w * 0.5) < 116 ? 0.48 : 1);
+      if (state.chapter === 4 || state.chapter === 1) {
+        x += 12 * Math.sin(y * 0.023);
+        y = h - y;
+      }
+      if (state.chapter === 6) x += Math.sin(y / 42 + phase) * 20;
       g.fillRect(x - cameraX, y - oy, 0.6 + depth, state.chapter === 0 ? 7 + depth * 17 : 2 + depth * 3);
     }
     g.restore();

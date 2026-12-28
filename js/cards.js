@@ -69,8 +69,8 @@ window.IronGame.Cards = (function (game) {
   }
   function cardHtml(c, i) {
     var branch = c.category === 'branch';
-    var cat = branch ? '전투 특화' : c.signature ? '전용 무기' : c.category === 'weapon' ? '무기' : c.category === 'module' ? '보조 모듈' : '긴급 보급';
-    var rank = branch ? 2 : c.level === 5 ? 3 : c.level === 4 ? 2 : c.level >= 2 ? 1 : 0;
+    var cat = c.category === 'path' ? '최종 진화' : branch ? '전투 특화' : c.signature ? '전용 무기' : c.category === 'weapon' ? '무기' : c.category === 'module' ? '보조 모듈' : '긴급 보급';
+    var rank = c.category === 'path' ? 4 : branch ? 2 : c.level === 5 ? 3 : c.level === 4 ? 2 : c.level >= 2 ? 1 : 0;
     var combo = c.partner ? icon(c.partner.shortCode) + '<span>' + c.synergyText + '</span><b>→</b>' + icon(c.evo.shortCode) + '<span>' + c.evo.name + '</span>' : c.synergyText;
     return '<button type="button" class="upgrade-card" data-card-index="' + i + '" style="--item:' + c.color + ';--rank:' + colors[rank] + '">' +
       '<div class="uc-icon">' + icon(c.shortCode) + '<small>' + grades[rank] + '</small></div>' +
@@ -101,11 +101,21 @@ window.IronGame.Cards = (function (game) {
       return entry(card.shortCode, 'Lv.' + (i + 1) + '　' + card.name, card.desc + '<br><b>' + card.stats + '</b>');
     }).join('');
     var branches = kit.branches.map(function (b) { return entry(b[2], b[1], b[3]); }).join('');
+    var combinations = game.Arsenal.combos.map(function (pair) {
+      var a = progress.weapon(id, pair[0] === 'main' ? main.id : pair[0], 2, false);
+      var b = progress.weapon(id, pair[1], 2, false);
+      return entry(b.shortCode, pair[2], a.name + ' + ' + b.name);
+    }).join('');
+    function evolutionList(key) {
+      return game.Arsenal.variants(id, key).map(function (path) {
+        return entry(path[1], path[0], path[2] + ' · ' + path[4] + '초');
+      }).join('');
+    }
     var secondary = Object.keys(progress.forms[id]).map(function (key) {
       var item = progress.weapon(id, key, 1, false);
       var evolution = progress.weapon(id, key, 5, true);
       var partner = data.MODULES[data.WEAPONS[key].evolveModule];
-      return entry(item.shortCode, item.name, item.desc + '<br><b>+ ' + partner.name + ' → ' + evolution.name + '</b>');
+      return entry(item.shortCode, item.name, item.desc + '<br><b>+ ' + partner.name + ' → ' + evolution.name + '</b>') + evolutionList(key);
     }).join('');
     return '<div class="pilot-record"><canvas width="180" height="180"></canvas><div><strong>' +
       suit.name + '</strong><p>' + suit.passiveDesc + '</p></div></div>' +
@@ -117,6 +127,8 @@ window.IronGame.Cards = (function (game) {
       group('전용 무기　' + progress.weapon(id, main.id, 1, false).name, stages +
         entry(final.shortCode, final.name, 'Lv.5 + ' + data.MODULES[main.evolveModule].name + ' + 보급 상자')) +
       group('Lv.3 전투 특화 · 3개 중 1개 선택', branches) +
+      group('최종 진화 · 궁극기 연동', '<p>진화 시 1개 선택 · 궁극기 중 발동 빈도 3배, 위력 +30%</p>' + evolutionList(main.id)) +
+      group('합체 기술 · 두 무기 모두 Lv.2', combinations) +
       group('보조 무기와 진화 조합', '<p>무기 Lv.5와 해당 모듈을 갖춘 뒤 보급 상자를 회수하세요.</p>' + secondary);
   }
 

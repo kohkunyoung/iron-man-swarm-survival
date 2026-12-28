@@ -5,7 +5,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 global.window = {};
-for (const name of ['data', 'progression', 'icons', 'cards', 'tactics', 'abilities']) {
+for (const name of ['data', 'progression', 'icons', 'arsenal', 'effects', 'cards', 'tactics', 'abilities']) {
   require('../js/' + name + '.js');
 }
 const game = window.IronGame;
@@ -23,7 +23,7 @@ function setup(id) {
     drones: Array.from({ length: data.OVERDRIVE.count }, () => ({})),
     player: { x: 0, y: 0, dashCooldown: 4, facingAngle: 0, invincibleTimer: 0 },
     vfx: { screenFlash: {} }, camera: { x: 0, y: 0 }, weapons: [{ timer: 1 }],
-    runStats: { dodges: 0 }, domainTimer: 0, perfectTime: 0
+    flourishes: [], runStats: { dodges: 0 }, domainTimer: 0, perfectTime: 0
   };
   const noop = () => {};
   const ability = game.createAbilities(s, {
@@ -130,7 +130,7 @@ test('세로 전장 경계, 도시 V자 편대, 공장 두 열, 궤도 교차 �
   assert.equal(v[0].y, v[4].y);
   assert.ok(v[2].y > v[1].y && v[1].y > v[0].y && v.every(e => e.y < 0));
   assert.equal(new Set(formation(1).map(e => e.x)).size, 2);
-  assert.equal(new Set(formation(2).map(e => e.phase)).size, 5);
+  assert.equal(new Set(formation(5).map(e => e.phase)).size, 5);
 });
 
 test('레일의 범위 안에서 착탄 직전에만 완벽 회피가 발동한다', () => {
@@ -220,4 +220,75 @@ test('구버전 저장 복원, 숙련 상한, 승리→무한 모드 보상 중�
   assert.equal(save.records.kizaru.time, 373);
   assert.equal(progress.mastery(save.records.kizaru), 3);
   assert.equal(progress.grade(s), 'SSS');
+});
+
+test('일곱 전장의 보스 순서와 장갑, 흡수 무기, 마지막 승리 조건', () => {
+  assert.equal(data.CHAPTERS.length, 7);
+  assert.equal(data.EVENTS.length, 17);
+  const names = new Set(), loadout = { cores: [] };
+  for (const [i, event] of data.EVENTS.entries()) {
+    const def = data.BOSSES[event.bossId];
+    assert.ok(event.time > (data.EVENTS[i - 1]?.time || 0));
+    assert.equal(def.patternsByLayer.length, def.layers);
+    assert.equal(def.layerColors.length, def.layers);
+    assert.equal(def.layerNames.length, def.layers);
+    assert.equal(def.triggersVictory, i === 16);
+    names.add(def.core);
+    game.Arsenal.absorb(loadout, { def });
+    assert.equal(loadout.cores.at(-1).name, def.core);
+    assert.ok(loadout.cores.at(-1).type);
+    assert.equal(loadout.cores.length, Math.min(i + 1, 2));
+  }
+  assert.equal(names.size, 17);
+  assert.equal(data.EVENTS.at(-1).time, data.META.targetSurvivalSec);
+  assert.equal(data.EVENTS.reduce((n, e) => n + e.count, 0), 18);
+});
+
+test('모든 캐릭터로 진화 30종에 접근하고 발동 시 전투 판정이 발생한다', () => {
+  const seen = new Set();
+  for (const id of ids) {
+    const { s } = setup(id);
+    const target = { active: true, x: 15, y: 180 };
+    let changes = 0;
+    const record = (...args) => {
+      changes++;
+      for (const arg of args) if (typeof arg === 'number') assert.ok(Number.isFinite(arg));
+    };
+    const fx = { target: (x, y, seen) => seen ? null : target, area: record, line: record,
+      shot: record, charge: record, clear: record, heal: record };
+    Object.assign(s, { field: { width: 390, height: 800 }, time: 2, links: [], cores: [],
+      enemiesPool: [], talents: [0, 0, 0], player: { x: 0, y: 590, invincibleTimer: 0 } });
+    for (const key of [s.suit.weapon, ...Object.keys(progress.forms[id])]) {
+      const variants = game.Arsenal.variants(id, key);
+      assert.equal(variants.length, 3);
+      for (const path of variants) {
+        seen.add(path[0]);
+        changes = 0;
+        s.weapons = [{ id: key, path, pathTime: 0 }];
+        s.overdrive = 0;
+        game.Arsenal.tick(s, 0.01, fx);
+        assert.ok(changes > 0, path[0]);
+        assert.equal(s.weapons[0].pathTime, path[4]);
+        s.overdrive = 1;
+        game.Arsenal.tick(s, 0.1, fx);
+        assert.ok(Math.abs(s.weapons[0].pathTime - path[4] + 0.3) < 1e-6);
+      }
+    }
+  }
+  assert.equal(seen.size, 30);
+});
+
+test('무기 5개의 레벨에 따라 합체 기술이 한 번씩만 해금된다', () => {
+  for (const id of ids) {
+    const { s } = setup(id);
+    s.links = [];
+    s.weapons = [s.suit.weapon, 'laser', 'barrier', 'missile', 'emp'].map(id => ({ id, level: 1 }));
+    let alerts = 0;
+    for (let n = 0; n <= 5; n++) {
+      if (n) s.weapons[n - 1].level = 2;
+      for (let i = 0; i < 2; i++) game.Arsenal.refresh(s, () => alerts++);
+      assert.equal(s.links.length, n * (n - 1) / 2 || 0);
+    }
+    assert.equal(alerts, 10);
+  }
 });

@@ -84,7 +84,7 @@ window.IronGame.Progression = (function (Data) {
     ['evolve', '한계 돌파', '전용 무기 최종 진화', 75, function (s) { return s.weapons[0].evolved; }],
     ['awake', '잠재력 해방', '첫 각성 발동', 80, function (s) { return s.awakeUsed; }],
     ['twin', '공중전의 지배자', '트윈 보스 2기 격파', 100, function (s) { return s.runStats.twins >= 2; }],
-    ['clear', '궤도 수호자', '프라임 센티널 격파', 150, function (s) { return s.victoryAchieved; }],
+    ['clear', '균열 수호자', '넥서스 격파', 150, function (s) { return s.victoryAchieved; }],
     ['endless', '차원 여행자', '무한 모드에서 보스 격파', 180, function (s) { return s.runStats.endlessBosses > 0; }]
   ];
   var thresholds = [100, 400, 900, 1800, 3600, 7200];

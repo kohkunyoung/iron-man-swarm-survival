@@ -11,8 +11,8 @@ const vm = require('vm');
 
 const ROOT = path.resolve(__dirname, '../../../..');
 const SCRIPTS = [
-  'js/data.js', 'js/progression.js', 'js/icons.js', 'js/cards.js', 'js/tactics.js',
-  'js/audio.js', 'js/abilities.js', 'js/stages.js', 'js/renderer.js', 'js/game.js'
+  'js/data.js', 'js/progression.js', 'js/icons.js', 'js/arsenal.js', 'js/cards.js', 'js/tactics.js',
+  'js/samples.js', 'js/audio.js', 'js/abilities.js', 'js/stages.js', 'js/effects.js', 'js/renderer.js', 'js/game.js'
 ];
 const failures = [];
 

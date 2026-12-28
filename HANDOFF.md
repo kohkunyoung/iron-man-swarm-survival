@@ -6,9 +6,9 @@
 
 ## 1. 현재 최신 상태 요약
 
-- 현재 버전은 **v5.0.0 SKYLINE**이다. `Data.META.version`은 `5.0.0`, `edition`은 `SKYLINE`이다.
-- 모바일 종스크롤 슈팅으로 개편했다. 세 캐릭터와 세 전장을 지원한다. `index.html` 옆에 `js/`, `art/`, `style.css`가 있어야 한다.
-- 기존 저장 키 `ironman_swarm_save_v1`을 유지한다. 명단에 없는 선택값은 아이언맨으로 복구한다. `reducedEffects`는 화면 흔들림과 섬광을 줄이는 옵션이다.
+- 현재 버전은 **v6.0.0 RIFT**다. `Data.META.targetSurvivalSec`은 630초다. 캠페인 마지막 보스 넥서스를 격파하면 승리한다.
+- 세 캐릭터로 캠페인, 보스 러시, 무한 탄막, 하드코어를 플레이한다. 일곱 전장에 보스 17종 18기가 등장한다. `index.html` 옆에 `js/`, `art/`, `style.css`가 있어야 한다.
+- 세이브 키는 `ironman_swarm_save_v1`이다. 모드와 표시·음량 옵션을 기존 저장에 추가했다. 같은 브라우저와 같은 출처에서 이전 기록을 이어받는다.
 - 빠른 검증은 `node .agents/skills/swarm-collab/scripts/verify.js`, 전체 실행 절차는 [점검표](TODO.md)에 있다.
 
 ---
@@ -17,15 +17,15 @@
 
 - **출격 명단**은 `Data.SUITS`의 `interceptor`(아이언맨), `kizaru`(키자루), `gojo`(고죠 사토루)다. 세 캐릭터 모두 즉시 출격한다. `Progression.kits`에서 특화 9개, `forms`에서 보조 무기 14개를 관리한다.
 - **세로 전장**은 `Data.FLIGHT`, `Data.CHAPTERS`와 `state.field`를 사용한다. 원점은 위쪽 중앙이다. `Tactics.field`가 화면 비율에 맞춰 높이를 정하고 `contain`이 이동 범위를 제한한다. `position`은 편대 좌표, `muzzle`은 기울기를 반영한 발사 위치를 반환한다.
-- **캔버스**는 `Stages.draw`, `Stages.hull`, `Stages.drawRails`를 사용한다. `art/`의 로컬 WebP 6장을 읽는다. 스크롤 타일을 합성할 때 `destination-in`의 클립 영역을 유지해야 한다. `cache.plume`이 준비된 후 `bakeFlight`가 정지 자세와 잔상을 만든다.
-- **무기 7종 & 진화 7종 (`Data.WEAPONS` / `Data.EVOLUTIONS`):**
+- **캔버스**는 `Stages.draw`, `Stages.hull`, `Stages.drawRails`를 사용한다. `art/`의 로컬 WebP 24장을 읽는다. 스크롤 타일을 합성할 때 `destination-in`의 클립 영역을 유지해야 한다. `cache.plume`이 준비된 후 `bakeFlight`가 정지 자세와 잔상을 만든다.
+- **기본 무기와 진화 7종**은 `Data.WEAPONS`와 `Data.EVOLUTIONS`, 추가 진화 기술 30종은 `Arsenal.paths`를 사용한다.
   - 공용 5종: `repulsor`→`unibeam`, `missile`→`valkyrie_missile`, `barrier`→`hyper_shield`, `laser`→`orbital_laser`, `emp`→`hulkbuster`
   - 캐릭터 전용(`exclusiveSuit`): `pika_laser`(`kizaru`)→`light_sword`(`jarvis_overclock`), `limitless`(`gojo`)→`hollow_purple`(`arc_amplifier`)
   - 보조 모듈이 복수 무기의 진화 파트너가 될 때는 `Data.MODULES[*].altPartners` 배열을 사용한다.
 - **다층 보스 & 적 위험 전경 레이어:**
-  - 타임라인 보스(`vanguard` 2층, `commander` 3층, `inquisitor` 2층×2, `sentinel` 4층)는 `layerHp` / `layerIndex` 기반으로 [`onBossLayerBreak`](js/game.js)를 거쳐 마지막 층 파괴 시에만 [`onBossKilled`](js/game.js)가 호출된다.
+  - `Data.EVENTS`는 `js/data.js` 끝의 원정표에서 생성한다. `layerHp`와 `layerIndex`로 장갑 파괴를 처리하고 마지막 층 파괴 시 `onBossKilled`에서 무기를 흡수한다. 인퀴지터는 두 번째 기체 격파 시에만 흡수하고 상자를 받는다.
   - 적 탄환·돌진 레인·수렴 조준선·폭격 카운트다운 링은 아군 이펙트와 데미지 텍스트 **위**에 그려지는 `drawEnemyDangerForeground` 패스에서 렌더링된다.
-- **v5.0 DOM 계약**은 HTML ID 107개와 `cacheDomElements` 연결 97개다. 일시정지 체크박스 `#reduced-effects`를 `dom.reduceFx`에 연결했다.
+- **v6.0 DOM 계약**은 HTML ID 114개와 `cacheDomElements` 연결 104개다. 로비의 `#btn-mode`, `#mode-name`, `#mode-hint`, 전투의 `#hud-cores`, 일시정지의 `#fx-opacity`, `#music-level`, `#sfx-level`이 추가됐다. 일시정지 체크박스 `#reduced-effects`를 `dom.reduceFx`에 연결했다.
   - 전투에 `#boss-parts`, `#hud-chapter`, `#combat-notice`, `#btn-awaken` 추가
   - 일시정지와 결과에 `#pause-loadout`, `#cinema-enabled`, `#run-awards`, `#extra-stats` 추가
   - 연구소에 `#lab-nav` 추가. 기존 `#levelup-heading`도 매핑해 특화 선택과 일반 강화를 구별한다.
@@ -38,6 +38,14 @@
 ---
 
 ## 3. 최근 에이전트 인계 로그 (최신순)
+
+### [Codex] v6.0 RIFT — 일곱 전장과 보스 무기 흡수
+
+- `Data.MODES`와 `saveData.modeKey`가 출격 방식을 정한다. `state.mode`는 기존처럼 로비·전투·일시정지 등 게임 화면 상태다. `state.encounter`는 다음 교전 번호이며 전환할 전장은 처형 연출 종료 시 `pendingChapter`에서 가져온다. `Data.WAVES`의 구간은 63초 단위다.
+- `js/arsenal.js`는 `cards.js` 앞에 로드한다. `variants`가 캐릭터와 무기로 기술 3개를 찾는다. 상자를 닫으면 `evoQueue`에 든 순서대로 `category: 'path'` 카드를 고르고, 특화 및 레벨업 선택으로 돌아간다. 선택한 배열은 `slot.path`에 저장한다. `Arsenal.tick`이 흡수 무기 2개, 합체 조합 10개, 숙련 2P 기술과 진화 기술의 쿨타임을 관리한다.
+- `js/effects.js`의 시간은 게임 루프에서만 흐른다. `Effects.draw` 다음에 탄막 경고를 별도로 그린다. 비행 장비와 초상은 기존 프로젝트의 캔버스 원화를 확장했다. 전장·보스 WebP는 `js/stages.js`에서 읽고 캐릭터·예비 기체는 `renderer.js`가 캐시한다.
+- `js/samples.js`는 오프라인용 MP3 4개를 담은 로컬 스크립트다. 두 전투곡의 공통 재생 시작점과 장갑 파괴·궁극기 샘플을 `Audio`가 관리한다. `Audio.levels`와 `saveData.music/sfx`는 0~100, `saveData.opacity`는 20~100이다.
+- 세 브라우저에서 UI와 샘플 재생을 확인했다. 표준 캠페인 9회와 보스 러시 3회, 승리 후 무한 모드 재정산을 확인했다. 다음 점검은 실제 스마트폰의 멀티터치와 후반부 프레임 유지다.
 
 ### [Codex] v5.0 SKYLINE — 세로 스크롤 슈팅과 3인 출격 명단
 

@@ -41,13 +41,14 @@ def check_ui(page, url):
     page.add_init_script(INIT)
     page.goto(url)
     run = page.evaluate
-    page.wait_for_function("""['vanguard','commander','sentinel'].every(id => IronGame.Stages.hull(id))""")
+    page.wait_for_function("""Object.keys(IronGame.Data.BOSSES).concat(IronGame.Data.CHAPTERS.map(c => c.art))
+        .every(id => IronGame.Stages.hull(id))""")
     # 혼합 영역 밖을 투명하게 만들면 WebP가 열려도 배경 대부분이 단색으로 남는다.
     run("""() => {
       const canvas = document.createElement('canvas');
       canvas.width = 390; canvas.height = 844;
       const g = canvas.getContext('2d', {willReadFrequently: true});
-      for (let chapter = 0; chapter < 3; chapter++) {
+      for (let chapter = 0; chapter < IronGame.Data.CHAPTERS.length; chapter++) {
         for (const scroll of [0, 455, 1077]) {
           IronGame.Stages.draw(g, 390, 844, -195, 0, {chapter, scroll}, true);
           for (let y = 0; y < 844; y += 72) {
@@ -78,9 +79,9 @@ def check_ui(page, url):
     page.tap("#btn-open-shop")
     page.tap('[data-tab="guide"]')
     assert "무량공처" in page.locator(".guide-skills").inner_text()
-    assert page.locator(".guide-group").count() == 3
-    page.locator(".guide-group summary").nth(2).tap()
-    assert "추적형 혁" in page.locator(".guide-group").nth(2).inner_text()
+    assert page.locator(".guide-group").count() == 5
+    page.locator(".guide-group summary").nth(4).tap()
+    assert "추적형 혁" in page.locator(".guide-group").nth(4).inner_text()
     page.tap('[data-tab="talents"]')
     page.tap('[data-node="2"][data-delta="1"]')
     assert run("readSave().records.gojo.points.join() === '1,0,1'")
@@ -109,6 +110,11 @@ def check_ui(page, url):
     stamp = run("s.time")
     run("tick(3)")
     assert run("s.time") == stamp
+    page.tap('.mix-options summary')
+    for selector, value in [('#fx-opacity', '55'), ('#music-level', '40'), ('#sfx-level', '73')]:
+        page.locator(selector).fill(value)
+    page.tap('.mix-options summary')
+    assert run("s.opacity===0.55 && readSave().music===40 && readSave().sfx===73")
     page.uncheck("#cinema-enabled")
     page.check("#reduced-effects")
     assert run("s.reducedEffects && readSave().reducedEffects")
@@ -116,7 +122,7 @@ def check_ui(page, url):
     run("""() => {
       tick(10);
       s.weapons[0].timer = 100;
-      s.time = 59.98;
+      s.time = IronGame.Data.EVENTS[0].time - 0.02;
       tick();
       const enemy = s.enemiesPool.find(e => e.active);
       const shot = s.projectilesPool[0];
@@ -190,6 +196,41 @@ def check_ui(page, url):
     assert run("s.cloneCount === 2 && s.ultimateShots > 0")
     page.reload()
     assert run("readSave().cutIns === false && readSave().records.gojo.points.join() === '0,1,1'")
+    assert run("readSave().opacity === 55 && readSave().sfx === 73")
+    # 모드를 바꿔 출격하고 재시작 시 직전 모드의 예약과 탄창이 남지 않는지 확인한다.
+    for mode in ["rush", "endless", "hardcore", "campaign"]:
+        page.tap("#btn-mode")
+        assert run("readSave().modeKey") == mode
+        page.reload()
+        run("() => {window.s = IronGame.Game.getState(); tick()}")
+        page.tap("#btn-start-game")
+        assert run("s.modeKey") == mode
+        assert run("!s.encounter && !s.links.length && !s.cores.length && !s.evoQueue.length")
+        if mode == "rush":
+            run("tick(32)")
+            assert run("s.focusBoss.id==='talon' && !s.enemiesPool.some(e=>e.active)")
+        elif mode == "endless":
+            run("() => { s.time=s.nextEndlessBossTime-0.01; tick() }")
+            assert run("s.endless && s.focusBoss.id==='talon' && !s.focusBoss.triggersVictory")
+        else:
+            # 스치는 탄은 한 번만 인정하고 피격 탄을 회피로 계산하지 않는다.
+            run("""() => {
+              const p = s.player;
+              Object.assign(s.projectilesPool[0], {active:true, isEnemy:true, x:p.x-8, y:p.y-23,
+                vx:150, vy:0, life:1, damage:20, radius:6});
+              tick(4);
+              if (s.runStats.grazes!==1 || s.charge!==3) throw Error('근접 회피 중복 또는 누락');
+              Object.assign(s.projectilesPool[1], {active:true, isEnemy:true, x:p.x-4, y:p.y,
+                vx:150, vy:0, life:1, damage:20, radius:6});
+              tick();
+              if (s.runStats.grazes!==1 || s.runStats.hits!==1) throw Error('피격 판정 오류');
+            }""")
+            if mode == "hardcore":
+                hard_damage = run("s.runStats.damageTaken")
+            else:
+                assert run("s.runStats.damageTaken") < hard_damage
+        page.tap("#btn-pause")
+        page.tap("#btn-pause-lobby")
     assert not errors, errors
 
 

@@ -1,6 +1,6 @@
 /**
  * IRON MAN: SWARM SURVIVAL (아이언맨: 스웜 서바이벌)
- * js/data.js — v5.0 SKYLINE 기획·밸런스·캐릭터·보스 순수 데이터 모듈
+ * js/data.js — v6.0 RIFT 기획·밸런스·캐릭터·보스 순수 데이터 모듈
  *
  * [GPT / Codex / 기획자 협업 가이드]
  * 이 파일은 게임 로직(js/game.js)과 완전히 분리된 순수 데이터 테이블입니다.
@@ -14,9 +14,9 @@ window.IronGame.Data = {
   META: {
     title: 'IRON MAN: SWARM SURVIVAL',
     koTitle: '아이언맨: 스웜 서바이벌',
-    version: '5.0.0',
-    edition: 'SKYLINE',
-    targetSurvivalSec: 300 // 목표 생존 시간: 5분 (300초)
+    version: '6.0.0',
+    edition: 'RIFT',
+    targetSurvivalSec: 630
   },
 
   // 핵심 색상 팔레트 (아군과 적 공격 색상을 명확히 분리)
@@ -219,7 +219,11 @@ window.IronGame.Data = {
   CHAPTERS: [
     { name: '네온 시티', art: 'city', speed: 148, color: '#62e9ff', hint: 'V자 편대의 선두를 노리세요' },
     { name: '기계 병기 공장', art: 'factory', speed: 108, color: '#ffb553', hint: '붉은 레일 밖으로 대시하세요' },
-    { name: '우주 궤도', art: 'void', speed: 24, color: '#c5adff', hint: '나선 탄막을 피해 코어를 파괴하세요' }
+    { name: '해상 항공모함', art: 'sea', speed: 120, color: '#5affdc', hint: '어뢰가 따라오면 옆으로 꺾으세요' },
+    { name: '공중 요새', art: 'sky', speed: 76, color: '#ffe599', hint: '이동하는 레이저 경로를 확인하세요' },
+    { name: '붕괴 도시', art: 'ruins', speed: 132, color: '#ff9754', hint: '낙하하는 잔해의 착탄 지점을 피하세요' },
+    { name: '우주 궤도', art: 'void', speed: 24, color: '#c5adff', hint: '운석과 나선 탄막에 주의하세요' },
+    { name: '차원 균열', art: 'rift', speed: 46, color: '#ff5782', hint: '중력장을 벗어나 균열의 핵을 파괴하세요' }
   ],
 
   // 연속 처치 피버
@@ -254,11 +258,17 @@ window.IronGame.Data = {
   },
 
   SCENE: {
-    pixelsPerMeter: 10, cutInSec: 2.6, toastSec: 2.3,
+    pixelsPerMeter: 10, cutInSec: 1.35, toastSec: 2.3,
     chargeInterval: 0.035, chargeLife: 0.32, chargeRadius: 98
   },
 
-  AUDIO: { bpm: 120, lookAhead: 0.105, pollMs: 25, master: 0.80, music: 0.30, sfx: 0.82 },
+  AUDIO: { master: 0.80, music: 0.84, sfx: 0.82 },
+  MODES: {
+    campaign: { name: '캠페인', hint: '7개 전장 · 보스 17종 · 약 11분' },
+    rush: { name: '보스 러시', hint: '보스 17연전 · 격파 시 빠른 성장' },
+    endless: { name: '무한 탄막', hint: '점점 거세지는 탄막 · 생존 기록에 도전' },
+    hardcore: { name: '하드코어', hint: '피해 +45% · 회복 절반 · 크레딧 +50%' }
+  },
 
   // 플레이어 기본 스탯
   PLAYER_BASE: {
@@ -785,29 +795,9 @@ window.IronGame.Data = {
    * - layerNames: 현재 활성 층의 전술 상태명 (보스 HUD에 표시)
    */
   BOSSES: {
-    // 러시 이벤트 포위 지휘 기체
-    rush_carrier: {
-      id: 'rush_carrier',
-      name: '울트론 어설트 캐리어',
-      isMiniBoss: true,
-      layers: 1,
-      patternInterval: 2.4, fanCount: 5, spread: 0.24, bulletSpeed: 215, bulletDamage: 15,
-      hp: 1350,
-      speed: 68,
-      damage: 19,
-      radius: 27,
-      knockbackResist: 0.82,
-      dropsCrate: true,
-      creditReward: 40,
-      coreCount: 6
-    },
-
-    // 1:00 1차 선봉 다층 보스 — 울트론 뱅가드 (2층 장갑)
+    // 장갑과 패턴 규격. 이름과 HP, 단계 수, 보상은 아래 원정표에서 결합한다.
+    // 1장 다층 보스 — 울트론 뱅가드 (2층 장갑)
     vanguard: {
-      id: 'vanguard',
-      name: '울트론 뱅가드',
-      subtitle: '선봉 보스 · 중장갑 돌격기',
-      layers: 2,
       layerNames: ['외장 돌격 실드', '오버클럭 어설트 코어'],
       layerColors: ['#00E5FF', '#FF3B30'],
       patternsByLayer: [
@@ -817,7 +807,6 @@ window.IronGame.Data = {
       barrage: { count: 3, spread: 88, radius: 46, warnSec: 1.12, stagger: 0.08, damage: 22 },
       fanCount: 7, fanSpread: 0.20, fanSpeed: 235, fanDamage: 16,
       firstAttack: 0.7,
-      hp: 7400,
       speed: 84,
       damage: 20,
       radius: 31,
@@ -829,18 +818,11 @@ window.IronGame.Data = {
       ringBulletSpeed: 215,
       ringBulletDamage: 16,
       patternInterval: 2.7,
-      recoveryFinal: 2.0,
-      dropsCrate: true,
-      creditReward: 65,
-      coreCount: 8
+      recoveryFinal: 2.0
     },
 
-    // 2:30 2차 중간 다층 보스 — 울트론 커맨더 (3층 장갑)
+    // 2장 다층 보스 — 울트론 커맨더 (3층 장갑)
     commander: {
-      id: 'commander',
-      name: '울트론 커맨더',
-      subtitle: '중간 보스 · 강습 지휘관',
-      layers: 3,
       layerNames: ['전술 지휘 배리어', '중장갑 강습 프레임', '커맨더 폭주 코어'],
       layerColors: ['#38BDF8', '#FFB800', '#FF2A6D'],
       patternsByLayer: [
@@ -851,7 +833,6 @@ window.IronGame.Data = {
       barrage: { count: 5, spread: 106, radius: 50, warnSec: 1.12, stagger: 0.08, damage: 26 },
       fanCount: 9, fanSpread: 0.17, fanSpeed: 250, fanDamage: 18,
       firstAttack: 0.7,
-      hp: 19500,
       speed: 86,
       damage: 24,
       radius: 35,
@@ -880,18 +861,11 @@ window.IronGame.Data = {
       laserCountP1: 2,
       laserCountP2: 3,
       patternInterval: 2.8,
-      recoveryFinal: 1.9,
-      dropsCrate: true,
-      creditReward: 105,
-      coreCount: 12
+      recoveryFinal: 1.9
     },
 
-    // 3:45 3차 쌍둥이 다층 보스 — 울트론 인퀴지터 (2기 동시 협공, 각 2층)
+    // 쌍둥이 다층 보스 — 울트론 인퀴지터 (2기 동시 협공, 각 2층)
     inquisitor: {
-      id: 'inquisitor',
-      name: '울트론 인퀴지터',
-      subtitle: '쌍둥이 처형관 · 교차 포위기',
-      layers: 2,
       layerNames: ['처형관 위상 실드', '크림슨 심판 코어'],
       layerColors: ['#FFB800', '#FF1E56'],
       patternsByLayer: [
@@ -902,7 +876,6 @@ window.IronGame.Data = {
       cross: { arms: 3, warnSec: 1.15, fireSec: 1.85, rotation: 0.92, width: 18, length: 700, damage: 22 },
       fanCount: 7, fanSpread: 0.20, fanSpeed: 255, fanDamage: 19,
       firstAttack: 1.1,
-      hp: 10800,
       speed: 92,
       damage: 24,
       radius: 30,
@@ -920,18 +893,11 @@ window.IronGame.Data = {
       laserCountP1: 1,
       laserCountP2: 2,
       patternInterval: 2.7,
-      recoveryFinal: 1.85,
-      dropsCrate: true,
-      creditReward: 85,
-      coreCount: 9
+      recoveryFinal: 1.85
     },
 
-    // 5:00 최종 4층 보스 — 울트론 프라임 센티널 (외장 배리어 → 궤도 장갑 → 중력 코어 → 아포칼립스 폭주)
+    // 궤도 4층 보스 — 울트론 프라임 센티널 (외장 배리어 → 궤도 장갑 → 중력 코어 → 아포칼립스 폭주)
     sentinel: {
-      id: 'sentinel',
-      name: '울트론 프라임 센티널',
-      subtitle: '최종 보스 · 4층 오버로드 코어',
-      layers: 4,
       layerNames: [
         'L4 · 이지스 외장 배리어',
         'L3 · 궤도 심판 아머',
@@ -958,7 +924,6 @@ window.IronGame.Data = {
       spiralGap: [0.21, 0.18, 0.16, 0.13],
       recoveryP2: 1.55,
       recoveryFinal: 1.35,
-      hp: 56000,              // 4층 합산 총 체력 (층당 14,000 × 난이도 배율)
       speed: 70,
       damage: 30,
       radius: 45,
@@ -978,107 +943,27 @@ window.IronGame.Data = {
       laserTickDamage: 24,
       laserCountP1: 2,
       laserCountP2: 4,
-      patternInterval: 2.8,
-      dropsCrate: true,
-      triggersVictory: true,
-      creditReward: 240,
-      coreCount: 22
+      patternInterval: 2.8
     }
   },
 
   /**
-   * 5분(0:00 ~ 5:00) 전면 종스크롤 편대. 각 진입 간격은 초 단위이며, 보스전은 증원 간격을 늘린다.
+   * 캠페인 전 구간의 편대 진행도. 각 진입 간격은 초 단위이며, 보스전은 증원 간격을 늘린다.
    */
   WAVES: [
-    // 0:00 ~ 0:30 — 초반부터 기민한 드론 + 스파이더 압박
-    { start: 0,   end: 30,  spawnInterval: 2.4, batchSize: 5, hpMult: 1.05, speedMult: 1.02, weights: { drone: 76, spider: 24, heavy: 0,  turret: 0,  rusher: 0,  shielder: 0,  sniper: 0  }, note: '초반 교전 개시' },
-    // 0:30 ~ 1:00 — 블리츠 돌격봇 첫 투입
-    { start: 30,  end: 60,  spawnInterval: 2.1, batchSize: 5, hpMult: 1.22, speedMult: 1.05, weights: { drone: 52, spider: 32, heavy: 0,  turret: 6,  rusher: 10, shielder: 0,  sniper: 0  }, note: '돌격봇 & 터렛 합류' },
-    // 1:00 ~ 1:30 — 1차 선봉 보스(뱅가드) 등장 + 중장갑 투입
-    { start: 60,  end: 90,  spawnInterval: 2.1, batchSize: 5, hpMult: 1.42, speedMult: 1.07, weights: { drone: 44, spider: 28, heavy: 8,  turret: 12, rusher: 8,  shielder: 0,  sniper: 0  }, note: '뱅가드 보스 교전' },
-    // 1:30 ~ 2:00 — 1차 스웜 러시 + 이지스 실드 가드 등장
-    { start: 90,  end: 120, spawnInterval: 1.93, batchSize: 5, hpMult: 1.68, speedMult: 1.10, weights: { drone: 34, spider: 28, heavy: 12, turret: 12, rusher: 8,  shielder: 6,  sniper: 0  }, note: '1차 러시 & 실드병 등장' },
-    // 2:00 ~ 2:30 — 레일 스나이퍼 저격 개시
-    { start: 120, end: 150, spawnInterval: 1.88, batchSize: 6, hpMult: 1.95, speedMult: 1.12, weights: { drone: 30, spider: 24, heavy: 12, turret: 12, rusher: 10, shielder: 6,  sniper: 6  }, note: '장거리 스나이퍼 투입' },
-    // 2:30 ~ 3:00 — 3층 중간 보스(울트론 커맨더) 전면전
-    { start: 150, end: 180, spawnInterval: 1.9, batchSize: 6, hpMult: 2.25, speedMult: 1.13, weights: { drone: 34, spider: 24, heavy: 10, turret: 12, rusher: 8,  shielder: 6,  sniper: 6  }, note: '커맨더 3층 보스전' },
-    // 3:00 ~ 3:30 — 진화 화력 대결 & 고밀도 복합 스웜
-    { start: 180, end: 210, spawnInterval: 1.75, batchSize: 6, hpMult: 2.65, speedMult: 1.16, weights: { drone: 24, spider: 24, heavy: 14, turret: 12, rusher: 10, shielder: 8,  sniper: 8  }, note: '고밀도 엘리트 혼합군' },
-    // 3:30 ~ 4:00 — 2차 대규모 러시 + 3:45 쌍둥이 인퀴지터 협공
-    { start: 210, end: 240, spawnInterval: 1.62, batchSize: 6, hpMult: 3.10, speedMult: 1.18, weights: { drone: 22, spider: 26, heavy: 14, turret: 12, rusher: 12, shielder: 7,  sniper: 7  }, note: '2차 러시 & 트윈 보스' },
-    // 4:00 ~ 4:30 — 실드 방벽 + 스나이퍼 십자포화
-    { start: 240, end: 270, spawnInterval: 1.54, batchSize: 7, hpMult: 3.65, speedMult: 1.21, weights: { drone: 18, spider: 22, heavy: 16, turret: 14, rusher: 12, shielder: 10, sniper: 8  }, note: '실드 방벽 & 십자 저격' },
-    // 4:30 ~ 5:00 — 프라임 센티널 강림 직전 총공세
-    { start: 270, end: 300, spawnInterval: 1.47, batchSize: 7, hpMult: 4.25, speedMult: 1.24, weights: { drone: 16, spider: 22, heavy: 18, turret: 14, rusher: 12, shielder: 10, sniper: 8  }, note: '최종 결전 총공세' }
+    { start: 0, end: 63,  spawnInterval: 2.4, batchSize: 5, hpMult: 1.05, speedMult: 1.02, weights: { drone: 76, spider: 24, heavy: 0,  turret: 0,  rusher: 0,  shielder: 0,  sniper: 0  }, note: '교전 개시' },
+    { start: 63, end: 126,  spawnInterval: 2.1, batchSize: 5, hpMult: 1.22, speedMult: 1.05, weights: { drone: 52, spider: 32, heavy: 0,  turret: 6,  rusher: 10, shielder: 0,  sniper: 0  }, note: '돌격봇과 터렛' },
+    { start: 126, end: 189,  spawnInterval: 2.1, batchSize: 5, hpMult: 1.42, speedMult: 1.07, weights: { drone: 44, spider: 28, heavy: 8,  turret: 12, rusher: 8,  shielder: 0,  sniper: 0  }, note: '중장갑 투입' },
+    { start: 189, end: 252, spawnInterval: 1.93, batchSize: 5, hpMult: 1.68, speedMult: 1.10, weights: { drone: 34, spider: 28, heavy: 12, turret: 12, rusher: 8,  shielder: 6,  sniper: 0  }, note: '실드병 등장' },
+    { start: 252, end: 315, spawnInterval: 1.88, batchSize: 6, hpMult: 1.95, speedMult: 1.12, weights: { drone: 30, spider: 24, heavy: 12, turret: 12, rusher: 10, shielder: 6,  sniper: 6  }, note: '저격 개시' },
+    { start: 315, end: 378, spawnInterval: 1.9, batchSize: 6, hpMult: 2.25, speedMult: 1.13, weights: { drone: 34, spider: 24, heavy: 10, turret: 12, rusher: 8,  shielder: 6,  sniper: 6  }, note: '공중 요새' },
+    { start: 378, end: 441, spawnInterval: 1.75, batchSize: 6, hpMult: 2.65, speedMult: 1.16, weights: { drone: 24, spider: 24, heavy: 14, turret: 12, rusher: 10, shielder: 8,  sniper: 8  }, note: '붕괴 도시' },
+    { start: 441, end: 504, spawnInterval: 1.62, batchSize: 6, hpMult: 3.10, speedMult: 1.18, weights: { drone: 22, spider: 26, heavy: 14, turret: 12, rusher: 12, shielder: 7,  sniper: 7  }, note: '궤도 진입' },
+    { start: 504, end: 567, spawnInterval: 1.54, batchSize: 7, hpMult: 3.65, speedMult: 1.21, weights: { drone: 18, spider: 22, heavy: 16, turret: 14, rusher: 12, shielder: 10, sniper: 8  }, note: '궤도 총력전' },
+    { start: 567, end: 630, spawnInterval: 1.47, batchSize: 7, hpMult: 4.25, speedMult: 1.24, weights: { drone: 16, spider: 22, heavy: 18, turret: 14, rusher: 12, shielder: 10, sniper: 8  }, note: '균열의 심장' }
   ],
 
-  /**
-   * 고정 시간 타임라인 이벤트 (다층 보스 4구간 + 스웜 러시 2구간)
-   */
-  EVENTS: [
-    {
-      id: 'vanguard_boss',
-      time: 60, // 1:00 선봉 다층 보스
-      type: 'boss',
-      bossId: 'vanguard',
-      count: 1,
-      bannerText: 'ALERT: ULTRON VANGUARD',
-      escortCount: 6,
-      jarvisKey: 'vanguardBoss'
-    },
-    {
-      id: 'rush_1',
-      time: 90, // 1:30 1차 스웜 러시
-      type: 'rush',
-      duration: 15,
-      bannerText: 'WARNING: SWARM DETECTED',
-      ringCount: 5,
-      ringEnemy: 'spider',
-      spawnCarrier: true,
-      jarvisKey: 'rush'
-    },
-    {
-      id: 'mid_boss',
-      time: 150, // 2:30 3층 중간 보스
-      type: 'boss',
-      bossId: 'commander',
-      count: 1,
-      bannerText: 'WARNING: ULTRON COMMANDER',
-      escortCount: 6,
-      jarvisKey: 'midBoss'
-    },
-    {
-      id: 'rush_2',
-      time: 210, // 3:30 2차 대규모 러시
-      type: 'rush',
-      duration: 15,
-      bannerText: 'WARNING: APEX SWARM SURGE',
-      ringCount: 6,
-      ringEnemy: 'rusher',
-      spawnCarrier: true,
-      jarvisKey: 'rush'
-    },
-    {
-      id: 'twin_boss',
-      time: 225, // 3:45 쌍둥이 처형관 보스 2기 동시 협공
-      type: 'boss',
-      bossId: 'inquisitor',
-      count: 2,
-      bannerText: 'DANGER: TWIN INQUISITORS',
-      escortCount: 6,
-      jarvisKey: 'twinBoss'
-    },
-    {
-      id: 'final_boss',
-      time: 300, // 5:00 4층 최종 보스
-      type: 'boss',
-      bossId: 'sentinel',
-      count: 1,
-      bannerText: 'CRITICAL: PRIME SENTINEL',
-      escortCount: 6,
-      jarvisKey: 'finalBoss'
-    }
-  ],
+  EVENTS: [], // 아래 원정표에서 자동 구성한다.
 
   /**
    * 드롭 아이템 & 에너지 코어 설정
@@ -1260,3 +1145,50 @@ window.IronGame.Data = {
     ]
   }
 };
+
+// 첫 등장 시각, 전장, 기체, 이름, 내구도, 흡수 능력, 장갑 단계별 공격 순서.
+// 기존 기체는 전용 수치를 유지하고 신규 기체는 공통 레이저·돌진 규격을 공유한다.
+(function (data) {
+  'use strict';
+  var catalog = data.BOSSES, base = catalog.sentinel;
+  var route = [
+    [30, 0, 'talon', '블러드 탈론', 2900, '쌍날 사격', 'fan dash/tide fan'],
+    [65, 0, 'vanguard', '울트론 뱅가드', 6800, '돌격포'],
+    [102, 1, 'crusher', '아이언 크러셔', 10500, '압쇄장', 'scissors barrage/dash tide'],
+    [145, 1, 'commander', '울트론 커맨더', 16800, '전술 포격'],
+    [181, 2, 'reef', '심해의 리프', 19200, '유도 어뢰', 'torpedo fan/tide torpedo/ring barrage'],
+    [207, 2, 'rush_carrier', '울트론 어설트 캐리어', 21500, '요격 편대', 'fan torpedo/scissors mine/tide ring'],
+    [239, 2, 'dread', '기함 드레드노트', 28600, '함대 일제사', 'barrage tide/mine torpedo/torpedo laser ring'],
+    [276, 3, 'volt', '썬더볼트', 33000, '전격 광선', 'dash scissors/laser tide/spiral dash'],
+    [315, 3, 'citadel', '천공의 성채', 39000, '십자 광륜', 'ring laser/cross mine/spiral cross barrage'],
+    [354, 4, 'stalker', '애시 스토커', 44000, '포획 그물', 'mine dash/scissors barrage/gravity_barrage tide'],
+    [391, 4, 'furnace', '용광로 타이탄', 51500, '용암 분출', 'barrage ring/mine laser/tide gravity_barrage/spiral scissors'],
+    [429, 5, 'lance', '실버 랜스', 55000, '궤도 관통포', 'laser dash/tide spiral/cross scissors dash'],
+    [465, 5, 'inquisitor', '트윈 인퀴지터', 28500, '쌍성 섬광'],
+    [505, 5, 'sentinel', '프라임 센티널', 68000, '심판의 나선'],
+    [542, 6, 'reaper', '보이드 리퍼', 74500, '사신의 낫', 'scissors dash/gravity_barrage laser/mine spiral/dash scissors cross'],
+    [583, 6, 'eclipse', '침식의 일식', 82000, '일식 장벽', 'cross tide/mine ring/torpedo spiral/gravity_barrage cross'],
+    [630, 6, 'nexus', '균열의 심장 • 넥서스', 108000, '차원 붕괴', 'spiral torpedo mine/cross barrage tide/gravity_barrage scissors dash/collapse cross spiral torpedo']
+  ];
+  data.EVENTS = route.map(function (row, i) {
+    var id = row[2], old = catalog[id], ch = row[1], twins = id === 'inquisitor';
+    var phases = row[6] ? row[6].split('/').map(function (layer) { return layer.split(' '); }) : old.patternsByLayer;
+    var def = row[6] ? Object.assign({}, base, {
+      dashSpeed: 418 + ch * 12, dashDuration: 0.48, dashTelegraphSec: 0.87,
+      radius: 34 + ch * 1.5, firstAttack: 0.6, recoveryFinal: 2.05 - ch * 0.1,
+      fanCount: 5 + Math.floor(ch / 2) * 2, fanSpeed: 200 + 8 * ch, fanDamage: 13 + ch,
+      laserCountP1: 1, laserCountP2: ch > 4 ? 3 : 2, laserWidth: 21,
+      barrage: Object.assign({}, base.barrage, { count: 3 + Math.floor(ch / 2), radius: 41 + ch }),
+      layerNames: ['외부 장갑', '동력 회로', '위상 제어기', '폭주 코어'].slice(4 - phases.length),
+      layerColors: [data.CHAPTERS[ch].color, '#ffc458', '#ff5077', '#ee7dff'].slice(0, phases.length)
+    }) : Object.assign({}, old);
+    catalog[id] = Object.assign(def, {
+      id: id, name: row[3], subtitle: data.CHAPTERS[ch].name, hp: row[4], core: row[5],
+      coreIndex: i, coreCount: twins ? 3 : 4 + Math.floor(ch / 2), creditReward: twins ? 48 : 32 + ch * 13,
+      patternsByLayer: phases, layers: phases.length, isMiniBoss: false, triggersVictory: id === 'nexus',
+      dropsCrate: true
+    });
+    return { id: 'encounter_' + id, type: 'boss', chapter: ch, time: row[0], bossId: id,
+      count: twins ? 2 : 1, escortCount: 3 + (ch % 3), bannerText: row[3] };
+  });
+})(window.IronGame.Data);

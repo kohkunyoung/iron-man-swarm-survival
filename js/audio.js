@@ -1,6 +1,6 @@
 /**
  * IRON MAN: SWARM SURVIVAL (아이언맨: 스웜 서바이벌)
- * js/audio.js — 외부 오디오 파일 제로(Zero-Asset) Web Audio API 신디사이저 엔진 (v3.0)
+ * js/audio.js — 로컬 샘플과 실시간 신디사이저를 함께 사용하는 Web Audio 엔진
  *
  * 아이언맨 무장 효과음뿐 아니라 키자루(광속 레이저·팔척경 굴절음),
  * 고죠 사토루(창 중력음·혁 척력파·허식 자 공간 소멸음·영역전개 무량공처 차임),
@@ -14,9 +14,8 @@ window.IronGame = window.IronGame || {};
   var cfg = window.IronGame.Data.AUDIO;
   var ctx = null;
   var intensity = 'normal';
-  var nextBeat = 0;
-  var accentGain = null;
-  var stepSec = 60 / cfg.bpm / 4;
+  var banks = {}, stems = {};
+  var musicLevel = 0.7, effectsLevel = 0.85;
   var pendingResume = false;
   var masterGain = null;
   var sfxGain = null;
@@ -24,26 +23,10 @@ window.IronGame = window.IronGame || {};
   var muted = false;
   var unlocked = false;
   var bgmActive = false;
-  var bgmTimer = null;
-  var bgmStep = 0;
 
   var coreCombo = 0;
   var lastCoreTime = 0;
   var lastPlayMap = {};
-
-  var BASS_NOTES = [
-    73.42, 73.42, 146.83, 73.42, 73.42, 110.00, 130.81, 146.83,
-    58.27, 58.27, 116.54, 58.27, 58.27, 87.31,  116.54, 130.81,
-    65.41, 65.41, 130.81, 65.41, 65.41, 98.00,  130.81, 146.83,
-    55.00, 55.00, 110.00, 55.00, 69.30, 82.41,  110.00, 138.59
-  ];
-
-  var LEAD_NOTES = [
-    293.66, 0, 349.23, 0, 440.00, 0, 392.00, 349.23,
-    233.08, 0, 293.66, 0, 349.23, 0, 329.63, 293.66,
-    261.63, 0, 329.63, 0, 392.00, 0, 440.00, 392.00,
-    220.00, 0, 277.18, 0, 329.63, 0, 440.00, 329.63
-  ];
 
   var noiseBuffer = null;
 
@@ -59,11 +42,8 @@ window.IronGame = window.IronGame || {};
       sfxGain = ctx.createGain();
       bgmGain = ctx.createGain();
 
-      accentGain = ctx.createGain();
-      accentGain.connect(bgmGain);
-      accentGain.gain.value = intensity === 'intense' ? 1 : 0;
       masterGain.gain.value = muted || document.hidden ? 0 : cfg.master;
-      sfxGain.gain.value = cfg.sfx;
+      sfxGain.gain.value = cfg.sfx * effectsLevel;
       bgmGain.gain.value = bgmActive ? cfg.music : 0;
 
       var limiter = ctx.createDynamicsCompressor();
@@ -73,7 +53,7 @@ window.IronGame = window.IronGame || {};
       limiter.release.value = 0.15;
       masterGain.connect(limiter);
       limiter.connect(ctx.destination);
-      nextBeat = 0;
+      prepareSamples();
 
       sfxGain.connect(masterGain);
       bgmGain.connect(masterGain);
@@ -264,7 +244,8 @@ window.IronGame = window.IronGame || {};
   // 보스 다층 장갑 파괴 사운드
   function playLayerBreak() {
     if (!canPlay('layerBreak', 140)) return;
-    playNoise(0.34, 0.35, 'bandpass', 2200, 240, 0);
+    sample('break', 0.85);
+    playNoise(0.34, 0.25, 'bandpass', 2200, 240, 0);
     playTone('sawtooth', 740, 95, 0.30, 0.24, 0);
     playTone('triangle', 1174.66, 587.33, 0.22, 0.18, 0.05);
   }
@@ -424,58 +405,65 @@ window.IronGame = window.IronGame || {};
     if (mode !== 'normal' && mode !== 'intense') return intensity;
     if (mode !== intensity) {
       intensity = mode;
-      mix(accentGain, mode === 'intense' ? 1 : 0, 0.055);
+      transition();
     }
     return intensity;
   }
 
-  function scheduleStep(idx, delay) {
-    var bass = BASS_NOTES[idx];
-    var note = LEAD_NOTES[idx];
-    var beat = idx % 16;
-    playTone('sawtooth', bass, bass * 0.995, 0.12, 0.15, delay, bgmGain);
-    if (idx % 2 === 0) playTone('triangle', bass * 0.5, bass * 0.5, 0.14, 0.17, delay, bgmGain);
-    if (note) playTone('triangle', note, note, 0.19, 0.12, delay, bgmGain);
-    if (intensity !== 'intense') return;
-
-    if (beat % 4 === 0 || beat === 10) {
-      playTone('sine', 164, 40, 0.22, 0.73, delay, accentGain);
-      playNoise(0.026, 0.17, 'highpass', 2400, 930, delay, accentGain);
-    }
-    if (beat === 4 || beat === 12) {
-      playTone('triangle', 244, 118, 0.135, 0.32, delay, accentGain);
-      playNoise(0.19, 0.48, 'bandpass', 3600, 1320, delay, accentGain);
-    } else if (beat % 2) {
-      playNoise(beat % 4 === 3 ? 0.09 : 0.045, 0.105, 'highpass', 6200, 4500, delay, accentGain);
-    }
-    if (note) {
-      playTone('sawtooth', note * 1.98, note * 2, 0.195, 0.105, delay, accentGain);
-      playTone('triangle', note, note, 0.18, 0.12, delay + stepSec * 1.5, accentGain);
-    }
+  // 한 번만 디코딩하고 두 트랙의 재생 위치를 맞춘다. 파일을 직접 열어도 fetch가 필요 없다.
+  function prepareSamples() {
+    banks = {}; stems = {};
+    var engine = ctx, tracks = window.IronGame.Samples || {};
+    Object.keys(tracks).forEach(function (key) {
+      var bytes = Uint8Array.from(atob(tracks[key]), function (c) { return c.charCodeAt(0); });
+      engine.decodeAudioData(bytes.buffer, function (buffer) {
+        if (ctx !== engine) return;
+        banks[key] = buffer;
+        syncBgm();
+      }, function () { /* 지원하지 않는 코덱에서는 합성 효과음을 유지한다. */ });
+    });
   }
 
-  function pump() {
-    if (!ctx || ctx.state !== 'running' || !bgmActive || muted || document.hidden) return;
-    var now = ctx.currentTime;
-    if (nextBeat < now) nextBeat = now + 0.012;
-    while (nextBeat < now + cfg.lookAhead) {
-      scheduleStep(bgmStep, Math.max(0, nextBeat - ctx.currentTime));
-      nextBeat += stepSec;
-      bgmStep = (bgmStep + 1) % BASS_NOTES.length;
-    }
+  function sample(key, gain) {
+    if (!banks[key] || !canPlay('clip-' + key, 300)) return;
+    var clip = ctx.createBufferSource(), bus = ctx.createGain();
+    clip.buffer = banks[key];
+    bus.gain.value = gain;
+    clip.connect(bus); bus.connect(sfxGain);
+    clip.start();
+  }
+
+  function transition() {
+    mix(stems.flight, intensity === 'normal' ? 1 : 0, 0.24);
+    mix(stems.boss, intensity === 'intense' ? 1 : 0, 0.24);
   }
 
   function syncBgm() {
     var enabled = ctx && unlocked && bgmActive && !muted && !document.hidden;
-    if (enabled && bgmTimer === null) {
-      mix(bgmGain, cfg.music, 0.04);
-      pump();
-      bgmTimer = window.setInterval(pump, cfg.pollMs);
-    } else if (!enabled && bgmTimer !== null) {
-      window.clearInterval(bgmTimer);
-      bgmTimer = null;
-      mix(bgmGain, 0, 0.012);
+    if (enabled && banks.flight && banks.boss && !stems.flight) {
+      var at = ctx.currentTime + 0.03;
+      ['flight', 'boss'].forEach(function (key) {
+        var track = ctx.createBufferSource(), bus = ctx.createGain();
+        track.buffer = banks[key]; track.loop = true;
+        track.connect(bus); bus.connect(bgmGain);
+        stems[key] = bus; bus.gain.value = 0;
+        track.start(at);
+      });
+      transition();
     }
+    mix(bgmGain, enabled ? cfg.music * musicLevel : 0, enabled ? 0.05 : 0.008);
+  }
+
+  function levels(music, effects) {
+    musicLevel = music / 100; effectsLevel = effects / 100;
+    mix(sfxGain, cfg.sfx * effectsLevel, 0.025);
+    syncBgm();
+  }
+
+  function graze() {
+    if (!canPlay('graze', 140)) return;
+    playNoise(0.09, 0.13, 'bandpass', 900, 5600, 0);
+    playTone('sine', 980, 2040, 0.12, 0.09, 0.015);
   }
 
   function startBgm() {
@@ -509,6 +497,8 @@ window.IronGame = window.IronGame || {};
   }
 
   window.IronGame.Audio = {
+    levels: levels, graze: graze,
+    power: function () { sample('power', 0.98); },
     unlock: unlock,
     setMuted: setMuted,
     toggleMute: toggleMute,

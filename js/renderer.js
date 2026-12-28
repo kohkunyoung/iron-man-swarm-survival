@@ -1064,11 +1064,11 @@ window.IronGame = window.IronGame || {};
 
     parts.head = bake(22, 22, function (g) {
       var head = buildPortrait(suit, true);
-      var w = metal ? 17 : light ? 19 : 20;
+      var w = metal ? 18.5 : light ? 19.5 : 21.5;
       g.imageSmoothingQuality = 'high';
       g.drawImage(head, -w / 2, -w / 2, w, w);
       g.globalCompositeOperation = 'source-atop';
-      g.fillStyle = gradient(g, -5, -6, 4, 6, ['#b6ebff28', '#100d200d', '#0a173b77']);
+      g.fillStyle = gradient(g, -5, -6, 4, 6, ['#c9f9ff45', '#12082a00', '#0a173b37']);
       g.fillRect(-11, -11, 22, 22);
     }, 4);
 
@@ -1086,17 +1086,24 @@ window.IronGame = window.IronGame || {};
         disc(g, 0, -5, 4.2, '#241b2a');
         disc(g, 0, -5, 3.2, '#12bceb');
         g.drawImage(cache.glows.cyan, -10, -15, 20, 20);
-        disc(g, 0, -5, 2, '#f2ffff');
+        shape(g, 'M-3.7 -7L0 -1L3.7 -7Z', '#edffff', '#49fbff', 0.8);
+        shape(g, 'M-11 -6L-6 -2L-5 1M11 -6L6 -2L5 1', null, '#84faff', 0.6);
+        shape(g, 'M-7 8L0 11L7 8L6 10L0 13L-6 10Z', '#deb061', '#592e2b', 0.6);
       } else if (light) {
         shape(g, 'M-7 -10L-5 10M-4 -9L-2 10M4 -8L2 10M7 -9L5 10', null, '#885221', 0.75);
         shape(g, 'M-6 -12H6L0 3Z', '#063b35', '#fbeab0', 0.85);
         shape(g, 'M-2 -10H2L1 -8L2 -4L0 1L-2 -4L-1 -8Z', '#cc92c7', ink, 0.5);
         shape(g, 'M-7 -12L-9 -8L-6 -7L-8 -6L0 4L8 -6L6 -7L9 -8L7 -12L0 2Z', shell, '#875a13', 0.65);
-        disc(g, 2, 6, 0.85, ink);
+        shape(g, 'M-8 -10L-1 2L-3 5L-10 -6ZM8 -10L2 3L1 2Z', '#ffe38f', '#b4771f', 0.42);
+        for (var row = 4; row < 10; row += 3) {
+          disc(g, 2.4, row, 0.86, '#713b21'); disc(g, -2.4, row, 0.86, '#713b21');
+        }
       } else {
         shape(g, 'M-11 -14L-4 -11L11 -15L9 -7L-3 -4L-10 -7Z', material(g, 9), '#5b6f9b', 0.78);
         shape(g, 'M-9 -3L-2 1L6 -2L-2 4L-7 1ZM-6 6L7 3L1 7Z', '#080e20');
         shape(g, 'M-10 -13L-5 -11M-4 -5L-3 1L-1 10M-7 4L-3 7', null, '#485782', 0.6);
+        shape(g, 'M-11 -15L-5 -12L11 -16L10 -10L-5 -6L-10 -9Z', '#121330', '#8bb6eb', 0.7);
+        shape(g, 'M-4 -6L-3 5L-1 10M10 -9L6 2L8 9', null, '#6548a0', 0.9);
         disc(g, -5, -6, 1.05, '#ebc888');
       }
     }, 3);
@@ -1136,6 +1143,14 @@ window.IronGame = window.IronGame || {};
       }
     }, 3);
 
+    if (metal) parts.fin = bake(38, 60, function (g) {
+      shape(g, 'M-12 -8L-5 -13L13 -24L10 -7L-4 16L-7 3L-16 7Z',
+        gradient(g, -12, 0, 14, -10, ['#461329', '#b62027', '#ff5240', '#701522']), '#280b1c', 1);
+      shape(g, 'M-11 -6L-4 -11L12 -23L0 -9L-7 -1L-9 4Z', '#ffc563');
+      shape(g, 'M-3 -5L9 -16L7 -8L-4 11Z', '#152237', '#ff9e58', 1);
+      shape(g, 'M-2 -3L7 -13L-3 6Z', '#6bfcff');
+      shape(g, 'M-2 11L9 -5L5 7L-3 20Z', '#be2528', '#572023', 1);
+    }, 3);
     if (!metal) parts.back = bake(66, 76, function (g) {
       for (var side = -1; side <= 1; side += 2) {
         g.save();
@@ -1146,8 +1161,14 @@ window.IronGame = window.IronGame || {};
           shape(g, 'M7 -8L12 10L23 26L16 23L14 31Z', '#435277');
           shape(g, 'M14 -10Q15 8 28 24L22 20Z', '#c8ddf4');
           shape(g, 'M6 -12L12 -16L17 -12L14 -8Z', '#d6a536', '#fff2aa', 0.8);
+          shape(g, 'M17 -6Q19 12 30 26L22 24L14 33L12 29L21 21L26 22Z', '#ffe9a8', '#af6c29', 0.7);
+          shape(g, 'M8 -3Q12 13 18 18L13 23Z', '#e9f7ff');
+          shape(g, 'M12 -8L15 -3M14 -9L17 -4M16 -10L19 -5', null, '#ffd768', 1);
         } else {
-          shape(g, 'M3 1L8 0L17 20L9 17L4 21Z', material(g, 12), side < 0 ? '#597abe' : '#79579c', 0.75);
+          var rim = side < 0 ? '#5cbcff' : '#b681ff';
+          shape(g, 'M3 -3L9 -5Q13 11 21 21L11 17L7 26L2 22Z', material(g, 12), rim, 0.85);
+          shape(g, 'M6 4L10 11L8 19L5 22Z', '#060a1b');
+          shape(g, 'M9 3L17 18L12 15', null, rim, 0.75);
         }
         g.restore();
       }
@@ -1169,6 +1190,14 @@ window.IronGame = window.IronGame || {};
     var stride = quietMotion ? 0 : Math.sin(time * 7.5);
     var boost = p && (p.dashTime > 0 || p.warpPose > 0);
     var firing = p && p.fireFlashTimer > 0;
+    if (parts.fin) {
+      for (var wing = -1; wing <= 1; wing += 2) {
+        g.save(); g.scale(wing, 1); g.translate(19, 0);
+        g.rotate((boost ? 0.74 : ultimate ? -0.34 : 0.18) + hover * 0.045);
+        g.drawImage(parts.fin, -19, -30, 38, 60);
+        g.drawImage(cache.plume, -8, 10, 7, boost ? 46 : 18 + 3 * stride); g.restore();
+      }
+    }
     if (parts.back) {
       g.save();
       g.transform(1, 0, 0.1 * stride - lean * 0.4, boost ? 1.16 : 1, 0, 0);
@@ -1196,6 +1225,11 @@ window.IronGame = window.IronGame || {};
       if (ultimate && !firing) lift = space ? 1.7 : 2.2 + 0.3 * stride;
       g.rotate(boost ? -0.22 : -lift + side * lean * 0.25);
       g.drawImage(parts.arm, -8, -7, 16, 32);
+      if (light) {
+        g.fillStyle = '#ffc54b'; g.fillRect(-4.5, -4, 9, 4);
+        g.fillStyle = '#fff0a8'; g.fillRect(-4.5, -4, 9, 1);
+        for (var thread = -4; thread <= 4; thread += 2) g.fillRect(thread, -1, 1, 4);
+      }
       if (casting || ultimate) {
         var glow = space ? side > 0 ? cache.glows.red : cache.glows.cyan : light ? cache.stars.gold : cache.glows.cyan;
         var r = firing || ultimate ? (light ? 17 : 11) : space ? 8 : 5;
@@ -1301,7 +1335,7 @@ window.IronGame = window.IronGame || {};
 
   function cacheArmor() {
     cache.bosses = {};
-    Object.keys(Data.BOSSES).forEach(function (id) {
+    ['vanguard', 'commander', 'inquisitor', 'sentinel', 'rush_carrier'].forEach(function (id) {
       cache.bosses[id] = [bossHull(id, false), bossHull(id, true)];
     });
 
@@ -1634,6 +1668,22 @@ window.IronGame = window.IronGame || {};
     var diameter = Math.min(w * .98, scale * 253);
     ctx.drawImage(glow, -diameter * .55, -diameter * .55, diameter * 1.1, diameter * 1.1);
     ctx.drawImage(cache.halo, -diameter / 2, -diameter / 2, diameter, diameter);
+    var fx = window.IronGame.Effects;
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = 0.54;
+    if (suit.id === 'gojo') {
+      for (var band = 0; band < 7; band++) {
+        var phase = t * 0.38 + band * 0.95;
+        fx.ring(ctx, diameter * (0.42 + 0.016 * band), band % 2 ? '#fc466b' : '#51c9ff', 1.1 + band % 3, phase, 1.28);
+        ctx.drawImage(band % 2 ? cache.glows.red : cache.glows.cyan,
+          Math.cos(phase) * diameter * 0.49 - 27, Math.sin(phase) * diameter * 0.49 - 27, 54, 54);
+      }
+    } else if (suit.id === 'kizaru') {
+      fx.rays(ctx, 28, diameter * 0.65, 2.2, '#ffb632', 0.5);
+      fx.ring(ctx, diameter * 0.43, '#ffcb67', 3);
+    } else {
+      fx.rays(ctx, 16, diameter * 0.52, 5, '#41f3ff', 0.86);
+    }
     ctx.restore();
     drawRain(quietMotion ? 0 : dt * .42);
 
@@ -1729,7 +1779,7 @@ window.IronGame = window.IronGame || {};
       var alphas = [0.22, 0.48, 0.90];
       var cols = ['#EAB308', '#FFE94D', '#FFFFFF'];
       for (var si = 0; si < 3; si++) {
-        ctx.globalAlpha = alphas[si];
+        ctx.globalAlpha = alphas[si] * state.opacity;
         ctx.strokeStyle = cols[si];
         ctx.lineWidth = widths[si];
         ctx.lineCap = 'round';
@@ -1739,7 +1789,7 @@ window.IronGame = window.IronGame || {};
       }
       // 천총운검 광검 블레이드
       ctx.rotate(swAng);
-      ctx.globalAlpha = 0.95;
+      ctx.globalAlpha = 0.95 * state.opacity;
       shape(ctx, 'M14 -4L' + swR + ' 0L14 4Z', '#FFFFFF', '#FFE94D', 3);
       ctx.drawImage(cache.stars.gold, swR * 0.7 - 18, -18, 36, 36);
       ctx.globalCompositeOperation = 'source-over';
@@ -1952,13 +2002,43 @@ window.IronGame = window.IronGame || {};
       ctx.stroke();
     }
 
+    var phaseColor = boss.def.layerColors[boss.layerIndex];
     var art = window.IronGame.Stages.hull(boss.id);
+    if (boss.layerIndex) {
+      ctx.save();
+      ctx.rotate(reduced ? 0 : timeSec * (boss.phase * 0.22));
+      ctx.globalAlpha = 0.6;
+      var radius = r * (1.95 + boss.layerIndex * 0.12);
+      window.IronGame.Effects.rays(ctx, 6 + 2 * boss.layerIndex, radius * 1.24, 7, phaseColor, 0.6);
+      for (var seg = 0; seg < 6; seg++) window.IronGame.Effects.ring(ctx, radius, phaseColor, 2, seg * tau / 6, 0.52);
+      ctx.restore();
+    }
     if (art) {
-      var width = boss.id === 'commander' ? 150 : boss.id === 'sentinel' ? 279 : 252;
+      var width = boss.id === 'commander' ? 150 : boss.id === 'sentinel' ? 279 :
+        boss.id === 'vanguard' ? 252 : boss.wing ? 138 : boss.id === 'nexus' ? 226 : 191 + boss.layerIndex * 5;
       var height = width * art.naturalHeight / art.naturalWidth;
       // 좌표 원점은 장갑판이 아닌 실제 발광 코어와 맞춘다.
-      var anchor = boss.id === 'vanguard' ? 0.68 : 0.5;
-      ctx.drawImage(art, -width / 2, -height * anchor, width, height);
+      var anchor = boss.id === 'vanguard' ? 0.68 : boss.id === 'rush_carrier' || boss.wing ? 0.4 : 0.5;
+      if (boss.layerIndex && !boss.wing) {
+        // 장갑이 분리되면서 좌우 포대가 전개된다.
+        var gap = 2 + boss.layerIndex * 1.7;
+        var cut = art.naturalWidth * 0.3;
+        ctx.save();
+        ctx.globalAlpha = 0.65;
+        ctx.fillStyle = gradient(ctx, 0, -height * anchor, 0, height * (1 - anchor),
+          [phaseColor + '00', phaseColor, phaseColor + '00']);
+        ctx.fillRect(-width * 0.2 - gap, -height * anchor, gap + 0.3, height);
+        ctx.fillRect(width * 0.2, -height * anchor, gap + 0.3, height);
+        ctx.restore();
+        ctx.drawImage(art, 0, 0, cut, art.naturalHeight, -width / 2 - gap, -height * anchor, width * 0.3, height);
+        ctx.drawImage(art, cut, 0, art.naturalWidth - 2 * cut, art.naturalHeight, -width * 0.2, -height * anchor, width * 0.4, height);
+        ctx.drawImage(art, art.naturalWidth - cut, 0, cut, art.naturalHeight, width * 0.2 + gap, -height * anchor, width * 0.3, height);
+      } else ctx.drawImage(art, -width / 2, -height * anchor, width, height);
+      if (boss.layerIndex) {
+        ctx.save(); ctx.globalCompositeOperation = 'lighter';
+        window.IronGame.Effects.ring(ctx, boss.radius * 0.46, phaseColor, 2.6);
+        ctx.restore();
+      }
       if (boss.id === 'commander') {
         for (var side = -1; side <= 1; side += 2) {
           ctx.drawImage(cache.glows.orange, side * 31 - 21, -36, 42, 42);
@@ -2119,7 +2199,7 @@ window.IronGame = window.IronGame || {};
         var pr = orb.radius || 46;
         ctx.save();
         ctx.translate(sx, sy);
-        ctx.globalAlpha = state.reducedEffects ? 0.36 : 0.77;
+        ctx.globalAlpha = state.opacity * (state.reducedEffects ? 0.36 : 0.77);
 
         // 초반 0.18초 창(청) + 혁(적) 교차 융합 연출
         if (orb.age < 0.18) {
@@ -2426,7 +2506,12 @@ window.IronGame = window.IronGame || {};
         ctx.arc(0, 0, pr.radius + 5, 0, tau);
         ctx.stroke();
       }
-      if (pr.kind === 'enemyFast') {
+      if (pr.kind === 'torpedo') {
+        ctx.rotate(pr.angle);
+        shape(ctx, 'M-33 0L-6 -5L0 0L-6 5Z', '#ff562f', '#460215', 2);
+        shape(ctx, 'M-24 0L-7 -2L-4 0L-7 2Z', '#fff7ba');
+        if (pr.tracking > 0) window.IronGame.Effects.ring(ctx, pr.radius + 4, '#ffd349', 1.6);
+      } else if (pr.kind === 'enemyFast') {
         ctx.rotate(pr.angle);
         // 고속 저격탄 뒤 붉은 경계 꼬리선
         ctx.strokeStyle = '#FF1E56';
@@ -2540,6 +2625,11 @@ window.IronGame = window.IronGame || {};
       ctx.fillStyle = color + '44';
       ctx.fillRect(w * (0.7 * Math.sin(i * 4) - age), (i / 24 - 0.5) * h, w * 0.55, i % 2 ? 1 : 3);
     }
+    ctx.save(); ctx.translate(w * 0.26, 0);
+    ctx.rotate(age * 1.7); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha *= 0.54;
+    window.IronGame.Effects.rays(ctx, s.suit.id === 'kizaru' ? 30 : 14, h, 4, color, 0.3);
+    window.IronGame.Effects.ring(ctx, h * 0.46, color, 5);
+    ctx.restore();
     var face = cache.portraits[s.suit.id];
     ctx.drawImage(face, w * (0.23 + age * 0.09) - h * 1.24, -h * 0.5, h * 2.48, h * 1.86);
     ctx.fillStyle = gradient(ctx, 0, 0, w, 0, ['#050b1b00', '#050b1b30', '#050b1bf7', '#050b1bef']);
@@ -2553,7 +2643,13 @@ window.IronGame = window.IronGame || {};
     ctx.fillText(s.ultTitle, w * 0.95, h * 0.084, w * 0.56);
     ctx.font = 'bold ' + w * 0.033 + 'px system-ui';
     ctx.fillStyle = '#bfd8ef';
-    ctx.fillText(s.suit.name, w * 0.95, h * 0.23);
+    var evolved = s.weapons[0].path;
+    ctx.fillText(evolved ? evolved[0] : s.suit.name, w * 0.95, h * 0.23, w * 0.5);
+    if (evolved) {
+      ctx.fillStyle = color;
+      ctx.font = '800 ' + w * 0.028 + 'px system-ui';
+      ctx.fillText('연동 발동  ×3', w * 0.95, h * 0.35);
+    }
     ctx.restore();
   }
 
@@ -2595,7 +2691,10 @@ window.IronGame = window.IronGame || {};
 
     // 고죠 영역전개 『무량공처』 활성화 시 우주 사건의 지평선 배경 전환
     if (state.domainTimer > 0) {
+      ctx.save();
+      ctx.globalAlpha = state.opacity;
       drawUnlimitedVoidBackdrop(state, px, py, timeSec);
+      ctx.restore();
     }
 
     // 2. 헐크버스터 오버드라이브 아우라
@@ -2603,6 +2702,7 @@ window.IronGame = window.IronGame || {};
       var ar = player.hulkbusterAuraRadius || 132;
       ctx.save();
       ctx.translate(px, py);
+      ctx.globalAlpha = state.opacity;
       ctx.drawImage(cache.aura, -ar, -ar, ar * 2, ar * 2);
       ctx.strokeStyle = 'rgba(245, 197, 66, 0.55)';
       ctx.lineWidth = 2;
@@ -2653,7 +2753,7 @@ window.IronGame = window.IronGame || {};
       var syw = sw.y - oy;
       ctx.save();
       var intensity = state.reducedEffects ? 0.36 : state.overdrive && state.suit.id === 'kizaru' ? 0.48 : 1;
-      ctx.globalAlpha = Math.max(0, sw.alpha * intensity);
+      ctx.globalAlpha = Math.max(0, state.opacity * sw.alpha * intensity);
       if (!state.reducedEffects && sw.fillBloom && sw.life > sw.maxLife * 0.55) {
         disc(ctx, sxw, syw, sw.radius * 0.55, 'rgba(255,255,255,0.35)');
       }
@@ -2663,7 +2763,7 @@ window.IronGame = window.IronGame || {};
       ctx.arc(sxw, syw, sw.radius, 0, tau);
       ctx.stroke();
       if (sw.radius > 28) {
-        ctx.globalAlpha = Math.max(0, sw.alpha * intensity * 0.35);
+        ctx.globalAlpha = Math.max(0, state.opacity * sw.alpha * intensity * 0.35);
         ctx.lineWidth = 1.5;
         ctx.beginPath();
         ctx.arc(sxw, syw, sw.radius * 0.72, 0, tau);
@@ -2689,6 +2789,7 @@ window.IronGame = window.IronGame || {};
       ctx.drawImage(eImg, -eImg.width * .25, -eImg.height * .25, eImg.width * .5, eImg.height * .5);
       ctx.restore();
 
+      if (en.elite) window.IronGame.Effects.elite(ctx, en, esx, esy, ox, timeSec);
       if (en.type === 'heavy' && en.flashTimer <= 0 && Math.sin(timeSec * 14 + ei) > 0) {
         ctx.drawImage(cache.glows.red, esx - 14, esy - 14, 28, 28);
       }
@@ -2700,6 +2801,9 @@ window.IronGame = window.IronGame || {};
     }
 
     // 6. 고죠 창·혁·허식 자 & 키자루 팔척경 특수 이펙트 렌더링
+    window.IronGame.Effects.draw(ctx, state, ox, oy);
+    ctx.save();
+    ctx.globalAlpha = state.opacity;
     drawSpecialOrbs(state, ox, oy, timeSec);
 
     // 7. 아크 배리어 / 하이퍼 아크 실드 (초승달 플라즈마 슬래시 검기 궤적 포함!)
@@ -2724,19 +2828,19 @@ window.IronGame = window.IronGame || {};
         ctx.globalCompositeOperation = 'lighter';
         ctx.strokeStyle = slashColor;
         ctx.lineCap = 'round';
-        ctx.globalAlpha = 0.28;
+        ctx.globalAlpha = state.opacity * 0.28;
         ctx.lineWidth = barrier.orbSize * 0.95;
         ctx.beginPath();
         ctx.arc(px, py, barrier.orbitRadius, oa - 0.62, oa);
         ctx.stroke();
 
-        ctx.globalAlpha = 0.72;
+        ctx.globalAlpha = state.opacity * 0.72;
         ctx.strokeStyle = '#FFFFFF';
         ctx.lineWidth = 2.6;
         ctx.beginPath();
         ctx.arc(px, py, barrier.orbitRadius, oa - 0.35, oa);
         ctx.stroke();
-        ctx.globalAlpha = 1;
+        ctx.globalAlpha = state.opacity * 1;
         ctx.globalCompositeOperation = 'source-over';
 
         var orbx = px + Math.cos(oa) * barrier.orbitRadius;
@@ -2799,10 +2903,10 @@ window.IronGame = window.IronGame || {};
       ctx.translate(clone.x - ox, clone.y - oy);
       ctx.rotate(player.lean);
       ctx.drawImage(cache.glows.gold, -32, -32, 64, 64);
-      ctx.globalAlpha = 0.68;
+      ctx.globalAlpha = state.opacity * 0.68;
       ctx.drawImage(sprites.still, -32, -32, 64, 64);
       ctx.globalCompositeOperation = 'lighter';
-      ctx.globalAlpha = 0.42;
+      ctx.globalAlpha = state.opacity * 0.42;
       ctx.drawImage(ghostImg, -32, -32, 64, 64);
       ctx.restore();
     }
@@ -2813,7 +2917,7 @@ window.IronGame = window.IronGame || {};
       ctx.save();
       ctx.translate(pt.x - ox, pt.y - oy);
       ctx.rotate(pt.angle);
-      ctx.globalAlpha = pt.alpha;
+      ctx.globalAlpha = state.opacity * pt.alpha;
       ctx.drawImage(ghostImg, -44, -44, 88, 88);
       ctx.restore();
     }
@@ -2853,6 +2957,26 @@ window.IronGame = window.IronGame || {};
         ctx.restore();
       }
 
+      if (pr.energy) {
+        ctx.save();
+        ctx.translate(psx, psy); ctx.rotate(pr.angle);
+        var size = Math.max(4, pr.radius);
+        ctx.strokeStyle = pr.energy;
+        ctx.lineWidth = 1.7;
+        ctx.beginPath(); ctx.moveTo(-size * 3.8, 0); ctx.lineTo(-size * 0.8, -size * 0.58);
+        ctx.lineTo(size * 0.88, 0); ctx.lineTo(-size * 0.8, size * 0.58); ctx.closePath();
+        ctx.fillStyle = pr.energy + '88'; ctx.fill(); ctx.stroke();
+        ctx.drawImage(pr.energy === '#bc75ff' ? cache.glows.purple : pr.kind === 'yasakani' ?
+          cache.glows.gold : cache.glows.cyan, -size * 2, -size * 2, size * 4, size * 4);
+        if (size > 10) {
+          window.IronGame.Effects.ring(ctx, size, pr.energy, 2);
+          ctx.rotate(timeSec * 6);
+          window.IronGame.Effects.rays(ctx, 6, size * 1.2, 2, pr.energy, 0.3);
+        }
+        disc(ctx, 0, 0, size * 0.48, '#fff');
+        ctx.restore();
+        continue;
+      }
       var projImg = cache.projectiles[pr.kind] || cache.projectiles.repulsor;
       var drawScale = (pr.kind === 'repulsor' || pr.kind === 'yasakani') ? 0.5 : 1;
       ctx.save();
@@ -2874,7 +2998,7 @@ window.IronGame = window.IronGame || {};
       var bolt = bolts[bli];
       if (!bolt.active || bolt.pointCount < 2) continue;
       ctx.save();
-      ctx.globalAlpha = Math.max(0, bolt.alpha * (state.reducedEffects ? 0.42 : bolt.style === 'photon' ? 0.72 : 0.9));
+      ctx.globalAlpha = Math.max(0, state.opacity * bolt.alpha * (state.reducedEffects ? 0.42 : bolt.style === 'photon' ? 0.72 : 0.9));
       ctx.globalCompositeOperation = 'lighter';
 
       if (bolt.isOrbital) {
@@ -2953,7 +3077,7 @@ window.IronGame = window.IronGame || {};
       var ksx = ptc.x - ox;
       var ksy = ptc.y - oy;
       if (ksx < -20 || ksx > viewW + 20 || ksy < -20 || ksy > viewH + 20) continue;
-      ctx.globalAlpha = Math.max(0, ptc.alpha * (state.reducedEffects ? 0.35 : state.overdrive ? 0.72 : 1));
+      ctx.globalAlpha = Math.max(0, state.opacity * ptc.alpha * (state.reducedEffects ? 0.35 : state.overdrive ? 0.72 : 1));
       if (ptc.spark) {
         ctx.strokeStyle = ptc.color;
         ctx.lineWidth = Math.max(1, ptc.size * 0.54);
@@ -2966,8 +3090,9 @@ window.IronGame = window.IronGame || {};
         ctx.fillRect(ksx - ptc.size * 0.5, ksy - ptc.size * 0.5, ptc.size, ptc.size);
       }
     }
-    ctx.globalAlpha = 1;
+    ctx.globalAlpha = state.opacity * 1;
 
+    ctx.restore();
     // 13. 플로팅 데미지 숫자 (적 공격 레이어보다 한 단계 아래에 그려 적 탄환 시야를 절대 가리지 않음!)
     var dmgList = state.damageTextsPool;
     ctx.textAlign = 'center';
@@ -3073,7 +3198,7 @@ window.IronGame = window.IronGame || {};
       ctx.strokeRect(0, 0, viewW, viewH);
       ctx.restore();
     }
-    if (state.warp > 0) chapterCard(state);
+    if (state.warp > 0 && state.execution <= 0) chapterCard(state);
     else if (state.showCutIns && state.overdrive > 0 && state.ultDuration - state.overdrive < 0.46) ultimateCard(state);
   }
 

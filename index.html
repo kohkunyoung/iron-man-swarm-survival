@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#080B14">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="description" content="IRON MAN: SWARM SURVIVAL (아이언맨: 스웜 서바이벌) v5.0 SKYLINE — 종스크롤 슈팅, 챕터 3개, 전용 무기 분기, 완벽 회피와 각성, 무설치 모바일 세로형 5분 탄막 슈팅 웹 게임">
-  <title>IRON MAN: SWARM SURVIVAL · v5.0 SKYLINE</title>
+  <meta name="description" content="IRON MAN: SWARM SURVIVAL (아이언맨: 스웜 서바이벌) v6.0 RIFT — 종스크롤 슈팅, 챕터 7개, 보스 17종, 전용 무기 분기, 완벽 회피와 각성, 무설치 모바일 세로형 탄막 슈팅 웹 게임">
+  <title>IRON MAN: SWARM SURVIVAL · v6.0 RIFT</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23080B14' stroke='%2300E5FF' stroke-width='4'/%3E%3Cpolygon points='32,14 50,46 14,46' fill='none' stroke='%2300E5FF' stroke-width='4'/%3E%3Ccircle cx='32' cy='34' r='8' fill='%23FFFFFF'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="style.css">
 </head>
@@ -24,7 +24,7 @@
       <section id="lobby-screen" class="lobby-screen" aria-label="메인 타이틀 로비">
         <header class="lobby-topbar">
           <div class="stark"><b>STARK</b><span>INDUSTRIES</span></div>
-          <span class="edition">SKYLINE <b>5.0</b></span>
+          <span class="edition">RIFT <b>6.0</b></span>
           <span class="wallet" aria-label="보유 크레딧">
             <svg width="21" height="21" viewBox="0 0 24 24" aria-hidden="true">
               <path d="M12 1 22 6.5V17.5L12 23 2 17.5V6.5Z" fill="#ffba37" stroke="#ffe38c"/>
@@ -80,6 +80,8 @@
             <p id="suit-stats"></p>
           </section>
           <div id="suit-index" role="group" aria-label="출격 캐릭터 바로 선택"></div>
+          <div class="mission-options">
+            <button type="button" id="btn-mode"><span>모드</span><b id="mode-name"></b><span aria-hidden="true">⇄</span></button>
           <button type="button" id="btn-difficulty" class="difficulty-btn">
             <span class="rank" aria-hidden="true"><i></i><i></i><i></i></span>
             <span class="diff-caption">난이도</span>
@@ -87,6 +89,8 @@
             <span class="reward">보상 <strong id="diff-reward"></strong></span>
             <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 8H20L15 3M21 16H4L9 21"/></svg>
           </button>
+          </div>
+          <p id="mode-hint" aria-live="polite"></p>
           <div class="lobby-actions">
             <button type="button" id="btn-open-shop" class="armory" aria-label="강화 연구소 · 아머, 숙련, 전투 도감, 업적">
               <svg width="24" height="26" viewBox="0 0 26 28" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
@@ -210,6 +214,7 @@
 
         <!-- 하단 여백: 현재 판 획득 스타크 크레딧 -->
         <div class="hud-bottom-bar">
+          <div id="hud-cores"></div>
           <div class="run-credit-pill">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
               <path d="M12 1 22 6v12l-10 5-10-5V6Z"/>
@@ -278,6 +283,12 @@
             <span class="key-hint">R 각성　T 보스 부위 변경</span>
           </p>
           <div id="pause-loadout"></div>
+          <details class="mix-options">
+            <summary>화면 효과와 음량 조절</summary>
+            <label>아군 효과 <input id="fx-opacity" type="range" min="20" max="100"><output></output></label>
+            <label>배경 음악 <input id="music-level" type="range" min="0" max="100"><output></output></label>
+            <label>효과음 <input id="sfx-level" type="range" min="0" max="100"><output></output></label>
+          </details>
           <label class="cinema-option"><input type="checkbox" id="cinema-enabled">궁극기 컷인 표시</label>
           <label class="cinema-option"><input type="checkbox" id="reduced-effects">화면 흔들림·섬광 줄이기</label>
 
@@ -389,11 +400,14 @@
   <script src="js/data.js"></script>
   <script src="js/progression.js"></script>
   <script src="js/icons.js"></script>
+  <script src="js/arsenal.js"></script>
   <script src="js/cards.js"></script>
   <script src="js/tactics.js"></script>
+  <script src="js/samples.js"></script>
   <script src="js/audio.js"></script>
   <script src="js/abilities.js"></script>
   <script src="js/stages.js"></script>
+  <script src="js/effects.js"></script>
   <script src="js/renderer.js"></script>
   <script src="js/game.js"></script>
 </body>

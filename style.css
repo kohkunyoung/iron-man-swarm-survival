@@ -1301,3 +1301,31 @@ button:not(.muted) .sound-off, button.muted .sound-on { display: none; }
 .guide-row strong { font-size: clamp(12px,3.55cqw,16px); }
 .guide-row b { color: #ffda80; }
 .guide-row p, .guide-group > p { font-size: clamp(11px,3.12cqw,14px); margin-block: .6cqw; line-height: 1.5; color: #c5d7eb; }
+
+/* 출격 설정과 전투 중 믹서 */
+.mission-options { display:grid; grid-template-columns: 43% 1fr; gap:2.4cqw; }
+.mission-options button {
+  display:flex; align-items:center; justify-content:space-between; gap:1.2cqw;
+  white-space:nowrap; padding:0 2.45cqw; font-size:3.35cqw;
+}
+#btn-mode {
+  color:#a9cada; border:1px solid #327091; border-radius:6px;
+  background:linear-gradient(120deg,#15354d,#081928);
+}
+#btn-mode b { color:#80f5ff; }
+#btn-mode span:last-child { font-size:4.6cqw; }
+#btn-mode:active { transform:scale(.975); }
+.mission-options .diff-caption, .mission-options .difficulty-btn svg { display:none; }
+.mission-options .reward { margin:0; font-size:2.85cqw; }
+#mode-hint { margin:-.45cqh 0 0; color:#acc6d8; font-size:clamp(10px,3.1cqw,15px); line-height:1.18; }
+#hud-cores:not(:empty) {
+  background:#041423df; color:#92fbea; font-weight:800; font-size:2.8cqw;
+  text-align:center; padding:.6cqw 1cqw; border-left:2px solid currentColor;
+}
+.hud-layer:has(#hud-buff:not(:empty)) #hud-cores { display:none; }
+.mix-options { background:#10243b; color:#c9e6fb; border-radius:7px; padding:9px 14px; font-size:13px; }
+.mix-options summary { cursor:pointer; color:#8ce4ff; font-weight:700; }
+.mix-options label { display:grid; grid-template-columns:70px 1fr 40px; align-items:center; min-height:38px; gap:5px; }
+.mix-options input { min-width:0; width:100%; accent-color:#48efff; touch-action:pan-y; }
+.mix-options output { text-align:right; font:12px var(--font-mono); }
+@container (max-height: 500px) { #mode-hint { display:none; } }

@@ -12,7 +12,7 @@
   const render = Renderer.renderGame;
   let frames = 0;
   Renderer.renderGame = (s, dt) => {
-    if (frames++ % 300 === 0 || s.mode !== 'playing') render(s, dt);
+    if (frames++ % 1200 === 0) render(s, dt);
   };
   tick();
   document.querySelectorAll('#suit-index button')[Object.keys(Data.SUITS).indexOf(id)].click();
@@ -27,7 +27,7 @@
   let sawRail = false, sawScroll = false, usedUltimate = false;
   function choose() {
     check(!/undefined|NaN/.test(document.querySelector('#levelup-cards').textContent), '강화 문구 오류');
-    const index = state.branchPending ? branch : priority
+    const index = state.branchPending || state.currentCards[0].category === 'path' ? branch : priority
       .map(key => state.currentCards.findIndex(c => c.id === key)).find(i => i >= 0) ?? 0;
     click('[data-card-index="' + index + '"]');
   }
@@ -56,11 +56,14 @@
     if (state.overdrive > 0) usedUltimate = true;
     if (state.chapter !== chapters.at(-1)) chapters.push(state.chapter);
   }
-  for (let i = 0; i < 16000 && state.mode !== 'result'; i++) step();
+  for (let i = 0; i < 31000 && state.mode !== 'result'; i++) step();
   check(state.mode === 'result' && state.victoryAchieved, '최종 보스 미격파');
   check(sawScroll && sawRail && usedUltimate, '스크롤·레일·궁극기 미확인');
-  check(chapters.join() === '0,1,2', '전장 전환 오류 ' + chapters);
+  check(chapters.join() === '0,1,2,3,4,5,6', '전장 전환 오류 ' + chapters);
   check(state.branch === state.kit.branches[branch][0], '전용 특화 누락');
+  check(new Set(state.runStats.bossTimes.map(b => b.id)).size === 17 && state.runStats.bossTimes.length === 18, '보스 누락');
+  check(state.cores.length === 2 && state.links.length > 0 && state.runStats.peak > 0, '흡수·시너지·화력 누락');
+  check(state.weapons[0].path === IronGame.Arsenal.variants(id, state.suit.weapon)[branch], '최종 진화 누락');
   check(state.weapons[0].evolved, '전용 무기 미진화');
   check(state.awakeUsed && state.runStats.parts > 0, '각성 또는 부위 파괴 누락');
   check(state.runStats.twins === 2, '트윈 보스 카운트 오류');
@@ -68,7 +71,7 @@
   const first = readSave();
   check(first.records[id].total === old.total + state.runStats.kills, '처치 정산 오류');
   click('#btn-endless');
-  check(state.endless && state.chapter !== 2, '무한 모드 전장 미전환');
+  check(state.endless && state.chapter !== 6, '무한 모드 전장 미전환');
   const next = state.nextEndlessBossTime;
   for (let i = 0; state.time < next + 1 && i < 3500 && state.mode !== 'result'; i++) step();
   check(state.time >= next && state.nextEndlessBossTime === next + 60, '무한 모드 보스 누락');

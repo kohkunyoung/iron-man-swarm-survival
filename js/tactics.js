@@ -41,6 +41,10 @@ window.IronGame.Tactics = (function (data) {
       return { x: column * (turn % 3 === 0 ? 52 : 110) + bias,
         y: -26 - Math.floor(index / 2) * 59, sway: 8, phase: turn };
     }
+    if (chapter === 2) return { x: side * slot * spread, y: -34 - (index % 2) * 72, sway: 20, phase: turn };
+    if (chapter === 3) return { x: side * slot * spread * 0.66, y: -33 - index * 42, sway: 62, phase: turn };
+    if (chapter === 4) return { x: slot * spread, y: -32 - (turn + index * 2) % 5 * 36, sway: 18, phase: turn };
+    if (chapter === 6) return { x: side * Math.sin(index * 2.1) * 108, y: -40 - index * 40, sway: 48, phase: index };
     return { x: slot * spread * 0.76, y: -25 - index * 28,
       sway: side * 49, phase: index * 0.58 + turn };
   }

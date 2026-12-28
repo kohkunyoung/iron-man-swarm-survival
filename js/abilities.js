@@ -12,7 +12,7 @@ window.IronGame.createAbilities = function (s, fx) {
   }
 
   function avail() {
-    return s.mode === 'playing' && !s.victoryPending && s.cutIn <= 0 && s.warp <= 0;
+    return s.mode === 'playing' && !s.execution && !s.victoryPending && s.cutIn <= 0 && s.warp <= 0;
   }
 
   function activateAwakening() {
@@ -69,6 +69,9 @@ window.IronGame.createAbilities = function (s, fx) {
     s.finisher = false;
     s.cutIn = s.showCutIns ? 0.3 : 0;
     s.ultTitle = cfg.name;
+    if (s.weapons[0].path) s.weapons[0].pathTime = 0;
+    audio.power();
+    window.IronGame.Effects.emit(s, 'ultimate', p.x, p.y, 245, s.kit.color);
     if (id === 'gojo') {
       s.domainTimer = cfg.duration;
       audio.playDomainExpansion();
