@@ -32,7 +32,9 @@ GitHub 저장소 관리와 ChatGPT 등 AI와의 문서·밸런스 협업을 고�
 │   └── game.js     # 메인 루프, 풀링, 전투·다층 보스·캐릭터 이능·룰렛·상점·UI
 ├── GDD.md          # 게임 기획서 (캐릭터·진화 조합·난이도·다층 보스·웨이브 표)
 ├── TODO.md         # 완료 내역, 검증 결과, 남은 점검 항목 (작업 인계용)
-├── AGENTS.md       # AI 작업자용 커밋·푸시·인수인계 규칙
+├── HANDOFF.md      # Antigravity ↔ Codex(GPT) 실시간 작업 인계 현황판
+├── AGENTS.md       # 양방향 동기화·아키텍처 계약·커밋/푸시 공통 규약
+├── .agents/skills/swarm-collab/ # 공유 협업 스킬 및 무의존성 계약 검증 스크립트(verify.js)
 ├── README.md       # 이 문서
 └── .gitignore      # OS·에디터·임시 파일 제외 설정
 ```
@@ -95,16 +97,18 @@ git push origin main
 
 ---
 
-## 6. GPT 협업 시 참고할 핵심 파일
+## 6. Antigravity ↔ GPT(Codex) 협업 가이드
 
-전체 코드를 매번 붙여넣지 말고 목적에 맞는 파일만 첨부하세요.
+전체 코드를 매번 붙여넣지 말고 목적에 맞는 파일만 참고하거나 저장소 직접 연동을 활용하세요.
 
-1. **밸런스·기획 수정 (`GDD.md` + `js/data.js`):**
+1. **양방향 작업 규약 및 실시간 인계판 (`AGENTS.md` + `HANDOFF.md`):**
+   - 두 에이전트 모두 작업·질문·프리뷰 제공 전 `git fetch origin main`으로 최신 이력을 먼저 동기화하고, `HANDOFF.md`에 직전 작업 요약과 추가·변경된 DOM ID 및 인터페이스를 기록합니다.
+   - 커밋 전 `node .agents/skills/swarm-collab/scripts/verify.js`를 실행하면 구문 오류, 스크립트 순서, `index.html` ↔ `js/game.js` DOM ID 누락, 데이터 참조 무결성, 캐릭터별 부팅 스모크 테스트를 1초 안에 자동 검증합니다.
+2. **밸런스·기획 수정 (`GDD.md` + `js/data.js`):**
    - 난이도 배율(`DIFFICULTIES`), 캐릭터 능력치(`SUITS`), 무기·진화(`WEAPONS`, `EVOLUTIONS`), 적(`ENEMIES`), 보스 층 구성과 층별 패턴(`BOSSES[*].layers / patternsByLayer`), 웨이브(`WAVES`, `EVENTS`), 상점 비용이 한글 주석과 함께 `js/data.js`에 모여 있습니다.
    - 예: *"`GDD.md`와 `js/data.js`를 보고 APOCALYPSE 적 체력을 10% 낮추고 센티널 L1 층에 나선탄을 하나 더 넣어 줘."*
-2. **기능 추가·작업 인계 (`TODO.md` + `js/game.js`):** 완료한 기능, 검증 결과와 남은 점검 항목이 `TODO.md`에 정리되어 있습니다.
-3. **연출 (`js/renderer.js`) / 사운드 (`js/audio.js`):** 렌더링과 소리만 담당하므로 게임 로직과 따로 개선할 수 있습니다.
-4. **작업 규칙 (`AGENTS.md`):** AI 작업자는 작업 전 `git fetch origin main`, 작업 후 한글 커밋과 `main` 푸시를 따릅니다.
+3. **기능 추가·작업 점검표 (`TODO.md` + `js/game.js`):** 완료한 기능, 검증 결과와 남은 점검 항목이 `TODO.md`에 정리되어 있습니다.
+4. **연출 (`js/renderer.js`) / 사운드 (`js/audio.js`):** 렌더링과 소리만 담당하므로 게임 로직과 따로 개선할 수 있습니다.
 
 ---
 
