@@ -14,7 +14,7 @@ window.IronGame.Data = {
   META: {
     title: 'IRON MAN: SWARM SURVIVAL',
     koTitle: '아이언맨: 스웜 서바이벌',
-    version: '6.0.2',
+    version: '6.0.3',
     edition: 'RIFT',
     targetSurvivalSec: 630
   },

@@ -27,8 +27,8 @@ window.IronGame.Stages = (function () {
   // 연속으로 그릴 타일의 양 끝을 미리 포갠다. 프레임마다 전장을 재합성하지 않는다.
   function surface(key) {
     if (surfaces[key]) return surfaces[key];
-    var image = images[key];
-    if (!image.naturalWidth) return null;
+    var image = hull(key);
+    if (!image) return null;
     var tile = document.createElement('canvas');
     tile.width = image.naturalWidth;
     var blend = Math.floor(image.naturalHeight * 0.13);
@@ -106,13 +106,14 @@ window.IronGame.Stages = (function () {
 
   function hull(id) {
     var sprite = images[id];
-    return sprite && sprite.naturalWidth ? sprite : null;
+    // naturalWidth is available as soon as the header is parsed, before drawImage has pixels.
+    return sprite && sprite.complete && sprite.naturalWidth ? sprite : null;
   }
 
   function onArtReady(id, useImage) {
     var image = images[id];
     if (!image) return;
-    if (image.naturalWidth) useImage(image);
+    if (hull(id)) useImage(image);
     else image.addEventListener('load', function () { useImage(image); }, { once: true });
   }
 

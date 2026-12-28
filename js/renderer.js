@@ -1132,7 +1132,7 @@ function buildPortrait(suit, headOnly) {
     }, 2);
   }
 
-  // 한 아틀라스에서 같은 몸통 좌표를 쓰는 비행·공격 자세를 꺼낸다.
+  // 등 뒤의 시점으로 그린 두 비행 자세가 같은 몸통 좌표를 쓴다.
   function loadFlightArt(id, parts) {
     Stages.onArtReady(id + 'Flight', function (sheet) {
       var size = sheet.naturalHeight;
@@ -1817,6 +1817,13 @@ function buildPortrait(suit, headOnly) {
       }
       var frame = p && !boost && (p.fireFlashTimer > 0 || ultimate) ? parts.attack : parts.still;
       ctx.drawImage(frame, -44, -44, 88, 88);
+      if (arch === 'ironman') {
+        var nozzleGlow = boost ? 17 : moving ? 12 : 8;
+        var nozzleY = -5;
+        for (var side = -1; side <= 1; side += 2) {
+          ctx.drawImage(cache.glows.cyan, side * 4.6 - nozzleGlow / 2, nozzleY - nozzleGlow / 2, nozzleGlow, nozzleGlow);
+        }
+      }
     } else if (p) {
       drawFlight(ctx, parts, suit, p, time, lean, ultimate);
     } else {

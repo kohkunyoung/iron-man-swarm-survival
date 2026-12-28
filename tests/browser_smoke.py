@@ -18,6 +18,15 @@ class Handler(SimpleHTTPRequestHandler):
 # 전투 프레임만 수동으로 넘긴다. 페이지 소스는 수정하지 않는다.
 INIT = """
 const raf = requestAnimationFrame.bind(window);
+const drawImage = CanvasRenderingContext2D.prototype.drawImage;
+window.flightFrames = new Set();
+CanvasRenderingContext2D.prototype.drawImage = function (source, ...rect) {
+  drawImage.call(this, source, ...rect);
+  if (!(source instanceof HTMLImageElement) || !source.src.endsWith('-flight.webp') || rect.length !== 8) return;
+  const alpha = this.getImageData(this.canvas.width / 2, this.canvas.height / 2, 1, 1).data[3];
+  if (!source.complete || !alpha) throw Error('후면 비행 프레임 캐시가 비었습니다. ' + source.src);
+  window.flightFrames.add(source.src + '#' + rect[0]);
+};
 window.requestAnimationFrame = fn => {
   if (fn.name === 'mainLoop') window.frame = fn;
   else return raf(fn);
@@ -43,6 +52,7 @@ def check_ui(page, url):
     run = page.evaluate
     page.wait_for_function("""Object.keys(IronGame.Data.BOSSES).concat(IronGame.Data.CHAPTERS.map(c => c.art))
         .every(id => IronGame.Stages.hull(id))""")
+    page.wait_for_function("flightFrames.size === 2 * Object.keys(IronGame.Data.SUITS).length")
     # 혼합 영역 밖을 투명하게 만들면 WebP가 열려도 배경 대부분이 단색으로 남는다.
     run("""() => {
       const canvas = document.createElement('canvas');
