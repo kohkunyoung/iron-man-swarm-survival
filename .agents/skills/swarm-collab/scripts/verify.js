@@ -10,7 +10,10 @@ const path = require('path');
 const vm = require('vm');
 
 const ROOT = path.resolve(__dirname, '../../../..');
-const SCRIPTS = ['js/data.js', 'js/audio.js', 'js/renderer.js', 'js/game.js'];
+const SCRIPTS = [
+  'js/data.js', 'js/progression.js', 'js/icons.js', 'js/cards.js', 'js/tactics.js',
+  'js/audio.js', 'js/abilities.js', 'js/stages.js', 'js/renderer.js', 'js/game.js'
+];
 const failures = [];
 
 function assert(cond, msg) {
@@ -196,6 +199,12 @@ if (failures.length === 0) {
   vm.createContext(sandbox);
   try {
     for (const rel of SCRIPTS) {
+      // The game reads storage once at boot. Unlock the roster before loading game.js.
+      if (rel === 'js/game.js') {
+        const data = sandbox.IronGame.Data;
+        storage[data.CONFIG.saveKey] = JSON.stringify({ unlockedSuits: Object.keys(data.SUITS) });
+        elements['shop-modal'].classList.add('hidden');
+      }
       vm.runInContext(sources[rel], sandbox, { filename: rel });
     }
   } catch (err) {
@@ -237,16 +246,18 @@ if (failures.length === 0) {
       nowMs += 16;
       if (rafCb) rafCb(nowMs);
       const suitKeys = Object.keys(D.SUITS);
-      for (const sid of suitKeys) {
-        const saved = JSON.parse(storage[D.CONFIG.saveKey] || '{}');
-        saved.unlockedSuits = suitKeys;
-        saved.selectedSuit = sid;
-        storage[D.CONFIG.saveKey] = JSON.stringify(saved);
-        IG.Game.startNewGame();
+      for (const [i, sid] of suitKeys.entries()) {
+        elements['suit-index'].children[i].click();
+        elements['btn-start-game'].click();
+        const state = IG.Game.getState();
+        assert(state.mode === 'playing' && state.suit.id === sid, 'Could not launch suit: ' + sid);
         for (let f = 0; f < 15; f++) {
           nowMs += 33;
           rafCb(nowMs);
         }
+        assert(state.time > 0 && state.weapons[0].id === D.SUITS[sid].weapon, 'Combat smoke failed for ' + sid);
+        elements['btn-pause'].click();
+        elements['btn-pause-lobby'].click();
       }
     } catch (err) {
       failures.push('Headless gameplay smoke test error: ' + err.stack);

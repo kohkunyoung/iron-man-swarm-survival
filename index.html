@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#080B14">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="description" content="IRON MAN: SWARM SURVIVAL (아이언맨: 스웜 서바이벌) v3.0 OVERLORD — 다층 보스전, 키자루·고죠 사토루 참전, 무설치 모바일 세로형 5분 탄막 서바이벌 웹 게임">
-  <title>IRON MAN: SWARM SURVIVAL · v3.0 OVERLORD</title>
+  <meta name="description" content="IRON MAN: SWARM SURVIVAL (아이언맨: 스웜 서바이벌) v4.0 AWAKENING — 챕터 5개, 전용 무기 분기, 완벽 회피와 각성, 무설치 모바일 세로형 5분 탄막 서바이벌 웹 게임">
+  <title>IRON MAN: SWARM SURVIVAL · v4.0 AWAKENING</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23080B14' stroke='%2300E5FF' stroke-width='4'/%3E%3Cpolygon points='32,14 50,46 14,46' fill='none' stroke='%2300E5FF' stroke-width='4'/%3E%3Ccircle cx='32' cy='34' r='8' fill='%23FFFFFF'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="style.css">
 </head>
@@ -24,7 +24,7 @@
       <section id="lobby-screen" class="lobby-screen" aria-label="메인 타이틀 로비">
         <header class="lobby-topbar">
           <div class="stark"><b>STARK</b><span>INDUSTRIES</span></div>
-          <span class="edition">OVERLORD <b>3.0</b></span>
+          <span class="edition">AWAKENING <b>4.0</b></span>
           <span class="wallet" aria-label="보유 크레딧">
             <svg width="21" height="21" viewBox="0 0 24 24" aria-hidden="true">
               <path d="M12 1 22 6.5V17.5L12 23 2 17.5V6.5Z" fill="#ffba37" stroke="#ffe38c"/>
@@ -88,10 +88,10 @@
             <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 8H20L15 3M21 16H4L9 21"/></svg>
           </button>
           <div class="lobby-actions">
-            <button type="button" id="btn-open-shop" class="armory" aria-label="스타크 아머 강화">
+            <button type="button" id="btn-open-shop" class="armory" aria-label="강화 연구소 · 아머, 숙련, 전투 도감, 업적">
               <svg width="24" height="26" viewBox="0 0 26 28" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
                 <path d="M13 2 24 6 23 17 13 26 3 17 2 6Z"/><path d="M7 17 13 13 19 17M7 12 13 8 19 12" stroke-width="2.4"/>
-              </svg>아머 강화
+              </svg>강화 연구소
             </button>
             <button type="button" id="btn-start-game" class="launch">
               <span id="start-label">출격하기</span>
@@ -120,6 +120,7 @@
             <div class="xp-bar-track" role="progressbar" aria-label="경험치" aria-valuenow="0">
               <div id="xp-bar-fill" class="xp-bar-fill"></div>
             </div>
+            <span id="hud-chapter"></span>
             <span id="hud-diff-badge" class="hud-diff-badge">STANDARD</span>
           </div>
           <div class="hud-top-grid">
@@ -164,6 +165,7 @@
             <div id="boss-hp-track" class="boss-hp-track">
               <div id="boss-hp-fill" class="boss-hp-fill"></div>
             </div>
+            <div id="boss-parts" role="group" aria-label="집중 공격 부위 선택"></div>
           </div>
           <div id="hud-combo" class="hidden">
             <span>COMBO</span>
@@ -172,6 +174,13 @@
         </div>
 
         <div id="hud-buff"></div>
+        <div id="combat-notice" role="status"></div>
+        <button type="button" class="skill" id="btn-awaken" aria-label="각성 (R)">
+          <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M16 2L29 12L16 30L3 12ZM3 12H29M16 2L10 12L16 30L22 12Z"/>
+          </svg>
+          <b>각성</b><span>0%</span>
+        </button>
         <div class="skills" aria-label="액티브 스킬">
           <button type="button" class="skill" id="btn-overdrive" aria-label="궁극기 (Q 또는 E)">
             <svg width="32" height="32" viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
@@ -265,8 +274,11 @@
           <p class="modal-subtitle">
             <span class="touch-hint">드래그로 이동 · 오른쪽 버튼으로 스킬 발동</span>
             <span class="key-hint">WASD 이동　Space / Shift 대시　Q / E 궁극기</span>
-            비콘 안에서 해킹 · 붉은 셀을 쏴서 유폭
+            피격 직전 대시로 완벽 회피 · 보스 부위를 눌러 조준
+            <span class="key-hint">R 각성　T 보스 부위 변경</span>
           </p>
+          <div id="pause-loadout"></div>
+          <label class="cinema-option"><input type="checkbox" id="cinema-enabled">궁극기 컷인 표시</label>
 
           <div class="modal-actions vertical">
             <button type="button" id="btn-resume" class="btn-primary"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4L20 12L6 20Z"/></svg>전투 계속</button>
@@ -287,6 +299,7 @@
           </div>
 
           <strong id="result-combo"></strong>
+          <div id="run-awards"></div>
           <div class="result-summary-grid">
             <div class="res-box">
               <span>생존 시간</span>
@@ -306,6 +319,7 @@
             </div>
           </div>
 
+          <div id="extra-stats"></div>
           <div class="damage-report-box">
             <h3 class="section-label">무기별 누적 피해량 분석</h3>
             <div id="damage-chart" class="damage-chart"></div>
@@ -314,7 +328,7 @@
           <div class="modal-actions vertical">
             <button type="button" id="btn-endless" class="btn-gold hidden"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 12C5 0 -2 12 4 16Q8 19 12 12C19 0 26 12 20 16Q16 19 12 12Z"/></svg>무한 모드 계속</button>
             <button type="button" id="btn-result-retry" class="btn-primary"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4V10H9M3 10A9 9 0 1 1 5 18"/></svg>다시 도전</button>
-            <button type="button" id="btn-result-shop" class="btn-secondary"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2L21 6V13L12 22L3 13V6ZM8 14L12 10L16 14M8 10L12 6L16 10"/></svg>스타크 아머 강화</button>
+            <button type="button" id="btn-result-shop" class="btn-secondary"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2L21 6V13L12 22L3 13V6ZM8 14L12 10L16 14M8 10L12 6L16 10"/></svg>강화 연구소</button>
             <button type="button" id="btn-result-lobby" class="btn-ghost">메인 로비</button>
           </div>
         </div>
@@ -328,7 +342,7 @@
           <div class="modal-header shop-header">
             <div>
               <span class="modal-eyebrow">STARK ARMORY LAB</span>
-              <h2 id="shop-heading" class="modal-title">아머 영구 강화</h2>
+              <h2 id="shop-heading" class="modal-title">강화 연구소</h2>
             </div>
             <div class="shop-wallet">
               <span>보유 크레딧</span>
@@ -336,6 +350,12 @@
             </div>
           </div>
 
+          <nav id="lab-nav" aria-label="강화 연구소 메뉴">
+            <button type="button" data-tab="armor" aria-pressed="true">아머</button>
+            <button type="button" data-tab="talents" aria-pressed="false">캐릭터 숙련</button>
+            <button type="button" data-tab="guide" aria-pressed="false">전투 도감</button>
+            <button type="button" data-tab="goals" aria-pressed="false">업적</button>
+          </nav>
           <div id="shop-list" class="shop-list"></div>
 
           <div class="shop-footer">
@@ -353,7 +373,7 @@
           <div class="modal-header">
             <span class="modal-eyebrow danger-text">SECURITY CONFIRMATION</span>
             <h2 id="confirm-heading" class="modal-title">저장 데이터 초기화</h2>
-            <p class="modal-subtitle">보유 스타크 크레딧, 해금한 슈트, 아머 영구 강화 단계, 최고 기록이 모두 초기화됩니다. 계속하시겠습니까?</p>
+            <p class="modal-subtitle">보유 스타크 크레딧, 해금한 슈트, 아머 강화, 숙련, 업적, 최고 기록이 모두 초기화됩니다. 계속하시겠습니까?</p>
           </div>
           <div class="modal-actions">
             <button type="button" id="btn-confirm-no" class="btn-secondary">취소</button>
@@ -366,7 +386,13 @@
 
   <!-- 로컬 file:// 직접 실행 시에도 CORS 에러가 발생하지 않는 순차 스크립트 로드 -->
   <script src="js/data.js"></script>
+  <script src="js/progression.js"></script>
+  <script src="js/icons.js"></script>
+  <script src="js/cards.js"></script>
+  <script src="js/tactics.js"></script>
   <script src="js/audio.js"></script>
+  <script src="js/abilities.js"></script>
+  <script src="js/stages.js"></script>
   <script src="js/renderer.js"></script>
   <script src="js/game.js"></script>
 </body>

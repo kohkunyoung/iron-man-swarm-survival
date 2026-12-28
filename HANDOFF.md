@@ -6,8 +6,8 @@
 
 ## 1. 현재 최신 상태 요약
 
-- **현재 버전:** `v3.0.0 OVERLORD` (`Data.META.version = '3.0.0'`, `Data.META.edition = 'OVERLORD'`)
-- **저장소 키:** `ironman_swarm_save_v1` (v1 · v2 · v3 하위 호환 유지)
+- **현재 버전:** `v4.0.0 AWAKENING` (`Data.META.version = '4.0.0'`, `Data.META.edition = 'AWAKENING'`)
+- **저장소 키:** `ironman_swarm_save_v1` (v1 · v2 · v3 하위 호환 유지). 캐릭터별 `records`, 달성한 `achievements`, 컷인 옵션 `cutIns` 추가
 - **빠른 무결성 검증 명령:** `node .agents/skills/swarm-collab/scripts/verify.js`
 
 ---
@@ -19,12 +19,16 @@
   - 크레딧 해금: `patriot`(워머신, `350`), `centurion`(실버 센츄리온, `500`)
 - **무기 7종 & 진화 7종 (`Data.WEAPONS` / `Data.EVOLUTIONS`):**
   - 공용 5종: `repulsor`→`unibeam`, `missile`→`valkyrie_missile`, `barrier`→`hyper_shield`, `laser`→`orbital_laser`, `emp`→`hulkbuster`
-  - 캐릭터 전용(`exclusiveSuit`): `pika_laser`(`kizaru`)→`yasakani`(`jarvis_overclock`), `limitless`(`gojo`)→`hollow_purple`(`arc_amplifier`)
+  - 캐릭터 전용(`exclusiveSuit`): `pika_laser`(`kizaru`)→`light_sword`(`jarvis_overclock`), `limitless`(`gojo`)→`hollow_purple`(`arc_amplifier`)
   - 보조 모듈이 복수 무기의 진화 파트너가 될 때는 `Data.MODULES[*].altPartners` 배열을 사용한다.
 - **다층 보스 & 적 위험 전경 레이어:**
   - 타임라인 보스(`vanguard` 2층, `commander` 3층, `inquisitor` 2층×2, `sentinel` 4층)는 `layerHp` / `layerIndex` 기반으로 [`onBossLayerBreak`](js/game.js)를 거쳐 마지막 층 파괴 시에만 [`onBossKilled`](js/game.js)가 호출된다.
   - 적 탄환·돌진 레인·수렴 조준선·폭격 카운트다운 링은 아군 이펙트와 데미지 텍스트 **위**에 그려지는 `drawEnemyDangerForeground` 패스에서 렌더링된다.
-- **`0b190aa` UI 개편으로 확장된 DOM ID (`cacheDomElements` 총 86개):**
+- **v4.0 DOM 계약** — HTML ID 106개, `cacheDomElements` 96개
+  - 전투에 `#boss-parts`, `#hud-chapter`, `#combat-notice`, `#btn-awaken` 추가
+  - 일시정지와 결과에 `#pause-loadout`, `#cinema-enabled`, `#run-awards`, `#extra-stats` 추가
+  - 연구소에 `#lab-nav` 추가. 기존 `#levelup-heading`도 매핑해 특화 선택과 일반 강화를 구별한다.
+- **`0b190aa` UI 개편으로 확장된 DOM ID**
   - 난이도 버튼 내부: `#btn-difficulty`, `#diff-name`, `#diff-reward`, 인게임 `#hud-diff-badge`
   - 콤보 & 토스트 내부: `#hud-combo` 안의 `#combo-count`, `#jarvis-toast` 안의 `#toast-message`
   - 액티브 스킬 라벨: `#overdrive-label`, `#dash-label`
@@ -33,6 +37,14 @@
 ---
 
 ## 3. 최근 에이전트 인계 로그 (최신순)
+
+### [Codex] v4.0 AWAKENING — 전용 무기 특화, 궁극기, 5개 전장과 성장 시스템
+- 5명의 주 무기에 Lv.3 특화 15개를 추가했다. Lv.5와 파트너 모듈을 갖추고 보급 상자를 회수하면 진화한다. 보조 무기 변형 22개, 강화 카드, 전투 도감은 `IronGame.Progression.kits`와 `forms`를 함께 사용한다.
+- `Data.OVERDRIVE`에 패트리어트와 센츄리온 설정을 추가했다. 키자루 팔척경공옥은 5초에 250발이며, 광속 손가락 레이저는 천총운검(`light_sword`)으로 진화한다. `yasakani`는 광탄 종류에 쓰인다. 고죠 무량공처는 6초간 일반 적과 적탄을 정지시키고 보스를 90% 감속한다.
+- `Data.AWAKENING`, `Data.PERFECT`, `Data.CHAPTERS`를 추가했다. `state.chapter`는 0부터 4까지다. 뱅가드, 커맨더, 트윈 두 기 처치 후 각각 다음 전장에 진입하며 300초에 최종 전장으로 이동한다. 무한 모드에서 `Progression.bank`의 누적 처치·승리 중복 방지 로직을 유지한다.
+- `index.html`의 동기 로드 순서는 `data → progression → icons → cards → tactics → audio → abilities → stages → renderer → game`이다. 기존 전역 API 외에 `IronGame.Progression`, `icon`, `Cards`, `Tactics`, `createAbilities(state, fx)`, `Stages`를 사용한다. 부위 조준과 회피 판정은 `Tactics`, 궁극기·각성·반격은 `createAbilities`가 맡는다.
+- `cache.armor[id]`는 `bakeFlight`로 만든 머리·몸통·팔다리와 잔상 묶음이다. 격납고 초상화와 머리 그림을 공유한다. 전장 타일은 첫 진입 때 생성해 재사용한다. 피격 반경은 13px로 유지했다.
+- 공유 검사기에서 10개 스크립트를 로드하고 부팅 시 해금 목록을 주입한 뒤 로비 선택과 실제 시작 무기를 검증한다. `COLLAB_VERIFY_OK`, 규칙 검사 7개, 3종 브라우저와 15개 특화 캠페인을 확인했다. 재현 명령 및 휴대폰 실기기 확인 항목은 [점검표](TODO.md)에 있다.
 
 ### [Antigravity] 양방향 협업 프로토콜 · `HANDOFF.md` · 공유 검증 스크립트 구축
 - **작업 내용:**

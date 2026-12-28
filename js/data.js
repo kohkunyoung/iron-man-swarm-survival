@@ -1,6 +1,6 @@
 /**
  * IRON MAN: SWARM SURVIVAL (아이언맨: 스웜 서바이벌)
- * js/data.js — v3.0 MULTIVERSE OVERLORD 기획·밸런스·캐릭터·보스 순수 데이터 모듈
+ * js/data.js — v4.0 AWAKENING 기획·밸런스·캐릭터·보스 순수 데이터 모듈
  *
  * [GPT / Codex / 기획자 협업 가이드]
  * 이 파일은 게임 로직(js/game.js)과 완전히 분리된 순수 데이터 테이블입니다.
@@ -14,8 +14,8 @@ window.IronGame.Data = {
   META: {
     title: 'IRON MAN: SWARM SURVIVAL',
     koTitle: '아이언맨: 스웜 서바이벌',
-    version: '3.0.0',
-    edition: 'OVERLORD',
+    version: '4.0.0',
+    edition: 'AWAKENING',
     targetSurvivalSec: 300 // 목표 생존 시간: 5분 (300초)
   },
 
@@ -52,10 +52,10 @@ window.IronGame.Data = {
     maxTrail: 14,                     // 캐릭터 이동/대시 잔상 수
     maxBolts: 28,                     // 연쇄 번개 & 광속 레이저 빔 효과 풀
     maxRings: 24,                     // 충격파 & 참격 링 풀
-    maxSpecialOrbs: 16,               // 고죠 창(Blue)/혁(Red)/허식 자(Purple) & 키자루 거울 광선 풀
+    maxSpecialOrbs: 48,               // 고죠 창(Blue)/혁(Red)/허식 자(Purple) & 키자루 거울 광선 풀
     pixelBudget: 1100000,             // 캔버스 해상도 상한 (모바일 60fps 보장)
     maxEnemies: 190,                  // 일반 적 동시 존재 최대 수
-    maxProjectiles: 240,              // 플레이어 + 적 투사체 최대 수
+    maxProjectiles: 320,              // 플레이어 + 적 투사체 최대 수
     maxParticles: 170,                // 폭발·스파크 파티클 최대 수
     maxDamageTexts: 50,               // 플로팅 데미지 숫자 최대 수
     maxCores: 160,                    // 바닥 에너지 코어 상한 (초과 시 상위 코어로 무손실 병합)
@@ -128,9 +128,9 @@ window.IronGame.Data = {
       code: 'MK · SWARM',
       cost: 0,
       weapon: 'repulsor',
-      dashLabel: 'DASH',
-      overdriveLabel: 'OVERDRIVE',
-      passiveDesc: '균형 잡힌 비행 기동과 하우스 파티 드론 지원',
+      dashLabel: '부스터',
+      overdriveLabel: '하우스 파티',
+      passiveDesc: '쿨타임 −8% · 다중 조준과 슈트 8기 지원',
       hp: 1.00, speed: 1.00, blast: 1.00, crit: 0.00, dash: 1.00,
       palette: { dark: '#50091a', body: '#ce1726', light: '#ff6450', trim: '#ffbb42', shine: '#fff3ad' }
     },
@@ -145,8 +145,8 @@ window.IronGame.Data = {
       cost: 0, // 즉시 선택 플레이 가능
       weapon: 'pika_laser',
       dashLabel: '팔척경',
-      overdriveLabel: '천총운검',
-      passiveDesc: '야타의 거울 굴절 광속 이동 · 대시 후 2.4초간 공속 +25%',
+      overdriveLabel: '팔척경공옥',
+      passiveDesc: '굴절 이동 후 2초간 공격 속도 +50% · 광탄 폭격',
       hp: 1.04, speed: 1.20, blast: 1.15, crit: 0.12, dash: 0.72,
       palette: { dark: '#5c4304', body: '#eab308', light: '#fef08a', trim: '#f8fafc', shine: '#ffffff' }
     },
@@ -162,7 +162,7 @@ window.IronGame.Data = {
       weapon: 'limitless',
       dashLabel: '공간도약',
       overdriveLabel: '무량공처',
-      passiveDesc: '무하한 역장(근접 적·탄환 58% 감속) · 영역전개 시 전장 시간 정지',
+      passiveDesc: '무하한 58~90% 감속 · 무량공처로 적과 탄막 정지',
       hp: 1.08, speed: 1.14, blast: 1.28, crit: 0.15, dash: 0.80,
       infinityRadius: 74,     // 무하한 근접 감속 역장 반경 (px)
       infinitySlow: 0.42,     // 역장 내부 적 및 적 탄환 속도 배율 (58% 감속)
@@ -178,9 +178,9 @@ window.IronGame.Data = {
       code: 'WM · PATRIOT',
       cost: 350,
       weapon: 'missile',
-      dashLabel: 'DASH',
-      overdriveLabel: 'OVERDRIVE',
-      passiveDesc: '폭발 반경 +25% · 최대 HP +22%',
+      dashLabel: '충격 돌진',
+      overdriveLabel: '전면전',
+      passiveDesc: '폭발 반경 +25% · 최대 HP +22% · 다탄두 폭격',
       hp: 1.22, speed: 0.95, blast: 1.25, crit: 0.00, dash: 1.00,
       palette: { dark: '#0b121e', body: '#414f63', light: '#9bb2ce', trim: '#9aacbf', shine: '#effaff' }
     },
@@ -194,9 +194,9 @@ window.IronGame.Data = {
       code: 'SC · SILVER',
       cost: 500,
       weapon: 'barrier',
-      dashLabel: 'DASH',
-      overdriveLabel: 'OVERDRIVE',
-      passiveDesc: '이동속도 +15% · 치명타 +12% · 대시 쿨타임 -25%',
+      dashLabel: '관통',
+      overdriveLabel: '초고속 섬멸',
+      passiveDesc: '처치 시 대시 충전 · 치명타 +12% · 탄환 반사',
       hp: 1.00, speed: 1.15, blast: 1.00, crit: 0.12, dash: 0.75,
       palette: { dark: '#540c29', body: '#ba0b34', light: '#ff4d68', trim: '#bbcadd', shine: '#f9ffff' }
     }
@@ -215,49 +215,47 @@ window.IronGame.Data = {
     // 키자루 팔척경(야타의 거울): 굴절 광속 순간이동 + 경로 타격
     kizaruDistance: 178,
     kizaruSlashDamage: 62,
-    kizaruHasteSec: 2.4,
-    kizaruHasteMult: 1.25,
+    kizaruHasteSec: 2,
+    kizaruHasteMult: 1.5,
     // 고죠 무하한 공간 압축 워프: 즉시 도약 + 착지 인력 파동
     gojoDistance: 165,
     gojoPulseRadius: 105,
     gojoPulseDamage: 58
   },
 
-  // 캐릭터별 궁극기 (하우스 파티 프로토콜 / 천총운검·곡옥 / 영역전개 무량공처)
+  // 캐릭터별 궁극기 (하우스 파티 프로토콜 / 팔척경공옥 / 영역전개 무량공처)
   OVERDRIVE: {
     name: '하우스 파티 프로토콜',
     maxCharge: 100,
-    killCharge: 1.15,
+    killCharge: 0.48,
     bossCharge: 14,
-    chargePerXp: 0.08,
+    chargePerXp: 0.025,
     duration: 6.0,
-    count: 3,
-    orbit: 74,
+    count: 8,
+    orbit: 84,
     rotation: 2.8,
     deploySec: 0.35,
     range: 500,
     bolt: { cooldown: 0.24, speed: 660, damage: 26, pierce: 2, size: 6, knockback: 42 },
     missile: { cooldown: 0.92, speed: 425, damage: 46, turnRate: 9, splashRadius: 64, size: 8, knockback: 90 },
-    // 키자루 궁극기: 천총운검 회전 광검 + 상공 광자 기둥 폭격
     kizaru: {
-      name: '천총운검 & 팔척경 극대 폭격',
-      swordRadius: 132,
-      swordDamage: 74,
-      swordInterval: 0.16,
-      rainInterval: 0.14,
-      rainDamage: 68,
-      rainRadius: 64
+      name: '팔척경공옥', duration: 5, interval: 0.10, volley: 5,
+      damage: 19, radius: 34, speed: 620, finale: 350
     },
-    // 고죠 사토루 궁극기: 영역전개 무량공처 (전장 시간 정지 + 공간 절단 폭격)
-    gojo: {
-      name: '영역전개 · 무량공처',
-      duration: 5.5,
-      freezeFactor: 0.08,     // 적·보스·적 탄환 속도 92% 정지
-      slashInterval: 0.20,    // 공간 절단 타격 주기
-      slashCount: 4,          // 1회 절단 표적 수
-      slashDamage: 92         // 표적당 방어 무시급 공간 절단 피해
-    }
+    gojo: { name: '영역전개 · 무량공처', duration: 6, bossSpeed: 0.10, damageMult: 3 },
+    patriot: { name: '전면전', duration: 6, gunInterval: 0.075, bombInterval: 0.42 },
+    centurion: { name: '초고속 섬멸', duration: 4, strikeInterval: 0.18 }
   },
+
+  AWAKENING: { duration: 12, kill: 0.24, boss: 10, dodge: 6, max: 100 },
+  PERFECT: { window: 0.16, slowSec: 0.7, slowRate: 0.28, charge: 10, refund: 0.5 },
+  CHAPTERS: [
+    { name: '네온 시티', color: '#40e2ff', hint: '도심 옥상 · 비콘을 점령하세요' },
+    { name: '기계 병기 공장', color: '#ffb553', hint: '주황색 운송 벨트에서 이동 가속' },
+    { name: '공중 요새', color: '#87efff', hint: '상승 기류 · 대시 재충전 가속' },
+    { name: '붕괴된 도시', color: '#ff885d', hint: '운석 낙하 · 붉은 원을 벗어나세요' },
+    { name: '우주 궤도', color: '#aca1ff', hint: '최종 결전 · 코어를 파괴하세요' }
+  ],
 
   // 연속 처치 피버
   COMBO: {
@@ -425,14 +423,14 @@ window.IronGame.Data = {
       shortCode: 'PIKA',
       color: '#FFE94D',
       evolveModule: 'jarvis_overclock',
-      evolveId: 'yasakani',
+      evolveId: 'light_sword',
       summary: '검지 끝에서 빛의 속도로 황금 레이저를 쏘아 착탄 지점에 십자 광자 폭발을 일으킵니다.',
       levels: [
-        { level: 1, damage: 26, cooldown: 0.72, beams: 2, range: 430, blastRadius: 42, knockback: 60, desc: '광속 황금 레이저 2줄기 + 십자 광자 폭발' },
-        { level: 2, damage: 33, cooldown: 0.67, beams: 3, range: 450, blastRadius: 48, knockback: 66, desc: '광속 레이저 3줄기 · 폭발 반경 증가' },
-        { level: 3, damage: 41, cooldown: 0.61, beams: 4, range: 470, blastRadius: 54, knockback: 72, desc: '광속 레이저 4줄기 · 조사 속도 강화' },
-        { level: 4, damage: 50, cooldown: 0.56, beams: 5, range: 495, blastRadius: 60, knockback: 78, desc: '광속 레이저 5줄기 · 고밀도 황금 섬광' },
-        { level: 5, damage: 62, cooldown: 0.50, beams: 7, range: 520, blastRadius: 68, knockback: 88, desc: '광속 레이저 7줄기 집중 포화 (팔척경 곡옥 진화 준비)' }
+        { level: 1, damage: 26, cooldown: 0.72, beams: 2, range: 430, blastRadius: 42, knockback: 60, desc: '황금 레이저 2줄기로 가까운 적을 저격' },
+        { level: 2, damage: 33, cooldown: 0.67, beams: 3, range: 450, blastRadius: 48, knockback: 66, desc: '광선이 적을 관통하고 착탄점에서 폭발' },
+        { level: 3, damage: 41, cooldown: 0.61, beams: 4, range: 470, blastRadius: 54, knockback: 72, desc: '인접한 적에게 빛이 한 번 더 굴절' },
+        { level: 4, damage: 50, cooldown: 0.56, beams: 5, range: 495, blastRadius: 60, knockback: 78, desc: '대시 후 빛의 분신이 추가 사격' },
+        { level: 5, damage: 62, cooldown: 0.50, beams: 6, range: 520, blastRadius: 68, knockback: 88, desc: '6줄기 집중 포화 · 연쇄 폭발' }
       ]
     },
 
@@ -440,18 +438,18 @@ window.IronGame.Data = {
     limitless: {
       id: 'limitless',
       exclusiveSuit: 'gojo',
-      name: '술식순전 창 · 반전 혁',
+      name: '술식순전 창',
       shortCode: 'INF',
       color: '#38B6FF',
       evolveModule: 'arc_amplifier',
       evolveId: 'hollow_purple',
       summary: '적들을 끌어모으는 인력 구체 『창(蒼)』과 폭발적으로 튕겨내는 『혁(赫)』을 교차 발동합니다.',
       levels: [
-        { level: 1, blueDamage: 16, redDamage: 44, cooldown: 1.32, pullRadius: 105, redRadius: 74, duration: 1.05, count: 1, desc: '인력 구체 『창』 흡입 & 척력 『혁』 폭발 교차 발사' },
-        { level: 2, blueDamage: 21, cooldown: 1.22, redDamage: 56, pullRadius: 118, redRadius: 84, duration: 1.15, count: 1, desc: '창 흡입 범위 확대 · 혁 충격파 화력 증가' },
-        { level: 3, blueDamage: 27, cooldown: 1.12, redDamage: 70, pullRadius: 130, redRadius: 94, duration: 1.20, count: 2, desc: '창·혁 동시 전개 수 증가 · 주력 출력 상승' },
-        { level: 4, blueDamage: 34, cooldown: 1.02, redDamage: 86, pullRadius: 144, redRadius: 106, duration: 1.28, count: 2, desc: '강력한 공간 압축 흡입 및 광역 척력 파열' },
-        { level: 5, blueDamage: 44, cooldown: 0.92, redDamage: 108, pullRadius: 160, redRadius: 120, duration: 1.35, count: 3, desc: '극대 출력 창·혁 연격 (허식 『자』 진화 준비)' }
+        { level: 1, blueDamage: 16, redDamage: 44, cooldown: 1.32, pullRadius: 105, redRadius: 74, duration: 1.05, count: 1, desc: '푸른 구체가 주변 적을 끌어당겨 압축' },
+        { level: 2, blueDamage: 21, cooldown: 1.22, redDamage: 56, pullRadius: 118, redRadius: 84, duration: 1.15, count: 1, desc: '모인 적에게 반전 혁 발사 · 탄막 제거' },
+        { level: 3, blueDamage: 27, cooldown: 1.12, redDamage: 70, pullRadius: 130, redRadius: 94, duration: 1.20, count: 2, desc: '두 지점에서 창과 혁이 연속 발동' },
+        { level: 4, blueDamage: 34, cooldown: 1.02, redDamage: 86, pullRadius: 144, redRadius: 106, duration: 1.28, count: 2, desc: '창과 혁의 충돌 지점에 보라색 추가 폭발' },
+        { level: 5, blueDamage: 44, cooldown: 0.92, redDamage: 108, pullRadius: 160, redRadius: 120, duration: 1.35, count: 3, desc: '구체 3쌍 자동 결합 · 소형 관통 구체 생성' }
       ]
     }
   },
@@ -500,7 +498,7 @@ window.IronGame.Data = {
       shortCode: 'JRV',
       color: '#00E5FF',
       partnerWeapon: 'repulsor',
-      altPartners: [{ weapon: 'pika_laser', evolveId: 'yasakani' }],
+      altPartners: [{ weapon: 'pika_laser', evolveId: 'light_sword' }],
       evolveId: 'unibeam',
       summary: '전투 연산을 가속해 모든 무기 및 술식·능력의 쿨타임을 감소시킵니다.',
       levels: [
@@ -556,7 +554,7 @@ window.IronGame.Data = {
       id: 'unibeam',
       baseWeapon: 'repulsor',
       requiredModule: 'jarvis_overclock',
-      name: '오버차지 유니빔',
+      name: '나노테크 유니빔',
       shortCode: 'UNI',
       color: '#00E5FF',
       desc: '나선 플라즈마 파동이 흐르는 초대형 연속 관통 유니빔과 연쇄 아크 폭발을 일으킵니다.',
@@ -654,26 +652,15 @@ window.IronGame.Data = {
       }
     },
 
-    // 6. 키자루 전용 진화: 팔척경 곡옥 (야사카니의 곡옥)
-    yasakani: {
-      id: 'yasakani',
+    light_sword: {
+      id: 'light_sword',
       baseWeapon: 'pika_laser',
       requiredModule: 'jarvis_overclock',
-      name: '팔척경 곡옥 (야사카니)',
-      shortCode: 'YSK',
+      name: '천총운검',
+      shortCode: 'SWD',
       color: '#FFE94D',
-      desc: '공중에 황금 거울 진을 전개해 무수한 광속 광탄(곡옥)과 굴절 레이저를 비처럼 쏟아붓습니다.',
-      stats: {
-        cooldown: 0.44,
-        volleys: 11,          // 1회 사출되는 황금 곡옥 광탄 수
-        beamBursts: 3,        // 동시 히트스캔 굴절 광선 수
-        damage: 54,
-        beamDamage: 68,
-        speed: 780,
-        splashRadius: 62,
-        range: 540,
-        knockback: 82
-      }
+      desc: '굴절 레이저를 유지하고 빛의 검으로 주변 적을 자동으로 벱니다.',
+      stats: { cooldown: 0.44, radius: 126, damage: 84, interval: 0.28 }
     },
 
     // 7. 고죠 사토루 전용 진화: 허식 『자(茈)』 (Hollow Purple)
@@ -686,11 +673,11 @@ window.IronGame.Data = {
       color: '#B54CFF',
       desc: '순전 『창』과 반전 『혁』을 충돌시켜 경로상의 모든 적과 탄막을 소멸시키는 허식 구체를 날립니다.',
       stats: {
-        cooldown: 1.25,
-        orbSpeed: 310,
+        cooldown: 1.05,
+        orbSpeed: 340,
         orbRadius: 46,        // 거대 공간 소멸 구체 반경
         tickInterval: 0.09,   // 구체 접촉 다단 소멸 틱
-        tickDamage: 76,
+        tickDamage: 98,
         pullRadius: 145,      // 구체 주변 미세 공간 흡입 반경
         life: 2.1,
         eraseBullets: true,   // 경로상 적 탄환 완전 소멸
@@ -1252,7 +1239,7 @@ window.IronGame.Data = {
       'J.A.R.V.I.S.: 하우스 파티 프로토콜 가동 — 자율 전투 편대가 합류합니다!'
     ],
     overdriveKizaru: [
-      '키자루: 천총운검… 팔척경 곡옥!! 빛의 비를 피할 수 있을까~?'
+      '키자루: 팔척경공옥!'
     ],
     overdriveGojo: [
       '고죠 사토루: 영역전개 — 『무량공처 (無量空處)』.'

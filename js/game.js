@@ -1,15 +1,18 @@
 /**
  * IRON MAN: SWARM SURVIVAL (아이언맨: 스웜 서바이벌)
- * js/game.js — v3.0 메인 게임 루프, 다층 보스, 난이도, 키자루·고죠 고유 이능 및 UI 컨트롤러
+ * js/game.js — v4.0 메인 게임 루프, 다층 보스, 난이도, 키자루·고죠 고유 이능 및 UI 컨트롤러
  */
 window.IronGame = window.IronGame || {};
 
 (function () {
   'use strict';
 
+  var Progress = window.IronGame.Progression;
+  var Tactics = window.IronGame.Tactics;
   var Data = null;
   var Audio = null;
   var Renderer = null;
+  var abilities;
 
   var saveData;
   var previewSuit;
@@ -37,9 +40,8 @@ window.IronGame = window.IronGame || {};
     bannerTimer: null,
     lowHpWarned: false,
     domainTimer: 0,
-    domainSlashTimer: 0,
+    chapter: 0,
     kizaruSwordTimer: 0,
-    kizaruRainTimer: 0,
 
     camera: { x: 0, y: 0, shakeTime: 0, shakePower: 0, shakeX: 0, shakeY: 0 },
 
@@ -61,7 +63,7 @@ window.IronGame = window.IronGame || {};
       vx: 0,
       vy: 0,
       facingAngle: -Math.PI * 0.5,
-      bankAmount: 0,
+      lean: 0,
       hp: 120,
       maxHp: 120,
       moveSpeed: 218,
@@ -194,7 +196,8 @@ window.IronGame = window.IronGame || {};
     }
     previewSuit = saveData.selectedSuit;
 
-    if (!saved.difficulty || !Data.DIFFICULTIES[saved.difficulty]) {
+    Progress.load(saveData, safeNumber);
+    if (diffIds.indexOf(saved.difficulty) < 0) {
       saveData.difficulty = Data.DEFAULT_DIFFICULTY;
     }
     saveData.version = Data.META.version;
@@ -218,6 +221,9 @@ window.IronGame = window.IronGame || {};
     saveData.difficulty = Data.DEFAULT_DIFFICULTY;
     saveData.unlockedSuits = suitIds.filter(function (id) { return Data.SUITS[id].cost === 0; });
     Data.SHOP_UPGRADES.forEach(function (up) { saveData.upgrades[up.id] = 0; });
+    saveData.records = {};
+    saveData.achievements = [];
+    Progress.load(saveData, safeNumber);
     saveBlocked = false;
     persistSaveData();
     updateLobbyStatsUI();
@@ -244,6 +250,7 @@ window.IronGame = window.IronGame || {};
     state.zones = makePool(cfg.maxZones);
     state.decals = makePool(cfg.maxDecals);
 
+    state.clones = makePool(4);
     state.specialOrbs = [];
     for (i = 0; i < cfg.maxSpecialOrbs; i++) {
       state.specialOrbs.push({
@@ -464,9 +471,24 @@ window.IronGame = window.IronGame || {};
     state.currentCards = [];
     state.lowHpWarned = false;
     state.domainTimer = 0;
-    state.domainSlashTimer = 0;
+    state.branch = '';
+    state.branchPending = false;
+    state.kit = Progress.kits[saveData.selectedSuit];
+    state.showCutIns = saveData.cutIns && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    state.talents = saveData.records[saveData.selectedSuit].points.slice();
+    state.awakeDuration = Data.AWAKENING.duration + state.talents[2] * 2;
+    state.awake = state.awakeCharge = state.perfectTime = 0;
+    state.awakeUsed = false;
+    state.chapter = state.warp = state.cutIn = 0;
+    state.nextMeteor = Infinity;
+    state.ultTimer = state.bombTimer = state.bladeTimer = 0;
+    state.cloneCount = state.ultimateShots = 0;
+    state.finisher = false;
+    state.focusBoss = null;
+    state.preferredPart = 0;
+    state.flashMessage = '';
+    state.flashTime = 0;
     state.kizaruSwordTimer = 0;
-    state.kizaruRainTimer = 0;
 
     state.camera.x = 0;
     state.camera.y = 0;
@@ -486,7 +508,7 @@ window.IronGame = window.IronGame || {};
     p.vx = 0;
     p.vy = 0;
     p.facingAngle = -Math.PI * 0.5;
-    p.bankAmount = 0;
+    p.lean = 0;
     p.level = 1;
     p.xp = 0;
     p.nextXp = calcNextXp(1);
@@ -503,13 +525,13 @@ window.IronGame = window.IronGame || {};
     state.victoryPending = false;
     state.barrierState.angle = 0;
     p.hulkbusterTickTimer = p.docking = p.dashTime = p.dashCooldown = 0;
-    p.dashMax = Data.DASH.cooldown * state.suit.dash;
+    p.dashMax = Data.DASH.cooldown * state.suit.dash * (1 - state.talents[1] * 0.06);
     hudTimer = 0;
     p.trailTimer = 0;
 
     // 캐릭터 고유 시작 무기 장착
     state.weapons = [
-      { id: state.suit.weapon, level: 1, evolved: false, evolveId: null, timer: 0.15, altToggle: false }
+      { id: state.suit.weapon, level: 1, evolved: false, evolveId: null, timer: 0.15 }
     ];
     state.modules = [];
 
@@ -521,6 +543,13 @@ window.IronGame = window.IronGame || {};
       kills: 0,
       credits: startBonusCredits,
       bankedCredits: 0,
+      bankedKills: 0,
+      damageTaken: 0,
+      dodges: 0,
+      parts: 0,
+      twins: 0,
+      endlessBosses: 0,
+      bossTimes: [],
       maxCombo: 0,
       rerolls: 0,
       weaponDamage: {}
@@ -536,8 +565,12 @@ window.IronGame = window.IronGame || {};
       dom.hudDiffBadge.style.color = state.diff.badgeColor;
     }
 
+    dom.party.firstElementChild.outerHTML = equipmentIcon(state.kit.ultimateIcon);
+    dom.awaken.firstElementChild.outerHTML = equipmentIcon(state.kit.icon);
+    dom.party.setAttribute('aria-label', state.suit.overdriveLabel + ' 궁극기 (Q 또는 E)');
+    dom.awaken.setAttribute('aria-label', state.kit.awakening + ' 각성 (R)');
     dom.lobbyScreen.classList.add('hidden');
-    dom.hudLayer.classList.remove('hidden');
+    dom.hudLayer.classList.remove('hidden', 'cinematic');
     dom.bossHud.classList.add('hidden');
     dom.warningBanner.classList.add('hidden');
 
@@ -612,7 +645,11 @@ window.IronGame = window.IronGame || {};
 
     p.moveSpeed = base.moveSpeed * suit.speed * (1 + shopSpdPct + modSpdPct);
     p.damageMult = base.damageMult * (1 + shopDmgPct + modDmgPct);
-    p.cooldownMult = Math.max(base.minCooldownMult, 1 - shopCdRed - modCdRed);
+    p.cooldownMult = Math.max(base.minCooldownMult, 1 - shopCdRed - modCdRed - (suit.id === 'interceptor' ? 0.08 : 0));
+    p.dashMax = Data.DASH.cooldown * suit.dash * (1 - state.talents[1] * 0.06) * (state.branch === 'rush' ? 0.5 : 1);
+    p.dashCooldown = Math.min(p.dashCooldown, p.dashMax);
+    p.infinitySlow = suit.id === 'gojo' ? suit.infinitySlow - 0.08 * (state.weapons[0].level - 1) : 1;
+    p.infinityRadius = 0;
     p.magnetRadius = base.magnetRadius * (1 + shopMagPct + modMagPct);
     p.critChance = Math.min(0.80, base.critChance + modCritAdd + suit.crit);
     p.critMult = base.critMult;
@@ -641,6 +678,7 @@ window.IronGame = window.IronGame || {};
     }
 
     var barSlot = getWeaponSlot('barrier');
+    if (suit.id === 'gojo') p.infinityRadius = (suit.infinityRadius + (barSlot ? 6 * barSlot.level : 0)) * (state.awake > 0 ? 1.5 : 1);
     if (barSlot) {
       state.barrierState.active = true;
       if (barSlot.evolved) {
@@ -670,6 +708,16 @@ window.IronGame = window.IronGame || {};
       }
     } else {
       state.barrierState.active = false;
+    }
+    if (barSlot) {
+      var barrier = state.barrierState;
+      if (suit.id === 'interceptor') barrier.count++;
+      if (suit.id === 'patriot') barrier.damage *= 1.35;
+      if (suit.id === 'kizaru') barrier.rotSpeed *= 1.35;
+      if (suit.id === 'centurion') {
+        barrier.blockBullets = barSlot.level >= 3;
+        barrier.damage *= 1.18;
+      }
     }
   }
 
@@ -915,6 +963,7 @@ window.IronGame = window.IronGame || {};
     en.aimAngle = 0;
     en.chargeWarn = 0;
     en.chargeActive = 0;
+    en.stun = 0;
     en.chargeCooldown = 1.0 + Math.random() * 0.8;
     en.chargeAngle = 0;
     return en;
@@ -946,6 +995,9 @@ window.IronGame = window.IronGame || {};
       vx: 0,
       vy: 0,
       angle: 0,
+      spawnedAt: state.time,
+      parts: Tactics.parts.map(function (part) { return Math.round(part.portion * layerMaxHp * totalLayers); }),
+      targetPart: state.preferredPart,
       totalLayers: totalLayers,
       layerIndex: 0,
       layerMaxHp: layerMaxHp,
@@ -1000,9 +1052,10 @@ window.IronGame = window.IronGame || {};
       var endlessFactor = 1.4 + ((state.time - 300) / 60) * 0.65;
       var stepIdx = Math.floor((state.time - 300) / 60) % 3;
       var nextBossId = stepIdx === 0 ? 'commander' : (stepIdx === 1 ? 'inquisitor' : 'sentinel');
+      shiftRift();
       spawnBoss(nextBossId, endlessFactor);
       if (nextBossId === 'inquisitor') spawnBoss('inquisitor', endlessFactor, Math.PI * 0.5);
-      showWarningBanner('WARNING: ENDLESS OVERLORD', nextBossId);
+      flashMessage('무한 모드  ·  ' + Data.BOSSES[nextBossId].name);
       Audio.playWarning();
       state.nextEndlessBossTime += 60;
     }
@@ -1039,6 +1092,7 @@ window.IronGame = window.IronGame || {};
         spawnBoss('rush_carrier', wave.hpMult * 0.85);
       }
     } else if (ev.type === 'boss') {
+      if (ev.bossId === 'sentinel') enterChapter(4);
       var count = ev.count || 1;
       for (var c = 0; c < count; c++) {
         var angOff = count > 1 ? (c === 0 ? -Math.PI * 0.75 : -Math.PI * 0.25) : undefined;
@@ -1081,6 +1135,7 @@ window.IronGame = window.IronGame || {};
     var p = state.player;
     if (p.fireFlashTimer > 0) p.fireFlashTimer -= dt;
     if (p.kizaruHaste > 0) p.kizaruHaste = Math.max(0, p.kizaruHaste - dt);
+    if (state.suit.id === 'kizaru') updateLight(dt);
 
     for (var i = 0; i < state.weapons.length; i++) {
       var slot = state.weapons[i];
@@ -1099,19 +1154,35 @@ window.IronGame = window.IronGame || {};
     updateSpecialOrbs(dt);
   }
 
+  function supportShots(main, damage) {
+    var p = state.player;
+    var used = [main];
+    for (var i = 0; i < 2; i++) {
+      var other = findNearestTarget(p.x, p.y, 510, used);
+      if (!other) break;
+      used.push(other);
+      spawnPlayerProjectile('repulsor', 'repulsor', p.x, p.y, Math.atan2(other.y - p.y, other.x - p.x),
+        680, damage, 2, 0, 0, 6, 35);
+    }
+  }
+
   function fireWeaponSlot(slot) {
     var p = state.player;
     var hasteMult = (state.fever ? state.fever.speed : 1) * (p.kizaruHaste > 0 ? Data.DASH.kizaruHasteMult : 1);
     var cdMult = p.cooldownMult / hasteMult;
+    var suit = state.suit.id;
+    if (state.awake && (suit === 'gojo' || suit === 'interceptor')) cdMult *= 0.5;
+    if (state.awake && suit === 'patriot' && slot.id === 'missile') cdMult *= 0.33;
 
     // 1) 리펄서 빔 / 오버차지 유니빔
     if (slot.id === 'repulsor') {
       if (slot.evolved) {
         var uStats = Data.EVOLUTIONS.unibeam.stats;
-        var uTarget = findNearestTarget(p.x, p.y, uStats.beamLength * 0.95);
+        var uTarget = nearestBoss(p.x, p.y, uStats.beamLength * 0.95) || findNearestTarget(p.x, p.y, uStats.beamLength * 0.95);
         if (!uTarget) return false;
         slot.timer = uStats.cooldown * cdMult;
         startUnibeam(uTarget, uStats);
+        if (state.branch === 'lock') supportShots(uTarget, uStats.tickDamage * 2);
         return true;
       }
       var rLv = Data.WEAPONS.repulsor.levels[slot.level - 1];
@@ -1119,10 +1190,17 @@ window.IronGame = window.IronGame || {};
       if (!rTarget) return false;
 
       slot.timer = rLv.cooldown * cdMult;
+      if (state.branch === 'lock') supportShots(rTarget, rLv.damage);
       var baseAng = Math.atan2(rTarget.y - p.y, rTarget.x - p.x);
+      var roots = [rTarget];
       for (var c = 0; c < rLv.count; c++) {
         var offset = (c - (rLv.count - 1) * 0.5) * 0.10;
-        spawnPlayerProjectile('repulsor', 'repulsor', p.x, p.y, baseAng + offset, rLv.speed, rLv.damage, rLv.pierce, 0, 0, rLv.size, rLv.knockback);
+        var aimAngle = baseAng + offset;
+        if (suit === 'interceptor' && c > 0) {
+          var next = findNearestTarget(p.x, p.y, 470, roots);
+          if (next) { roots.push(next); aimAngle = Math.atan2(next.y - p.y, next.x - p.x); }
+        }
+        spawnPlayerProjectile('repulsor', 'repulsor', p.x, p.y, aimAngle, rLv.speed, rLv.damage, rLv.pierce, 0, 0, rLv.size, rLv.knockback);
       }
       p.fireFlashTimer = 0.09;
       Audio.playRepulsor();
@@ -1133,33 +1211,61 @@ window.IronGame = window.IronGame || {};
     if (slot.id === 'missile') {
       var isValkyrie = slot.evolved;
       var mStats = isValkyrie ? Data.EVOLUTIONS.valkyrie_missile.stats : Data.WEAPONS.missile.levels[slot.level - 1];
-      var mTarget = projectileTarget(p.x, p.y, 530);
+      var siege = state.branch === 'siege' && nearestBoss(p.x, p.y);
+      var mTarget = siege || projectileTarget(p.x, p.y, 530);
       if (!mTarget) return false;
 
       slot.timer = mStats.cooldown * cdMult;
       var centerAng = Math.atan2(mTarget.y - p.y, mTarget.x - p.x);
       for (var m = 0; m < mStats.count; m++) {
         var fan = (m - (mStats.count - 1) * 0.5) * 0.24;
-        spawnPlayerProjectile(
-          isValkyrie ? 'valkyrie' : 'missile',
+        var shot = spawnPlayerProjectile(
+          suit === 'kizaru' ? 'yasakani' : suit === 'gojo' ? 'redOrb' : isValkyrie ? 'valkyrie' : 'missile',
           'missile',
           p.x, p.y,
           centerAng + fan,
-          mStats.speed, mStats.damage, 1,
-          mStats.splashRadius, mStats.turnRate, 9, mStats.knockback
+          mStats.speed * (suit === 'kizaru' ? 1.45 : 1), mStats.damage, 1,
+          mStats.splashRadius, mStats.turnRate * (suit === 'interceptor' ? 1.5 : 1), 9, mStats.knockback
         );
+        if (shot && siege) shot.lock = siege;
+        if (shot && m === 0 && state.branch === 'cluster') shot.cluster = true;
       }
+      if (suit === 'patriot' && slot.level >= 4) {
+        var count = slot.evolved ? 3 : 1;
+        for (var q = 0; q < count; q++) {
+          var bx = mTarget.x + Math.cos(centerAng) * q * 78;
+          var by = mTarget.y + Math.sin(centerAng) * q * 78;
+          spawnLightningVfx([{ x: bx - 24, y: by - 210 }, { x: bx, y: by }], '#ffbb4a', 4, true, bx, by, 'photon');
+          spawnShockwave(bx, by, 80, '#ffc668', 3, 0.24, true);
+          damageArea(bx, by, 80, mStats.damage, 60, 'missile');
+        }
+      }
+      if (suit === 'patriot') p.fireFlashTimer = 0.14;
       Audio.playMissile();
       return true;
     }
 
     // 3) 스마트 레이저 / 오비탈 스톰 레이저
     if (slot.id === 'laser') {
+      if (suit === 'gojo') {
+        var small = Data.WEAPONS.laser.levels[slot.level - 1];
+        var aims = [];
+        for (var n = 0; n < small.beams + (slot.evolved ? 1 : 0); n++) {
+          var aim = findNearestTarget(p.x, p.y, small.range + 130, aims);
+          if (!aim) break;
+          aims.push(aim);
+          shootPurple(aim, 'laser', slot.evolved ? 0.73 : 0.46, small.damage * (slot.evolved ? 1 : 0.75));
+        }
+        if (!aims.length) return false;
+        slot.timer = small.cooldown * cdMult;
+        Audio.playLaser(false);
+        return true;
+      }
       if (slot.evolved) return fireOrbitalStormLaser(slot, cdMult);
       var lLv = Data.WEAPONS.laser.levels[slot.level - 1];
       var usedRoots = [];
       var firedAny = false;
-      for (var b = 0; b < lLv.beams; b++) {
+      for (var b = 0; b < lLv.beams + (suit === 'interceptor' ? 1 : 0); b++) {
         var first = findNearestTarget(p.x, p.y, lLv.range, usedRoots);
         if (!first) break;
         usedRoots.push(first);
@@ -1167,13 +1273,17 @@ window.IronGame = window.IronGame || {};
 
         var chainTargets = [first];
         var curr = first;
-        for (var ch = 1; ch < lLv.chains; ch++) {
+        for (var ch = 1; ch < lLv.chains + (suit === 'kizaru' ? 2 : 0); ch++) {
           var nextT = findNearestTarget(curr.x, curr.y, lLv.chainRange, chainTargets);
           if (!nextT) break;
           chainTargets.push(nextT);
           curr = nextT;
         }
 
+        if (suit === 'patriot') {
+          spawnShockwave(first.x, first.y, 60, '#ffab4a', 2.5, 0.26, true);
+          damageArea(first.x, first.y, 60, lLv.damage * 0.65, 30, 'laser');
+        }
         var pts = [{ x: p.x, y: p.y }];
         for (var ti = 0; ti < chainTargets.length; ti++) {
           var tgt = chainTargets[ti];
@@ -1203,183 +1313,180 @@ window.IronGame = window.IronGame || {};
       return true;
     }
 
-    // 5) [키자루 전용] 광속 손가락 레이저 / 팔척경 곡옥 (야사카니의 곡옥)
-    if (slot.id === 'pika_laser') {
-      if (slot.evolved) return fireYasakaniBarrage(slot, cdMult);
-      var pLv = Data.WEAPONS.pika_laser.levels[slot.level - 1];
-      var chosen = [];
-      var hitAny = false;
-      for (var pb = 0; pb < pLv.beams; pb++) {
-        var ptgt = findNearestTarget(p.x, p.y, pLv.range, chosen);
-        if (!ptgt && chosen.length > 0) ptgt = chosen[pb % chosen.length];
-        if (!ptgt) break;
-        if (chosen.indexOf(ptgt) < 0) chosen.push(ptgt);
-        hitAny = true;
-
-        var jx = ptgt.x + (pb > 0 ? (Math.random() - 0.5) * 18 : 0);
-        var jy = ptgt.y + (pb > 0 ? (Math.random() - 0.5) * 18 : 0);
-        spawnLightningVfx([{ x: p.x, y: p.y }, { x: jx, y: jy }], '#FFE94D', 3.8, false, 0, 0, 'photon');
-        spawnShockwave(jx, jy, pLv.blastRadius * state.suit.blast, '#FFE94D', 3, 0.18, true);
-        spawnParticles(jx, jy, 5, '#FFF7CC', 160, 3.2);
-        damageArea(jx, jy, pLv.blastRadius * state.suit.blast, pLv.damage, pLv.knockback, 'pika_laser');
-      }
-      if (!hitAny) return false;
-      p.fireFlashTimer = 0.11;
-      slot.timer = pLv.cooldown * cdMult;
-      Audio.playKizaruLaser();
-      return true;
-    }
-
-    // 6) [고죠 사토루 전용] 술식순전 창(蒼) & 술식반전 혁(赫) / 허식 『자(茈)』
-    if (slot.id === 'limitless') {
-      if (slot.evolved) return fireHollowPurple(slot, cdMult);
-      var gLv = Data.WEAPONS.limitless.levels[slot.level - 1];
-      var gTarget = findNearestTarget(p.x, p.y, 440);
-      if (!gTarget) return false;
-
-      slot.altToggle = !slot.altToggle;
-      slot.timer = gLv.cooldown * cdMult;
-      p.fireFlashTimer = 0.14;
-
-      if (slot.altToggle) {
-        // 홀수 턴: 술식순전 『창(蒼 · Blue)』 — 적 무리 한복판에 중력 흡입 구체 전개!
-        var usedB = [];
-        for (var bc = 0; bc < gLv.count; bc++) {
-          var bt = findNearestTarget(p.x, p.y, 440, usedB) || gTarget;
-          usedB.push(bt);
-          spawnBlueGravityOrb(bt.x, bt.y, gLv.pullRadius * state.suit.blast, gLv.blueDamage, gLv.duration);
-        }
-        Audio.playGojoBlue();
-      } else {
-        // 짝수 턴: 술식반전 『혁(赫 · Red)』 — 활성화된 창(Blue) 중심 또는 최근접 적에게 척력 폭발탄 발사!
-        var redAim = findActiveBlueOrb() || gTarget;
-        var baseA = Math.atan2(redAim.y - p.y, redAim.x - p.x);
-        for (var rc = 0; rc < gLv.count; rc++) {
-          var rAng = baseA + (rc - (gLv.count - 1) * 0.5) * 0.22;
-          spawnRedRepulsionOrb(p.x, p.y, rAng, gLv.redRadius * state.suit.blast, gLv.redDamage);
-        }
-        Audio.playGojoRed();
-      }
-      return true;
-    }
-
+    if (slot.id === 'pika_laser') return fireLight(slot, cdMult);
+    if (slot.id === 'limitless') return fireGravity(slot, cdMult);
     return false;
   }
 
-  function fireYasakaniBarrage(slot, cdMult) {
-    var yStats = Data.EVOLUTIONS.yasakani.stats;
-    var p = state.player;
-    var mainTgt = findNearestTarget(p.x, p.y, yStats.range);
-    if (!mainTgt) return false;
-
-    slot.timer = yStats.cooldown * cdMult;
-    p.fireFlashTimer = 0.14;
-
-    var centerA = Math.atan2(mainTgt.y - p.y, mainTgt.x - p.x);
-    // 1) 황금 곡옥 광탄 다연장 탄우 사출
-    for (var i = 0; i < yStats.volleys; i++) {
-      var spread = (i - (yStats.volleys - 1) * 0.5) * 0.13 + (Math.random() - 0.5) * 0.06;
-      var ox = p.x + Math.cos(centerA + Math.PI * 0.5) * ((i % 5 - 2) * 14);
-      var oy = p.y + Math.sin(centerA + Math.PI * 0.5) * ((i % 5 - 2) * 14);
-      spawnPlayerProjectile(
-        'yasakani', 'pika_laser',
-        ox, oy, centerA + spread,
-        yStats.speed, yStats.damage, 1,
-        yStats.splashRadius, 3.2, 8, yStats.knockback
-      );
+  function fireLight(slot, cd) {
+    var lv = Data.WEAPONS.pika_laser.levels[slot.level - 1];
+    var p = state.player, used = [];
+    var first = findNearestTarget(p.x, p.y, lv.range);
+    if (!first) return false;
+    slot.timer = (slot.evolved ? Data.EVOLUTIONS.light_sword.stats.cooldown : lv.cooldown) * cd;
+    p.fireFlashTimer = 0.11;
+    var base = Math.atan2(first.y - p.y, first.x - p.x);
+    for (var i = 0; i < lv.beams; i++) {
+      var t = findNearestTarget(p.x, p.y, lv.range, used) || findNearestTarget(p.x, p.y, lv.range);
+      if (!t) break;
+      used.push(t);
+      var x = t.x, y = t.y, a = Math.atan2(y - p.y, x - p.x);
+      var ex = x, ey = y;
+      if (slot.level > 1) {
+        var length = state.branch === 'pierce' ? lv.range : Math.min(lv.range, Math.hypot(x - p.x, y - p.y) + 95);
+        ex = p.x + Math.cos(a) * length;
+        ey = p.y + Math.sin(a) * length;
+        var line = collectLineTargets(p.x, p.y, ex, ey, 6);
+        for (var j = 0; j < line.length; j++) {
+          if (line[j] !== t) applyWeaponDamage(line[j], lv.damage * (state.branch === 'pierce' ? 1 : 0.5), 20, a, 'pika_laser');
+        }
+      }
+      spawnLightningVfx([{ x: p.x, y: p.y }, { x: ex, y: ey }], '#ffe94d', 3.4, false, 0, 0, 'photon');
+      if (slot.level === 1) applyWeaponDamage(t, lv.damage, lv.knockback, a, 'pika_laser');
+      else {
+        spawnShockwave(x, y, lv.blastRadius, '#ffe94d', 2.6, 0.18, true);
+        damageArea(x, y, lv.blastRadius * state.suit.blast, lv.damage, 22, 'pika_laser');
+      }
+      if (slot.level >= 3) {
+        var bounce = findNearestTarget(x, y, 155, [t]);
+        if (bounce) {
+          spawnLightningVfx([{ x: x, y: y }, { x: bounce.x, y: bounce.y }], '#ffefa2', 2, false, 0, 0, 'photon');
+          if (slot.level === 5) {
+            spawnShockwave(bounce.x, bounce.y, 45, '#ffbc41', 2, 0.17, false);
+            damageArea(bounce.x, bounce.y, 45, lv.damage * 0.42, 10, 'pika_laser');
+          } else applyWeaponDamage(bounce, lv.damage * 0.55, 20, a, 'pika_laser');
+        }
+      }
     }
-
-    // 2) 즉시 히트스캔 황금 굴절 레이저 동시 타격
-    var hitList = [];
-    for (var b = 0; b < yStats.beamBursts; b++) {
-      var bt = findNearestTarget(p.x, p.y, yStats.range, hitList);
-      if (!bt) break;
-      hitList.push(bt);
-      spawnLightningVfx([{ x: p.x, y: p.y }, { x: bt.x, y: bt.y }], '#FFE94D', 4.2, false, 0, 0, 'photon');
-      spawnShockwave(bt.x, bt.y, yStats.splashRadius * 0.85, '#FFE94D', 3, 0.18, true);
-      applyWeaponDamage(bt, yStats.beamDamage, yStats.knockback, centerA, 'pika_laser');
+    if (state.branch === 'fan') {
+      for (var f = 0; f < 6; f++) {
+        spawnPlayerProjectile('yasakani', 'pika_laser', p.x, p.y, base + (f - 2.5) * 0.42, 530, lv.damage * 0.52, 1, 30, 9, 5, 14);
+      }
     }
-
+    for (var c = 0; c < state.cloneCount; c++) {
+      var clone = state.clones[c];
+      var target = findNearestTarget(clone.x, clone.y, lv.range);
+      if (target) hitLine(clone.x, clone.y, target.x, target.y, 12, lv.damage, '#ffeda6', 'pika_laser');
+    }
     Audio.playKizaruLaser();
     return true;
   }
 
-  function spawnBlueGravityOrb(x, y, pullRadius, tickDamage, duration) {
+  function updateLight(dt) {
+    var p = state.player;
+    var slot = state.weapons[0];
+    state.cloneCount = (state.branch === 'clone' ? 1 : 0) + (p.kizaruHaste && slot.level >= 4 ? 1 : 0) + (state.awake ? 2 : 0);
+    for (var i = 0; i < state.cloneCount; i++) {
+      var a = state.time * 2 + Math.PI * 2 * i / state.cloneCount;
+      state.clones[i].x = p.x + Math.cos(a) * 61;
+      state.clones[i].y = p.y + Math.sin(a) * 61;
+    }
+    state.kizaruSwordTimer -= dt;
+    if (slot.evolved && state.kizaruSwordTimer <= 0) {
+      var cfg = Data.EVOLUTIONS.light_sword.stats;
+      state.kizaruSwordTimer = cfg.interval;
+      damageArea(p.x, p.y, cfg.radius, cfg.damage, 62, 'pika_laser');
+      spawnShockwave(p.x, p.y, cfg.radius, '#ffe34b', 2.3, 0.15, false);
+    }
+  }
+
+  // 각 창이 자신의 위치와 충돌 시간을 가지고 혁을 예약한다. 쿨타임과 투사체의 비행 시간은 독립적이다.
+  function placeBlue(target, lv, stage) {
     var orb = allocFromPool(state.specialOrbs, true);
     if (!orb) return;
     orb.active = true;
     orb.kind = 'gojo_blue';
-    orb.weaponKey = 'limitless';
-    orb.x = x;
-    orb.y = y;
-    orb.vx = 0;
-    orb.vy = 0;
+    orb.x = target.x; orb.y = target.y;
+    orb.vx = orb.vy = orb.age = 0;
     orb.radius = 22;
-    orb.pullRadius = pullRadius;
-    orb.damage = tickDamage;
-    orb.life = orb.maxLife = duration;
-    orb.age = 0;
-    orb.tickTimer = 0.05;
+    orb.pullRadius = lv.pullRadius * state.suit.blast * (state.branch === 'pull' ? 1.4 : 1);
+    orb.damage = lv.blueDamage;
+    orb.life = orb.maxLife = lv.duration;
+    orb.tickTimer = 0.04;
+    orb.stage = stage;
+    orb.redDelay = stage >= 2 ? 0.43 : Infinity;
+    orb.redRadius = lv.redRadius * state.suit.blast;
+    orb.redDamage = lv.redDamage * (state.branch === 'burst' ? 1.6 : 1);
   }
 
-  function findActiveBlueOrb() {
-    for (var i = 0; i < state.specialOrbs.length; i++) {
-      var o = state.specialOrbs[i];
-      if (o.active && o.kind === 'gojo_blue') return o;
+  function releaseRed(blue) {
+    var p = state.player, life = 0.26;
+    blue.redDelay = Infinity;
+    var red = allocFromPool(state.specialOrbs, false);
+    if (!red) return;
+    red.active = true;
+    red.kind = 'gojo_red';
+    red.x = p.x; red.y = p.y;
+    red.destX = blue.x; red.destY = blue.y;
+    red.vx = (blue.x - p.x) / life; red.vy = (blue.y - p.y) / life;
+    red.radius = 13;
+    red.pullRadius = blue.redRadius;
+    red.damage = blue.redDamage;
+    red.stage = blue.stage;
+    red.knockback = 120;
+    red.life = red.maxLife = life;
+    red.age = 0;
+    Audio.playGojoRed();
+  }
+
+  function fireGravity(slot, cd) {
+    var p = state.player, lv = Data.WEAPONS.limitless.levels[slot.level - 1];
+    var first = findNearestTarget(p.x, p.y, slot.evolved ? 560 : 440);
+    if (!first) return false;
+    if (slot.evolved) {
+      var stats = Data.EVOLUTIONS.hollow_purple.stats;
+      slot.timer = stats.cooldown * cd;
+      first = nearestBoss(p.x, p.y, 560) || first;
+      // 자로 진화한 뒤에도 창·혁이 적을 묶어 관통 경로를 만든다.
+      placeBlue(first, lv, 5);
+      shootPurple(first, 'limitless', state.branch === 'void' ? 1.35 : 1, stats.tickDamage);
+      if (state.branch === 'pull') {
+        var second = findNearestTarget(p.x, p.y, 460, [first]);
+        if (second) placeBlue(second, lv, 1);
+      }
+      if (state.branch === 'burst') {
+        spawnShockwave(first.x, first.y, lv.redRadius, '#ff497e', 3, 0.24, true);
+        damageArea(first.x, first.y, lv.redRadius, lv.redDamage * 1.6, 70, 'limitless');
+      }
+      return true;
     }
-    return null;
+    slot.timer = lv.cooldown * cd;
+    p.fireFlashTimer = 0.14;
+    var used = [];
+    for (var i = 0; i < lv.count; i++) {
+      var target = findNearestTarget(p.x, p.y, 440, used) || first;
+      used.push(target);
+      placeBlue(target, lv, slot.level);
+    }
+    Audio.playGojoBlue();
+    return true;
   }
 
-  function spawnRedRepulsionOrb(x, y, angle, blastRadius, damage) {
-    var orb = allocFromPool(state.specialOrbs, true);
+  function shootPurple(target, key, scale, damage, origin) {
+    var stats = Data.EVOLUTIONS.hollow_purple.stats;
+    var p = origin || state.player;
+    var a = target ? Math.atan2(target.y - p.y, target.x - p.x) : state.player.facingAngle;
+    var orb = allocFromPool(state.specialOrbs, key === 'domain');
     if (!orb) return;
-    orb.active = true;
-    orb.kind = 'gojo_red';
-    orb.weaponKey = 'limitless';
-    orb.x = x;
-    orb.y = y;
-    orb.vx = Math.cos(angle) * 520;
-    orb.vy = Math.sin(angle) * 520;
-    orb.radius = 14;
-    orb.pullRadius = blastRadius;
-    orb.damage = damage;
-    orb.knockback = 250;
-    orb.life = orb.maxLife = 0.85;
-    orb.age = 0;
-  }
-
-  function fireHollowPurple(slot, cdMult) {
-    var pStats = Data.EVOLUTIONS.hollow_purple.stats;
-    var p = state.player;
-    var tgt = findNearestTarget(p.x, p.y, 560);
-    if (!tgt) return false;
-
-    var orb = allocFromPool(state.specialOrbs, true);
-    if (!orb) return false;
-
-    var ang = Math.atan2(tgt.y - p.y, tgt.x - p.x);
-    slot.timer = pStats.cooldown * cdMult;
-    p.fireFlashTimer = 0.25;
-
+    var speed = scale < 1 ? 485 : stats.orbSpeed;
     orb.active = true;
     orb.kind = 'hollow_purple';
-    orb.weaponKey = 'limitless';
-    orb.x = p.x + Math.cos(ang) * 26;
-    orb.y = p.y + Math.sin(ang) * 26;
-    orb.vx = Math.cos(ang) * pStats.orbSpeed;
-    orb.vy = Math.sin(ang) * pStats.orbSpeed;
-    orb.radius = pStats.orbRadius * Math.sqrt(state.suit.blast);
-    orb.pullRadius = pStats.pullRadius * state.suit.blast;
-    orb.damage = pStats.tickDamage;
-    orb.knockback = pStats.knockback;
-    orb.life = orb.maxLife = pStats.life;
-    orb.age = 0;
-    orb.tickTimer = 0;
-
-    spawnShockwave(orb.x, orb.y, 95, '#B54CFF', 4.5, 0.28, true);
-    triggerShake(0.20, 5);
-    Audio.playHollowPurple();
-    return true;
+    orb.weaponKey = key;
+    orb.x = p.x; orb.y = p.y;
+    orb.vx = Math.cos(a) * speed;
+    orb.vy = Math.sin(a) * speed;
+    orb.radius = stats.orbRadius * scale * Math.sqrt(state.suit.blast);
+    orb.pullRadius = stats.pullRadius * scale;
+    orb.damage = damage;
+    orb.knockback = stats.knockback;
+    orb.life = orb.maxLife = scale < 1 ? 1.12 : stats.life;
+    orb.age = orb.tickTimer = 0;
+    if (scale >= 1) {
+      state.player.fireFlashTimer = 0.25;
+      spawnShockwave(orb.x, orb.y, 95, '#B54CFF', 4.5, 0.28, true);
+      triggerShake(0.14, 3);
+      Audio.playHollowPurple();
+    }
   }
 
   function updateSpecialOrbs(dt) {
@@ -1404,13 +1511,15 @@ window.IronGame = window.IronGame || {};
 
       // 1) 술식순전 창(Blue): 주변 적들을 중심부로 강제 흡입 + 다단 압축 타격!
       if (orb.kind === 'gojo_blue') {
+        orb.redDelay -= dt;
+        if (orb.redDelay <= 0) releaseRed(orb);
         var pullR2 = orb.pullRadius * orb.pullRadius;
         for (ei = 0; ei < state.enemiesPool.length; ei++) {
           en = state.enemiesPool[ei];
           if (!en.active) continue;
           dx = orb.x - en.x; dy = orb.y - en.y;
           d2 = dx * dx + dy * dy;
-          if (d2 > 4 && d2 <= pullR2) {
+          if (!state.domainTimer && d2 > 4 && d2 <= pullR2) {
             dist = Math.sqrt(d2);
             var pullForce = (1 - dist / orb.pullRadius) * 240 * (1 - en.knockbackResist * 0.6);
             en.x += (dx / dist) * pullForce * dt;
@@ -1424,30 +1533,7 @@ window.IronGame = window.IronGame || {};
         }
       }
 
-      // 2) 술식반전 혁(Red): 적 또는 창(Blue) 구체 도달 시 강력한 척력 대폭발!
-      else if (orb.kind === 'gojo_red') {
-        var hit = false;
-        for (bi = 0; bi < state.bosses.length; bi++) {
-          boss = state.bosses[bi];
-          if (!boss.active) continue;
-          dx = boss.x - orb.x; dy = boss.y - orb.y;
-          if (dx * dx + dy * dy <= Math.pow(boss.radius + orb.radius, 2)) { hit = true; break; }
-        }
-        if (!hit) {
-          for (ei = 0; ei < state.enemiesPool.length; ei++) {
-            en = state.enemiesPool[ei];
-            if (!en.active) continue;
-            dx = en.x - orb.x; dy = en.y - orb.y;
-            if (dx * dx + dy * dy <= Math.pow(en.radius + orb.radius, 2)) { hit = true; break; }
-          }
-        }
-        if (hit) {
-          detonateRedOrb(orb);
-          orb.active = false;
-        }
-      }
-
-      // 3) 허식 『자(Hollow Purple)』: 전방 공간 소멸 전진 + 적 탄환 소멸 + 다단 분쇄!
+      // 혁은 중간에 있는 적에 막히지 않고 예약된 창의 중심에서만 폭발한다.
       else if (orb.kind === 'hollow_purple') {
         var eraseR2 = Math.pow(orb.radius + 14, 2);
         for (var pi = 0; pi < state.projectilesPool.length; pi++) {
@@ -1467,7 +1553,7 @@ window.IronGame = window.IronGame || {};
           if (!en.active) continue;
           dx = orb.x - en.x; dy = orb.y - en.y;
           d2 = dx * dx + dy * dy;
-          if (d2 > 9 && d2 <= pPull2) {
+          if (!state.domainTimer && d2 > 9 && d2 <= pPull2) {
             dist = Math.sqrt(d2);
             en.x += (dx / dist) * 145 * (1 - en.knockbackResist * 0.7) * dt;
             en.y += (dy / dist) * 145 * (1 - en.knockbackResist * 0.7) * dt;
@@ -1478,36 +1564,43 @@ window.IronGame = window.IronGame || {};
         if (orb.tickTimer <= 0) {
           orb.tickTimer = Data.EVOLUTIONS.hollow_purple.stats.tickInterval;
           crater(orb.x, orb.y, orb.radius * 0.85);
-          damageArea(orb.x, orb.y, orb.radius * 1.12, orb.damage, orb.knockback, 'limitless');
+          damageArea(orb.x, orb.y, orb.radius * 1.12, orb.damage, orb.knockback, orb.weaponKey);
         }
       }
     }
   }
 
   function detonateRedOrb(orb) {
+    orb.x = orb.destX; orb.y = orb.destY;
     hitStop(true);
     crater(orb.x, orb.y, orb.pullRadius * 0.72);
     spawnShockwave(orb.x, orb.y, orb.pullRadius, '#FF2E63', 4.8, 0.28, true);
     spawnParticles(orb.x, orb.y, 16, '#FDA4AF', 230, 3.8);
-    // 적 탄환 밀쳐내기/소거
-    var r2 = orb.pullRadius * orb.pullRadius;
-    for (var i = 0; i < state.projectilesPool.length; i++) {
-      var pr = state.projectilesPool[i];
-      if (pr.active && pr.isEnemy) {
-        var dx = pr.x - orb.x, dy = pr.y - orb.y;
-        if (dx * dx + dy * dy <= r2) pr.active = false;
-      }
-    }
+    clearShots(orb.x, orb.y, orb.pullRadius);
     damageArea(orb.x, orb.y, orb.pullRadius, orb.damage, orb.knockback, 'limitless');
+    if (orb.stage >= 4) {
+      spawnShockwave(orb.x, orb.y, orb.pullRadius * 0.7, '#c275ff', 4, 0.42, true);
+      damageArea(orb.x, orb.y, orb.pullRadius * 0.7, orb.damage * 0.5, 20, 'limitless');
+    }
+    if (orb.stage === 5 || state.branch === 'void') {
+      shootPurple(findNearestTarget(orb.x, orb.y, 520), 'limitless', state.branch === 'void' ? 0.65 : 0.42, orb.damage * 0.38, orb);
+    }
     Audio.playExplosion(false);
   }
 
   function spawnPlayerProjectile(kind, weaponKey, x, y, angle, speed, damage, pierce, splashRadius, turnRate, radius, knockback) {
-    var pr = allocFromPool(state.projectilesPool, true);
+    // 아군 연사로 적의 경고 탄환이 덮어써지지 않게 한다.
+    var pr = allocFromPool(state.projectilesPool, false);
     if (!pr) return;
     pr.active = true;
     pr.isEnemy = false;
+    if (weaponKey === 'repulsor') {
+      if (state.suit.id === 'kizaru') { kind = 'yasakani'; speed *= 1.35; }
+      if (state.suit.id === 'centurion') { pierce += 2; speed *= 1.16; }
+      if (state.branch === 'rail') pierce += 3;
+    }
     pr.kind = kind;
+    pr.cluster = false;
     pr.weaponKey = weaponKey;
     pr.x = pr.prevX = pr.tailX = x;
     pr.y = pr.prevY = pr.tailY = y;
@@ -1518,11 +1611,14 @@ window.IronGame = window.IronGame || {};
     pr.damage = damage;
     pr.pierce = pierce || 1;
     pr.splashRadius = (splashRadius || 0) * state.suit.blast;
+    if (state.suit.id === 'patriot' && state.awake) pr.splashRadius *= 2;
     pr.turnRate = turnRate || 0;
     pr.radius = radius || 7;
     pr.knockback = knockback || 45;
     pr.life = splashRadius > 0 ? 2.4 : 1.5;
     pr.lastHitEnemy = null;
+    pr.lock = null;
+    return pr;
   }
 
   function startUnibeam(target, uStats) {
@@ -1558,7 +1654,7 @@ window.IronGame = window.IronGame || {};
       return;
     }
 
-    var nearest = findNearestTarget(p.x, p.y, u.length);
+    var nearest = nearestBoss(p.x, p.y, u.length) || findNearestTarget(p.x, p.y, u.length);
     if (nearest) {
       var desired = Math.atan2(nearest.y - p.y, nearest.x - p.x);
       var diff = normalizeAngle(desired - u.angle);
@@ -1594,7 +1690,7 @@ window.IronGame = window.IronGame || {};
     var chosen = [];
     var fired = false;
 
-    for (var s = 0; s < oStats.strikes; s++) {
+    for (var s = 0; s < oStats.strikes + (state.suit.id === 'interceptor' ? 1 : 0); s++) {
       var root = findNearestTarget(p.x, p.y, oStats.range, chosen);
       if (!root) break;
       chosen.push(root);
@@ -1607,7 +1703,7 @@ window.IronGame = window.IronGame || {};
 
       var chain = [root];
       var cur = root;
-      for (var c = 1; c < oStats.chains; c++) {
+      for (var c = 1; c < oStats.chains + (state.suit.id === 'kizaru' ? 2 : 0); c++) {
         var nxt = findNearestTarget(cur.x, cur.y, oStats.chainRange, chain);
         if (!nxt) break;
         chain.push(nxt);
@@ -1632,7 +1728,14 @@ window.IronGame = window.IronGame || {};
 
   function emitEmpPulse(radius, damage, knockback, slowSec, color, isHulkbuster) {
     var p = state.player;
-    if (isHulkbuster) radius *= state.suit.blast;
+    if (isHulkbuster || state.suit.id === 'patriot') radius *= state.suit.blast;
+    switch (state.suit.id) {
+      case 'gojo': knockback = -Math.abs(knockback); color = '#ad8cff'; break;
+      case 'kizaru': color = '#ffe355'; break;
+      case 'centurion': p.dashCooldown = Math.max(0, p.dashCooldown - 0.5); color = '#adf6ff'; break;
+      case 'interceptor': chargeArc(2); color = '#39edff'; break;
+      case 'patriot': color = '#ff9e37'; break;
+    }
     spawnShockwave(p.x, p.y, radius, color, isHulkbuster ? 5 : 3.8, 0.32, isHulkbuster);
     if (isHulkbuster) {
       hitStop(true);
@@ -1659,6 +1762,7 @@ window.IronGame = window.IronGame || {};
       if (!en.active) continue;
       dx = en.x - p.x; dy = en.y - p.y;
       if (dx * dx + dy * dy <= Math.pow(radius + en.radius, 2)) {
+        if (state.suit.id === 'kizaru') en.stun = 0.52;
         en.slowTimer = Math.max(en.slowTimer, slowSec);
         applyWeaponDamage(en, damage, knockback, Math.atan2(dy, dx), 'emp');
       }
@@ -1678,6 +1782,19 @@ window.IronGame = window.IronGame || {};
     var b = state.barrierState;
     var p = state.player;
     var rate = (state.fever ? state.fever.speed : 1) * (p.kizaruHaste > 0 ? Data.DASH.kizaruHasteMult : 1);
+    var silver = state.suit.id === 'centurion';
+    if (silver && state.awake) rate *= 2;
+    if (silver && (b.evolved || state.branch === 'blade')) {
+      state.bladeTimer -= dt;
+      if (state.bladeTimer <= 0) {
+        var target = nearestBoss(p.x, p.y, 430) || findNearestTarget(p.x, p.y, 430);
+        if (target) {
+          var a = Math.atan2(target.y - p.y, target.x - p.x);
+          hitLine(p.x, p.y, p.x + Math.cos(a) * 470, p.y + Math.sin(a) * 470, 20, b.damage * 2, '#9ffcfe', 'barrier');
+        }
+        state.bladeTimer = (state.branch === 'blade' ? b.evolved ? 0.35 : 0.7 : 0.92) / rate;
+      }
+    }
     b.angle = (b.angle + b.rotSpeed * rate * dt) % (Math.PI * 2);
 
     if (b.blockBullets) {
@@ -1689,6 +1806,12 @@ window.IronGame = window.IronGame || {};
         if (pdx * pdx + pdy * pdy <= shieldR2) {
           pr.active = false;
           spawnParticles(pr.x, pr.y, 3, '#FFE600', 80, 2.5);
+          if (silver && (b.evolved || state.branch === 'reflect' || Math.random() < 0.35)) {
+            var back = findNearestTarget(pr.x, pr.y, 540);
+            var reflect = back ? Math.atan2(back.y - pr.y, back.x - pr.x) : pr.angle + Math.PI;
+            spawnPlayerProjectile('repulsor', 'barrier', pr.x, pr.y, reflect, 690,
+              b.damage * (state.branch === 'reflect' ? 4 : 2), 3, 0, 0, 7, 45);
+          }
         }
       }
     }
@@ -1798,8 +1921,17 @@ window.IronGame = window.IronGame || {};
     var isCrit = Math.random() < p.critChance;
     var mult = p.damageMult * (isCrit ? p.critMult : 1) * (state.buff > 0 ? Data.FIELD.beacon.damageMult : 1);
 
+    if (weaponKey === state.suit.weapon) mult *= 1 + state.talents[0] * 0.08;
+    if (weaponKey === 'repulsor' && state.branch === 'rail') mult *= 1.35;
+    if (state.domainTimer > 0 && (Data.WEAPONS[weaponKey] || weaponKey === 'counter')) mult *= Data.OVERDRIVE.gojo.damageMult;
+    if (target.def && !target.isMiniBoss) {
+      if (target.parts[3] <= 0) mult *= 1.15;
+      if (target.parts[4] <= 0 && isCrit) mult *= 2;
+      if (weaponKey === 'missile' && state.branch === 'siege') mult *= 1.6;
+    }
+
     // 이지스 실드 가드 전면 방패 피해 경감 (무량공처/허식 자 제외)
-    if (target.frontShield > 0 && weaponKey !== 'domain' && typeof pushAngle === 'number') {
+    if (target.frontShield > 0 && state.domainTimer <= 0 && weaponKey !== 'domain' && weaponKey !== 'limitless' && typeof pushAngle === 'number') {
       var hitCos = Math.cos(pushAngle - target.angle);
       if (hitCos < -0.15) {
         mult *= (1 - target.frontShield);
@@ -1810,10 +1942,13 @@ window.IronGame = window.IronGame || {};
     target.flashTimer = Data.CONFIG.hitFlashDuration;
 
     var key = weaponKey || 'repulsor';
-    state.runStats.weaponDamage[key] = (state.runStats.weaponDamage[key] || 0) + dmg;
+    // 초과 피해를 빼야 공격 속도가 빠른 무기와 한 방이 강한 무기를 공정하게 비교할 수 있다.
+    var effective = Math.min(dmg, target.def ? target.layerHp : target.hp);
+    state.runStats.weaponDamage[key] = (state.runStats.weaponDamage[key] || 0) + effective;
+    if (target.def && !target.isMiniBoss) damagePart(target, effective);
 
     var kb = (knockback || 0) * (1 - (target.knockbackResist || 0));
-    if (Math.abs(kb) > 1 && typeof pushAngle === 'number') {
+    if (!state.domainTimer && Math.abs(kb) > 1 && typeof pushAngle === 'number') {
       target.x += Math.cos(pushAngle) * kb * 0.16;
       target.y += Math.sin(pushAngle) * kb * 0.16;
     }
@@ -1835,8 +1970,6 @@ window.IronGame = window.IronGame || {};
         } else {
           onBossKilled(target);
         }
-      } else {
-        updateBossHud();
       }
       return;
     }
@@ -1919,6 +2052,12 @@ window.IronGame = window.IronGame || {};
     boss.active = false;
     boss.gravityActive = false;
     registerKill(true);
+    var run = state.runStats;
+    if (!boss.isMiniBoss) {
+      run.bossTimes.push({ id: boss.id, seconds: Math.max(0, state.time - boss.spawnedAt) });
+      if (state.endless) run.endlessBosses++;
+      if (boss.id === 'inquisitor') run.twins++;
+    }
     hitStop(false);
     crater(boss.x, boss.y, boss.radius * 3);
     for (var zi = 0; zi < state.zones.length; zi++) {
@@ -1948,6 +2087,10 @@ window.IronGame = window.IronGame || {};
         sameBossAlive = true;
         break;
       }
+    }
+    if (!state.endless && !sameBossAlive) {
+      var next = { vanguard: 1, commander: 2, inquisitor: 3 }[boss.id];
+      if (next > state.chapter) enterChapter(next);
     }
     if (boss.dropsCrate && !boss.triggersVictory && !sameBossAlive) {
       spawnPickup(boss.x, boss.y, 'crate', 0);
@@ -1992,6 +2135,8 @@ window.IronGame = window.IronGame || {};
 
   function registerKill(isBoss) {
     state.runStats.kills++;
+    addAwake(isBoss ? Data.AWAKENING.boss : Data.AWAKENING.kill);
+    if (state.suit.id === 'centurion') state.player.dashCooldown = Math.max(0, state.player.dashCooldown - 0.10);
     state.combo = state.comboTime > 0 ? state.combo + 1 : 1;
     state.comboTime = Data.COMBO.windowSec;
     state.runStats.maxCombo = Math.max(state.runStats.maxCombo, state.combo);
@@ -2012,7 +2157,8 @@ window.IronGame = window.IronGame || {};
   function dash() {
     var p = state.player;
     var cfg = Data.DASH;
-    if (state.mode !== 'playing' || state.victoryPending || p.dashCooldown > 0) return;
+    if (!abilities.available() || p.dashCooldown > 0 || p.dashTime > 0) return;
+    var perfect = Tactics.danger(state);
 
     var joy = state.joystick;
     var dx = joy.active ? joy.dx : Number(!!(keys.KeyD || keys.ArrowRight)) - Number(!!(keys.KeyA || keys.ArrowLeft));
@@ -2024,9 +2170,14 @@ window.IronGame = window.IronGame || {};
     if (dx || dy) p.facingAngle = Math.atan2(dy, dx);
 
     var arch = state.suit.archetype;
-    p.dashCooldown = p.dashMax;
+    p.dashCooldown = state.awake && state.suit.id === 'centurion' ? 0 : p.dashMax;
+    if (perfect) abilities.counter();
     p.invincibleTimer = Math.max(p.invincibleTimer, cfg.invincible + 0.06);
 
+    if (arch !== 'ironman') {
+      p.lean = Math.cos(p.facingAngle) * 0.46;
+      recordTrail(p, true, 0);
+    }
     // 1) 키자루: 팔척경(야타의 거울) 지그재그 황금 광선 반사 순간이동!
     if (arch === 'kizaru') {
       var sx = p.x, sy = p.y;
@@ -2085,6 +2236,13 @@ window.IronGame = window.IronGame || {};
     p.dashVx = Math.cos(p.facingAngle) * cfg.distance / cfg.duration;
     p.dashVy = Math.sin(p.facingAngle) * cfg.distance / cfg.duration;
     p.dashTime = cfg.duration;
+    if (state.suit.id === 'centurion') {
+      hitLine(p.x, p.y, p.x + p.dashVx * cfg.duration, p.y + p.dashVy * cfg.duration, 35,
+        state.branch === 'rush' ? 220 : 110, '#b3fbff', 'dash');
+      state.weapons.forEach(function (w) { if (w.id === 'missile' || w.id === 'laser') w.timer = 0; });
+    } else if (state.suit.id === 'interceptor') {
+      damageArea(p.x, p.y, cfg.ringRadius, 48, 115, 'dash');
+    }
     p.trailTimer = 0;
     spawnShockwave(p.x, p.y, cfg.ringRadius, Data.PALETTE.arcCyan, 4, cfg.invincible, false);
     spawnParticles(p.x, p.y, 14, '#82f7ff', 175, 3);
@@ -2092,147 +2250,120 @@ window.IronGame = window.IronGame || {};
     updateHudNumbers();
   }
 
-  /**
-   * 캐릭터별 고유 궁극기 (하우스 파티 / 키자루 천총운검·곡옥 폭격 / 고죠 영역전개 무량공처)
-   */
-  function launchParty() {
-    var cfg = Data.OVERDRIVE;
-    if (state.mode !== 'playing' || state.victoryPending || state.overdrive > 0 || state.charge < cfg.maxCharge) return;
-    state.charge = 0;
-
-    var arch = state.suit.archetype;
-
-    if (arch === 'gojo') {
-      var gCfg = cfg.gojo;
-      state.overdrive = gCfg.duration;
-      state.domainTimer = gCfg.duration;
-      state.domainSlashTimer = 0.05;
-      state.vfx.screenFlash.color = '#C084FC';
-      state.vfx.screenFlash.alpha = 0.72;
-      spawnShockwave(state.player.x, state.player.y, 320, '#38BDF8', 5.5, 0.45, true);
-      triggerShake(0.32, 7);
-      showJarvisToast('overdriveGojo');
-      Audio.playDomainExpansion();
-      updateHudNumbers();
-      return;
-    }
-
-    if (arch === 'kizaru') {
-      state.overdrive = cfg.duration;
-      state.kizaruSwordTimer = 0;
-      state.kizaruRainTimer = 0;
-      state.vfx.screenFlash.color = '#FFE94D';
-      state.vfx.screenFlash.alpha = 0.65;
-      spawnShockwave(state.player.x, state.player.y, 240, '#FFE94D', 5, 0.35, true);
-      showJarvisToast('overdriveKizaru');
-      Audio.playKizaruWarp();
-      Audio.playEvolution();
-      updateHudNumbers();
-      return;
-    }
-
-    state.overdrive = cfg.duration;
-    for (var i = 0; i < state.drones.length; i++) {
-      var d = state.drones[i];
-      d.active = true;
-      d.x = state.player.x;
-      d.y = state.player.y;
-      d.angle = state.player.facingAngle;
-      d.offset = (Math.PI * 2 * i) / cfg.count;
-      d.bolt = (i * cfg.bolt.cooldown) / cfg.count;
-      d.missile = (i * cfg.missile.cooldown) / cfg.count;
-    }
-    state.vfx.screenFlash.color = '#a4faff';
-    state.vfx.screenFlash.alpha = 0.60;
-    spawnShockwave(state.player.x, state.player.y, cfg.orbit * 2, '#ffda66', 5, cfg.deploySec, true);
-    showJarvisToast('overdrive');
-    Audio.playOverdrive();
-    updateHudNumbers();
+  function flashMessage(text) {
+    state.flashMessage = text;
+    state.flashTime = 1.35;
   }
 
-  function updateParty(dt) {
-    if (state.domainTimer > 0) {
-      state.domainTimer = Math.max(0, state.domainTimer - dt);
-    }
-    if (state.overdrive <= 0) return;
+  function addAwake(amount) {
+    if (state.awakeUsed || state.awakeCharge >= Data.AWAKENING.max) return;
+    state.awakeCharge = Math.min(Data.AWAKENING.max, state.awakeCharge + amount);
+    if (state.awakeCharge >= Data.AWAKENING.max) flashMessage('각성 준비 완료  ·  ' + state.kit.awakening);
+  }
 
-    var cfg = Data.OVERDRIVE;
-    var p = state.player;
-    var arch = state.suit.archetype;
-    state.overdrive = Math.max(0, state.overdrive - dt);
-
-    // 1) 고죠 사토루: 영역전개 『무량공처』 공간 절단 연속 폭격
-    if (arch === 'gojo') {
-      var gCfg = cfg.gojo;
-      state.domainSlashTimer -= dt;
-      if (state.domainSlashTimer <= 0) {
-        state.domainSlashTimer = gCfg.slashInterval;
-        var hitSet = [];
-        for (var s = 0; s < gCfg.slashCount; s++) {
-          var tgt = findNearestTarget(p.x, p.y, 460, hitSet);
-          if (!tgt) break;
-          hitSet.push(tgt);
-          var sa = Math.random() * Math.PI;
-          var p1 = { x: tgt.x - Math.cos(sa) * 58, y: tgt.y - Math.sin(sa) * 58 };
-          var p2 = { x: tgt.x + Math.cos(sa) * 58, y: tgt.y + Math.sin(sa) * 58 };
-          spawnLightningVfx([p1, p2], s % 2 === 0 ? '#C084FC' : '#38BDF8', 4.2, false, 0, 0, 'photon');
-          applyWeaponDamage(tgt, gCfg.slashDamage, 20, sa, 'domain');
-        }
-      }
-      return;
+  function clearShots(x, y, radius) {
+    for (var i = 0; i < state.projectilesPool.length; i++) {
+      var pr = state.projectilesPool[i];
+      if (!pr.active || !pr.isEnemy) continue;
+      var dx = pr.x - x, dy = pr.y - y;
+      if (dx * dx + dy * dy <= radius * radius) pr.active = false;
     }
+  }
 
-    // 2) 키자루: 천총운검 광역 회전 참격 + 상공 광자 기둥 폭격
-    if (arch === 'kizaru') {
-      var kCfg = cfg.kizaru;
-      state.kizaruSwordTimer -= dt;
-      if (state.kizaruSwordTimer <= 0) {
-        state.kizaruSwordTimer = kCfg.swordInterval;
-        damageArea(p.x, p.y, kCfg.swordRadius, kCfg.swordDamage, 135, 'pika_laser');
-      }
-      state.kizaruRainTimer -= dt;
-      if (state.kizaruRainTimer <= 0) {
-        state.kizaruRainTimer = kCfg.rainInterval;
-        var rt = findNearestTarget(p.x, p.y, 430);
-        var rx = rt ? rt.x : (p.x + (Math.random() - 0.5) * 320);
-        var ry = rt ? rt.y : (p.y + (Math.random() - 0.5) * 380);
-        spawnLightningVfx([{ x: rx, y: ry }, { x: rx + 6, y: ry - 6 }], '#FFE94D', 4.4, true, rx, ry, 'photon');
-        spawnShockwave(rx, ry, kCfg.rainRadius, '#FFE94D', 3.2, 0.20, true);
-        damageArea(rx, ry, kCfg.rainRadius, kCfg.rainDamage, 85, 'pika_laser');
-        Audio.playKizaruLaser();
-      }
-      return;
+  function nearestBoss(x, y, range) {
+    var best = null, distance = range ? range * range : Infinity;
+    for (var i = 0; i < state.bosses.length; i++) {
+      var b = state.bosses[i];
+      if (!b.active) continue;
+      var d = (x - b.x) * (x - b.x) + (y - b.y) * (y - b.y);
+      if (d < distance) { best = b; distance = d; }
     }
+    return best;
+  }
 
-    // 3) 아이언맨: 하우스 파티 드론 편대
-    var age = cfg.duration - state.overdrive;
-    var orbit = cfg.orbit * Math.min(1, age / cfg.deploySec, state.overdrive / cfg.deploySec);
-    for (var i = 0; i < state.drones.length; i++) {
-      var d = state.drones[i];
-      d.active = state.overdrive > 0;
-      if (!d.active) continue;
-      var angle = d.offset + cfg.rotation * age;
-      d.x = p.x + Math.cos(angle) * orbit;
-      d.y = p.y + Math.sin(angle) * orbit;
-      d.bolt -= dt;
-      d.missile -= dt;
-      if (d.bolt > 0 && d.missile > 0) continue;
-      var target = findNearestTarget(d.x, d.y, cfg.range);
-      if (!target) continue;
-      d.angle = Math.atan2(target.y - d.y, target.x - d.x);
-      if (d.bolt <= 0) {
-        var b = cfg.bolt;
-        spawnPlayerProjectile('repulsor', 'repulsor', d.x, d.y, d.angle, b.speed, b.damage, b.pierce, 0, 0, b.size, b.knockback);
-        d.bolt = b.cooldown;
-        Audio.playRepulsor();
-      }
-      if (d.missile <= 0) {
-        var m = cfg.missile;
-        spawnPlayerProjectile('missile', 'missile', d.x, d.y, d.angle, m.speed, m.damage, 1, m.splashRadius, m.turnRate, m.size, m.knockback);
-        d.missile = m.cooldown;
-        Audio.playMissile();
-      }
+  function hitLine(x, y, ex, ey, width, damage, color, key) {
+    spawnLightningVfx([{ x: x, y: y }, { x: ex, y: ey }], color, 4.5, false, 0, 0, 'photon');
+    var targets = collectLineTargets(x, y, ex, ey, width);
+    var a = Math.atan2(ey - y, ex - x);
+    for (var i = 0; i < targets.length; i++) applyWeaponDamage(targets[i], damage, 35, a, key);
+  }
+
+  function disabledPattern(b, pattern) {
+    if (pattern === 'barrage' || pattern === 'gravity_barrage') return !b.parts[0];
+    if (pattern === 'laser' || pattern === 'cross' || pattern === 'fan') return !b.parts[1];
+    return false;
+  }
+
+  function damagePart(b, damage) {
+    var index = b.targetPart;
+    if (index < 0) return;
+    b.parts[index] = Math.max(0, b.parts[index] - damage);
+    if (b.parts[index]) return;
+    var part = Tactics.parts[index];
+    state.runStats.parts++;
+    if (index === 0) {
+      state.zones.forEach(function (z) { if (z.owner === b) z.active = false; });
+      if (b.gravityActive) { b.gravityActive = false; b.stateName = 'chase'; }
     }
+    if (index === 1 && (b.laserActive || b.telegraphType === 'laser')) {
+      b.stateName = 'chase';
+      b.telegraphType = null;
+      b.laserActive = false;
+    }
+    if (index === 2) b.speed *= 0.65;
+    b.targetPart = Tactics.nextPart(b, index + 1);
+    var point = Tactics.partPosition(b, index);
+    var x = point.x, y = point.y;
+    spawnParticles(x, y, 12, '#ffd877', 230, 4);
+    spawnShockwave(x, y, 74, '#ffbd50', 3, 0.24, false);
+    flashMessage(part.name + ' 파괴  ·  ' + part.effect);
+    updateBossHud();
+    Audio.playLayerBreak();
+  }
+
+  function selectPart(index) {
+    var boss = state.focusBoss;
+    if (state.mode !== 'playing' || !boss || !boss.active || !boss.parts[index]) return;
+    state.preferredPart = index;
+    state.bosses.forEach(function (b) { if (b.active && b.parts[index]) b.targetPart = index; });
+    flashMessage(Tactics.parts[index].name + ' 조준  ·  ' + Tactics.parts[index].effect);
+    updateBossHud();
+  }
+
+  function enterChapter(index) {
+    if (index === state.chapter) return;
+    dom.warningBanner.classList.add('hidden');
+    state.chapter = index;
+    state.warp = 1.5;
+    state.nextMeteor = index === 3 ? state.time + 5 : Infinity;
+    state.zones.forEach(function (z) { if (!z.owner) z.active = false; });
+    state.decals.forEach(function (d) { d.active = false; });
+    state.player.invincibleTimer = Math.max(state.player.invincibleTimer, 0.7);
+    Audio.playDash();
+  }
+
+  function shiftRift() {
+    enterChapter((state.chapter + 1 + Math.floor(Math.random() * (Data.CHAPTERS.length - 1))) % Data.CHAPTERS.length);
+  }
+
+  function onBelt(y) {
+    var offset = (y % 256 + 256) % 256;
+    return offset >= 84 && offset <= 148;
+  }
+
+  function updateChapter() {
+    if (state.time < state.nextMeteor) return;
+    state.nextMeteor += 6.5;
+    var z = allocFromPool(state.zones, false);
+    if (!z) return;
+    z.active = true;
+    z.owner = null;
+    z.x = state.player.x;
+    z.y = state.player.y;
+    z.radius = 62;
+    z.damage = Math.round(18 * state.diff.enemyDmgMult);
+    z.duration = z.remaining = 1.4;
+    Audio.playEnemyLockOn();
   }
 
   function dropField(pool, cfg, count) {
@@ -2356,6 +2487,7 @@ window.IronGame = window.IronGame || {};
       return;
     }
     state.time += dt;
+    state.flashTime = Math.max(0, state.flashTime - dt);
     state.burstLock = Math.max(0, state.burstLock - dt);
     if (state.comboTime > 0 && (state.comboTime -= dt) <= 0) {
       state.combo = 0;
@@ -2364,7 +2496,8 @@ window.IronGame = window.IronGame || {};
     updatePlayerMovement(dt);
     updateWaveAndEvents(dt);
     updateField(dt);
-    updateParty(dt);
+    updateChapter();
+    abilities.update(dt);
     updateWeapons(dt);
     updateProjectiles(dt);
     if (!state.victoryPending && state.mode === 'playing') updateEnemies(dt);
@@ -2386,7 +2519,7 @@ window.IronGame = window.IronGame || {};
     tr.active = true;
     tr.x = p.x + p.vx * offset;
     tr.y = p.y + p.vy * offset;
-    tr.angle = p.facingAngle;
+    tr.angle = p.lean;
     tr.dash = isDash;
     tr.life = tr.maxLife = isDash ? Data.DASH.trailLife : 0.18;
     tr.alpha = isDash ? 0.65 : 0.22;
@@ -2396,7 +2529,7 @@ window.IronGame = window.IronGame || {};
     var p = state.player;
     if (p.invincibleTimer > 0) p.invincibleTimer -= dt;
 
-    p.dashCooldown = Math.max(0, p.dashCooldown - dt);
+    p.dashCooldown = Math.max(0, p.dashCooldown - dt * (state.chapter === 2 ? 1.35 : 1));
     p.docking = Math.max(0, p.docking - dt);
     for (var t = 0; t < p.trail.length; t++) {
       var tr = p.trail[t];
@@ -2421,12 +2554,14 @@ window.IronGame = window.IronGame || {};
       }
     }
 
+    var moveRate = p.moveSpeed * (state.suit.id === 'kizaru' && state.awake > 0 ? 1.4 : 1);
+    if (state.chapter === 1 && onBelt(p.y)) moveRate *= 1.32;
     var boost = Math.min(dt, p.dashTime);
     if (boost > 0) {
       p.dashTime -= boost;
       p.vx = p.dashVx;
       p.vy = p.dashVy;
-      p.bankAmount = 0;
+      p.lean = Math.cos(p.facingAngle) * 0.58;
       while (p.trailTimer < boost) {
         recordTrail(p, true, p.trailTimer);
         p.trailTimer += Data.DASH.trailInterval;
@@ -2434,13 +2569,18 @@ window.IronGame = window.IronGame || {};
       p.trailTimer -= boost;
       p.x += p.vx * boost;
       p.y += p.vy * boost;
-      if (p.dashTime === 0) spawnShockwave(p.x, p.y, Data.DASH.ringRadius * 0.6, '#89faff', 2, 0.2, false);
+      if (p.dashTime === 0) {
+        if (state.suit.id === 'patriot') {
+          spawnShockwave(p.x, p.y, 145, '#ffae57', 4, 0.32, true);
+          damageArea(p.x, p.y, 145, 104, 240, 'dash');
+        } else spawnShockwave(p.x, p.y, Data.DASH.ringRadius * 0.6, '#89faff', 2, 0.2, false);
+      }
     } else {
-      p.vx = moveX * p.moveSpeed;
-      p.vy = moveY * p.moveSpeed;
+      p.vx = moveX * moveRate;
+      p.vy = moveY * moveRate;
       if (moveX * moveX + moveY * moveY > 0.01) {
         var diff = normalizeAngle(Math.atan2(moveY, moveX) - p.facingAngle);
-        p.bankAmount = Math.max(-1, Math.min(1, diff * 1.8));
+        p.lean += (moveX * 0.34 - p.lean) * Math.min(1, dt * 12);
         p.facingAngle = normalizeAngle(p.facingAngle + diff * Math.min(1, dt * 14));
         p.trailTimer -= dt;
         if (p.trailTimer <= 0) {
@@ -2448,11 +2588,11 @@ window.IronGame = window.IronGame || {};
           recordTrail(p, false, 0);
         }
       } else {
-        p.bankAmount *= Math.max(0, 1 - dt * 10);
+        p.lean *= Math.max(0, 1 - dt * 10);
       }
     }
-    p.x += moveX * p.moveSpeed * (dt - boost);
-    p.y += moveY * p.moveSpeed * (dt - boost);
+    p.x += moveX * moveRate * (dt - boost);
+    p.y += moveY * moveRate * (dt - boost);
 
     state.camera.x += (p.x - state.camera.x) * Math.min(1, dt * 16);
     state.camera.y += (p.y - state.camera.y) * Math.min(1, dt * 16);
@@ -2465,6 +2605,7 @@ window.IronGame = window.IronGame || {};
     var reduced = rawDmg * (1 - (p.damageReduction || 0)) - (p.armor || 0);
     var finalDmg = Math.max(1, Math.round(reduced));
 
+    state.runStats.damageTaken += Math.min(p.hp, finalDmg);
     p.hp = Math.max(0, p.hp - finalDmg);
     p.invincibleTimer = Data.PLAYER_BASE.invincibleDuration;
 
@@ -2493,25 +2634,32 @@ window.IronGame = window.IronGame || {};
     spawnParticles(p.x, p.y, 8, '#39FF14', 110, 3.2);
   }
 
+  // 프레임이 길어도 탄환이 작은 적을 건너뛰지 않도록 직전 좌표부터 검사한다.
+  function crossesTarget(pr, target, radius) {
+    var x = target.x, y = target.y;
+    if (x < Math.min(pr.prevX, pr.x) - radius || x > Math.max(pr.prevX, pr.x) + radius ||
+        y < Math.min(pr.prevY, pr.y) - radius || y > Math.max(pr.prevY, pr.y) + radius) return false;
+    return pointToSegmentDistSq(x, y, pr.prevX, pr.prevY, pr.x, pr.y) <= radius * radius;
+  }
+
   function updateProjectiles(dt) {
     var p = state.player;
     var hitR = Data.PLAYER_BASE.hitRadius;
     var hasInfinity = state.suit.archetype === 'gojo';
-    var infR2 = hasInfinity ? Math.pow(state.suit.infinityRadius || 74, 2) : 0;
-    var domainMult = state.domainTimer > 0 ? Data.OVERDRIVE.gojo.freezeFactor : 1;
-
+    var infR2 = p.infinityRadius * p.infinityRadius;
     for (var i = 0; i < state.projectilesPool.length; i++) {
       var pr = state.projectilesPool[i];
       if (state.mode === 'result') break;
       if (!pr.active) continue;
 
-      var stepDt = pr.isEnemy ? dt * domainMult : dt;
+      if (pr.isEnemy && state.domainTimer > 0) continue;
+      var stepDt = dt;
 
       // 고죠 사토루 상시 패시브: 무하한 반경 내 적 탄환 급감속!
       if (pr.isEnemy && hasInfinity) {
         var idx = pr.x - p.x, idy = pr.y - p.y;
         if (idx * idx + idy * idy <= infR2) {
-          stepDt *= state.suit.infinitySlow;
+          stepDt *= p.infinitySlow;
         }
       }
 
@@ -2523,7 +2671,7 @@ window.IronGame = window.IronGame || {};
       }
 
       if (!pr.isEnemy && pr.turnRate > 0) {
-        var homingTarget = projectileTarget(pr.x, pr.y, 400);
+        var homingTarget = pr.lock && pr.lock.active ? pr.lock : projectileTarget(pr.x, pr.y, 400);
         if (homingTarget) {
           var desired = Math.atan2(homingTarget.y - pr.y, homingTarget.x - pr.x);
           var diff = normalizeAngle(desired - pr.angle);
@@ -2544,35 +2692,30 @@ window.IronGame = window.IronGame || {};
       pr.y += pr.vy * stepDt;
 
       if (pr.isEnemy) {
-        var pdx = pr.x - p.x;
-        var pdy = pr.y - p.y;
-        var prSum = pr.radius + hitR;
-        if (pdx * pdx + pdy * pdy <= prSum * prSum) {
+        if (crossesTarget(pr, p, pr.radius + hitR)) {
           pr.active = false;
           damagePlayer(pr.damage);
         }
         continue;
       }
 
-      if (hitCell(pr, oldX, oldY)) continue;
+      // 보스 지정탄은 사이에 있는 에너지 셀이나 일반 적에 가로막히지 않는다.
+      var locked = pr.lock && pr.lock.active;
+      if (!locked && hitCell(pr, oldX, oldY)) continue;
 
       var hitTarget = null;
-      var bi, boss, bdx, bdy, brSum;
+      var bi, boss;
       for (bi = 0; bi < state.bosses.length; bi++) {
         boss = state.bosses[bi];
-        if (!boss.active || pr.lastHitEnemy === boss) continue;
-        bdx = boss.x - pr.x; bdy = boss.y - pr.y;
-        brSum = boss.radius + pr.radius;
-        if (bdx * bdx + bdy * bdy <= brSum * brSum) { hitTarget = boss; break; }
+        if (!boss.active || pr.lastHitEnemy === boss || (locked && boss !== pr.lock)) continue;
+        if (crossesTarget(pr, boss, boss.radius + pr.radius)) { hitTarget = boss; break; }
       }
 
-      if (!hitTarget) {
+      if (!hitTarget && !locked) {
         for (var ei = 0; ei < state.enemiesPool.length; ei++) {
           var en = state.enemiesPool[ei];
           if (!en.active || pr.lastHitEnemy === en) continue;
-          var edx = en.x - pr.x, edy = en.y - pr.y;
-          var erSum = en.radius + pr.radius;
-          if (edx * edx + edy * edy <= erSum * erSum) { hitTarget = en; break; }
+          if (crossesTarget(pr, en, en.radius + pr.radius)) { hitTarget = en; break; }
         }
       }
 
@@ -2581,6 +2724,20 @@ window.IronGame = window.IronGame || {};
           explodeProjectile(pr);
           pr.active = false;
         } else {
+          if (pr.weaponKey === 'repulsor') {
+            if (state.suit.id === 'gojo' && !hitTarget.def) hitTarget.slowTimer = 0.72;
+            if (state.suit.id === 'patriot') {
+              spawnShockwave(pr.x, pr.y, 46, '#ffb750', 2, 0.15, false);
+              damageArea(pr.x, pr.y, 46, pr.damage * 0.42, 18, 'repulsor');
+            }
+            if (state.branch === 'relay' || (state.suit.id === 'interceptor' && state.weapons[0].level >= 4)) {
+              var other = findNearestTarget(pr.x, pr.y, 140, [hitTarget]);
+              if (other) {
+                spawnLightningVfx([{ x: pr.x, y: pr.y }, { x: other.x, y: other.y }], '#4beeff', 2.1, false, 0, 0, 'electric');
+                applyWeaponDamage(other, pr.damage * (state.branch === 'relay' ? 0.86 : 0.35), 20, pr.angle, 'repulsor');
+              }
+            }
+          }
           applyWeaponDamage(hitTarget, pr.damage, pr.knockback, pr.angle, pr.weaponKey);
           pr.lastHitEnemy = hitTarget;
           pr.pierce--;
@@ -2594,7 +2751,25 @@ window.IronGame = window.IronGame || {};
     var isGold = pr.kind === 'valkyrie' || pr.kind === 'yasakani';
     if (pr.kind === 'valkyrie') hitStop(true);
     var col = isGold ? '#FFE94D' : '#38BDF8';
-    crater(pr.x, pr.y, pr.splashRadius * 0.72);
+    if (pr.kind === 'redOrb') {
+      col = '#f85581';
+      clearShots(pr.x, pr.y, pr.splashRadius);
+    }
+    if (pr.kind === 'yasakani') {
+      var span = pr.splashRadius * 0.78;
+      spawnLightningVfx([{ x: pr.x - span, y: pr.y }, { x: pr.x + span, y: pr.y }], '#ffdd52', 2.4, false, 0, 0, 'photon');
+      spawnLightningVfx([{ x: pr.x, y: pr.y - span }, { x: pr.x, y: pr.y + span }], '#fffcc8', 2.4, false, 0, 0, 'photon');
+    } else crater(pr.x, pr.y, pr.splashRadius * 0.72);
+    if (pr.cluster) {
+      for (var i = 0; i < 4; i++) {
+        spawnPlayerProjectile('missile', 'missile', pr.x, pr.y, pr.angle + Math.PI * 0.5 * i, 425,
+          pr.damage * 0.72, 1, 39, 8, 6, 48);
+      }
+    }
+    if (pr.weaponKey === 'missile' && state.branch === 'napalm') {
+      spawnShockwave(pr.x, pr.y, pr.splashRadius * 1.25, '#ff931b', 2, 0.38, false);
+      damageArea(pr.x, pr.y, pr.splashRadius * 1.25, pr.damage * 0.32, 46, 'missile');
+    }
     spawnShockwave(pr.x, pr.y, pr.splashRadius, col, 3.4, 0.22, true);
     spawnParticles(pr.x, pr.y, isGold ? 9 : 6, col, 165, 3.5);
     Audio.playExplosion(false);
@@ -2605,6 +2780,7 @@ window.IronGame = window.IronGame || {};
     var pr = allocFromPool(state.projectilesPool, true);
     if (!pr) return;
     pr.active = true;
+    pr.lock = null;
     pr.isEnemy = true;
     pr.kind = kind || 'enemy';
     pr.x = pr.prevX = pr.tailX = x;
@@ -2625,9 +2801,7 @@ window.IronGame = window.IronGame || {};
     var pHitR = Data.PLAYER_BASE.hitRadius;
     var despawnD2 = Data.CONFIG.despawnDistance * Data.CONFIG.despawnDistance;
     var hasInfinity = state.suit.archetype === 'gojo';
-    var infR2 = hasInfinity ? Math.pow(state.suit.infinityRadius || 74, 2) : 0;
-    var domainMult = state.domainTimer > 0 ? Data.OVERDRIVE.gojo.freezeFactor : 1;
-
+    var infR2 = p.infinityRadius * p.infinityRadius;
     for (var i = 0; i < state.enemiesPool.length; i++) {
       var en = state.enemiesPool[i];
       if (!en.active) continue;
@@ -2635,6 +2809,8 @@ window.IronGame = window.IronGame || {};
       if (en.flashTimer > 0) en.flashTimer -= dt;
       if (en.slowTimer > 0) en.slowTimer -= dt;
       if (en.barrierHitTimer > 0) en.barrierHitTimer -= dt;
+      if (state.domainTimer > 0) continue;
+      if (en.stun > 0) { en.stun -= dt; continue; }
 
       var dx = p.x - en.x;
       var dy = p.y - en.y;
@@ -2649,10 +2825,10 @@ window.IronGame = window.IronGame || {};
         continue;
       }
 
-      var actDt = dt * domainMult;
+      var actDt = dt;
       var slowMult = en.slowTimer > 0 ? (p.hasHulkbuster ? p.hulkbusterSlow : 0.62) : 1;
       if (hasInfinity && d2 <= infR2) {
-        slowMult *= state.suit.infinitySlow;
+        slowMult *= p.infinitySlow;
       }
 
       var dist = Math.sqrt(d2) || 1;
@@ -2768,7 +2944,7 @@ window.IronGame = window.IronGame || {};
   }
 
   function updateZones(dt) {
-    var domainMult = state.domainTimer > 0 ? Data.OVERDRIVE.gojo.freezeFactor : 1;
+    var domainMult = state.domainTimer > 0 ? Data.OVERDRIVE.gojo.bossSpeed : 1;
     for (var i = 0; i < state.zones.length; i++) {
       var z = state.zones[i];
       if (!z.active) continue;
@@ -2792,6 +2968,12 @@ window.IronGame = window.IronGame || {};
     var table = d.patternsByLayer;
     var list = table ? table[Math.min(b.layerIndex, table.length - 1)] : (d.patterns || ['dash']);
     var pattern = list[b.patternIndex++ % list.length];
+    // 파괴된 포대는 해당 공격을 건너뛴다. 남은 공격이 없을 때는 접촉 기동만 한다.
+    for (var skipped = 0; skipped < list.length; skipped++) {
+      if (!disabledPattern(b, pattern)) break;
+      pattern = list[b.patternIndex++ % list.length];
+    }
+    if (disabledPattern(b, pattern)) { b.patternTimer = 1; return; }
     var isFinalLayer = b.layerIndex >= b.totalLayers - 1;
     b.patternTimer = isFinalLayer ? (d.recoveryFinal || 1.75) : (d.patternInterval || 2.8);
     b.telegraphAngle = angle;
@@ -2859,7 +3041,7 @@ window.IronGame = window.IronGame || {};
 
   function updateBosses(dt) {
     var p = state.player;
-    var domainMult = state.domainTimer > 0 ? Data.OVERDRIVE.gojo.freezeFactor : 1;
+    var domainMult = state.domainTimer > 0 ? Data.OVERDRIVE.gojo.bossSpeed : 1;
 
     for (var i = 0; i < state.bosses.length; i++) {
       var b = state.bosses[i];
@@ -2869,7 +3051,7 @@ window.IronGame = window.IronGame || {};
 
       b.flashTimer -= dt;
       b.barrierHitTimer -= dt;
-      b.laserHitCooldown -= dt;
+      b.laserHitCooldown -= actDt;
 
       var dx = p.x - b.x, dy = p.y - b.y;
       var dist = Math.sqrt(dx * dx + dy * dy) || 1;
@@ -2911,7 +3093,7 @@ window.IronGame = window.IronGame || {};
         b.dashDirY = Math.sin(b.telegraphAngle);
         Audio.playMissile();
       } else if (b.stateName === 'dashing') {
-        var travel = d.dashSpeed * Math.min(actDt, b.actionTimer + actDt);
+        var travel = d.dashSpeed * (b.parts[2] ? 1 : 0.65) * Math.min(actDt, b.actionTimer + actDt);
         b.x += b.dashDirX * travel;
         b.y += b.dashDirY * travel;
         if (b.actionTimer <= 0) b.stateName = 'chase';
@@ -3079,7 +3261,10 @@ window.IronGame = window.IronGame || {};
         var en = state.enemiesPool[ei];
         if (!en.active) continue;
         var dx = en.x - p.x, dy = en.y - p.y;
-        if (dx * dx + dy * dy <= wipeR2) onEnemyKilled(en);
+        if (dx * dx + dy * dy <= wipeR2) {
+          state.runStats.weaponDamage.bomb = (state.runStats.weaponDamage.bomb || 0) + en.hp;
+          onEnemyKilled(en);
+        }
       }
       for (var bi = 0; bi < state.bosses.length; bi++) {
         if (state.bosses[bi].active) {
@@ -3218,52 +3403,33 @@ window.IronGame = window.IronGame || {};
   }
 
   function createWeaponCardOption(wDef, curLv, nextLv, desc) {
-    var partnerMod = Data.MODULES[wDef.evolveModule];
-    var evoDef = Data.EVOLUTIONS[wDef.evolveId];
-    var hasPartner = getModuleLevel(wDef.evolveModule) >= 1;
-    return {
-      category: 'weapon',
-      id: wDef.id,
-      name: wDef.name,
-      shortCode: wDef.shortCode,
-      color: wDef.color,
-      badge: curLv === 0 ? 'NEW' : 'LV.' + curLv + ' → LV.' + nextLv,
-      isNew: curLv === 0,
-      desc: desc,
-      synergyText: partnerMod.name + ' → ' + evoDef.name,
-      synergyReady: hasPartner
-    };
+    return window.IronGame.Cards.weapon(state.suit.id, wDef, curLv, nextLv, desc, getModuleLevel(wDef.evolveModule) >= 1);
   }
 
   function createModuleCardOption(mDef, curLv, nextLv, desc) {
-    // 키자루(광속 레이저)·고죠(창·혁) 플레이 중이면 보유 중인 전용 무기 진화 시너지를 우선 표시!
-    var targetWId = mDef.partnerWeapon;
-    var targetEvoId = mDef.evolveId;
-    if (mDef.altPartners) {
-      for (var i = 0; i < mDef.altPartners.length; i++) {
-        var alt = mDef.altPartners[i];
-        if (getWeaponSlot(alt.weapon)) {
-          targetWId = alt.weapon;
-          targetEvoId = alt.evolveId;
-          break;
-        }
-      }
+    return window.IronGame.Cards.moduleCard(state.suit.id, mDef, curLv, nextLv, desc, getWeaponSlot);
+  }
+
+  function continueUpgrades() {
+    if (state.branchPending) {
+      state.mode = 'levelup';
+      state.canReroll = false;
+      state.currentCards = state.kit.branches.map(function (entry, index) {
+        return { id: entry[0], category: 'branch', name: entry[1], shortCode: entry[2], color: state.kit.color,
+          badge: '0' + (index + 1), desc: entry[3], synergyText: '진화 후에도 유지' };
+      });
+      dom.levelHeading.textContent = '전용 무기 특화';
+      dom.levelupSubtitle.textContent = '이번 출격에 적용할 한 가지를 선택하세요';
+      dom.reroll.parentElement.classList.add('hidden');
+      renderLevelUpCardsUI(state.currentCards);
+      dom.levelupModal.classList.remove('hidden');
+      Audio.playLevelUp();
+    } else if (state.pendingLevelUps > 0) {
+      openNextLevelUpModal();
+    } else {
+      dom.levelupModal.classList.add('hidden');
+      state.mode = 'playing';
     }
-    var partnerWep = Data.WEAPONS[targetWId];
-    var evoDef = Data.EVOLUTIONS[targetEvoId];
-    var hasPartner = !!getWeaponSlot(targetWId);
-    return {
-      category: 'module',
-      id: mDef.id,
-      name: mDef.name,
-      shortCode: mDef.shortCode,
-      color: mDef.color,
-      badge: curLv === 0 ? 'NEW' : 'LV.' + curLv + ' → LV.' + nextLv,
-      isNew: curLv === 0,
-      desc: desc,
-      synergyText: partnerWep.name + ' Lv.5 → ' + evoDef.name,
-      synergyReady: hasPartner
-    };
   }
 
   function openNextLevelUpModal() {
@@ -3314,6 +3480,17 @@ window.IronGame = window.IronGame || {};
       var rest = pool.filter(function (card) { return previous.indexOf(card.id) >= 0; });
       pool = fresh.concat(rest);
     }
+    // 운이 나빠 전용 특화에 진입하지 못하는 일을 줄인다. 재추첨은 후보를 고정하지 않는다.
+    if (!reroll) {
+      var main = state.weapons[0];
+      var priority = main.level < 5 ? main.id : Data.WEAPONS[main.id].evolveModule;
+      if ((main.level < 5 && state.player.level % 2 === 0) || (main.level === 5 && !getModuleLevel(priority))) {
+        var index = pool.findIndex(function (item) { return item.id === priority; });
+        if (index > 0) pool.unshift(pool.splice(index, 1)[0]);
+      }
+    }
+    dom.levelHeading.textContent = '무장 · 모듈 강화';
+    dom.reroll.parentElement.classList.remove('hidden');
     var picks = pool.slice(0, cfg.cards);
     var balance = availableCredits();
     dom.reroll.disabled = !state.canReroll || (!state.freeRerolls && balance < cfg.cost);
@@ -3362,21 +3539,22 @@ window.IronGame = window.IronGame || {};
     updateHudSlots();
     updateHudNumbers();
 
-    if (state.pendingLevelUps > 0) {
-      openNextLevelUpModal();
-    } else {
-      dom.levelupModal.classList.add('hidden');
-      state.mode = 'playing';
-    }
+    continueUpgrades();
   }
 
   function applyUpgradeOption(opt) {
-    if (opt.category === 'weapon') {
+    if (opt.category === 'branch') {
+      state.branch = opt.id;
+      state.branchPending = false;
+      recomputePlayerStats(false);
+      flashMessage('특화  ·  ' + opt.name);
+    } else if (opt.category === 'weapon') {
       var wSlot = getWeaponSlot(opt.id);
       if (wSlot) {
         wSlot.level = Math.min(5, wSlot.level + 1);
+        if (wSlot === state.weapons[0] && wSlot.level === 3 && !state.branch) state.branchPending = true;
       } else {
-        state.weapons.push({ id: opt.id, level: 1, evolved: false, evolveId: null, timer: 0.1, altToggle: false });
+        state.weapons.push({ id: opt.id, level: 1, evolved: false, evolveId: null, timer: 0.1 });
         if (typeof state.runStats.weaponDamage[opt.id] !== 'number') {
           state.runStats.weaponDamage[opt.id] = 0;
         }
@@ -3434,15 +3612,15 @@ window.IronGame = window.IronGame || {};
       if (wSlot.evolved || wSlot.level < 5) continue;
       var wDef = Data.WEAPONS[wSlot.id];
       if (wDef && getModuleLevel(wDef.evolveModule) >= 1) {
-        var evo = Data.EVOLUTIONS[wDef.evolveId];
+        var evo = Progress.weapon(state.suit.id, wSlot.id, 5, true);
         rewards.push({
           category: 'evolution',
-          id: evo.id,
+          id: wDef.evolveId,
           baseWeapon: wSlot.id,
           name: evo.name,
           shortCode: evo.shortCode,
           color: evo.color || '#FFE600',
-          badge: 'OVERCHARGE 각성!',
+          badge: '각성 · 최종 진화',
           desc: evo.desc,
           isEvolution: true
         });
@@ -3493,7 +3671,7 @@ window.IronGame = window.IronGame || {};
     }
     var fillerDefs = [
       { code: 'UNI', label: '오버차지 코어', color: '#00E5FF' },
-      { code: 'YSK', label: '팔척경 곡옥', color: '#FFE94D' },
+      { code: 'SWD', label: '천총운검', color: '#FFE94D' },
       { code: 'PRP', label: '허식 자(茈)', color: '#B54CFF' },
       { code: 'ORB', label: '위성 레이저', color: '#38BDF8' },
       { code: 'HBK', label: '헐크버스터', color: '#F5C542' },
@@ -3583,7 +3761,7 @@ window.IronGame = window.IronGame || {};
       html +=
         '<div class="roulette-reward-row ' + (rw.isEvolution ? 'evo-row' : '') + '">' +
           '<div class="rr-head">' +
-            '<span class="rr-title">' + rw.name + '</span>' +
+            '<span class="rr-title">' + equipmentIcon(rw.shortCode) + rw.name + '</span>' +
             '<span class="rr-badge">' + rw.badge + '</span>' +
           '</div>' +
           '<p class="rr-desc">' + rw.desc + '</p>' +
@@ -3609,11 +3787,7 @@ window.IronGame = window.IronGame || {};
     Audio.playUiClick();
     dom.rouletteModal.classList.add('hidden');
     if (state.rouletteHasEvolution) showJarvisToast('evolution');
-    if (state.pendingLevelUps > 0) {
-      openNextLevelUpModal();
-    } else {
-      state.mode = 'playing';
-    }
+    continueUpgrades();
   }
 
   /* =========================================================================
@@ -3633,6 +3807,16 @@ window.IronGame = window.IronGame || {};
         '<div><span>현재 체력</span><strong>' + Math.ceil(p.hp) + ' / ' + p.maxHp + '</strong></div>' +
         '<div><span>공격력 배율</span><strong>' + Math.round(p.damageMult * 100) + '%</strong></div>' +
         '<div><span>치명타 확률</span><strong>' + Math.round(p.critChance * 100) + '%</strong></div>';
+      var branch = state.kit.branches.find(function (b) { return b[0] === state.branch; });
+      var weapon = Data.WEAPONS[state.suit.weapon];
+      var module = Data.MODULES[weapon.evolveModule];
+      var evo = Progress.weapon(state.suit.id, weapon.id, 5, true);
+      dom.loadout.innerHTML = '<strong>' + (branch ? branch[1] + ' · ' + branch[3] : '전용 무기 Lv.3에서 특화 선택') + '</strong>' +
+        '<div>' + equipmentIcon(evo.shortCode) + evo.name + ' · ' + (state.weapons[0].evolved ? '진화 완료' : 'Lv.5 + ' + module.name + ' + 보급 상자') + '</div>' +
+        '<div>각성 · ' + state.kit.effect + ' (' + state.awakeDuration + '초)</div>' +
+        '<div>' + Data.CHAPTERS[state.chapter].name + ' · ' + Data.CHAPTERS[state.chapter].hint + '</div>';
+      dom.cinema.checked = saveData.cutIns;
+      dom.pauseModal.firstElementChild.scrollTop = 0;
       dom.pauseModal.classList.remove('hidden');
     } else if (state.mode === 'paused') {
       resumeGame();
@@ -3660,6 +3844,7 @@ window.IronGame = window.IronGame || {};
       saveData.credits += unbanked;
       state.runStats.bankedCredits = state.runStats.credits;
     }
+    var unlocked = Progress.bank(state, saveData);
     if (state.time > saveData.bestTime) saveData.bestTime = state.time;
     if (state.runStats.kills > saveData.bestKills) saveData.bestKills = state.runStats.kills;
     persistSaveData();
@@ -3685,6 +3870,17 @@ window.IronGame = window.IronGame || {};
     dom.resultCombo.textContent = state.suit.name + '  ·  최고 콤보 ×' + state.runStats.maxCombo;
     dom.resCredits.textContent = '⬢ ' + state.runStats.credits.toLocaleString();
 
+    var run = state.runStats;
+    var record = saveData.records[state.suit.id];
+    var total = Object.values(run.weaponDamage).reduce(function (a, b) { return a + b; }, 0);
+    dom.awards.innerHTML = unlocked.map(function (msg) { return '<span>★ ' + msg + '</span>'; }).join('');
+    dom.extra.innerHTML = '<div class="score-strip"><strong>' + Progress.grade(state) + '</strong><div>평균 DPS <b>' +
+      Math.round(total / Math.max(state.time, 1)).toLocaleString() + '</b>　받은 피해 <b>' + run.damageTaken +
+      '</b><br>완벽 회피 <b>' + run.dodges + '</b>　부위 파괴 <b>' + run.parts + '</b></div></div>' +
+      '<p>개인 최고　' + formatTime(record.time) + '　' + record.kills.toLocaleString() + ' 처치</p>' +
+      (run.bossTimes.length ? '<details><summary>보스 격파 시간 · ' + run.bossTimes.length + '기</summary>' +
+        run.bossTimes.map(function (b) { return '<p>' + Data.BOSSES[b.id].name + ' <b>' + b.seconds.toFixed(1) + '초</b></p>'; }).join('') + '</details>' : '');
+    dom.resultModal.firstElementChild.scrollTop = 0;
     renderWeaponDamageChart();
     dom.resultModal.classList.remove('hidden');
   }
@@ -3696,16 +3892,15 @@ window.IronGame = window.IronGame || {};
 
     for (var i = 0; i < state.weapons.length; i++) {
       var ws = state.weapons[i];
-      var baseDef = Data.WEAPONS[ws.id];
-      var evoDef = ws.evolved ? Data.EVOLUTIONS[ws.evolveId] : null;
+      var baseDef = Progress.weapon(state.suit.id, ws.id, ws.level, ws.evolved);
       var dmg = Math.round(state.runStats.weaponDamage[ws.id] || 0);
       totalDmg += dmg;
       if (dmg > maxDmg) maxDmg = dmg;
       rows.push({
-        name: evoDef ? evoDef.name : baseDef.name,
+        name: baseDef.name,
         evolved: ws.evolved,
         level: ws.level,
-        color: evoDef ? (evoDef.color || '#FFE600') : baseDef.color,
+        color: baseDef.color,
         damage: dmg
       });
     }
@@ -3714,12 +3909,12 @@ window.IronGame = window.IronGame || {};
       if (getWeaponSlot(key)) return;
       var dmg = Math.round(state.runStats.weaponDamage[key]);
       var def = Data.WEAPONS[key];
-      var labelName = def ? def.name : (key === 'domain' ? '영역전개 무량공처' : (key === 'cell' ? '에너지 셀 유폭' : '아크 폭탄'));
-      var col = def ? def.color : (key === 'domain' ? '#C084FC' : '#ff904b');
+      var labels = { domain: '무량공처 · 허식 자', cell: '에너지 셀 유폭', bomb: '아크 폭탄',
+        ultimate: state.suit.overdriveLabel, awakening: state.kit.awakening, counter: state.kit.counter, dash: state.suit.dashLabel };
       rows.push({
-        name: labelName,
-        label: key === 'domain' ? '궁극기' : (def ? '지원 편대' : '전술'),
-        color: col,
+        name: def ? def.name : labels[key] || '지원 공격',
+        label: key === 'domain' || key === 'ultimate' ? '궁극기' : key === 'counter' ? '반격' : '전술',
+        color: def ? def.color : state.kit.color,
         damage: dmg
       });
       maxDmg = Math.max(maxDmg, dmg);
@@ -3755,6 +3950,7 @@ window.IronGame = window.IronGame || {};
     updateBattleMusic();
     Audio.startBgm();
     state.endless = true;
+    shiftRift();
     state.mode = 'playing';
     state.nextEndlessBossTime = Math.floor(state.time / 60) * 60 + 60;
     healPlayer(state.player.maxHp * 0.5);
@@ -3780,7 +3976,10 @@ window.IronGame = window.IronGame || {};
     updateLobbyStatsUI();
   }
 
+  var labTab = 'armor';
+
   function openShopModal() {
+    labTab = 'armor';
     Audio.unlock();
     Audio.playUiClick();
     renderShopUI();
@@ -3794,6 +3993,46 @@ window.IronGame = window.IronGame || {};
 
   function renderShopUI() {
     dom.shopCredits.textContent = '⬢ ' + saveData.credits.toLocaleString();
+    Array.from(dom.lab.children).forEach(function (button) {
+      button.setAttribute('aria-pressed', String(button.dataset.tab === labTab));
+    });
+    if (labTab === 'guide') {
+      dom.shopList.innerHTML = window.IronGame.Cards.guide(previewSuit);
+      Renderer.drawThumbnail(dom.shopList.querySelector('canvas'), previewSuit);
+      return;
+    }
+    if (labTab === 'goals') {
+      dom.shopList.innerHTML = Progress.goals.map(function (goal) {
+        var done = saveData.achievements.indexOf(goal[0]) >= 0;
+        return '<div class="shop-card goal' + (done ? ' unlocked' : '') + '"><span class="shop-icon">' +
+          equipmentIcon(done ? 'startCredit' : 'ARM') + '</span><div class="shop-card-info"><strong>' + goal[1] +
+          '</strong><p>' + goal[2] + '</p></div><b>' + (done ? '획득 완료' : '⬢ ' + goal[3]) + '</b></div>';
+      }).join('');
+      return;
+    }
+    if (labTab === 'talents') {
+      var record = saveData.records[previewSuit];
+      var level = Progress.mastery(record);
+      var remaining = Progress.remaining(record);
+      var kit = Progress.kits[previewSuit];
+      var next = Progress.thresholds[level];
+      dom.shopList.innerHTML = '<div class="pilot-record"><canvas width="180" height="180"></canvas><div><strong>' +
+        Data.SUITS[previewSuit].name + '</strong><p>최고 ' + formatTime(record.time) + ' · ' + record.kills.toLocaleString() +
+        ' 처치 · ' + record.wins + '승</p><p>각성　' + kit.awakening + '</p></div></div>' +
+        '<div class="mastery-line"><b>숙련 ' + level + '　잔여 ' + remaining + 'P</b><span>누적 ' + record.total.toLocaleString() +
+        (next ? ' / ' + next.toLocaleString() + ' 처치' : ' · MAX') + '</span></div>' +
+        '<div class="mastery-bar"><i style="width:' + (next ? Math.min(100, record.total / next * 100) : 100) + '%"></i></div>' +
+        Progress.talents.map(function (talent, index) {
+          var n = record.points[index];
+          return '<div class="shop-card talent">' + equipmentIcon(talent[3]) + '<div class="shop-card-info"><strong>' + talent[0] +
+            '</strong><p>' + talent[1] + ' ' + talent[2] + '</p></div><button type="button" data-node="' + index + '" data-delta="-1" aria-label="' + talent[0] +
+            ' 취소"' + (!n ? ' disabled' : '') + '>−</button><b>' + n + '</b><button type="button" data-node="' + index +
+            '" data-delta="1" aria-label="' + talent[0] + ' 강화"' + (!remaining || n >= 2 ? ' disabled' : '') + '>+</button></div>';
+        }).join('') +
+        '<p class="lab-tip">출격한 캐릭터의 처치 수가 쌓이면 1P를 얻습니다. 각 능력은 2단계까지 강화할 수 있고 포인트는 자유롭게 회수할 수 있습니다. 다음 출격부터 적용됩니다.</p>';
+      Renderer.drawThumbnail(dom.shopList.querySelector('canvas'), previewSuit);
+      return;
+    }
     var listHtml = '';
 
     for (var i = 0; i < Data.SHOP_UPGRADES.length; i++) {
@@ -3940,7 +4179,7 @@ window.IronGame = window.IronGame || {};
     var locked = saveData.unlockedSuits.indexOf(s.id) < 0;
     dom.suitName.textContent = s.name;
     dom.suitRole.textContent = s.role;
-    dom.suitWeapon.textContent = Data.WEAPONS[s.weapon].name;
+    dom.suitWeapon.textContent = Progress.weapon(s.id, s.weapon, 1, false).name;
     dom.suitStats.textContent = s.passiveDesc || '균형 잡힌 화력과 기동성';
     for (var i = 0; i < suitIds.length; i++) {
       var card = dom.suitIndex.children[i];
@@ -3975,11 +4214,11 @@ window.IronGame = window.IronGame || {};
         html += '<div class="hud-slot empty" aria-hidden="true"></div>';
         continue;
       }
-      var def = item.evolved ? Data.EVOLUTIONS[item.evolveId] : catalog[item.id];
+      var def = catalog === Data.WEAPONS ? Progress.weapon(state.suit.id, item.id, item.level, item.evolved) : catalog[item.id];
       var label = def.name + (item.evolved ? ' 진화' : ' Lv.' + item.level);
       var ticks = '';
       if (!item.evolved) {
-        for (var n = 0; n < def.levels.length; n++) {
+        for (var n = 0; n < catalog[item.id].levels.length; n++) {
           ticks += n < item.level ? '<i class="on"></i>' : '<i></i>';
         }
       }
@@ -4014,6 +4253,7 @@ window.IronGame = window.IronGame || {};
   }
 
   function updateHudNumbers() {
+    if (state.focusBoss) updateBossHud();
     var p = state.player;
     var xpPct = Math.min(100, Math.round((p.xp / Math.max(1, p.nextXp)) * 100));
     if (dom.xpBarFill.meter !== xpPct) {
@@ -4035,11 +4275,21 @@ window.IronGame = window.IronGame || {};
     setText(dom.hudKills, state.runStats.kills.toLocaleString());
     setText(dom.hudRunCredits, state.runStats.credits.toLocaleString());
 
+    var chapter = Data.CHAPTERS[state.chapter];
+    setText(dom.chapter, (state.endless ? '∞ ' : 'CH.' + (state.chapter + 1) + ' ') + chapter.name);
+    dom.chapter.style.color = chapter.color;
+    setText(dom.notice, state.flashTime > 0 ? state.flashMessage : '');
+    var awake = state.awake;
+    var ar = state.awakeCharge / Data.AWAKENING.max;
+    skillMeter(dom.awaken, awake ? awake / state.awakeDuration : ar, !state.awakeUsed && ar >= 1,
+      awake ? awake.toFixed(1) + 's' : state.awakeUsed ? '완료' : ar >= 1 ? 'READY' : Math.floor(ar * 100) + '%');
+    dom.awaken.classList.toggle('active', awake > 0);
+    dom.awaken.classList.toggle('spent', state.awakeUsed && !awake);
     var cd = p.dashCooldown;
     skillMeter(dom.dash, 1 - cd / p.dashMax, !cd, cd ? (Math.ceil(cd * 10) / 10).toFixed(1) + 's' : 'READY');
 
     var od = state.overdrive;
-    var odMax = state.suit.archetype === 'gojo' ? Data.OVERDRIVE.gojo.duration : Data.OVERDRIVE.duration;
+    var odMax = state.ultDuration || Data.OVERDRIVE.duration;
     var ratio = state.charge / Data.OVERDRIVE.maxCharge;
     skillMeter(dom.party, od ? od / odMax : ratio, !od && ratio >= 1,
       od ? od.toFixed(1) + 's' : (ratio >= 1 ? 'READY' : Math.floor(ratio * 100) + '%'));
@@ -4052,7 +4302,9 @@ window.IronGame = window.IronGame || {};
     dom.combo.style.setProperty('--left', Math.max(0, (state.comboTime / Data.COMBO.windowSec) * 100) + '%');
 
     var buffMsg = '';
-    if (state.domainTimer > 0) buffMsg = '무량공처 전개  ' + state.domainTimer.toFixed(1) + 's';
+    if (state.awake) buffMsg = state.kit.awakening;
+    else if (state.chapter === 1 && onBelt(p.y)) buffMsg = '운송 벨트 · 가속';
+    else if (state.domainTimer > 0) buffMsg = '무량공처 전개  ' + state.domainTimer.toFixed(1) + 's';
     else if (state.buff > 0) buffMsg = '화력 증폭  ' + state.buff.toFixed(1) + 's';
     else if (p.kizaruHaste > 0) buffMsg = '광속 가속  ' + p.kizaruHaste.toFixed(1) + 's';
     setText(dom.buff, buffMsg);
@@ -4072,6 +4324,7 @@ window.IronGame = window.IronGame || {};
         if (!mainBoss || b.id === 'sentinel') mainBoss = b;
       }
     }
+    state.focusBoss = mainBoss;
     if (!mainBoss) {
       dom.bossHud.classList.add('hidden');
       return;
@@ -4083,8 +4336,20 @@ window.IronGame = window.IronGame || {};
     var curCol = colors[mainBoss.layerIndex % colors.length];
     var nextCol = layersLeft > 1 ? colors[(mainBoss.layerIndex + 1) % colors.length] : 'rgba(255,255,255,0.10)';
 
-    var title = mainBoss.name + (activeMajorCount > 1 ? ' (×' + activeMajorCount + ' 협공)' : '');
+    var title = mainBoss.name + (activeMajorCount > 1 ? ' ×' + activeMajorCount : '');
     setText(dom.bossName, title);
+    for (var pi = 0; pi < Tactics.parts.length; pi++) {
+      var btn = dom.parts.children[pi];
+      var focused = mainBoss.targetPart === pi;
+      var value = Math.ceil(100 * mainBoss.parts[pi] / Math.round(mainBoss.maxHp * Tactics.parts[pi].portion));
+      if (value !== btn.valuePct || focused !== btn.focused) {
+        btn.disabled = value === 0;
+        btn.valuePct = value;
+        btn.focused = focused;
+        btn.setAttribute('aria-pressed', String(focused));
+        btn.style.setProperty('--part', value + '%');
+      }
+    }
     if (dom.bossLayerCount) setText(dom.bossLayerCount, '×' + layersLeft);
     if (dom.bossLayerName) {
       var lNames = mainBoss.def.layerNames;
@@ -4112,66 +4377,11 @@ window.IronGame = window.IronGame || {};
     }
   }
 
-  // HUD와 모듈 선택, 보급, 강화 화면에서 같은 도형과 장비색을 사용한다.
-  var equipmentPaths = {
-    REP: 'M3 17L15 6H26V17L15 29M9 22L19 12M4 28L6 26M14 12H19V17',
-    MSL: 'M10 16L20 6L29 3L26 12L16 22ZM12 14L5 15L2 18L10 19M18 20L17 27L14 30L13 22M18 8L24 14M4 28L9 23',
-    ARC: 'M3 15A13 13 0 0 1 25 7Q12 4 3 15ZM29 17A13 13 0 0 1 7 25Q20 28 29 17ZM12 16L16 12L20 16L16 20Z',
-    LZR: 'M3 29L18 14L21 11M22 2V6M30 10H26M22 14V19M18 10H13M10 28L18 20M4 22L11 15',
-    EMP: 'M7 7A13 13 0 0 0 7 25M25 7A13 13 0 0 1 25 25M11 11Q7 16 11 21M21 11Q25 16 21 21M16 13V19',
-    PIKA: 'M16 2L19 13L30 16L19 19L16 30L13 19L2 16L13 13ZM6 6L9 9M26 6L23 9M6 26L9 23M26 26L23 23',
-    INF: 'M16 16C10 6 3 8 3 16S10 26 16 16S29 6 29 16S22 26 16 16ZM11 5Q16 2 21 5M11 27Q16 30 21 27',
-    ARM: 'M16 3L28 7L26 19L16 29L6 19L4 7ZM10 13L16 10L22 13M11 19L16 16L21 19',
-    BST: 'M5 17L16 4L27 17L16 12ZM8 24L16 18L24 24M16 24V29',
-    JRV: 'M7 7H25V25H7ZM12 12H20V20H12ZM12 3V7M20 3V7M12 25V29M20 25V29M3 12H7M3 20H7M25 12H29M25 20H29',
-    AMP: 'M16 3L28 10V22L16 29L4 22V10ZM10 13H22L16 23Z',
-    RCY: 'M4 14A12 12 0 0 1 26 9L27 11M27 5V11H21M28 18A12 12 0 0 1 6 23L5 21M5 27V21H11M16 13L19 16L16 19L13 16Z',
-    UNI: 'M4 28L28 4M4 20L20 4M12 28L28 12M8 8L4 12M24 24L20 28',
-    VLK: 'M9 17L21 5L29 3L27 11L15 23ZM17 9L23 15M5 13L13 5M19 27L27 19M3 29L10 22',
-    HYP: 'M16 3L28 7L26 19L16 29L6 19L4 7ZM10 11L16 21L22 11Z',
-    ORB: 'M8 16A8 8 0 1 1 24 16A8 8 0 1 1 8 16M6 17C-9 32 18 21 27 13Q34 5 24 8M16 3V6M16 26V29',
-    HBK: 'M4 9L8 5H24L28 9V19L20 27H12L4 19ZM10 5V12M16 5V12M22 5V12M4 16H16L20 20',
-    YSK: 'M16 3L19 13L29 16L19 19L16 29L13 19L3 16L13 13ZM6 5V9M4 7H8M26 23V27M24 25H28',
-    PRP: 'M3 16A13 13 0 0 1 26 8M29 16A13 13 0 0 1 6 24M10 16A6 6 0 1 1 22 16A6 6 0 1 1 10 16',
-    'HP+': 'M12 4H20V12H28V20H20V28H12V20H4V12H12Z',
-    damage: 'M18 3L6 18H14L12 29L26 13H17Z',
-    magnet: 'M5 5H12V18A4 4 0 0 0 20 18V5H27V18A11 11 0 0 1 5 18ZM5 11H12M20 11H27',
-    startCredit: 'M16 3L28 10V22L16 29L4 22V10ZM20 11H12V21H20'
-  };
-  equipmentPaths.maxHp = equipmentPaths.ARM;
-  equipmentPaths.moveSpeed = equipmentPaths.BST;
-  equipmentPaths.cooldown = equipmentPaths.JRV;
-  equipmentPaths['⬢+'] = equipmentPaths.startCredit;
-
-  function equipmentIcon(shortCode) {
-    return '<svg class="equipment-icon" aria-hidden="true" viewBox="0 0 32 32" width="32" height="32" ' +
-      'fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">' +
-      '<path d="' + (equipmentPaths[shortCode] || equipmentPaths.AMP) + '"/></svg>';
-  }
+  var equipmentIcon = window.IronGame.icon;
 
   function renderLevelUpCardsUI(cards) {
-    var html = '';
-    for (var i = 0; i < cards.length; i++) {
-      var c = cards[i];
-      var catLabel = c.category === 'weapon' ? '무장 · 술식' : (c.category === 'module' ? '보조 모듈' : '긴급 보급');
-      html +=
-        '<button type="button" class="upgrade-card" data-card-index="' + i + '" style="--item:' + c.color + '">' +
-          '<div class="uc-icon">' + equipmentIcon(c.shortCode) + '<small>' + c.shortCode + '</small></div>' +
-          '<div class="uc-body">' +
-            '<div class="uc-top">' +
-              '<span class="uc-cat"><span class="key-hint">[' + (i + 1) + '] </span>' + catLabel + '</span>' +
-              '<span class="uc-badge ' + (c.isNew ? 'new' : '') + '">' + c.badge + '</span>' +
-            '</div>' +
-            '<div class="uc-name">' + c.name + '</div>' +
-            '<div class="uc-desc">' + c.desc + '</div>' +
-            '<div class="uc-synergy ' + (c.synergyReady ? 'ready' : '') + '">' +
-              (c.synergyReady ? '★ ' : '◇ ') + c.synergyText +
-            '</div>' +
-          '</div>' +
-        '</button>';
-    }
-    dom.levelupCards.innerHTML = html;
-
+    dom.levelupCards.innerHTML = cards.map(window.IronGame.Cards.html).join('');
+    dom.levelupModal.firstElementChild.scrollTop = 0;
     var nodes = dom.levelupCards.querySelectorAll('.upgrade-card');
     for (var n = 0; n < nodes.length; n++) {
       nodes[n].addEventListener('click', function (ev) {
@@ -4191,7 +4401,7 @@ window.IronGame = window.IronGame || {};
       showedControls = true;
       var touch = window.matchMedia('(pointer: coarse)').matches;
       msg = touch ? '드래그 이동 · 자동 공격 · 오른쪽 버튼으로 스킬 발동' :
-        'WASD 이동 · Space 대시 · Q 궁극기 · P 일시정지';
+        'WASD 이동 · Space 대시 · Q 궁극기 · R 각성 · P 정지';
     }
     dom.toastMessage.textContent = msg.replace(/^J\.A\.R\.V\.I\.S\.:\s*/, '');
     dom.jarvisToast.classList.remove('hidden');
@@ -4330,7 +4540,7 @@ window.IronGame = window.IronGame || {};
         if (state.mode === 'playing') ev.preventDefault();
         return;
       }
-      if (state.mode === 'lobby' && (ev.code === 'ArrowLeft' || ev.code === 'ArrowRight')) {
+      if (state.mode === 'lobby' && dom.shopModal.classList.contains('hidden') && (ev.code === 'ArrowLeft' || ev.code === 'ArrowRight')) {
         cycleSuit(ev.code === 'ArrowRight' ? 1 : -1);
       }
       if (state.mode === 'playing') {
@@ -4339,7 +4549,12 @@ window.IronGame = window.IronGame || {};
           dash();
         } else if (ev.code === 'KeyQ' || ev.code === 'KeyE') {
           ev.preventDefault();
-          launchParty();
+          abilities.launch();
+        } else if (ev.code === 'KeyR') {
+          ev.preventDefault();
+          abilities.awaken();
+        } else if (ev.code === 'KeyT' && state.focusBoss) {
+          selectPart(Tactics.nextPart(state.focusBoss, state.focusBoss.targetPart + 1));
         }
       }
 
@@ -4387,7 +4602,32 @@ window.IronGame = window.IronGame || {};
     if (dom.btnDifficulty) dom.btnDifficulty.addEventListener('click', cycleDifficulty);
     dom.reroll.addEventListener('click', rerollCards);
     bindSkill(dom.dash, dash);
-    bindSkill(dom.party, launchParty);
+    bindSkill(dom.party, abilities.launch);
+    bindSkill(dom.awaken, abilities.awaken);
+    dom.parts.addEventListener('click', function (ev) {
+      var btn = ev.target.closest('[data-part]');
+      if (btn) selectPart(Number(btn.dataset.part));
+    });
+    dom.lab.addEventListener('click', function (ev) {
+      var tab = ev.target.closest('[data-tab]');
+      if (!tab) return;
+      labTab = tab.dataset.tab;
+      dom.shopList.scrollTop = 0;
+      renderShopUI();
+    });
+    dom.shopList.addEventListener('click', function (ev) {
+      var btn = ev.target.closest('[data-node]');
+      if (!btn || btn.disabled || labTab !== 'talents') return;
+      var record = saveData.records[previewSuit];
+      var index = Number(btn.dataset.node);
+      var delta = Number(btn.dataset.delta);
+      var value = record.points[index] + delta;
+      if (value < 0 || value > 2 || (delta > 0 && !Progress.remaining(record))) return;
+      record.points[index] = value;
+      persistSaveData();
+      Audio.playUiClick();
+      renderShopUI();
+    });
     dom.btnOpenShop.addEventListener('click', openShopModal);
     dom.btnCloseShop.addEventListener('click', closeShopModal);
 
@@ -4414,6 +4654,12 @@ window.IronGame = window.IronGame || {};
     dom.btnLobbyMute.addEventListener('click', onToggleMute);
     dom.btnHudMute.addEventListener('click', onToggleMute);
 
+    dom.cinema.addEventListener('change', function () {
+      saveData.cutIns = dom.cinema.checked;
+      state.showCutIns = saveData.cutIns && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (!state.showCutIns) state.cutIn = 0;
+      persistSaveData();
+    });
     dom.btnPause.addEventListener('click', togglePause);
     dom.btnResume.addEventListener('click', resumeGame);
     dom.btnPauseRestart.addEventListener('click', startNewGame);
@@ -4457,11 +4703,23 @@ window.IronGame = window.IronGame || {};
         var frozen = Math.min(state.hitStop, dt);
         state.hitStop -= frozen;
         dt -= frozen;
+        if (state.cutIn > 0) {
+          state.cutIn = Math.max(0, state.cutIn - dt);
+          dt = 0;
+        } else if (state.warp > 0) {
+          state.warp = Math.max(0, state.warp - dt);
+          dt = 0;
+        } else if (state.perfectTime > 0) {
+          state.perfectTime = Math.max(0, state.perfectTime - dt);
+          dt *= Data.PERFECT.slowRate;
+        }
         if (dt > 0) updateGameplay(dt);
       } else {
         dt = 0;
       }
       if (state.mode === 'playing' || state.mode !== lastMode) {
+        dom.hudLayer.classList.toggle('cinematic', state.warp > 0 ||
+          (state.showCutIns && state.overdrive > 0 && state.ultDuration - state.overdrive < 0.46));
         Renderer.renderGame(state, dt);
       }
     }
@@ -4471,6 +4729,9 @@ window.IronGame = window.IronGame || {};
 
   function cacheDomElements() {
     var ids = {
+      parts: 'boss-parts', chapter: 'hud-chapter', notice: 'combat-notice', awaken: 'btn-awaken',
+      levelHeading: 'levelup-heading', loadout: 'pause-loadout', cinema: 'cinema-enabled',
+      awards: 'run-awards', extra: 'extra-stats', lab: 'lab-nav',
       prevSuit: 'suit-prev', nextSuit: 'suit-next', suitName: 'suit-name',
       suitRole: 'suit-role', suitWeapon: 'suit-weapon', suitStats: 'suit-stats',
       suitIndex: 'suit-index', startLabel: 'start-label', saveNotice: 'save-notice',
@@ -4562,6 +4823,12 @@ window.IronGame = window.IronGame || {};
     Data = window.IronGame.Data;
     Audio = window.IronGame.Audio;
     Renderer = window.IronGame.Renderer;
+    abilities = window.IronGame.createAbilities(state, {
+      nearest: findNearestTarget, boss: nearestBoss, shot: spawnPlayerProjectile, clear: clearShots,
+      beam: spawnLightningVfx, line: hitLine, wave: spawnShockwave, area: damageArea, purple: shootPurple,
+      hud: updateHudNumbers, recompute: recomputePlayerStats, message: flashMessage, shake: triggerShake,
+      charge: chargeArc, addAwake: addAwake
+    });
 
     cacheDomElements();
     loadSaveData();
@@ -4569,6 +4836,10 @@ window.IronGame = window.IronGame || {};
     syncMuteButtons();
 
     Renderer.init(dom.canvas);
+    dom.parts.innerHTML = Tactics.parts.map(function (part, index) {
+      return '<button type="button" data-part="' + index + '" aria-label="' + part.name + ' 조준 · ' +
+        part.effect + '" title="' + part.effect + '">' + part.name + '</button>';
+    }).join('');
     setupRoster();
     createPools();
     bindInputEvents();

@@ -1,8 +1,8 @@
 /**
  * IRON MAN: SWARM SURVIVAL (아이언맨: 스웜 서바이벌)
- * js/renderer.js — v3.0 HTML5 Canvas 2D 고성능 렌더러
+ * js/renderer.js — v4.0 HTML5 Canvas 2D 고성능 렌더러
  *
- * [v3.0 주요 렌더링 업그레이드]
+ * [v4.0 주요 렌더링 업그레이드]
  * 1. 캐릭터 아키타입 분리: 아이언맨 슈트 3종 + 원피스 키자루(정의 코트·선글라스·팔척경·천총운검)
  *    + 주술회전 고죠 사토루(은백발·육안·무하한 왜곡 링·창/혁/허식 자·영역전개 무량공처)
  * 2. 적 공격 시인성 완벽 분리: 적 탄환(검은 대비 외곽선 + 가시 마름모 코어), 폭격 장판 타이머 링,
@@ -198,13 +198,13 @@ window.IronGame = window.IronGame || {};
   /**
    * 1-A. 아이언맨 계열 격납고 포트레이트
    */
-  function buildIronManPortrait(suit) {
+  function buildIronManPortrait(suit, headOnly) {
     var c = suit.palette;
     var brass = suit.id === 'interceptor';
     var heavy = suit.id === 'patriot';
     var silver = suit.id === 'centurion';
-    return bake(440, 330, function (g) {
-      g.translate(0, -158);
+    return bake(headOnly ? 180 : 440, headOnly ? 180 : 330, function (g) {
+      g.translate(0, headOnly ? -83 : -158);
       g.lineJoin = 'round';
       var ink = '#060915', cold = '#80efff', hot = '#fff3b7';
       var low = brass ? '#63210b' : '#142039';
@@ -218,6 +218,72 @@ window.IronGame = window.IronGame || {};
       function coat(x, y, u, v) { return grad(x, y, u, v, [rim, hi, red, red, dark, ink]); }
       function alloy(x, y, u, v) { return grad(x, y, u, v, ['#050814', '#34354b', '#9cb6c9', '#253448', '#080917']); }
       function gild(x, y, u, v) { return grad(x, y, u, v, [low, mid, trim, pale, trim, mid, low]); }
+
+      function drawHead() {
+        // 투구의 적색 외피와 옆면 원형 힌지
+        g.save();
+        g.rotate(.065);
+        paint('M-65 56Q-61 7 -20 2Q22 -6 49 15Q69 31 70 61L66 90L55 131L40 150L8 153L-40 127L-60 98Z',
+          grad(-66, 31, 69, 56, [dark, red, hi, red, dark, red, hi]), ink, 2.6);
+        paint('M-59 46Q-46 0 -1 3L-25 9L-43 34L-47 69L-57 58Z', grad(-62, 29, -35, 45, [hot, rim, red, dark]));
+        paint('M-43 35Q-36 9 -10 3L20 5L-8 15L-30 47Z', grad(-38, 13, 2, 40, [rim, hi, red, dark]));
+        paint('M-12 5Q26 -4 49 18L64 40L42 22L4 15Z', grad(4, 3, 48, 23, [hi, red, dark, '#bae3fd']));
+        line('M-62 46Q-56 8 -20 2Q14 -3 34 7', hot, 2.2);
+        line('M27 4Q70 15 70 61L66 88', cold, 2.5);
+        line('M-56 42L-43 33L-21 13L-8 8M-43 33L-47 60M-16 5L-6 14L10 18L38 17L44 12', dark, 1.1);
+        paint('M-62 55L-44 52L-31 81L-17 101L10 134L54 116L40 149L8 153L-42 126L-61 98Z',
+          grad(-51, 76, 2, 145, [dark, ink, red, dark, ink]), ink, 2);
+        paint('M-49 89L-26 103L-8 131L7 147L-29 126Z', coat(-54, 111, -15, 115), ink, 1.5);
+        line('M-55 107L-41 125L-11 142M-29 126L-38 102', hi, 1.3);
+        g.save();
+        g.translate(-53, 79);
+        g.scale(.62, 1);
+        disc(g, 0, 0, 26, ink);
+        disc(g, 0, 0, 24, alloy(-19, -15, 23, 22));
+        disc(g, 0, 0, 21, dark);
+        disc(g, 0, 0, 18, coat(-16,-21,11,15));
+        line('M-11 -11L-7 -15L5 -15M-17 -4V6L-11 13', rim, 1.2);
+        line('M-9 -6V6L-5 9', ink, 2);
+        g.restore();
+
+        // 분할 면갑의 이마, 광대, 턱을 개별 금속 면으로 표현
+        paint('M-40 48L-19 20L1 24L7 49L31 50L39 24L53 21L66 44L63 79L58 99L52 125L40 143L12 144L-12 119L-18 97L-34 86Z',
+          grad(-39, 41, 67, 65, [low, trim, pale, trim, trim, mid, low]), ink, 2);
+        paint('M-39 49L-20 21L-12 27L-23 56L-25 69L-34 75Z', gild(-47, 39, -18, 56));
+        paint('M-19 21L0 25L6 50L31 51L40 26L53 22L49 53L28 76L10 74L-23 55Z',
+          grad(-16, 15, 8, 78, [pale, trim, mid, trim, pale]));
+        paint('M2 23L38 22L32 49L7 48Z', coat(3, 24, 38, 44), ink, 1.3);
+        line('M6 26L10 45L26 46', hi, 1);
+        line('M-37 48L-19 21L0 25L6 50H31L40 25L53 22', pale, 1.6);
+        paint('M53 23L66 44L64 67L53 60L47 64Z', grad(49, 48, 66, 46, [mid, trim, pale]));
+        paint('M-33 65L-19 82L14 86L28 78L43 86L61 77L55 99L48 124L35 126L7 124L-14 99Z',
+          grad(-12, 78, 54, 110, [low, mid, trim, pale, trim, mid]));
+        paint('M-32 75L-17 88L-4 93L2 114L9 126L-10 115L-17 97L-31 88Z', grad(-25, 85, 2, 116, [low, mid, low]));
+        paint('M-14 95L-1 102L7 123L-5 115Z', gild(-18, 98, 4, 111));
+        paint('M-15 85L10 85L23 79L8 93L-2 92Z', mid);
+        paint('M26 77L41 85L56 81L47 92L41 99L34 116L24 112Z', grad(26, 95, 51, 96, [pale, trim, mid]));
+        paint('M61 82L54 101L50 123L42 128L47 100Z', gild(46, 91, 57, 99));
+        line('M-30 82L-14 95L-6 115L5 126M61 83L49 101L45 119', low, 1.6);
+        paint('M-9 118L6 122L10 119L40 118L44 122L51 117L43 134L37 143L12 143L2 135Z',
+          grad(2, 117, 4, 145, [low, mid, trim, pale, mid]));
+        paint('M-6 115L5 121L9 117L40 116L45 120L51 115L46 125L39 120L11 121L6 126Z', ink);
+        line('M7 127L12 123L38 122L44 126M12 141L36 140', pale, 1.2);
+        paint('M8 131L13 128L37 127L41 130L36 140L13 141Z', gild(-3, 124, 42, 144));
+        line('M-11 119L10 144L38 143L52 126L60 98', ink, 1.7);
+        line('M42 143L55 129L64 95', cold, 1.4);
+
+        // 바이저는 어두운 홈 위에 좁은 백색 광원을 올린다.
+        paint('M-34 60L17 76L20 80L12 87L-16 84L-28 78ZM35 79L62 63L61 76L53 83L41 85Z', '#070e1d', ink, 1.2);
+        line('M-31 60L17 75M36 77L62 62', pale, 1.8);
+        paint('M-28 67L14 79L10 83L-14 80L-23 76ZM40 79L60 68L57 76L51 80L43 82Z', '#fff', '#1ce4ff', 1.7);
+        g.globalCompositeOperation = 'lighter';
+        g.drawImage(cache.glows.cyan, -43, 60, 70, 34);
+        g.drawImage(cache.glows.cyan, 29, 61, 47, 31);
+        g.drawImage(cache.glows.cyan, -97, 72, 177, 4);
+        g.drawImage(cache.glows.cyan, -1, 73, 105, 3);
+        g.restore();
+      }
+      if (headOnly) return drawHead();
 
       // 시선에 맞춰 오른쪽으로 틀어진 어깨와 목의 적층 프레임
       paint('M-182 306L-151 165L-96 134L-64 128L-37 86L48 94L67 132L141 159L185 247L177 330H-179Z', ink);
@@ -308,80 +374,63 @@ window.IronGame = window.IronGame || {};
       g.drawImage(cache.glows.cyan, -152, -3, 304, 6);
       g.restore();
 
-      // 투구의 적색 외피와 옆면 원형 힌지
-      g.save();
-      g.rotate(.065);
-      paint('M-65 56Q-61 7 -20 2Q22 -6 49 15Q69 31 70 61L66 90L55 131L40 150L8 153L-40 127L-60 98Z',
-        grad(-66, 31, 69, 56, [dark, red, hi, red, dark, red, hi]), ink, 2.6);
-      paint('M-59 46Q-46 0 -1 3L-25 9L-43 34L-47 69L-57 58Z', grad(-62, 29, -35, 45, [hot, rim, red, dark]));
-      paint('M-43 35Q-36 9 -10 3L20 5L-8 15L-30 47Z', grad(-38, 13, 2, 40, [rim, hi, red, dark]));
-      paint('M-12 5Q26 -4 49 18L64 40L42 22L4 15Z', grad(4, 3, 48, 23, [hi, red, dark, '#bae3fd']));
-      line('M-62 46Q-56 8 -20 2Q14 -3 34 7', hot, 2.2);
-      line('M27 4Q70 15 70 61L66 88', cold, 2.5);
-      line('M-56 42L-43 33L-21 13L-8 8M-43 33L-47 60M-16 5L-6 14L10 18L38 17L44 12', dark, 1.1);
-      paint('M-62 55L-44 52L-31 81L-17 101L10 134L54 116L40 149L8 153L-42 126L-61 98Z',
-        grad(-51, 76, 2, 145, [dark, ink, red, dark, ink]), ink, 2);
-      paint('M-49 89L-26 103L-8 131L7 147L-29 126Z', coat(-54, 111, -15, 115), ink, 1.5);
-      line('M-55 107L-41 125L-11 142M-29 126L-38 102', hi, 1.3);
-      g.save();
-      g.translate(-53, 79);
-      g.scale(.62, 1);
-      disc(g, 0, 0, 26, ink);
-      disc(g, 0, 0, 24, alloy(-19, -15, 23, 22));
-      disc(g, 0, 0, 21, dark);
-      disc(g, 0, 0, 18, coat(-16,-21,11,15));
-      line('M-11 -11L-7 -15L5 -15M-17 -4V6L-11 13', rim, 1.2);
-      line('M-9 -6V6L-5 9', ink, 2);
-      g.restore();
-
-      // 분할 면갑의 이마, 광대, 턱을 개별 금속 면으로 표현
-      paint('M-40 48L-19 20L1 24L7 49L31 50L39 24L53 21L66 44L63 79L58 99L52 125L40 143L12 144L-12 119L-18 97L-34 86Z',
-        grad(-39, 41, 67, 65, [low, trim, pale, trim, trim, mid, low]), ink, 2);
-      paint('M-39 49L-20 21L-12 27L-23 56L-25 69L-34 75Z', gild(-47, 39, -18, 56));
-      paint('M-19 21L0 25L6 50L31 51L40 26L53 22L49 53L28 76L10 74L-23 55Z',
-        grad(-16, 15, 8, 78, [pale, trim, mid, trim, pale]));
-      paint('M2 23L38 22L32 49L7 48Z', coat(3, 24, 38, 44), ink, 1.3);
-      line('M6 26L10 45L26 46', hi, 1);
-      line('M-37 48L-19 21L0 25L6 50H31L40 25L53 22', pale, 1.6);
-      paint('M53 23L66 44L64 67L53 60L47 64Z', grad(49, 48, 66, 46, [mid, trim, pale]));
-      paint('M-33 65L-19 82L14 86L28 78L43 86L61 77L55 99L48 124L35 126L7 124L-14 99Z',
-        grad(-12, 78, 54, 110, [low, mid, trim, pale, trim, mid]));
-      paint('M-32 75L-17 88L-4 93L2 114L9 126L-10 115L-17 97L-31 88Z', grad(-25, 85, 2, 116, [low, mid, low]));
-      paint('M-14 95L-1 102L7 123L-5 115Z', gild(-18, 98, 4, 111));
-      paint('M-15 85L10 85L23 79L8 93L-2 92Z', mid);
-      paint('M26 77L41 85L56 81L47 92L41 99L34 116L24 112Z', grad(26, 95, 51, 96, [pale, trim, mid]));
-      paint('M61 82L54 101L50 123L42 128L47 100Z', gild(46, 91, 57, 99));
-      line('M-30 82L-14 95L-6 115L5 126M61 83L49 101L45 119', low, 1.6);
-      paint('M-9 118L6 122L10 119L40 118L44 122L51 117L43 134L37 143L12 143L2 135Z',
-        grad(2, 117, 4, 145, [low, mid, trim, pale, mid]));
-      paint('M-6 115L5 121L9 117L40 116L45 120L51 115L46 125L39 120L11 121L6 126Z', ink);
-      line('M7 127L12 123L38 122L44 126M12 141L36 140', pale, 1.2);
-      paint('M8 131L13 128L37 127L41 130L36 140L13 141Z', gild(-3, 124, 42, 144));
-      line('M-11 119L10 144L38 143L52 126L60 98', ink, 1.7);
-      line('M42 143L55 129L64 95', cold, 1.4);
-
-      // 바이저는 어두운 홈 위에 좁은 백색 광원을 올린다.
-      paint('M-34 60L17 76L20 80L12 87L-16 84L-28 78ZM35 79L62 63L61 76L53 83L41 85Z', '#070e1d', ink, 1.2);
-      line('M-31 60L17 75M36 77L62 62', pale, 1.8);
-      paint('M-28 67L14 79L10 83L-14 80L-23 76ZM40 79L60 68L57 76L51 80L43 82Z', '#fff', '#1ce4ff', 1.7);
-      g.globalCompositeOperation = 'lighter';
-      g.drawImage(cache.glows.cyan, -43, 60, 70, 34);
-      g.drawImage(cache.glows.cyan, 29, 61, 47, 31);
-      g.drawImage(cache.glows.cyan, -97, 72, 177, 4);
-      g.drawImage(cache.glows.cyan, -1, 73, 105, 3);
-      g.restore();
-    }, 3);
+      drawHead();
+    }, headOnly ? 1 : 3);
   }
 
   /**
    * 1-B. 원피스 키자루(보르살리노) 전용 격납고 포트레이트
    * (해군 대장 정의 코트 + 금색 견장 + 노란 줄무늬 정장 + 주황 틴트 선글라스 + 검지 광자 성운)
    */
-  function buildKizaruPortrait() {
-    return bake(440, 330, function (g) {
-      g.translate(0, -155);
+  function buildKizaruPortrait(headOnly) {
+    return bake(headOnly ? 180 : 440, headOnly ? 180 : 330, function (g) {
+      g.translate(0, headOnly ? -80 : -155);
       g.lineJoin = 'round';
       var ink = '#090d16';
+
+      function drawHead() {
+        // 굵은 음영과 가는 주름을 겹친 얼굴, 곱슬머리, 금색 선글라스
+        g.save();
+        g.translate(-3, 2);
+        g.rotate(-.06);
+        var skin = gradient(g, -38, 49, 32, 98, ['#ffdf95','#e79d66','#bd6444']);
+        shape(g, 'M-43 51Q-51 13 -6 11Q36 6 43 36L39 79L34 102L20 123L5 133H-9L-27 120L-40 91Z', skin, ink, 2);
+        shape(g, 'M-39 44L-31 26L4 19L28 31L18 48L-10 51L-17 56L-31 54Z', '#ffe298');
+        shape(g, 'M26 27L39 39L37 79L27 88L14 116L4 123L-9 123L-24 107L-12 114L5 111L17 95L10 87L14 72L3 67L18 44Z', '#8b392b');
+        shape(g, 'M-34 76L-21 70L-6 76L-19 101L-28 96Z', '#fbbc7b');
+        shape(g, 'M-40 72L-34 92L-19 113L-4 124L13 118L33 80L39 74L32 106L18 125L4 134H-10L-30 119L-40 96Z', '#562c2c', ink, 1.3);
+        shape(g, 'M-4 66L-11 89L-4 93L10 88L4 85L1 69Z', '#94432d');
+        shape(g, 'M-4 63L-10 86L-5 90L0 87L-2 75Z', '#ffe0a4');
+        shape(g, 'M-12 88L-6 93L0 92M5 90L9 89M-14 87L-22 99M12 85L21 100M-16 45Q-3 43 9 44', null, '#67231f', 1.25);
+        shape(g, 'M-23 99Q-4 107 19 96Q-4 117 -23 99Z', '#47191c');
+        shape(g, 'M-17 102Q-5 106 14 99Q-6 110 -17 102Z', '#fff9d4');
+        shape(g, 'M-11 111Q0 111 8 108L-2 115Z', '#65231c');
+        shape(g, 'M-2 119L-13 108L-7 122L-15 117L-9 126L-4 124L-1 130L9 119L4 120L8 111Z', ink);
+        shape(g, 'M-43 69Q-57 59 -51 48Q-60 42 -53 32Q-56 21 -42 18Q-40 6 -29 8Q-23 -2 -12 2Q-1 -7 10 1Q25 -5 32 6Q45 4 47 16Q60 21 54 32Q61 38 53 49Q55 66 40 75L33 52L37 36L26 26L16 28L9 23L-8 26L-14 23L-28 30L-34 45L-31 59Z',
+          gradient(g, -36, 1, -6, 46, ['#56332f','#241b28',ink]), ink, 1.8);
+        for (var d = -1; d <= 1; d += 2) {
+          g.save();
+          g.scale(d, 1);
+          shape(g, 'M3 6Q21 -2 25 12L20 8Q34 6 36 19L32 15Q55 16 48 37L44 25L37 24L27 16L13 14Z', d > 0 ? '#784726' : '#59403d');
+          shape(g, 'M18 3Q25 2 31 9Q44 6 46 19Q57 21 51 29', null, d > 0 ? '#fff28f' : '#ffae5c', 1.6);
+          shape(g, 'M37 66Q55 51 48 73L39 86L34 83Z', skin, ink, 1.5);
+          shape(g, 'M40 77L45 67L39 71M33 81L22 85M31 86L24 88M24 105L19 113M27 105L22 114M30 105L25 115', null, '#451f20', 1);
+          shape(g, 'M2 56L6 50L24 44L32 45L18 49Z', ink);
+          shape(g, 'M4 58Q22 51 40 56L35 73Q30 82 10 79L6 74Z', '#492120', ink, 2.4);
+          shape(g, 'M5 59Q21 53 39 56L34 72Q30 79 11 77L7 73Z',
+            gradient(g, 12, 55, 16, 78, ['#6b2317','#d24b0e','#ffb01b']), '#ffdc67', 1.8);
+          shape(g, 'M10 65Q21 59 31 63L25 64L21 67L16 67L15 64Z', '#501613');
+          shape(g, 'M8 60L23 57L12 75L9 72ZM28 57H33L17 76Z', '#fffebb77');
+          shape(g, 'M9 58L38 55L42 57', null, '#fffdb2', 1.6);
+          g.restore();
+        }
+        shape(g, 'M-5 61Q0 58 6 61', null, '#ffdd76', 2.5);
+        g.globalCompositeOperation = 'lighter';
+        g.drawImage(cache.glows.orange, 13, 38, 44, 34);
+        drawStarburst(g, 34, 55, 13, 1, 4, '#ffd855');
+        g.restore();
+      }
+      if (headOnly) return drawHead();
 
       // 등 뒤 황금 광자 후광
       g.globalCompositeOperation = 'lighter';
@@ -459,46 +508,7 @@ window.IronGame = window.IronGame || {};
       shape(g, 'M-27 99H26L29 136L0 152L-30 134Z', '#74352c', ink, 2);
       shape(g, 'M24 112L26 135L0 151L11 135Z', '#b86943');
 
-      // 굵은 음영과 가는 주름을 겹친 얼굴, 곱슬머리, 금색 선글라스
-      g.save();
-      g.translate(-3, 2);
-      g.rotate(-.06);
-      var skin = gradient(g, -38, 49, 32, 98, ['#ffdf95','#e79d66','#bd6444']);
-      shape(g, 'M-43 51Q-51 13 -6 11Q36 6 43 36L39 79L34 102L20 123L5 133H-9L-27 120L-40 91Z', skin, ink, 2);
-      shape(g, 'M-39 44L-31 26L4 19L28 31L18 48L-10 51L-17 56L-31 54Z', '#ffe298');
-      shape(g, 'M26 27L39 39L37 79L27 88L14 116L4 123L-9 123L-24 107L-12 114L5 111L17 95L10 87L14 72L3 67L18 44Z', '#8b392b');
-      shape(g, 'M-34 76L-21 70L-6 76L-19 101L-28 96Z', '#fbbc7b');
-      shape(g, 'M-40 72L-34 92L-19 113L-4 124L13 118L33 80L39 74L32 106L18 125L4 134H-10L-30 119L-40 96Z', '#562c2c', ink, 1.3);
-      shape(g, 'M-4 66L-11 89L-4 93L10 88L4 85L1 69Z', '#94432d');
-      shape(g, 'M-4 63L-10 86L-5 90L0 87L-2 75Z', '#ffe0a4');
-      shape(g, 'M-12 88L-6 93L0 92M5 90L9 89M-14 87L-22 99M12 85L21 100M-16 45Q-3 43 9 44', null, '#67231f', 1.25);
-      shape(g, 'M-23 99Q-4 107 19 96Q-4 117 -23 99Z', '#47191c');
-      shape(g, 'M-17 102Q-5 106 14 99Q-6 110 -17 102Z', '#fff9d4');
-      shape(g, 'M-11 111Q0 111 8 108L-2 115Z', '#65231c');
-      shape(g, 'M-2 119L-13 108L-7 122L-15 117L-9 126L-4 124L-1 130L9 119L4 120L8 111Z', ink);
-      shape(g, 'M-43 69Q-57 59 -51 48Q-60 42 -53 32Q-56 21 -42 18Q-40 6 -29 8Q-23 -2 -12 2Q-1 -7 10 1Q25 -5 32 6Q45 4 47 16Q60 21 54 32Q61 38 53 49Q55 66 40 75L33 52L37 36L26 26L16 28L9 23L-8 26L-14 23L-28 30L-34 45L-31 59Z',
-        gradient(g, -36, 1, -6, 46, ['#56332f','#241b28',ink]), ink, 1.8);
-      for (var d = -1; d <= 1; d += 2) {
-        g.save();
-        g.scale(d, 1);
-        shape(g, 'M3 6Q21 -2 25 12L20 8Q34 6 36 19L32 15Q55 16 48 37L44 25L37 24L27 16L13 14Z', d > 0 ? '#784726' : '#59403d');
-        shape(g, 'M18 3Q25 2 31 9Q44 6 46 19Q57 21 51 29', null, d > 0 ? '#fff28f' : '#ffae5c', 1.6);
-        shape(g, 'M37 66Q55 51 48 73L39 86L34 83Z', skin, ink, 1.5);
-        shape(g, 'M40 77L45 67L39 71M33 81L22 85M31 86L24 88M24 105L19 113M27 105L22 114M30 105L25 115', null, '#451f20', 1);
-        shape(g, 'M2 56L6 50L24 44L32 45L18 49Z', ink);
-        shape(g, 'M4 58Q22 51 40 56L35 73Q30 82 10 79L6 74Z', '#492120', ink, 2.4);
-        shape(g, 'M5 59Q21 53 39 56L34 72Q30 79 11 77L7 73Z',
-          gradient(g, 12, 55, 16, 78, ['#6b2317','#d24b0e','#ffb01b']), '#ffdc67', 1.8);
-        shape(g, 'M10 65Q21 59 31 63L25 64L21 67L16 67L15 64Z', '#501613');
-        shape(g, 'M8 60L23 57L12 75L9 72ZM28 57H33L17 76Z', '#fffebb77');
-        shape(g, 'M9 58L38 55L42 57', null, '#fffdb2', 1.6);
-        g.restore();
-      }
-      shape(g, 'M-5 61Q0 58 6 61', null, '#ffdd76', 2.5);
-      g.globalCompositeOperation = 'lighter';
-      g.drawImage(cache.glows.orange, 13, 38, 44, 34);
-      drawStarburst(g, 34, 55, 13, 1, 4, '#ffd855');
-      g.restore();
+      drawHead();
 
       // 검지 끝의 광자와 빛을 받는 장갑
       shape(g, 'M54 294L55 235L71 219L105 224L128 296Z', '#f9c43c', ink, 2);
@@ -516,18 +526,73 @@ window.IronGame = window.IronGame || {};
       drawStarburst(g, fx, fy, 28, 5, 8, '#ffffff');
       disc(g, fx, fy, 9, '#ffffff');
       g.globalCompositeOperation = 'source-over';
-    }, 3);
+    }, headOnly ? 1 : 3);
   }
 
   /**
    * 1-C. 주술회전 고죠 사토루 전용 격납고 포트레이트
    * (은백발 + 다크 주술고전 하이넥 + 반쯤 내린 안대 너머 푸른 『육안』 + 양손 창(蒼)·혁(赫) & 보라빛 허식 스파크)
    */
-  function buildGojoPortrait() {
-    return bake(440, 330, function (g) {
-      g.translate(0, -155);
+  function buildGojoPortrait(headOnly) {
+    return bake(headOnly ? 180 : 440, headOnly ? 180 : 330, function (g) {
+      g.translate(0, headOnly ? -80 : -155);
       g.lineJoin = 'round';
       var ink = '#050811';
+
+      function drawHead() {
+        g.save();
+        g.translate(3, 17);
+        g.rotate(.065);
+        var peach = gradient(g,-32,70,22,125,['#fdf3ee','#ffd5bf','#de999e']);
+        shape(g, 'M-40 51Q-35 11 0 30Q42 24 40 61L35 94L28 106L8 122L-2 126L-13 122L-34 103Z', peach, ink, 2);
+        shape(g, 'M-35 74L-16 82L-8 90L10 74L29 73L16 90L33 85L26 104L4 120L-8 117L-21 109L-33 99Z', '#fff0df');
+        shape(g, 'M-37 71L-3 81L-25 85L-30 98L-15 116L-33 104ZM32 65L36 70L29 98L12 111L29 86L13 88Z', '#944964');
+        shape(g, 'M-11 92L-4 80L-4 91L1 94L-7 95Z', '#d3908c');
+        shape(g, 'M-10 93L-6 96M-16 102Q-5 108 14 99Q1 110 -16 102M-3 111L3 110', null, '#522336', 1.3);
+        shape(g, 'M-11 104Q2 105 10 102Q1 107 -11 104Z', '#fff');
+        for (var e = -1; e <= 1; e += 2) {
+          g.save();
+          g.scale(e,1);
+          shape(g, 'M35 68Q54 58 43 83L36 91L33 87Z', peach, ink, 1.4);
+          shape(g, 'M36 81L42 73L37 76L39 82', null, '#894261', 1.5);
+          g.restore();
+        }
+
+        // 비스듬히 올린 안대, 푸른 눈의 홍채와 가는 속눈썹
+        shape(g, 'M-47 44Q-13 53 40 30L42 48L24 52L4 67L-4 87L-29 82L-43 72Z',
+          gradient(g,-30,46,-22,83,['#070b1c','#282544','#040716']), ink, 2);
+        shape(g,'M-45 58L-12 72L-42 65M-39 72L-8 78L-30 79M-1 69L15 53L-12 68Z', '#485581');
+        shape(g, 'M6 65L31 54L22 52L15 57Z', '#915577');
+        shape(g, 'M5 64L29 52L19 54L16 57Z', '#fbffff');
+        shape(g, 'M6 74L12 67L34 60L29 68L25 73L14 76Z', '#edffff', '#333461');
+        disc(g, 19, 69, 6.1, '#113582');
+        disc(g, 19, 69, 5, '#05c9ff');
+        disc(g, 19, 69, 2.6, '#111761');
+        disc(g, 21, 67, 1.8, '#fff');
+        shape(g, 'M5 74Q14 59 35 59L28 63L14 68Z', '#273475');
+        shape(g, 'M5 72L15 63L35 57L29 61L36 61L14 66Z', '#f8ffff');
+        shape(g, 'M12 80L23 76L30 72M5 75L8 71', null, '#864761', 1);
+        g.globalCompositeOperation = 'lighter';
+        g.globalAlpha = .48;
+        g.drawImage(cache.glows.cyan, -1, 48, 42, 40);
+        g.globalAlpha = 1;
+        g.drawImage(cache.glows.cyan, -12, 68, 67, 3);
+        shape(g,'M24 71Q47 61 66 70Q43 64 31 70L51 68Z','#2abbee');
+        g.globalCompositeOperation = 'source-over';
+
+        // 역광과 겹친 머리카락을 세 덩어리로 나누어 그린다.
+        var hair = gradient(g, -19, -20, 19, 63, ['#ffffff','#d8f1ff','#a2b4ed','#5c6aab']);
+        shape(g, 'M-43 76L-50 68L-47 67L-61 52L-51 53L-65 32L-51 37L-65 13L-44 21L-54 -4L-36 8L-39 -14L-20 0L-23 -22L-7 -10L3 -24L8 -8L25 -25L21 -7L41 -20L35 5L56 -8L46 16L66 11L51 30L63 29L49 48L56 50L41 67L34 53L25 40L4 55L8 43L-13 68L-9 47L-27 61L-26 51Z',
+          hair, '#3c3b72', 1.5);
+        shape(g, 'M-49 63L-57 38L-34 52L-41 36L-55 20L-26 32L-41 1L-12 25L-29 -10L-9 7L-11 -8L4 6L22 -20L15 4L36 -12L27 21L54 0L40 29L51 27L33 47L37 25L17 50L20 37L-1 59L4 24L-20 53L-16 38L-37 66L-34 55Z',
+          gradient(g, 0, -12, 10, 59, ['#fff','#f7feff','#98b4e6']));
+        shape(g,'M-41 59L-53 28L-37 46L-45 19L-28 38L-21 29L-24 50L-18 40L-36 69L-35 52ZM15 31L-4 58L7 27L-15 56L-13 48L-26 65L-14 34L-19 36L5 16L2 29L19 9L13 27L31 4L25 24L50 6L23 38L24 30L14 44Z', '#fbfeff');
+        shape(g, 'M-52 0L-33 27L-37 11M-40 38L-29 46L-35 38M-8 46L-16 58L-10 40M37 30L48 21L34 42M45 50L55 38L44 44Z', '#737ec3');
+        shape(g, 'M-54 63L-66 32L-48 47M-60 18L-45 25M-33 -5L-16 17M-41 46L-36 61', null, '#87ffff', 1.6);
+        shape(g, 'M43 11L56 -8L47 16M48 31L64 13M49 43L59 34', null, '#ffd1ff', 1.6);
+        g.restore();
+      }
+      if (headOnly) return drawHead();
 
       // 배후 무하한 우주 후광
       g.globalCompositeOperation = 'lighter';
@@ -565,57 +630,7 @@ window.IronGame = window.IronGame || {};
       disc(g, -16, 186, 6.2, gradient(g, -15, 179, -17, 192, ['#ffffed','#ffc138','#a14421']));
       shape(g, 'M-16 186C-16 181 -10 186 -15 189C-21 190 -21 181 -14 181', null, '#812d21', 1.3);
 
-      g.save();
-      g.translate(3, 17);
-      g.rotate(.065);
-      var peach = gradient(g,-32,70,22,125,['#fdf3ee','#ffd5bf','#de999e']);
-      shape(g, 'M-40 51Q-35 11 0 30Q42 24 40 61L35 94L28 106L8 122L-2 126L-13 122L-34 103Z', peach, ink, 2);
-      shape(g, 'M-35 74L-16 82L-8 90L10 74L29 73L16 90L33 85L26 104L4 120L-8 117L-21 109L-33 99Z', '#fff0df');
-      shape(g, 'M-37 71L-3 81L-25 85L-30 98L-15 116L-33 104ZM32 65L36 70L29 98L12 111L29 86L13 88Z', '#944964');
-      shape(g, 'M-11 92L-4 80L-4 91L1 94L-7 95Z', '#d3908c');
-      shape(g, 'M-10 93L-6 96M-16 102Q-5 108 14 99Q1 110 -16 102M-3 111L3 110', null, '#522336', 1.3);
-      shape(g, 'M-11 104Q2 105 10 102Q1 107 -11 104Z', '#fff');
-      for (var e = -1; e <= 1; e += 2) {
-        g.save();
-        g.scale(e,1);
-        shape(g, 'M35 68Q54 58 43 83L36 91L33 87Z', peach, ink, 1.4);
-        shape(g, 'M36 81L42 73L37 76L39 82', null, '#894261', 1.5);
-        g.restore();
-      }
-
-      // 비스듬히 올린 안대, 푸른 눈의 홍채와 가는 속눈썹
-      shape(g, 'M-47 44Q-13 53 40 30L42 48L24 52L4 67L-4 87L-29 82L-43 72Z',
-        gradient(g,-30,46,-22,83,['#070b1c','#282544','#040716']), ink, 2);
-      shape(g,'M-45 58L-12 72L-42 65M-39 72L-8 78L-30 79M-1 69L15 53L-12 68Z', '#485581');
-      shape(g, 'M6 65L31 54L22 52L15 57Z', '#915577');
-      shape(g, 'M5 64L29 52L19 54L16 57Z', '#fbffff');
-      shape(g, 'M6 74L12 67L34 60L29 68L25 73L14 76Z', '#edffff', '#333461');
-      disc(g, 19, 69, 6.1, '#113582');
-      disc(g, 19, 69, 5, '#05c9ff');
-      disc(g, 19, 69, 2.6, '#111761');
-      disc(g, 21, 67, 1.8, '#fff');
-      shape(g, 'M5 74Q14 59 35 59L28 63L14 68Z', '#273475');
-      shape(g, 'M5 72L15 63L35 57L29 61L36 61L14 66Z', '#f8ffff');
-      shape(g, 'M12 80L23 76L30 72M5 75L8 71', null, '#864761', 1);
-      g.globalCompositeOperation = 'lighter';
-      g.globalAlpha = .48;
-      g.drawImage(cache.glows.cyan, -1, 48, 42, 40);
-      g.globalAlpha = 1;
-      g.drawImage(cache.glows.cyan, -12, 68, 67, 3);
-      shape(g,'M24 71Q47 61 66 70Q43 64 31 70L51 68Z','#2abbee');
-      g.globalCompositeOperation = 'source-over';
-
-      // 역광과 겹친 머리카락을 세 덩어리로 나누어 그린다.
-      var hair = gradient(g, -19, -20, 19, 63, ['#ffffff','#d8f1ff','#a2b4ed','#5c6aab']);
-      shape(g, 'M-43 76L-50 68L-47 67L-61 52L-51 53L-65 32L-51 37L-65 13L-44 21L-54 -4L-36 8L-39 -14L-20 0L-23 -22L-7 -10L3 -24L8 -8L25 -25L21 -7L41 -20L35 5L56 -8L46 16L66 11L51 30L63 29L49 48L56 50L41 67L34 53L25 40L4 55L8 43L-13 68L-9 47L-27 61L-26 51Z',
-        hair, '#3c3b72', 1.5);
-      shape(g, 'M-49 63L-57 38L-34 52L-41 36L-55 20L-26 32L-41 1L-12 25L-29 -10L-9 7L-11 -8L4 6L22 -20L15 4L36 -12L27 21L54 0L40 29L51 27L33 47L37 25L17 50L20 37L-1 59L4 24L-20 53L-16 38L-37 66L-34 55Z',
-        gradient(g, 0, -12, 10, 59, ['#fff','#f7feff','#98b4e6']));
-      shape(g,'M-41 59L-53 28L-37 46L-45 19L-28 38L-21 29L-24 50L-18 40L-36 69L-35 52ZM15 31L-4 58L7 27L-15 56L-13 48L-26 65L-14 34L-19 36L5 16L2 29L19 9L13 27L31 4L25 24L50 6L23 38L24 30L14 44Z', '#fbfeff');
-      shape(g, 'M-52 0L-33 27L-37 11M-40 38L-29 46L-35 38M-8 46L-16 58L-10 40M37 30L48 21L34 42M45 50L55 38L44 44Z', '#737ec3');
-      shape(g, 'M-54 63L-66 32L-48 47M-60 18L-45 25M-33 -5L-16 17M-41 46L-36 61', null, '#87ffff', 1.6);
-      shape(g, 'M43 11L56 -8L47 16M48 31L64 13M49 43L59 34', null, '#ffd1ff', 1.6);
-      g.restore();
+      drawHead();
 
       // 5) 양옆에 떠오른 술식순전 『창(蒼)』 & 술식반전 『혁(赫)』 & 중앙 『허식 · 자』 전류!
       var bx = -103, by = 181;
@@ -654,13 +669,13 @@ window.IronGame = window.IronGame || {};
       g.drawImage(cache.glows.purple, -54, 158, 108, 108);
       drawStarburst(g, 0, 212, 25, 4, 4, '#ebc5ff');
       g.globalCompositeOperation = 'source-over';
-    }, 3);
+    }, headOnly ? 1 : 3);
   }
 
-  function buildPortrait(suit) {
-    if (suit.archetype === 'kizaru') return buildKizaruPortrait();
-    if (suit.archetype === 'gojo') return buildGojoPortrait();
-    return buildIronManPortrait(suit);
+  function buildPortrait(suit, headOnly) {
+    if (suit.archetype === 'kizaru') return buildKizaruPortrait(headOnly);
+    if (suit.archetype === 'gojo') return buildGojoPortrait(headOnly);
+    return buildIronManPortrait(suit, headOnly);
   }
 
   /**
@@ -919,7 +934,7 @@ window.IronGame = window.IronGame || {};
     cache.projectiles.missile = buildMissileSprite('#0284C7', '#E0F2FE', '#38BDF8', cache.glows.cyan);
     cache.projectiles.valkyrie = buildMissileSprite('#EAB308', '#00E5FF', '#FEF08A', cache.glows.gold);
 
-    // 키자루 팔척경 곡옥(야사카니) 광탄
+    // 키자루 팔척경공옥 광탄
     cache.projectiles.yasakani = bake(44, 26, function (g) {
       g.drawImage(cache.glows.gold, -8, -13, 30, 26);
       shape(g, 'M-20 0L4 -5L18 0L4 5Z', gradient(g, -20, 0, 18, 0, ['rgba(255,233,77,0)', '#FFE94D', '#FFFFFF']));
@@ -951,6 +966,21 @@ window.IronGame = window.IronGame || {};
     }, 2);
 
     // 아크 배리어 오브 & 하이퍼 아크 실드 오브
+    cache.projectiles.redOrb = buildOrbSprite(26, '#ff74a0', '#fff0d4', cache.glows.red);
+    cache.projectiles.silverBlade = bake(48, 48, function (g) {
+      g.drawImage(cache.glows.cyan, -24, -24, 48, 48);
+      shape(g, 'M-11 21Q1 6 -8 -20L5 -9Q17 2 -11 21Z', '#a5f5ff', '#157abc', 1);
+      shape(g, 'M-9 19Q5 6 -6 -18Q19 -1 -9 19Z', '#fff');
+    }, 2);
+    cache.projectiles.lightBlade = bake(48, 48, function (g) {
+      g.drawImage(cache.glows.gold, -24, -24, 48, 48);
+      shape(g, 'M-4 8L0 -23L4 8H9V11H2V20H-2V11H-9V8Z', '#fff', '#ffbd21', 1.5);
+    }, 2);
+    cache.projectiles.mine = bake(48, 48, function (g) {
+      g.drawImage(cache.glows.orange, -24, -24, 48, 48);
+      shape(g, 'M-11 -7L0 -13L11 -7V7L0 13L-11 7Z', '#262e4c', '#ffc061', 1.5);
+      disc(g, 0, 0, 7, '#ff8726'); disc(g, 0, 0, 4, '#fffdd1');
+    }, 2);
     cache.projectiles.barrierOrb = buildOrbSprite(44, '#00E5FF', '#FFFFFF', cache.glows.cyan);
     cache.projectiles.hyperOrb = buildOrbSprite(54, '#FFE600', '#00E5FF', cache.glows.gold);
   }
@@ -1188,99 +1218,152 @@ window.IronGame = window.IronGame || {};
     g.closePath();
   }
 
-  /**
-   * 5. 인게임 전투 캐릭터 스프라이트 베이킹 (아이언맨 / 키자루 / 고죠 사토루 + 각 잔상)
-   */
-  function bakeIronManFlight(c, ghost) {
-    return bake(48, 52, function (g) {
+  // 로비에서 쓰던 머리와 기존 전투 스프라이트를 재구성한다. 관절마다 따로
+  // 캐시하므로 이동·공격 중에는 벡터 경로를 다시 그릴 필요가 없다.
+  function bakeFlight(suit) {
+    var c = suit.palette, id = suit.id, light = id === 'kizaru', space = id === 'gojo';
+    var ink = '#040818', silver = id === 'centurion', heavy = id === 'patriot';
+    var kit = window.IronGame.Progression.kits[id];
+    var parts = {};
+
+    parts.torso = bake(32, 32, function (g) {
       g.lineJoin = 'round';
-      var ink = '#060d1e';
-      var red = gradient(g, -15, -10, 14, 10, [c.light, c.body, c.dark, c.body, c.light]);
-      var gold = gradient(g, -6, -4, 6, 4, [c.trim, c.shine, c.trim]);
+      var armor = gradient(g, -11, 0, 11, 0, [c.light, c.body, c.dark, c.body, c.light]);
+      var trim = gradient(g, -8, -5, 9, 9, [c.trim, c.shine, c.trim]);
+      if (space) {
+        shape(g, 'M-11 -5L-5 -10H6L11 -5L8 4L11 12L-1 10L-12 13L-8 4Z',
+          gradient(g, -10, -3, 11, 3, ['#25416b', '#101932', '#202e55', '#080f22']), '#79b8f0', 0.8);
+        shape(g, 'M-10 -10L-1 -6L10 -11L9 -3L-2 1L-10 -3Z', '#15203b', '#627bb3', 0.9);
+        shape(g, 'M-2 0L-2 10M-7 3L-3 7M7 4L3 7', null, '#4a608a', 0.7);
+        disc(g, -5, 0, 1.1, '#ffdc7d');
+      } else if (light) {
+        shape(g, 'M-10 -8H10L8 5L10 11L0 8L-10 11L-8 5Z',
+          gradient(g, -10, 0, 9, 0, ['#ffe453', '#dc790a', '#fff3a6', '#fbc10e']), ink, 1.2);
+        shape(g, 'M-7 -4L-6 9M-4 -2L-3 8M4 -2L3 8M7 -4L6 9', null, '#97600e', 0.8);
+        shape(g, 'M-7 -8H7L0 5Z', '#104a38', '#fef199', 1.2);
+        shape(g, 'M-2 -5H2L1 -2L2 3L0 6L-2 3L-1 -2Z', '#b86dfa', ink, 0.8);
+      } else {
+        shape(g, 'M-12 -7L-5 -10H5L12 -7L7 6L0 10L-7 6Z', armor, ink, 1.3);
+        shape(g, 'M-9 -1L0 3L9 -1L6 4L0 7L-6 4Z', c.dark, c.light, 0.7);
+        shape(g, 'M-12 -6L0 -3L12 -6L8 0L0 3L-8 0Z', silver ? trim : armor, c.trim, 1);
+        if (silver) {
+          shape(g, 'M-5 -3L5 -3L0 5Z', '#e5fdff', '#03c5ed', 1.4);
+        } else {
+          disc(g, 0, 0, 4.2, ink);
+          disc(g, 0, 0, 3.5, heavy ? '#ff654e' : '#00eaff');
+          disc(g, 0, 0, 2.2, '#fff');
+        }
+      }
+    }, 3);
+    parts.head = bake(32, 32, function (g) {
+      var head = buildPortrait(suit, true);
+      var w = light || space ? 30 : 25;
+      g.imageSmoothingQuality = 'high';
+      g.drawImage(head, -w / 2, -w / 2, w, w);
+    }, 3);
+    parts.leg = bake(16, 24, function (g) {
+      g.translate(-2, -9);
+      var armor = gradient(g, -3, 0, 5, 4, [c.light, c.body, c.dark, c.body]);
+      shape(g, 'M-4 -2L4 -1L5 7L4 10L6 17H0L-2 11L-3 8Z',
+        light ? '#e6a413' : armor, ink, 1.2);
+      if (light) shape(g, 'M0 0L3 16M3 0L5 14', null, '#fff2ae', 0.8);
+      if (light || space) shape(g, 'M0 14L5 13L8 17L7 19H0Z', '#0c152d', '#90acd7', 0.6);
+      else {
+        shape(g, 'M-3 4L4 3L5 8L-2 9Z', c.trim, ink, 0.8);
+        shape(g, 'M-2 10L4 8L5 15H0Z', armor, c.light, 0.6);
+        shape(g, 'M0 17H6', null, '#baffff', 1.4);
+      }
+    }, 3);
+    parts.arm = bake(24, 28, function (g) {
+      g.translate(-2, -7);
+      var color = gradient(g, -4, 0, 9, 5, [c.shine, c.body, c.dark, c.light]);
+      shape(g, 'M-4 -3L3 -2L6 5L10 13L5 17L-1 9Z',
+        light ? '#ffcf25' : color, space ? '#619ae0' : ink, 1.1);
+      if (light) {
+        shape(g, 'M0 3L7 14M4 3L9 12', null, '#ae5408', 0.7);
+        shape(g, 'M-4 -5L4 -4L6 2L-3 0Z', '#ffe061', '#853e0e', 1.1);
+        shape(g, 'M-3 0L-2 3M0 1L1 4M3 1L4 5', null, '#ffed7d', 1.2);
+      } else if (!space) {
+        shape(g, 'M-5 -4L4 -4L7 2L-3 4Z', silver ? c.trim : color, ink, 1);
+        shape(g, 'M0 6L6 4L7 7L2 9Z', c.trim, ink, 0.6);
+        shape(g, 'M2 10L8 8L10 13L5 17Z', color, c.light, 0.7);
+      } else shape(g, 'M3 13L9 10L10 14L5 17Z', '#1b2642', '#586d98', 0.8);
+      disc(g, 8, 15, 2.5, space || light ? '#ffd7b4' : '#0bd2fd');
+      disc(g, 8, 15, 1.5, '#fff');
+    }, 3);
+    parts.back = bake(60, 60, function (g) {
       for (var i = -1; i <= 1; i += 2) {
         g.save();
         g.scale(i, 1);
-        shape(g, 'M1 3L8 4L9 19L4 19Z', red, ink, 1.5);
-        shape(g, 'M2 7L7 6L8 12L4 11Z', gold);
-        shape(g, 'M6 -9L13 -8L16 1L21 9L15 13L8 6Z', red, ink, 1.4);
-        shape(g, 'M11 -3L14 -2L16 2L13 4Z', gold);
-        disc(g, 18, 10, 2.2, '#27eaff');
-        disc(g, 18, 10, 1.25, '#fff');
+        if (light) {
+          shape(g, 'M2 -10L15 -7Q19 12 26 19L14 24L5 19L2 5Z',
+            gradient(g, 9, -7, 19, 20, ['#fffad7', '#fff', '#a7b3d7']), ink, 1.3);
+          shape(g, 'M7 -3L17 20L17 11L23 19L15 22Z', '#69789e');
+          shape(g, 'M4 -6L13 -14L17 -6L12 5Z', '#ffffec', '#adadbf', 0.8);
+        } else if (space) {
+          shape(g, 'M2 -3L10 1L18 18L9 15L4 18Z', '#101833', i < 0 ? '#5bbdff' : '#bb6ae0', 0.9);
+        } else if (silver) {
+          shape(g, 'M6 -7L22 -15L18 -4L9 3Z', '#b6cdec', ink, 1.4);
+          shape(g, 'M11 -6L21 -13L16 -5Z', '#fff');
+        } else if (heavy) {
+          shape(g, 'M10 -4V-15L14 -19H18L20 -16V-4Z', '#293652', ink, 1);
+          shape(g, 'M13 -4V-16L17 -18V-5Z', '#607ca6', '#b4daff', 0.7);
+          disc(g, 15, -15, 1.6, '#ff794f');
+        }
         g.restore();
       }
-      shape(g, 'M-11 -7L-4 -11H4L11 -7L7 5L0 9L-7 5Z', red, ink, 1.4);
-      shape(g, 'M-10 -6L0 -3L10 -6L6 1L0 4L-6 1Z', c.body, c.trim, 1);
-      shape(g, 'M-7 -17L-4 -21H4L7 -17L6 -9L3 -6H-3L-6 -9Z', c.body, ink, 1.2);
-      shape(g, 'M-5 -17L-2 -18L-1 -15H1L2 -18L5 -17L4 -11L2 -8H-2L-4 -11Z', gold);
-      shape(g, 'M-4 -13L-1 -12M1 -12L4 -13', null, '#a6ffff', 1.4);
-      disc(g, 0, 0, 4.2, ink);
-      disc(g, 0, 0, 3.5, '#00eaff');
-      disc(g, 0, 0, 2.2, 'white');
-      if (ghost) {
-        g.globalCompositeOperation = 'source-in';
-        g.fillStyle = '#45ecff';
-        g.fillRect(-24, -26, 48, 52);
-      }
     }, 3);
+    parts.still = bake(64, 64, function (g) { drawFlight(g, parts, suit, null, 0, 0, false); }, 2);
+    parts.ghost = bake(64, 64, function (g) {
+      g.drawImage(parts.still, -32, -32, 64, 64);
+      g.globalCompositeOperation = 'source-in';
+      g.fillStyle = kit.color;
+      g.fillRect(-32, -32, 64, 64);
+    }, 2);
+    return parts;
   }
 
-  // 인게임 키자루 비행 실루엣 (휘날리는 흰 해군 정의 코트 + 금색 견장 + 노란 줄무늬 수트 + 황금 광자 코어)
-  function bakeKizaruFlight(ghost) {
-    return bake(56, 58, function (g) {
-      g.lineJoin = 'round';
-      var ink = '#090d16';
-      // 펄럭이는 흰 대장 코트 망토
-      shape(g, 'M-15 -8L15 -8L24 19L12 24L0 20L-12 24L-24 19Z',
-        gradient(g, 0, -10, 0, 24, ['#ffffff', '#e2e8f0', '#94a3b8']), ink, 1.5);
-      // 노란 줄무늬 수트 다리 & 몸통
-      shape(g, 'M-8 4L-3 4L-2 20L-7 20Z', '#ca8a04', ink, 1.2);
-      shape(g, 'M8 4L3 4L2 20L7 20Z', '#ca8a04', ink, 1.2);
-      shape(g, 'M-11 -9L11 -9L8 7L-8 7Z', '#facc15', ink, 1.4);
-      // 황금 견장
-      shape(g, 'M-17 -9L-8 -11L-7 -5L-16 -4Z', '#fde047', ink, 1.1);
-      shape(g, 'M17 -9L8 -11L7 -5L16 -4Z', '#fde047', ink, 1.1);
-      // 전방으로 뻗은 레이저 조준 팔
-      shape(g, 'M7 -8L14 -20L10 -22L4 -9Z', '#facc15', ink, 1.2);
-      disc(g, 12, -22, 2.8, '#fef08a');
-      // 머리 (흑발 + 주황 선글라스)
-      disc(g, 0, -15, 6.4, '#111827');
-      shape(g, 'M-5 -16H5V-13H-5Z', '#fb923c');
-      if (ghost) {
-        g.globalCompositeOperation = 'source-in';
-        g.fillStyle = '#FFE94D';
-        g.fillRect(-28, -29, 56, 58);
+  // 좌우 팔·다리를 어깨와 골반에서 회전시킨다. 포구 섬광도 손을 따라간다.
+  function drawFlight(g, parts, suit, p, time, lean, ultimate) {
+    var light = suit.id === 'kizaru', space = suit.id === 'gojo';
+    var hover = quietMotion ? 0 : Math.sin(time * 4.8);
+    var stride = quietMotion ? 0 : Math.sin(time * 7.5);
+    var boost = p && p.dashTime > 0;
+    var firing = p && p.fireFlashTimer > 0;
+    g.save();
+    if (light || space) g.transform(1, 0, 0.09 * stride - lean * 0.2, 1, 0, 0);
+    g.drawImage(parts.back, -30, -30, 60, 60);
+    g.restore();
+    for (var side = -1; side <= 1; side += 2) {
+      g.save();
+      g.scale(side, 1);
+      g.translate(4, 5);
+      g.rotate((boost ? 0.22 : 0.06) + side * (lean * 0.3 + stride * 0.09));
+      g.drawImage(parts.leg, -6, -3, 16, 24);
+      g.restore();
+      g.save();
+      g.scale(side, 1);
+      g.translate(10, -6 + hover * 0.4);
+      var lift = ultimate ? 1.03 : firing ? 0.67 : 0.09 + 0.07 * hover;
+      if (light && side === 1) lift = firing || ultimate ? 2.16 : 1.76 + 0.10 * hover;
+      g.rotate(boost ? 0.37 : -lift + side * lean * 0.16);
+      g.drawImage(parts.arm, -10, -7, 24, 28);
+      if (space || light || firing) {
+        var glow = space && side > 0 ? cache.glows.red : light ? cache.stars.gold : cache.glows.cyan;
+        var radius = firing || ultimate ? 11 : 7 + hover;
+        g.drawImage(glow, 8 - radius, 15 - radius, radius * 2, radius * 2);
+        disc(g, 8, 15, space ? 2.7 : 1.4, space ? side > 0 ? '#ff3266' : '#00cfff' : '#fff');
+        if (space) disc(g, 8, 15, 1.5, '#fff');
       }
-    }, 3);
-  }
-
-  // 인게임 고죠 사토루 비행 실루엣 (은백발 + 검은 주술고전 하이넥 코트 + 푸른 육안 & 주력 광채)
-  function bakeGojoFlight(ghost) {
-    return bake(54, 56, function (g) {
-      g.lineJoin = 'round';
-      var ink = '#030712';
-      // 다크 네이비 코트 자락
-      shape(g, 'M-14 -7L14 -7L19 19L7 22L0 17L-7 22L-19 19Z',
-        gradient(g, -14, -8, 14, 22, ['#1e293b', '#0f172a', '#020617']), '#38bdf8', 1.1);
-      // 양팔 (창·혁 주력 응축)
-      shape(g, 'M-10 -7L-19 3L-15 7L-7 -2Z', '#0f172a', ink, 1.2);
-      shape(g, 'M10 -7L19 3L15 7L7 -2Z', '#0f172a', ink, 1.2);
-      disc(g, -17, 5, 2.8, '#38bdf8');
-      disc(g, 17, 5, 2.8, '#fb7185');
-      // 하이넥 칼라
-      shape(g, 'M-8 -12H8L7 -5H-7Z', '#0f172a', '#475569', 1.1);
-      // 삐죽한 은백발 크라운
-      shape(g, 'M-7 -13L-10 -19L-5 -18L-6 -24L-1 -20L2 -25L4 -19L9 -22L7 -16L10 -13Z', '#f8fafc', '#94a3b8', 1.0);
-      disc(g, 0, -14, 5.2, '#e2e8f0');
-      // 안대 & 푸른 육안 안광
-      shape(g, 'M-5 -16H5V-13.5H-5Z', '#090d16');
-      disc(g, -2.2, -14.8, 1.3, '#38f3ff');
-      disc(g, 2.2, -14.8, 1.3, '#38f3ff');
-      if (ghost) {
-        g.globalCompositeOperation = 'source-in';
-        g.fillStyle = '#818cf8';
-        g.fillRect(-27, -28, 54, 56);
-      }
-    }, 3);
+      g.restore();
+    }
+    g.drawImage(parts.torso, -16, -16, 32, 32);
+    g.save();
+    g.translate(0, -16 + hover * 0.56 - (ultimate ? 0.7 : 0));
+    g.rotate(-lean * 0.25);
+    if (lean < -0.09) g.scale(-1, 1);
+    g.drawImage(parts.head, -16, -16, 32, 32);
+    g.restore();
   }
 
   // 다층 보스 본체 베이킹 (뱅가드 / 커맨더 / 인퀴지터 / 프라임 센티널 / 어설트 캐리어)
@@ -1374,19 +1457,8 @@ window.IronGame = window.IronGame || {};
     });
 
     cache.armor = {};
-    cache.ghosts = {};
     Object.keys(Data.SUITS).forEach(function (id) {
-      var s = Data.SUITS[id];
-      if (s.archetype === 'kizaru') {
-        cache.armor[id] = bakeKizaruFlight(false);
-        cache.ghosts[id] = bakeKizaruFlight(true);
-      } else if (s.archetype === 'gojo') {
-        cache.armor[id] = bakeGojoFlight(false);
-        cache.ghosts[id] = bakeGojoFlight(true);
-      } else {
-        cache.armor[id] = bakeIronManFlight(s.palette, false);
-        cache.ghosts[id] = bakeIronManFlight(s.palette, true);
-      }
+      cache.armor[id] = bakeFlight(Data.SUITS[id]);
     });
 
     cache.plume = bake(15, 42, function (g) {
@@ -1866,13 +1938,36 @@ window.IronGame = window.IronGame || {};
   /**
    * 인게임 캐릭터 본체 및 아키타입별 특수 파츠·무하한·천총운검 렌더링
    */
+  function drawAwakening(x, y, s) {
+    var orbit = quietMotion ? 0 : s.time * 1.8;
+    var n = s.suit.id === 'interceptor' ? 6 : 4;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.strokeStyle = s.kit.color;
+    ctx.fillStyle = s.kit.color;
+    ctx.lineWidth = 2;
+    ctx.globalAlpha *= Math.min(0.85, s.awake * 2);
+    ctx.beginPath();
+    ctx.arc(0, 0, 42, -Math.PI / 2, -Math.PI / 2 + tau * s.awake / s.awakeDuration);
+    ctx.stroke();
+    ctx.rotate(orbit);
+    for (var i = 0; i < n; i++) {
+      ctx.rotate(tau / n);
+      ctx.beginPath();
+      ctx.moveTo(35, -7); ctx.lineTo(39, 0); ctx.lineTo(35, 7);
+      ctx.lineTo(36, 0); ctx.fill();
+      ctx.fillRect(44, -1, 4, 2);
+    }
+    ctx.restore();
+  }
+
   function drawSuit(x, y, angle, scale, suit, p, state, time) {
     var id = suit.id;
     var arch = suit.archetype || 'ironman';
 
     // 1) 고죠 사토루 상시 패시브: 무하한(Infinity) 공간 왜곡 역장 링
     if (p && arch === 'gojo') {
-      var infR = suit.infinityRadius || 74;
+      var infR = p.infinityRadius;
       ctx.save();
       ctx.translate(x, y);
       var pulse = Math.sin(time * 4.2) * 3;
@@ -1891,9 +1986,9 @@ window.IronGame = window.IronGame || {};
       ctx.restore();
     }
 
-    // 2) 키자루 궁극기(천총운검) 회전 황금 빛의 대검 & 초승달 참격파!
-    if (p && arch === 'kizaru' && state.overdrive > 0) {
-      var swR = Data.OVERDRIVE.kizaru.swordRadius;
+    // 천총운검은 전용 무기 진화 후 상시 유지된다.
+    if (p && arch === 'kizaru' && state.weapons[0].evolved) {
+      var swR = Data.EVOLUTIONS.light_sword.stats.radius;
       var swAng = time * 11.5;
       ctx.save();
       ctx.translate(x, y);
@@ -1920,57 +2015,57 @@ window.IronGame = window.IronGame || {};
       ctx.restore();
     }
 
+    if (p && state.awake > 0) drawAwakening(x, y, state);
+    var boost = p && p.dashTime > 0;
+    var moving = p && (p.vx || p.vy);
+    var lean = p ? p.lean : Math.cos(angle) * 0.28;
+    var hover = quietMotion ? 0 : Math.sin(time * 3.7) * 1.6;
+    var length = (boost ? 57 : moving ? 33 : 17) + Math.sin(time * 45) * 3;
+    var ultimate = p && state.overdrive > 0;
+    var parts = cache.armor[id];
+
     ctx.save();
     ctx.translate(x, y);
-    ctx.rotate(angle + Math.PI * 0.5);
-    ctx.scale(scale * (1 - (p ? Math.abs(p.bankAmount) * 0.14 : 0)), scale);
-
-    var boost = p && p.dashTime > 0;
-    var length = (boost ? 62 : p && (p.vx || p.vy) ? 35 : 20) + Math.sin(time * 45) * 4;
-
+    if (ultimate && arch === 'kizaru') {
+      var lift = Math.min(1, (state.ultDuration - state.overdrive) * 4, state.overdrive * 4);
+      ctx.save();
+      ctx.scale(1, 0.32);
+      disc(ctx, 0, 83, 21, '#0910229c');
+      ctx.drawImage(cache.glows.gold, -51, 40, 102, 94);
+      ctx.restore();
+      hover -= lift * 8;
+    }
+    ctx.translate(0, hover);
+    ctx.rotate(lean);
+    ctx.scale(scale * (1 - Math.abs(lean) * 0.15), scale);
     if (arch === 'kizaru') {
-      ctx.drawImage(cache.glows.gold, -28, -28, 56, 56);
+      ctx.drawImage(cache.glows.gold, -32, -32, 64, 64);
       ctx.drawImage(cache.plumeGold, -9, 16, 18, length);
-      if (p && p.kizaruHaste > 0) {
-        ctx.drawImage(cache.stars.gold, -22, -22, 44, 44);
+      if (p && (p.kizaruHaste > 0 || ultimate)) {
+        ctx.drawImage(cache.stars.gold, -36, -36, 72, 72);
       }
     } else if (arch === 'gojo') {
-      ctx.drawImage(state && state.overdrive > 0 ? cache.glows.purple : cache.glows.cyan, -28, -28, 56, 56);
+      ctx.drawImage(ultimate ? cache.glows.purple : cache.glows.cyan, -35, -35, 70, 70);
     } else {
       ctx.drawImage(cache.glows.cyan, -27, -27, 54, 54);
-      ctx.drawImage(cache.plume, -13, 18, 15, length);
-      ctx.drawImage(cache.plume, -2, 18, 15, length);
+      ctx.drawImage(cache.plume, -12, 20, 13, length);
+      ctx.drawImage(cache.plume, -1, 20, 13, length);
     }
 
-    if (p && p.hasHulkbuster) {
+    if (p && p.hasHulkbuster && arch === 'ironman') {
       var w = 70 + 68 * (p.docking / Data.IMPACT.dockSec);
       ctx.drawImage(cache.shell, -w / 2, -w / 2, w, w);
     }
-
-    var sprite = cache.armor[id] || cache.armor[Data.DEFAULT_SUIT];
-    var sw = arch === 'ironman' ? 48 : 54;
-    var sh = arch === 'ironman' ? 52 : 56;
-    ctx.drawImage(sprite, -sw * 0.5, -sh * 0.5, sw, sh);
+    if (p) drawFlight(ctx, parts, suit, p, time, lean, ultimate);
+    else ctx.drawImage(parts.still, -32, -32, 64, 64);
 
     if (p && arch === 'ironman' && p.pods) {
-      ctx.drawImage(cache.pods[p.pods], -23, -17, 15, 18);
-      ctx.drawImage(cache.pods[p.pods], 8, -17, 15, 18);
-    }
-
-    // 발사 포구 플래시
-    if (p && p.fireFlashTimer > 0) {
-      if (arch === 'kizaru') {
-        ctx.drawImage(cache.stars.gold, -2, -38, 28, 28);
-      } else if (arch === 'gojo') {
-        ctx.drawImage(cache.glows.purple, -16, -34, 32, 32);
-      } else {
-        ctx.drawImage(cache.glows.cyan, -28, 0, 20, 20);
-        ctx.drawImage(cache.glows.cyan, 8, 0, 20, 20);
-      }
+      ctx.drawImage(cache.pods[p.pods], -26, -15, 15, 18);
+      ctx.drawImage(cache.pods[p.pods], 11, -15, 15, 18);
     }
     ctx.restore();
 
-    if (p && p.satellite) {
+    if (p && p.satellite && arch === 'ironman') {
       var orbit = time * 2.4;
       ctx.save();
       ctx.translate(x + Math.cos(orbit) * 48, y + Math.sin(orbit) * 38);
@@ -1993,12 +2088,14 @@ window.IronGame = window.IronGame || {};
       ctx.restore();
     }
 
-    var parallax = Data.SCENE.parallax;
-    ctx.save();
-    ctx.globalAlpha = 0.86;
-    drawScrollingCity((ox + viewW / 2) * parallax - viewW / 2,
-      (oy + viewH / 2) * parallax - viewH / 2, cache.roofs);
-    ctx.restore();
+    if (!state.chapter) {
+      var parallax = Data.SCENE.parallax;
+      ctx.save();
+      ctx.globalAlpha = 0.86;
+      drawScrollingCity((ox + viewW / 2) * parallax - viewW / 2,
+        (oy + viewH / 2) * parallax - viewH / 2, cache.roofs);
+      ctx.restore();
+    }
 
     // 바닥 폭격 예고 장판의 은은한 하부 채움 (선명한 상단 경계선과 타이머는 최상단 위험 레이어에서 추가 렌더링!)
     for (i = 0; i < state.zones.length; i++) {
@@ -2161,6 +2258,29 @@ window.IronGame = window.IronGame || {};
     }
     ctx.restore();
 
+    if (!boss.isMiniBoss) {
+      var tactics = window.IronGame.Tactics;
+      for (var i = 0; i < boss.parts.length; i++) {
+        if (boss.parts[i] > 0) continue;
+        var point = tactics.partPosition(boss, i);
+        var x = point.x - ox, y = point.y - oy;
+        var size = r * 0.43;
+        ctx.drawImage(cache.crater, x - size, y - size, size * 2, size * 2);
+        disc(ctx, x, y, 4.5, '#130f19');
+        disc(ctx, x, y, 2 + Math.sin(timeSec * 8 + i), '#f2853a');
+      }
+    }
+    if (!boss.isMiniBoss && boss.targetPart >= 0) {
+      var target = tactics.partPosition(boss, boss.targetPart);
+      ctx.save();
+      ctx.translate(target.x - ox, target.y - oy);
+      ctx.rotate(timeSec * 1.5);
+      ctx.strokeStyle = '#ffe686'; ctx.lineWidth = 2;
+      ctx.setLineDash([13, 6]);
+      ctx.beginPath(); ctx.arc(0, 0, 12, 0, tau); ctx.stroke();
+      disc(ctx, 0, 0, 2, '#fff3a2');
+      ctx.restore();
+    }
     if (boss.isMiniBoss) {
       var bw2 = 56;
       var ratio = Math.max(0, boss.hp / boss.maxHp);
@@ -2330,6 +2450,16 @@ window.IronGame = window.IronGame || {};
 
       var prog = Math.max(0, Math.min(1, 1 - z.remaining / z.duration));
       var imminent = z.remaining < 0.26;
+      if (!z.owner) {
+        ctx.save();
+        ctx.translate(sx + (1 - prog) * 110, sy - (1 - prog) * 250);
+        ctx.rotate(0.42);
+        ctx.drawImage(cache.glows.orange, -28, -54, 56, 82);
+        shape(ctx, 'M-10 0L0 -72L10 0Z', '#ff903566');
+        disc(ctx, 0, 0, 12, '#ffb44e');
+        disc(ctx, 0, 0, 8, '#5b3928');
+        ctx.restore();
+      }
 
       ctx.save();
       // 검은 대비 백링 (적 기체 위에서도 장판 테두리가 선명히 분리됨)
@@ -2602,6 +2732,88 @@ window.IronGame = window.IronGame || {};
   /**
    * 메인 인게임 프레임 렌더링
    */
+  function drawTraffic(ox, oy, time) {
+    for (var i = 0; i < 6; i++) {
+      var x = (i < 3 ? 15 : -16) - ox;
+      var y = (time * (i < 3 ? 98 : -92) + i * 221 - oy) % 740;
+      while (x > 0) x -= 512;
+      while (x < -512) x += 512;
+      for (; x < viewW + 10; x += 512) {
+        for (var py = y < -20 ? y + 740 : y - 740; py < viewH + 20; py += 740) {
+          ctx.fillStyle = '#324456'; ctx.fillRect(x - 3, py - 6, 6, 12);
+          ctx.fillStyle = '#132137'; ctx.fillRect(x - 2, py - 3, 4, 6);
+          ctx.fillStyle = '#acdaff'; ctx.fillRect(x - 3, py + (i < 3 ? 5 : -6), 6, 1);
+        }
+      }
+    }
+  }
+
+  function chapterCard(s) {
+    var w = viewW, h = viewH, progress = 1 - s.warp / 1.5;
+    var ch = Data.CHAPTERS[s.chapter];
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, progress * 6, (1 - progress) * 5);
+    ctx.fillStyle = '#02061290';
+    ctx.fillRect(0, 0, w, h);
+    ctx.translate(w * 0.5, h * 0.46);
+    if (!quietMotion) {
+      for (var i = 0; i < 64; i++) {
+        ctx.rotate(tau / 64);
+        var r = w * (0.24 + ((i * 0.392 + progress * 1.9) % 1) * 1.3);
+        ctx.fillStyle = ch.color + (i % 3 ? '4d' : '8a');
+        ctx.fillRect(r, 0, r * 0.74, i % 4 ? 1.1 : 2.5);
+      }
+    }
+    ctx.fillStyle = gradient(ctx, -w / 2, 0, w / 2, 0, ['#04081933', '#040b19f5', '#04081933']);
+    ctx.fillRect(-w / 2, -68, w, 142);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = ch.color;
+    ctx.font = '900 italic 14px Arial';
+    ctx.fillText(s.endless ? '∞   DIMENSION RIFT' : 'C H A P T E R    0' + (s.chapter + 1), 0, -30);
+    ctx.font = '900 ' + Math.round(w * 0.081) + 'px system-ui';
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(ch.name, 0, 13);
+    ctx.font = 'bold ' + Math.round(w * 0.033) + 'px system-ui';
+    ctx.fillStyle = '#d8e9fa';
+    ctx.fillText(ch.hint, 0, 47);
+    ctx.restore();
+  }
+
+  function ultimateCard(s) {
+    var age = s.ultDuration - s.overdrive;
+    var w = viewW, h = Math.min(viewH * 0.29, w * 0.58);
+    var x = s.cutIn ? Math.max(0, (s.cutIn - 0.18) / 0.12) : 0;
+    var fade = Math.min(1, (0.46 - age) / 0.27);
+    var color = s.kit.color;
+    ctx.save();
+    ctx.globalAlpha = fade;
+    ctx.translate(-x * w, viewH * (0.40 - Math.min(1, age / 0.45) * 0.10));
+    ctx.transform(1, -0.085, 0, 1, 0, 0);
+    var bar = gradient(ctx, 0, 0, w, h, [color + 'db', '#0c2038', '#030916']);
+    ctx.fillStyle = bar; ctx.fillRect(0, -h * 0.5, w, h);
+    ctx.fillStyle = color; ctx.fillRect(0, -h * 0.5, w, 3); ctx.fillRect(0, h * 0.5, w, 2);
+    ctx.beginPath(); ctx.rect(0, -h * 0.5 + 3, w, h - 5); ctx.clip();
+    for (var i = 0; i < 24; i++) {
+      ctx.fillStyle = color + '44';
+      ctx.fillRect(w * (0.7 * Math.sin(i * 4) - age), (i / 24 - 0.5) * h, w * 0.55, i % 2 ? 1 : 3);
+    }
+    var face = cache.portraits[s.suit.id];
+    ctx.drawImage(face, w * (0.23 + age * 0.09) - h * 1.24, -h * 0.5, h * 2.48, h * 1.86);
+    ctx.fillStyle = gradient(ctx, 0, 0, w, 0, ['#050b1b00', '#050b1b30', '#050b1bf7', '#050b1bef']);
+    ctx.fillRect(0, -h / 2, w, h);
+    ctx.textAlign = 'right';
+    ctx.fillStyle = color;
+    ctx.font = '900 italic ' + w * 0.031 + 'px Arial';
+    ctx.fillText('O V E R D R I V E    //    0' + (Object.keys(Data.SUITS).indexOf(s.suit.id) + 1), w * 0.95, -h * 0.12);
+    ctx.font = '950 ' + w * 0.077 + 'px system-ui';
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(s.ultTitle, w * 0.95, h * 0.084, w * 0.56);
+    ctx.font = 'bold ' + w * 0.033 + 'px system-ui';
+    ctx.fillStyle = '#bfd8ef';
+    ctx.fillText(s.suit.name, w * 0.95, h * 0.23);
+    ctx.restore();
+  }
+
   function renderGame(state, dt) {
     stageDirty = true;
     if (!ctx || !state) return;
@@ -2615,10 +2827,20 @@ window.IronGame = window.IronGame || {};
     var px = player.x - ox;
     var py = player.y - oy;
 
-    // 1. 밤도시 배경 & 필드 구조물
-    drawScrollingCity(ox, oy);
+    ctx.save();
+    if (state.warp && !quietMotion) {
+      var zoom = 1 + Math.sin(Math.PI * state.warp / 1.5) * 0.22;
+      ctx.translate(viewW / 2, viewH / 2);
+      ctx.scale(zoom, zoom);
+      ctx.translate(-viewW / 2, -viewH / 2);
+    }
+    if (!state.chapter) {
+      drawScrollingCity(ox, oy);
+      if (!quietMotion) drawTraffic(ox, oy, timeSec);
+    }
+    window.IronGame.Stages.draw(ctx, viewW, viewH, ox, oy, state, quietMotion);
     drawField(state, ox, oy);
-    searchlights(timeSec);
+    if (!state.chapter) searchlights(timeSec);
 
     // 고죠 영역전개 『무량공처』 활성화 시 우주 사건의 지평선 배경 전환
     if (state.domainTimer > 0) {
@@ -2731,8 +2953,11 @@ window.IronGame = window.IronGame || {};
     // 7. 아크 배리어 / 하이퍼 아크 실드 (초승달 플라즈마 슬래시 검기 궤적 포함!)
     var barrier = state.barrierState;
     if (barrier && barrier.active) {
-      var orbImg = barrier.evolved ? cache.projectiles.hyperOrb : cache.projectiles.barrierOrb;
-      var slashColor = barrier.evolved ? '#FFE600' : '#00E5FF';
+      var id = state.suit.id;
+      var orbImg = id === 'centurion' ? cache.projectiles.silverBlade :
+        id === 'kizaru' ? cache.projectiles.lightBlade : id === 'patriot' ? cache.projectiles.mine :
+        barrier.evolved && id !== 'gojo' ? cache.projectiles.hyperOrb : cache.projectiles.barrierOrb;
+      var slashColor = state.kit.color;
       var orbDrawSize = (barrier.orbSize || 14) * 2.2;
 
       ctx.save();
@@ -2767,7 +2992,7 @@ window.IronGame = window.IronGame || {};
         var orby = py + Math.sin(oa) * barrier.orbitRadius;
         ctx.save();
         ctx.translate(orbx, orby);
-        ctx.rotate(oa + timeSec * 7);
+        ctx.rotate(oa + (id === 'centurion' || id === 'kizaru' ? Math.PI : timeSec * 7));
         ctx.drawImage(orbImg, -orbDrawSize * 0.5, -orbDrawSize * 0.5, orbDrawSize, orbDrawSize);
         ctx.restore();
       }
@@ -2814,24 +3039,33 @@ window.IronGame = window.IronGame || {};
       ctx.restore();
     }
 
-    // 9. 플레이어 캐릭터 잔상 + 본체 + 지원 드론 편대
-    var ghostImg = cache.ghosts[state.suit.id] || cache.ghosts[Data.DEFAULT_SUIT];
+    // 9. 분신, 이동 잔상과 지원 드론 편대
+    var sprites = cache.armor[state.suit.id];
+    var ghostImg = sprites.ghost;
+    for (var ci = 0; ci < state.cloneCount; ci++) {
+      var clone = state.clones[ci];
+      ctx.save();
+      ctx.translate(clone.x - ox, clone.y - oy);
+      ctx.rotate(player.lean);
+      ctx.drawImage(cache.glows.gold, -32, -32, 64, 64);
+      ctx.globalAlpha = 0.68;
+      ctx.drawImage(sprites.still, -25, -25, 50, 50);
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = 0.42;
+      ctx.drawImage(ghostImg, -25, -25, 50, 50);
+      ctx.restore();
+    }
     var trail = player.trail || [];
     for (var ti = trail.length - 1; ti >= 0; ti--) {
       var pt = trail[ti];
       if (!pt.active) continue;
       ctx.save();
       ctx.translate(pt.x - ox, pt.y - oy);
-      ctx.rotate(pt.angle + Math.PI / 2);
+      ctx.rotate(pt.angle);
       ctx.globalAlpha = pt.alpha;
-      ctx.drawImage(ghostImg, -25, -27, 50, 54);
+      ctx.drawImage(ghostImg, -38, -38, 76, 76);
       ctx.restore();
     }
-
-    var hideBlink = player.dashTime <= 0 && player.invincibleTimer > 0 && Math.floor(player.invincibleTimer * 26) % 2 === 0;
-    if (hideBlink) ctx.globalAlpha = 0.52;
-    drawSuit(px, py, player.facingAngle, 1, state.suit, player, state, timeSec);
-    ctx.globalAlpha = 1;
 
     for (var dii = 0; dii < state.drones.length; dii++) {
       var drone = state.drones[dii];
@@ -2839,15 +3073,6 @@ window.IronGame = window.IronGame || {};
         drawSuit(drone.x - ox, drone.y - oy, drone.angle, 0.68, Data.SUITS[Data.DEFAULT_SUIT], null, state, timeSec);
       }
     }
-
-    // 발밑 체력 게이지
-    var hpRatio = Math.max(0, Math.min(1, player.hp / Math.max(1, player.maxHp)));
-    var hpW = 38;
-    var hpY = py + (player.hasHulkbuster ? 37 : 29);
-    ctx.fillStyle = 'rgba(8, 11, 20, 0.85)';
-    ctx.fillRect(px - hpW * 0.5 - 1, hpY - 1, hpW + 2, 5.5);
-    ctx.fillStyle = hpRatio > 0.35 ? '#39FF14' : '#FF3B30';
-    ctx.fillRect(px - hpW * 0.5, hpY, hpW * hpRatio, 3.5);
 
     // 10. 아군 투사체 + 부드러운 리본 트레일(Ribbon Wake) 렌더링
     var projs = state.projectilesPool;
@@ -2898,7 +3123,7 @@ window.IronGame = window.IronGame || {};
       var bolt = bolts[bli];
       if (!bolt.active || bolt.pointCount < 2) continue;
       ctx.save();
-      ctx.globalAlpha = Math.max(0, bolt.alpha * 0.92);
+      ctx.globalAlpha = Math.max(0, bolt.alpha * (bolt.style === 'photon' ? 0.74 : 0.9));
       ctx.globalCompositeOperation = 'lighter';
 
       if (bolt.isOrbital) {
@@ -3004,11 +3229,27 @@ window.IronGame = window.IronGame || {};
       ctx.restore();
     }
 
+    // 공격이 몰려도 플레이어는 아군 광선·피해 수치보다 위, 적의 공격 예고보다 아래다.
+    var hideBlink = !quietMotion && player.dashTime <= 0 && player.invincibleTimer > 0 &&
+      !state.overdrive && Math.floor(player.invincibleTimer * 16) % 2 === 0;
+    if (hideBlink) ctx.globalAlpha = 0.7;
+    drawSuit(px, py, player.facingAngle, 1.20, state.suit, player, state, timeSec);
+    ctx.globalAlpha = 1;
+
+    // 발밑 체력 게이지
+    var hpRatio = Math.max(0, Math.min(1, player.hp / Math.max(1, player.maxHp)));
+    var hpW = 38;
+    var hpY = py + (player.hasHulkbuster ? 45 : 36);
+    ctx.fillStyle = 'rgba(8, 11, 20, 0.85)';
+    ctx.fillRect(px - hpW * 0.5 - 1, hpY - 1, hpW + 2, 5.5);
+    ctx.fillStyle = hpRatio > 0.35 ? '#39FF14' : '#FF3B30';
+    ctx.fillRect(px - hpW * 0.5, hpY, hpW * hpRatio, 3.5);
+
     // 14. [최상단 위험 레이어] 적 폭격 경계·적 조준선/돌진 레인·보스 레이저·고대비 적 탄환!
     drawEnemyDangerForeground(state, ox, oy, timeSec);
 
     // 15. 사이버펑크 빗줄기 & 화면 밖 나침반 마커
-    if (!quietMotion) drawRain(dt);
+    if (!quietMotion && !state.chapter) drawRain(dt);
 
     markerCount = 0;
     for (var mk = 0; mk < pickups.length; mk++) {
@@ -3024,15 +3265,26 @@ window.IronGame = window.IronGame || {};
       if (obj.active) marker(obj, player, ox, oy, '#ff4d79', obj.isMiniBoss ? '지휘기' : '보스');
     }
 
+    ctx.restore();
     // 16. 화면 섬광
     if (state.vfx.screenFlash && state.vfx.screenFlash.alpha > 0.01) {
       ctx.save();
-      ctx.globalAlpha = state.vfx.screenFlash.alpha;
+      ctx.globalAlpha = quietMotion ? 0.05 : state.vfx.screenFlash.alpha;
       ctx.fillStyle = state.vfx.screenFlash.color || '#FFFFFF';
       ctx.fillRect(0, 0, viewW, viewH);
       ctx.restore();
     }
 
+    if (state.perfectTime > 0) {
+      ctx.save();
+      ctx.globalAlpha = Math.min(0.64, state.perfectTime * 1.3);
+      ctx.strokeStyle = state.kit.color;
+      ctx.lineWidth = 5;
+      ctx.strokeRect(0, 0, viewW, viewH);
+      ctx.restore();
+    }
+    if (state.warp > 0) chapterCard(state);
+    else if (state.showCutIns && state.overdrive > 0 && state.ultDuration - state.overdrive < 0.46) ultimateCard(state);
     // 17. 반투명 시안 홀로그램 플로팅 조이스틱
     var joy = state.joystick;
     if (joy && joy.active) {

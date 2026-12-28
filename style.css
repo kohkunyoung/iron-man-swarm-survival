@@ -1101,3 +1101,212 @@ button:not(.muted) .sound-off, button.muted .sound-on { display: none; }
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; transition: none !important; }
 }
+
+/* v4.0 · 전투 상황과 3종 액티브 스킬 */
+.lobby-actions .armory { gap: 1.1cqw; font-size: 3.65cqw; }
+#hud-chapter { color: #86f3ff; font-size: 2.7cqw; font-weight: 800; white-space: nowrap; }
+.hud-slot .equipment-icon { width: 4.8cqw; height: 4.8cqw; }
+#boss-parts {
+  display: grid;
+  grid-template-columns: repeat(5,minmax(0,1fr));
+  margin-top: 1.3cqw;
+  gap: .8cqw;
+}
+#boss-parts button {
+  --part: 100%;
+  color: #ffdee9;
+  background: linear-gradient(90deg,#fa6a88 var(--part),#ffffff24 0) bottom/100% 2px no-repeat,#341827;
+  border: 1px solid #76354a;
+  padding: 0;
+  font-size: 2.7cqw;
+  font-weight: 700;
+  height: clamp(28px,8cqw,44px);
+  touch-action: manipulation;
+}
+#boss-parts button[aria-pressed="true"] { border-color: #ffc956; color: #ffe4a9; background-color: #70381b; }
+#boss-parts button:disabled { opacity: .45; text-decoration: line-through; }
+#btn-awaken {
+  --accent: #deb9ff;
+  --glow: #c353ff80;
+  position: absolute;
+  width: 16cqw;
+  height: 16cqw;
+  right: 6.7cqw;
+  bottom: calc(var(--skills-base) + 29cqw);
+  background: radial-gradient(ellipse,#442168e8,#190e2de8);
+}
+#btn-awaken svg { width: 5cqw; height: 4.2cqw; }
+#btn-awaken span { font-size: 2.5cqw; }
+#btn-awaken.spent { opacity: .55; }
+#btn-overdrive b { font-size: 2.5cqw; letter-spacing: -.05em; }
+#combat-notice:not(:empty) {
+  position: absolute;
+  top: 29%;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 1.5cqw 4cqw;
+  width: max-content;
+  max-width: 95%;
+  color: #fff3b1;
+  font-size: 3.6cqw;
+  font-weight: 850;
+  text-align: center;
+  background: linear-gradient(90deg,transparent,#0c142bec 15% 85%,transparent);
+  text-shadow: 0 1px 6px #030519;
+}
+.jarvis-toast { max-width: 70%; left: 3cqw; right: auto; transform: none; }
+#hud-buff:not(:empty) { max-width: 42cqw; }
+
+/* 단계에 따라 색과 문자가 함께 바뀐다. */
+.upgrade-card {
+  border-left-color: var(--rank);
+  background: linear-gradient(110deg, color-mix(in srgb,var(--rank) 15%,#0a1b2e),#112338 48%,#0a1b2c);
+  gap: 2.5cqw;
+  padding: clamp(9px,1.5cqh,14px) 2.4cqw;
+}
+.uc-icon {
+  width: 14.8cqw;
+  aspect-ratio: .8;
+  border-color: color-mix(in srgb,var(--rank) 65%,transparent);
+  background: radial-gradient(ellipse at 50% 40%,color-mix(in srgb,var(--item) 24%,#0c2138),#07111f 76%);
+  gap: 1cqw;
+}
+.uc-icon svg { width: min(11.7cqw,58px); filter: drop-shadow(0 0 4px #0008); }
+.uc-icon small { color: var(--rank); font: 800 clamp(10px,2.7cqw,13px)/1 var(--font-sans); }
+.uc-stats { font-size: clamp(11px,3.1cqw,14px); color: #89f6ff; font-weight: bold; margin-block: .65cqw; }
+.uc-synergy { display: flex; align-items: center; gap: .9cqw; flex-wrap: wrap; font-size: clamp(10px,2.7cqw,13px); }
+.uc-synergy svg, .rr-title svg, #pause-loadout svg { width: 4.7cqw; height: auto; vertical-align: middle; }
+.uc-synergy b { color: #91adbf; }
+.rr-title svg, #pause-loadout svg { margin-right: 1.3cqw; }
+.roulette-reward-row.evo-row { border-color: #fa557f; background: linear-gradient(115deg,#511a32,#1e192d); }
+.evo-row .rr-badge { color: #ff98b9; }
+.cinema-option { display: flex; justify-content: center; align-items: center; gap: 8px; font-size: 13px; color: #c3e5ff; cursor: pointer; }
+.cinema-option input { accent-color: #45eeff; width: 19px; height: 19px; }
+#pause-loadout { text-align: center; color: #b8d1e1; font-size: clamp(11px,3cqw,14px); line-height: 1.65; }
+#pause-loadout strong { color: #7cf6fc; }
+#pause-modal .glass-modal { gap: clamp(8px,1.5cqh,16px); }
+
+/* 캐릭터별 기록 · 숙련 */
+#lab-nav {
+  display: grid;
+  grid-template-columns: .85fr 1.45fr 1.24fr .8fr;
+  background: #020b18;
+  border: 1px solid #27405c;
+  border-radius: 5px;
+  padding: 3px;
+}
+#lab-nav button { min-height: 39px; font-size: 3.6cqw; color: #a9c1d3; font-weight: 800; }
+#lab-nav button[aria-pressed="true"] { color: #b5ffff; background: #164260; box-shadow: inset 0 -2px #4beaff; }
+#shop-list { min-height: 0; }
+.pilot-record, .mastery-line, .score-strip { display: flex; align-items: center; gap: 3cqw; }
+.pilot-record canvas { width: 18cqw; border: 1px solid #7adffb; border-radius: 6px; background: #163558; }
+.mastery-line { font-size: 3.3cqw; justify-content: space-between; color: #c7deed; }
+.mastery-line b, .talent b { color: #65efff; }
+.mastery-bar { height: 5px; background: #193149; }
+.mastery-bar i { display: block; height: 100%; background: linear-gradient(90deg,#3988ff,#59edff); }
+.pilot-record p, .goal p, .talent p, .lab-tip, #extra-stats p, #extra-stats details {
+  font-size: clamp(11px,3cqw,14px);
+  margin-top: .8cqw;
+  line-height: 1.55;
+  color: #b0c7db;
+}
+.goal strong, .talent strong { font-size: 3.7cqw; }
+.goal b { font-size: 3.2cqw; color: #ffd479; }
+.goal.unlocked { border-color: #35bda799; }
+.goal.unlocked b { color: #75f8ce; }
+.talent { gap: 2cqw; }
+.talent svg { width: 8cqw; height: auto; }
+.talent button {
+  background: #164460;
+  border: 1px solid #59bce4;
+  border-radius: 4px;
+  color: #a7ffff;
+  font-size: 19px;
+  width: 10cqw;
+  height: 11cqw;
+}
+.talent button:disabled { opacity: .35; }
+#run-awards:empty { display: none; }
+#run-awards { display: flex; flex-wrap: wrap; gap: 1.5cqw; justify-content: center; }
+#run-awards span { color: #ffda75; background: #ffbf2420; padding: .5cqw 1.5cqw; font-size: 3cqw; border-radius: 4px; }
+.score-strip {
+  padding: 2cqw 3cqw;
+  font-size: clamp(11px,3.4cqw,15px);
+  background: linear-gradient(117deg,#413222,#0a1e34 52%);
+  border: 1px solid #445578;
+  color: #c1daea;
+  line-height: 1.65;
+}
+.score-strip strong { font: 950 italic 7.4cqw Arial; color: #ffda7b; min-width: 16cqw; }
+.score-strip b { color: white; }
+#extra-stats summary { cursor: pointer; color: #82edff; padding-block: 1cqw; }
+#extra-stats p b { float: right; }
+@media (max-height: 650px) {
+  #levelup-modal .glass-modal { padding-block: 10px; gap: 8px; }
+  .upgrade-card { padding-block: 6px; }
+  .uc-desc { line-height: 1.25; }
+  .uc-icon { width: 13.6cqw; }
+  .uc-stats { margin-block: 2px; }
+  .uc-synergy { margin-top: 2px; }
+}
+
+/* 전환 타이틀과 컷인 위로 전투 알림이 포개지지 않게 한다. */
+.hud-layer.cinematic .warning-banner,
+.hud-layer.cinematic .jarvis-toast,
+.hud-layer.cinematic #combat-notice { visibility: hidden; }
+
+/* 휴대폰을 가로로 들었을 때도 무기 슬롯과 일시정지 버튼이 화면에 남아야 한다. */
+@media (max-height: 540px) and (orientation: landscape) {
+  .game-frame { width: min(100vw, 90dvh, 370px); height: 100dvh; }
+  #panorama { display: none; }
+}
+@container (max-height: 540px) {
+  .hud-layer { --pad-h: min(13cqw, 36px); }
+  .flight-panel { padding-bottom: 1cqw; }
+  .hud-top-grid { margin-top: .5cqw; }
+  .combat-status { margin-top: 1cqw; }
+  .boss-hud-head { margin-bottom: 1cqw; }
+  .boss-hud-sub { display: none; }
+  #combat-notice:not(:empty) { top: auto; bottom: 23%; max-width: 68%; left: 37%; font-size: 3.2cqw; }
+  .jarvis-toast { bottom: calc(var(--skills-base) + 17cqw); max-width: 47%; }
+  #lab-nav button { min-height: 32px; }
+  #shop-modal .modal-eyebrow { display: none; }
+  .shop-footer .btn-danger-ghost, .shop-footer .btn-primary { min-height: 36px; }
+  .lobby-screen { --gap: 1cqh; }
+  .lobby-topbar { height: 32px; }
+  #suit-name { font-size: 4.6cqw; }
+  #suit-index button { height: min(44px, 12cqh); }
+  .difficulty-btn { height: 9cqh; min-height: 29px; }
+  .lobby-actions button { height: 11cqh; min-height: 36px; }
+}
+@container (max-height: 390px) {
+  .lobby-records { display: none; }
+  .lobby-hero { width: 36cqh; }
+  .lobby-hero span { font-size: 2.25cqh; }
+  .lobby-topbar { height: 30px; }
+  .hud-layer { --pad-h: 30px; }
+  .hud-slot { height: 5.4cqw; }
+  .hud-slot .equipment-icon { height: 3.9cqw; }
+  .kill-badge { position: absolute; right: var(--hud-edge); top: 41cqw; }
+  .boss-hud-head .boss-tag { display: none; }
+  .hud-controls .icon-btn svg { width: 17px; height: 17px; }
+  #boss-parts button { height: 24px; }
+  #combat-notice:not(:empty) { bottom: 20%; left: 25%; max-width: 45%; padding-inline: 1cqw; }
+  .jarvis-toast { bottom: calc(var(--skills-base) + 16cqw); }
+}
+
+/* 도감에서는 출격 전에도 각 캐릭터가 사용하는 무장 아이콘과 조합을 확인할 수 있다. */
+.guide-skills, .guide-group {
+  border: 1px solid #31546b;
+  border-radius: 6px;
+  background: #0c1b2c;
+  padding: 0 2.5cqw;
+}
+.guide-skills { border-left: 3px solid var(--pilot); background: linear-gradient(110deg,#132d45,#0b1726); }
+.guide-group summary { cursor: pointer; padding: 12px 0; font-size: max(12px,3.5cqw); font-weight: 800; color: #a0eeff; }
+.guide-row { display: flex; align-items: center; gap: 2.5cqw; padding: 2.4cqw 0; }
+.guide-group .guide-row, .guide-row + .guide-row { border-top: 1px solid #789cad38; }
+.guide-row svg { flex: none; width: 9cqw; height: 9cqw; }
+.guide-row strong { font-size: clamp(12px,3.55cqw,16px); }
+.guide-row b { color: #ffda80; }
+.guide-row p, .guide-group > p { font-size: clamp(11px,3.12cqw,14px); margin-block: .6cqw; line-height: 1.5; color: #c5d7eb; }
