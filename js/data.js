@@ -5,15 +5,30 @@ window.IronGame.Data = (function () {
   const SEEKER=6;
   const SUITS = {
     kizaru: {
-      id: 'kizaru', name: 'Kizaru', call: 'KIZARU', trait:'Light', color: '#ffdf45',
+      id: 'kizaru', name: 'Kizaru', call: 'KIZARU', origin:'One Piece', trait:'Light', color: '#ffdf45',
       shot:'Parallel Lasers', maxPower:SEEKER,
       skills:['Finger Laser', 'Ama no Murakumo', 'Yasakani no Magatama'],
       sound: 'playKizaruLaser', interval: .125, damage: 46
     },
     gojo: {
-      id: 'gojo', name: 'Satoru Gojo', call: 'SATORU GOJO', trait:'Infinity', color: '#bf96ff',
+      id: 'gojo', name: 'Satoru Gojo', call: 'SATORU GOJO', origin:'Jujutsu Kaisen', trait:'Infinity', color: '#bf96ff',
       shot: 'Blue & Red', maxPower:SEEKER, skills: ['Reversal Red', 'Lapse Blue', 'Hollow Purple', 'Unlimited Void'],
-      sound: 'playGojoBlue', interval: .165, damage: 61
+      sound: 'playGojoBlue', interval: .165, damage: 70
+    },
+    shanks:{
+      id:'shanks',name:'Shanks',call:'SHANKS',origin:'One Piece',trait:'Red Hair',color:'#ff8777',
+      shot:'Gryphon',maxPower:SEEKER,skills:['Divine Departure', 'Conqueror’s Haki', 'Red-Haired Gryphon'],
+      sound:'playSaber',interval:.195,damage:88,style:'Piercing cuts',tech:['slash','haki','gryphon']
+    },
+    shinchan:{
+      id:'shinchan',name:'Shin-chan',call:'SHIN-CHAN',origin:'Crayon Shin-chan',trait:'Action Kid',color:'#ffdf52',
+      shot:'Crayon Volley',maxPower:SEEKER,skills:['Rocket Crayon','Star Guard','Action Beam'],
+      sound:'playCrayon',interval:.1,damage:38,style:'Burst stars',tech:['crayon','shield','rainbow']
+    },
+    doraemon:{
+      id:'doraemon',name:'Doraemon',call:'DORAEMON',origin:'Doraemon',trait:'Gadgets',color:'#70eaff',
+      shot:'Air Cannon',maxPower:SEEKER,skills:['Air Cannon Burst','Anywhere Door','4D Pocket Parade'],
+      sound:'playCannon',interval:.17,damage:69,style:'Air pressure',tech:['air','door','pocket']
     }
   };
   const SKILLS = [
@@ -27,22 +42,35 @@ window.IronGame.Data = (function () {
     {id:'lance', key:'E', label:'E', cost:30, color:'#df94ff'},
     {id:'ultimate', key:'R', label:'R', cost:40, color:'#e8eaff'}
   ];
-  function actions(suit) { return suit.id==='gojo'?VOID_SKILLS:SKILLS; }
+  const colors={
+    shanks:['#ff9480','#d993ff','#ffde74'],
+    shinchan:['#ff9570','#ffe450','#83f7ff'],
+    doraemon:['#6eeaff','#ff9adb','#fff587']
+  };
+  for (const suit of Object.values(SUITS)) if (suit.tech) {
+    suit.actions=SKILLS.map((skill,i)=>({...skill,color:colors[suit.id][i],id:i===2?'ultimate':suit.tech[i]}));
+  }
+  function actions(suit) { return suit.id==='gojo'?VOID_SKILLS:suit.actions||SKILLS; }
   const ITEMS = {
-    P: {name:'Power Up', color:'#ffbc3b', info:'At power 5, collect one more P for homing fire. Extra P capsules are worth 5,000 points each.'},
-    SP: {name:'Skill Points', color:'#40f3ff', amount:10, info:'Bank 10 SP. Tap a skill below or press its key to spend points.'}
+    P: {name:'Power Up', color:'#ff9426', info:'At power 5, collect one more P for homing fire.'},
+    SP: {name:'Skill Points', color:'#24f5df', amount:10, info:'Bank 10 SP. Tap a skill below or press its key to spend points.'}
   };
   const CHAPTERS=[], BOSSES={};
   return {
     FLYBY_DURATION:7.2, BREAK_TIME:1.02,
-    BOSS_SCALE:10, SPEEDS:[1,1.25,1.5,2], REVIEW_SPEEDS:[1,2,4,6],
+    BOSS_SCALE:10, BOSS_WARNING:.74, BOSS_SHOT:1.16, SOLAR_RADIUS:54, SPEEDS:[1,1.25,1.5,2], REVIEW_SPEEDS:[1,2,4,6],
+    clock(seconds,fine=false) {
+      const cs=Math.floor(seconds*100+1e-6);
+      const pad=n=>String(n).padStart(2,'0');
+      return pad(Math.floor(cs/6000))+':'+pad(Math.floor(cs/100)%60)+(fine?'.'+pad(cs%100):'');
+    },
     branch(id) { return BOSSES[id]?.branch ?? 0; },
     plateStart(s) {
       const end=s.phase==='flyby'?this.FLYBY_DURATION:s.phase==='warning'?2.2:
         (s.arrival?.duration || s.sector.intro);
       return end-this.BREAK_TIME-.04;
     },
-    PILOT_SIZE:66, HIT_TIME:.105,
+    PILOT_SIZE:66, HIT_TIME:.105, CRIT_CHANCE:.12, CRIT_MULTIPLIER:2,
     cover(a) {
       const r=.75*this.PILOT_SIZE;
       // Normalized anchors track the pilot on resize. Leave space for the marker.
@@ -50,15 +78,15 @@ window.IronGame.Data = (function () {
       const y=Math.max(r+40,Math.min(this.HEIGHT-r-12,a.v*this.HEIGHT));
       return {x,y,r};
     },
-    META: {title: 'ROSTER RIFT', version: '9.0.0'}, CONFIG: {saveKey:'ironman_swarm_save_v1'},
+    META: {title: 'ROSTER RIFT', version: '9.3.0'}, CONFIG: {saveKey:'ironman_swarm_save_v1'},
     AUDIO: {master: .80, music: .84, sfx: .82},
     BASE_WIDTH: 420, BASE_HEIGHT: 740, WIDTH: 420, HEIGHT: 740, CORE: 5.5, GRAZE: 24, TRACKING: 1.15,
-    SEEKER, actions, INFINITY_RADIUS:105, SUITS, ITEMS, SKILLS, THREAT:'#ff1460', CHAPTERS, BOSSES,
+    PWR:[1.3,2.45,3.85,5.4,6.5], SEEKER, actions, INFINITY_RADIUS:116, INFINITY_SLOW:.4, REVIVE_SP:80, PURPLE_CHARGE:2, PURPLE_DAMAGE:22000, VOID_STUN:3, SUITS, ITEMS, SKILLS, THREAT:'#ff1460', CHAPTERS, BOSSES,
     DEFAULT_SUIT: 'kizaru', DEFAULT_STAGE: 0, DEFAULT_DIFFICULTY: 'standard',
     DIFFICULTIES: {
-      standard: {name: 'STANDARD', speed: 1, hp: 1.15},
-      overload: {name: 'OVERLOAD', speed: 1.16, hp: 1.5},
-      apocalypse: {name: 'APOCALYPSE', speed: 1.31, hp: 2}
+      standard: {name: 'STANDARD', speed: 1, hp: 1.15, launch:110, supply:.64},
+      overload: {name: 'OVERLOAD', speed: 1.16, hp: 1.5, launch:135, supply:.41},
+      apocalypse: {name: 'APOCALYPSE', speed: 1.31, hp: 2, launch:165, supply:.22}
     }
   };
 })();

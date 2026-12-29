@@ -12,7 +12,7 @@ const vm = require('vm');
 const ROOT = path.resolve(__dirname, '../../../..');
 const SCRIPTS = [
   'js/data.js', 'js/missions.js', 'js/atlas.js', 'js/progression.js', 'js/samples.js', 'js/synthesis.js', 'js/audio.js', 'js/tactics.js',
-  'js/arsenal.js', 'js/abilities.js', 'js/operations.js', 'js/campaign.js', 'js/stages.js', 'js/entrance.js', 'js/us-scenes.js', 'js/light.js', 'js/world-art.js', 'js/renderer.js', 'js/selection.js', 'js/game.js'
+  'js/arsenal.js', 'js/roster.js', 'js/abilities.js', 'js/operations.js', 'js/onslaught.js', 'js/formations.js', 'js/campaign.js', 'js/stages.js', 'js/entrance.js', 'js/us-scenes.js', 'js/light.js', 'js/world-art.js', 'js/roster-art.js', 'js/renderer.js', 'js/selection.js', 'js/globe.js', 'js/game.js'
 ];
 const failures = [];
 
@@ -43,12 +43,17 @@ const html = fs.readFileSync(htmlPath, 'utf8');
 assert(!/type\s*=\s*["']module["']/i.test(html), 'index.html must not use type="module" (breaks file:// execution)');
 assert(!/<(?:script|link|img|audio)\b[^>]*(?:src|href)\s*=\s*["']https?:\/\//i.test(html), 'index.html must not depend on external http(s) assets/CDNs');
 
-const tags = [...html.matchAll(/<script\s+src="([^"]+)"/g)].map(m => m[1]);
+const version=html.match(/<meta name="roster-version" content="(\d+\.\d+\.\d+)"/)?.[1];
+assert(version && sources['js/data.js'].includes("version: '"+version+"'"),'Release marker does not match Data.META.version');
+for (const css of ['style.css','fonts/arcade.css']) {
+  assert(html.includes('href="'+css+'?v='+version+'"') && fs.existsSync(path.join(ROOT,css)),'Unversioned stylesheet '+css);
+}
+const tags = [...html.matchAll(/<script\s+src="([^"]+)"/g)].map(m => m[1].split('?')[0]);
 assert(tags.join() === SCRIPTS.join(), 'Unexpected scripts or load order');
 assert(!/url\(\s*['"]?https?:/.test(fs.readFileSync(path.join(ROOT, 'style.css'), 'utf8')), 'Remote CSS asset');
 let lastPos = -1;
 for (const rel of SCRIPTS) {
-  const pos = html.indexOf('src="' + rel + '"');
+  const pos = html.indexOf('src="' + rel + '?v='+version+'"');
   assert(pos > lastPos, 'Script load order broken in index.html for ' + rel);
   lastPos = pos;
 }
@@ -223,7 +228,7 @@ if (failures.length === 0) {
     const D = IG.Data;
     assert(D.CONFIG && D.CONFIG.saveKey === 'ironman_swarm_save_v1', 'Data.CONFIG.saveKey must remain ironman_swarm_save_v1');
     assert(!('SHOP_UPGRADES' in D), 'SHOP_UPGRADES must be removed in pure-skill mode');
-    assert(D.SUITS.kizaru && D.SUITS.gojo, 'Missing core pilots');
+    assert(Object.keys(D.SUITS).join(',')==='kizaru,gojo,shanks,shinchan,doraemon', 'Missing pilots or unstable order');
     for (const suit of Object.values(D.SUITS)) {
       assert(suit.shot && suit.maxPower===D.SEEKER && D.SEEKER===6 && suit.skills.length===D.actions(suit).length && IG.Audio[suit.sound], 'Invalid weapon set ' + suit.id);
     }
@@ -240,10 +245,11 @@ if (failures.length === 0) {
     const assets=IG.Stages.paths;
     const codes='KOR USA JPN CHN RUS EUR ISR IND GBR TUR AUS SWE BRA FRA DEU ITA ESP NLD NOR FIN POL UKR CZE SRB CHE AUT ROU SVK BEL DNK GRC PAK TWN IRN SGP IDN ARE PRK ZAF EGY CAN ARG CHL';
     assert(D.CHAPTERS.map(ch=>ch.code).join(' ')===codes,'Mission order changed, check saved indices');
+    assert(D.CHAPTERS.every(ch=>IG.Globe.sites[ch.code]?.length===2),'Incomplete mission location data');
     assert(D.CHAPTERS.length===43 && all.length===344 && new Set(all).size===344 && Object.keys(D.BOSSES).length===344,'Incomplete campaign');
     assert(new Set(all.map(id=>D.BOSSES[id].hull)).size===all.length,'Each encounter requires dedicated hull art');
     assert(D.BOSS_SCALE>=10 && D.SPEEDS.includes(2) && D.REVIEW_SPEEDS.includes(4),'Missing pace or durability settings');
-    const art=['runway','flags','blast','foam',...Object.keys(D.SUITS).flatMap(id=>[id+'Flight',id+'Portrait'])];
+    const art=['tricks','rush','orbit',...Object.values(D.SUITS).filter(s=>s.tech).flatMap(s=>[s.id+'Action',s.id+'Reaction']),'runway','flags','blast','foam',...Object.keys(D.SUITS).flatMap(id=>[id+'Flight',id+'Portrait'])];
     const charts=new Set();
     for (const ch of D.CHAPTERS) {
       assert(Number.isInteger(ch.stars*2) && ch.stars>=1 && ch.stars<=5, 'Invalid star rating '+ch.code);
@@ -261,7 +267,7 @@ if (failures.length === 0) {
           assert(b?.name && b.hp>=58000 && b.country===ch.code && b.branch===i && b.mid===(id===sec.midboss),'Invalid boss '+id);
           assert(b.arms && D.HULLS[b.hull] && (IG.Atlas[b.hull] || assets[b.hull]),'Missing hull or profile '+id);
           const moves=IG.Campaign.patterns(b);
-          assert(moves.length>=3 && moves.every(key=>key && D.attackName(b,key)) && new Set(moves).size===moves.length,'Incomplete attack deck '+id);
+          assert(moves.length===(b.mid?3:6) && moves.every(key=>key && D.attackName(b,key)) && new Set(moves).size===moves.length,'Incomplete attack deck '+id);
         }
       }
     }
@@ -273,10 +279,12 @@ if (failures.length === 0) {
     assert(mid==='usa_apache' && D.BOSSES[mid]?.pattern==='longbow' && !route.includes(mid), 'Missing separate Army midboss');
     const sub=D.CHAPTERS.find(c=>c.code==='USA').sectors[1].midboss;
     assert(sub==='usa_sub' && D.BOSSES[sub]?.pattern==='virginia' && !route.includes(sub), 'Missing separate Navy midboss');
+    art.push('whiteout','pilots','heavyFX','sheet_aces','sorcery');
     art.push('battery','infinity','flare','sunburst',mid,'techniques','usa_sub','usa_deck','usa_bomb','usa_impact');
-    assert(IG.Samples.crisis?.length>10000, 'Missing boss music');
+    assert(['ARMY','NAVY','AIR FORCE','FINAL','crisis','abyss','title'].every(key=>IG.Music?.[key]?.length>700000),'Missing long-form music');
+    assert(IG.Samples.foley?.length>10000 && Object.keys(IG.Foley).length===18,'Missing impact samples');
     assert(!IG.Audio.speak && !['finger','blade','yasakani','red','violet','azure','domain'].some(k=>IG.Samples[k]),'Unexpected voice clip');
-    art.push('interceptors','outlet','kizaruReaction','yasakani','usa_ocean','usa_harbor','usa_air','usa_sky','usa_stryker','usa_bradley',
+    art.push('wreck','badges','flights','elements','combat','interceptors','outlet','gojoReaction','kizaruReaction','yasakani','usa_ocean','usa_harbor','usa_air','usa_sky','usa_stryker','usa_bradley',
       'usa_hornet','usa_burke','usa_raptor','usa_valkyrie','usa_cargo');
     assert(assets.usa_units && fs.existsSync(path.join(ROOT,assets.usa_units)), 'Missing US unit atlas');
     assert(IG.Samples.flyby?.length>10000, 'Missing local flyby sound');
@@ -293,6 +301,9 @@ if (failures.length === 0) {
       const suitKeys = Object.keys(D.SUITS);
       for (const [i, sid] of suitKeys.entries()) {
         elements['suit-index'].children[i].click();
+        assert(elements['mission-step'].hidden && !elements['pilot-step'].hidden,'Expected pilot selection');
+        elements['btn-pilot-confirm'].click();
+        assert(!elements['mission-step'].hidden && elements['pilot-step'].hidden,'Expected mission selection');
         const stage=i*3 % D.CHAPTERS.length;
         elements['stage-index'].children[stage].click();
         elements['btn-start-game'].click();
@@ -318,7 +329,7 @@ if (failures.length === 0) {
       IG.Campaign.advance(demo,.45);
       assert(demo.boss?.attack==='silos' && demo.hazards.some(h=>h.launched && h.kind==='cruise'),'Review jumped to wrong attack');
       IG.Campaign.advance(demo,60);
-      assert(demo.mode==='result' && !demo.score && demo.lives===3,'Review did not end safely');
+      assert(demo.mode==='result' && !('score' in demo) && demo.lives===3,'Review did not end safely');
     } catch (err) {
       failures.push('Headless gameplay smoke test error: ' + err.stack);
     }

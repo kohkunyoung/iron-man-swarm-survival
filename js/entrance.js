@@ -109,7 +109,7 @@ function player(pilot, t, x, y) {
     rect(x + offset, thrustStart + 19 + beat * 2, 1, 3, '#dc6421');
   }
   ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(pilot, 0, 0, 264, 264, pos(x - 36), pos(y - 34), 72, 72);
+  ctx.drawImage(pilot, pilot.width>528 ? Math.floor(t*10)%4*264 : 0, 0, 264, 264, pos(x - 36), pos(y - 34), 72, 72);
   ctx.restore();
 }
 
@@ -213,13 +213,8 @@ function reaction(portrait, t, W) {
   ctx.restore();
 }
 
-// A moving front clips the plate behind the passing tracks, surf or jets.
-// Side profiles cut from the Break Contact artwork. All effects follow the
-// simulation clock, including fragments of the actual lettering and armor.
-const profiles=[
-  [115,0,1075,309,'#ffb02d'], [24,311,1204,305,'#42eaff'],
-  [160,617,927,327,'#7bd3ff'], [138,945,1012,309,'#d28bff']
-];
+// Each branch reveals and erases the same plate with its own moving edge.
+const tones=['#ffb344','#51faff','#b3eaff','#fe8dff'];
 function plate(g,edge,name,label,tone,open) {
   const bevel=g.createLinearGradient(0,-44,0,44);
   for (const [stop,color] of [[0,'#f9fbff'],[.13,'#536483'],[.51,'#141e35'],[.82,'#445471'],[1,'#a7bed9']])
@@ -245,9 +240,9 @@ function plate(g,edge,name,label,tone,open) {
     g.restore();
   }
   g.textAlign='center';g.textBaseline='middle';
-  g.fillStyle=tone;g.font='bold 14px monospace';
+  g.fillStyle=tone;g.font='900 14px "Nunito",sans-serif';
   g.fillText(label,0,-23);
-  g.font='italic 1000 35px "DejaVu Sans",sans-serif';
+  g.font='400 36px "Lilita One",sans-serif';
   g.lineWidth=5;g.strokeStyle='#02091f';
   g.strokeText(name,0,10,edge*2-39);
   g.fillText(name,0,12,edge*2-39);
@@ -257,117 +252,84 @@ function plate(g,edge,name,label,tone,open) {
   g.restore();
 }
 
-function breach(g,kind,x,u,span) {
-  const sheet=Stages.hull('interceptors');
+function breach(g,kind,x,u,entry) {
+  const sheet=Stages.hull('elements');
   if (!sheet) return;
-  const [sx,sy,sw,sh,tone]=profiles[kind], h=span*sh/sw;
-  const tank=kind===0, sea=kind===1, fin=kind===3;
-  const fade=clamp((1-u)*7);
+  const cell=sheet.width/2,tone=tones[kind];
+  const dust=kind===0,sea=kind===1,wind=kind===2,laser=kind===3;
+  const span=entry?102:175;
   g.save();g.translate(x,0);
-  g.globalAlpha=fade;
-  if (kind>=2) {
-    // Split contrails and the final fighter's expanding Mach rings.
-    for (const sign of [-1,1]) {
-      const y=sign*(fin?5:13);
-      const jet=g.createLinearGradient(-span-190,0,-span+55,0);
-      jet.addColorStop(0,tone+'00');jet.addColorStop(.76,tone);jet.addColorStop(1,'white');
-      g.fillStyle=jet;g.fillRect(-span-190,y-5,244,10);
-      g.fillStyle='#fff';g.fillRect(-span-58,y-1,104,2);
-    }
-    if (fin) for(let i=0;i<7;i++) {
-      const a=(u*2.7+i/7)%1;
-      g.globalAlpha=fade*(1-a);
-      g.beginPath();g.ellipse(-150*a,0,5+30*a,14+105*a,0,0,TAU);
-      g.strokeStyle=tone;g.lineWidth=7;g.stroke();
-      g.strokeStyle='#fff';g.lineWidth=2;g.stroke();
-    }
-  }
-  g.globalAlpha=fade;
+  g.globalAlpha*=clamp(u*10)*clamp((1-u)*5)*(entry?.88:1);
+  const power=g.globalAlpha;
   g.imageSmoothingEnabled=true;
-  g.drawImage(sheet,sx,sy,sw,sh,-span,-h/2+(tank?Math.sin(u*83):0),span,h);
-  if (sea) {
-    // A curling bow wave sweeps across the lower hull in three layers.
-    for (let j=0;j<3;j++) {
-      g.fillStyle=['#075ebcd6','#0ec2dbee','#efffff'][j];
-      g.beginPath();
-      for (let i=0;i<=110;i++) {
-        const a=i/110, surf=h*.46-22*Math.exp(-((a-.13)**2)/.003);
-        const y=surf+Math.sin(28*a+u*27)*4+hash(i+Math.floor(17*u))*7;
-        g.lineTo(-span*a,y-6+j*2);
-      }
-      for (let i=55;i>=0;i--) {
-        const a=i/55;
-        g.lineTo(-span*a,h*.53+(1-a)*6+Math.sin(a*23-u*37)*4+hash(i)*7-j*5);
-      }
-      g.fill();
-    }
-  }
-  if (tank || sea) {
-    for(let j=0;j<100;j++) {
-      const a=(hash(j)+u*2)%1;
-      const xx=-span*(a*1.24+(tank?.26:.08)), yy=h*.46+hash(j+5)*13;
-      g.globalAlpha=fade*(1-a)*.9;
-      g.fillStyle=sea?['#026ab3','#45dfff','#efffff'][j%3]:['#804327','#d8904a','#ffda90'][j%3];
-      g.beginPath();
-      if (sea) g.fillRect(xx,yy-18*hash(j+41),2+hash(j+16)*6,2);
-      else {
-        const y=yy-a*a*hash(j+41)*38;
-        const r=3+hash(j+16)*13;
-        g.globalAlpha*=.6;
-        for (let n=0;n<7;n++) {
-          const d=hash(j*7+n);
-          g.fillRect(xx+(d-.5)*2*r,y+(n-3)*r*.28,r*(1.2-d),1+r*.34);
-        }
-      }
-    }
-  }
-  // Each shard travels away from the contact point along its own arc.
-  for(let i=0;i<68;i++) {
-    const a=(hash(i)+u*2.4)%1, d=hash(i+91), sign=i%2?1:-1;
-    const xx=-(14+130*d)*a+(sea?0:9);
-    const yy=sea?19-4*a*(1-a)*(16+61*d)+18*a:sign*(4+d*65)*(kind===2?1:Math.sin(a*2.2));
-    g.save();g.translate(xx,yy);
-    g.globalAlpha=fade*(1-a*a);
-    g.rotate(kind===2?0:sign*(.3+3*a));
-    if (i%5===0 && !sea) {
-      g.fillStyle='#51658c';g.fillRect(-9,-3,17,7);
-      g.fillStyle='#c5daff';g.fillRect(-9,-3,17,2);
-    } else {
-      g.fillStyle=i%3?tone:'#fff';
-      g.fillRect(0,0,(kind===2?58:15)*d+2,1+i%3);
+  // Curls rotate in the wake; dust and water shed particles that coast
+  // ballistically. An oblique plasma front cuts a straight line through FINAL.
+  if (wind || laser) {
+    g.save();g.globalCompositeOperation='lighter';
+    for (let j=0;j<(wind?14:6);j++) {
+      const v=(u*2.3+hash(j+42))%1,lat=(hash(j+33)-.5)*102;
+      const start=laser?-lat:0;
+      g.globalAlpha=power*(1-v)*.88;
+      g.beginPath();g.moveTo(start,lat);
+      if (wind) g.quadraticCurveTo(-53,lat-57*Math.sin(u*11+j),-30-v*218,lat*.85);
+      else g.lineTo(start-36-201*v,lat);
+      g.lineWidth=1+j%3;g.strokeStyle=j%3?tone:'#fff';g.stroke();
     }
     g.restore();
   }
-  g.globalAlpha=fade;
-  g.globalCompositeOperation='lighter';
-  const glow=g.createRadialGradient(0,0,1,0,0,44);
-  glow.addColorStop(0,'white');glow.addColorStop(.21,tone);glow.addColorStop(1,tone+'00');
-  g.fillStyle=glow;g.fillRect(-44,-44,88,88);
-  g.fillStyle='#fff';g.fillRect(-24,-1,58,2);
+  const layers=laser?1:3;
+  for (let i=layers-1;i>=0;i--) {
+    const d=span*(1-i*.15)*(1+.091*Math.sin(11*u+i*4));
+    g.save();
+    g.translate(laser?0:-i*span*.39, Math.sin(u*12+i*3)*8);
+    if (sea) g.scale(-1,1);
+    if (wind) g.rotate(3.2*u-i*1.13);
+    else if (!laser) g.rotate(Math.sin(9*u+i)*.105);
+    g.globalAlpha=power*(1-i*.28);
+    g.drawImage(sheet,cell*(kind%2)+2,cell*(kind>>1)+2,cell-4,cell-4,-d*.5,-d*.5,d,d);
+    g.restore();
+  }
+  for (let j=0;j<(laser?30:58);j++) {
+    const v=(hash(j)+u*(1.16+hash(j+20)))%1,k=hash(j+7),z=hash(j+83);
+    const dy=(z-.5)*(wind?141:96);
+    const yy=sea||dust?dy-4*v*(1-v)*k*63+v*v*62:dy+Math.sin(v*5+j)*13;
+    const xx=(laser?-yy:0)+20-(88+132*k)*v;
+    g.globalAlpha=power*(1-v*v);
+    g.fillStyle=dust?['#945029','#ffdd9b','#ffc266'][j%3]:j%2?tone:'#fff';
+    if (wind || laser) g.fillRect(xx,yy,5+k*17,1+z);
+    else {
+      g.beginPath();g.ellipse(xx,yy,1+(dust?5:2)*k,1+z*3,4*v,0,TAU);g.fill();
+    }
+  }
   g.restore();
 }
-
-function nameplate(g,s,width,y,open,sweep=breach) {
+function nameplate(g,s,width,y,open) {
   if (open<=0) return;
-  const kind=D.branch(s.waveSeed);
-  const name=D.BOSSES[s.waveSeed].name;
+  const kind=D.branch(s.waveSeed),name=D.BOSSES[s.waveSeed].name;
   const label=s.waveSeed===s.sector?.midboss?'MIDBOSS  //  '+s.sector.title:s.encounter===s.map.bosses.length-1?'FINAL BOSS':'BOSS  0'+(s.encounter+1);
   const u=clamp((s.clock-D.plateStart(s))/D.BREAK_TIME);
   if (u===1) return;
-  g.save();g.translate(width/2,y);
-  const edge=Math.min(width/2-10,302), span=Math.min(edge*1.32,264);
-  const x=-edge-40+(edge*2+span+110)*u;
-  g.save();
-  g.globalAlpha=open*(s.reduced?1-smooth(u):1);
-  if(u>0 && !s.reduced) {
-    // Rip the metal along a ragged front, leaving the name legible until impact.
-    g.beginPath();g.moveTo(edge+5,-52);
-    for(let i=0;i<=26;i++)g.lineTo(x-19+hash(i)*25+Math.sin(31*u+i)*6,-52+i*4);
-    g.lineTo(edge+5,52);g.clip();
+  const entry=!u && open<1;
+  const v=entry?open:u;
+  const edge=Math.min(width/2-10,302);
+  const x=-edge-75+(edge*2+(entry?150:289))*v;
+  g.save();g.translate(width/2,y);g.save();
+  g.globalAlpha*=s.reduced?open*(1-smooth(u)):1;
+  if ((u>0 || entry) && !s.reduced) {
+    const opposite=entry?-edge-5:edge+5;
+    g.beginPath();g.moveTo(opposite,-52);
+    for(let i=0;i<=26;i++) {
+      const dy=-52+i*4;
+      const cut=kind===3?-dy:kind===2?Math.sin(dy*.08+u*9)*19:
+        -26+hash(i)*20+Math.sin(16*u+i*.34)*16;
+      g.lineTo(x+cut,dy);
+    }
+    g.lineTo(opposite,52);g.clip();
   }
-  if(x<edge+36 || s.reduced) plate(g,edge,name,label,profiles[kind][4],open);
+  // Keep the text run present for assistive capture throughout the reveal.
+  plate(g,edge,name,label,tones[kind],open);
   g.restore();
-  if (u>0 && !s.reduced) sweep(g,kind,x,u,span);
+  if ((u>0 || entry) && !s.reduced) breach(g,kind,x,v,entry);
   g.restore();
 }
 
@@ -377,7 +339,7 @@ function draw(g,s) {
   const t = s.clock;
   const boss = Stages.hull('usa_f47'), sky = Stages.hull('usa_sky');
   const pilot = Stages.hull(s.suit.id + 'Flight');
-  const portrait = s.suit.id === 'kizaru' && Stages.hull('kizaruReaction');
+  const portrait = s.map.code==='USA' && s.waveSeed==='usa_f47' && Stages.hull(s.suit.id+'Reaction');
   if (!boss || !sky || !pilot) { Stages.draw(ctx,s); return; }
   if (!shadow) shadow = matte(boss);
   const pass = pulse(t, 1.02, 8.8);

@@ -37,7 +37,7 @@ window.IronGame.Arsenal = (function ({Data:D, Audio:A, Tactics:T}) {
     usa_raider:[0x30000008,0x3800001c,0x7c0c603c,0x7e0ef07e,0xfe1ff8ff,0xff3ff9ff,0xffffffff,0xffffffff,0xffffffff,0x7ffffffe,0x3ffffffc,0x3ffffffc,0x1ffffff8,0x1ffffff8,0xffffff0,0x7ffffe0,0x7ffffe0,0x3ffffc0,0x1ffff80,0x1ffff80,0xffff00,0xbffc00,0x3ffc00,0x1ff800,0x1ff800,0xff000,0x7e000,0x7c000,0x3c000,0x38000,0x18000,0x10000],
     usa_f47:[0x0,0x24000,0x66000,0x7e000,0x1ff800,0x3ffc00,0x7ffe00,0xffff00,0x7ffffe0,0x1ffffff8,0x3ffffffc,0x7ffffffe,0xffffffff,0x3ffffffc,0xffffff0,0x3ffffc0,0xffff00,0x7ffe00,0x3ffc00,0x1ff800,0xff000,0x7e000,0x7e000,0x3c000,0x3c000,0x3c000,0x18000,0x18000,0x18000,0x18000,0x0,0x0],
     usa_apache:[0x0,0x38000,0x3c000,0x7ffe00,0x3ffc00,0x18000,0x18000,0x3c000,0x3c000,0x3c000,0x3c000,0x3ffc00,0x3ffc00,0x7ffe00,0xffff00,0xffff00,0x7ffe00,0xffff00,0x1ffffff8,0x1ffffff8,0xfeff7f0,0xfeff7f0,0xdffffb0,0x1eff780,0xff000,0xff000,0x7e000,0x7e000,0x3c000,0x18000,0x18000,0x18000],
-    usa_raptor:[0x700e00,0x781e00,0xfc3f00,0xfe3f00,0xffff00,0xffff00,0xffff00,0x3ffffc0,0xffffff8,0x7ffffffe,0xffffffff,0xffffffff,0xffffffff,0xffffffff,0x7ffffffe,0x1ffffffc,0xffffff0,0x1ffffc0,0xffff00,0x7ffe00,0x7ffe00,0x3ffc00,0x1ff800,0xff000,0xff000,0x7e000,0x7e000,0x7e000,0x3e000,0x3c000,0x1c000,0x18000],
+    usa_raptor:[0x400200,0xe00700,0x3f00fc0,0x7f81fe0,0x7ffffe0,0x3ffffc0,0x1ffff80,0x3ffffc0,0x1ffffff8,0x7ffffffe,0xffffffff,0xffffffff,0x7ffffffe,0x3ffffffc,0xffffff0,0x7ffffe0,0x1ffff80,0xffff00,0x3ffc00,0x3ffc00,0x1ff800,0x1ff800,0xff000,0x7e000,0x7e000,0x7e000,0x3c000,0x3c000,0x3c000,0x18000,0x18000,0x18000],
     usa_sub:[0x1a000,0x1ff000,0x1ff800,0x3ffffc0,0x3ffffc0,0x7ffe00,0x3ffc00,0x7ffe00,0x7ffe00,0xffff00,0xffff00,0xffff00,0xffff00,0xffff00,0xffff00,0x1ffff80,0x1ffff80,0x1ffff80,0x3ffffc0,0x7ffffffe,0x3ffff80,0x1ffff80,0x1ffff80,0x1ffff80,0x1ffff80,0xffff00,0xffff00,0xffff00,0x7ffe00,0x3ffc00,0x1ff800,0x7e000],
   };
   function hullMask(key) {
@@ -114,7 +114,7 @@ window.IronGame.Arsenal = (function ({Data:D, Audio:A, Tactics:T}) {
       if (ports(t).some(p=>T.distance(p,point)<=radius+t.r) ||
           (t.part==='core' && hullContact(s.boss,point,point,radius))) {
         if (!t.part) t.stun = Math.max(t.stun,stun);
-        T.hit(s,t,amount);
+        T.strike(s,t,amount);
       }
     }
   }
@@ -125,13 +125,33 @@ window.IronGame.Arsenal = (function ({Data:D, Audio:A, Tactics:T}) {
     for (const t of targets) {
       const port=ports(t).find(p=>separation(a,b,p)<=t.r+width/2);
       if (port) {
-        T.hit(s,t,damage,port);
+        T.strike(s,t,damage,port);
         if (t.part) struck=true;
       }
     }
     if (!struck && s.boss && targets.includes(s.boss.parts[3])) {
       const p=hullContact(s.boss,a,b,width/2);
-      if (p) T.hit(s,s.boss.parts[3],damage,p);
+      if (p) T.strike(s,s.boss.parts[3],damage,p);
+    }
+  }
+  // One direct hit per hull. Use the silhouette even if the channel only
+  // clips a wing. Mount damage is not multiplied into four full core hits.
+  function purple(s,c) {
+    const end={x:c.x,y:-50}, r=c.width/2;
+    const targets=T.live(s);
+    for (const t of targets) {
+      if (!t.part && separation(c,end,t)<=t.r+r) {
+        T.strike(s,t,D.PURPLE_DAMAGE);
+        T.effect(s,'fusion',t.x,t.y,'#cd96ff',91,.42);
+      }
+    }
+    const b=s.boss;
+    if (!b || !targets.includes(b.parts[3])) return;
+    const port=b.parts.flatMap(part=>part.ports).find(o=>separation(c,end,o)<=r);
+    const point=hullContact(b,c,end,r) || port;
+    if (point) {
+      T.strike(s,b.parts[3],D.PURPLE_DAMAGE,b.parts[3].ports[0],point);
+      T.effect(s,'fusion',point.x,point.y,'#c980ff',184,.54);
     }
   }
   function shot(s, kind, x, y, vx, vy, color, amount, r, extra) {
@@ -146,8 +166,8 @@ window.IronGame.Arsenal = (function ({Data:D, Audio:A, Tactics:T}) {
       let best=Infinity;
       for (const t of targets) if (available(t)) for (const o of ports(t)) {
         if (o.y<0 || o.y>=b.y-6 || o.x<0 || o.x>D.WIDTH) continue;
-        const score=Math.abs(o.x-b.lane)*1.35+Math.abs(o.x-b.x)*.23+(b.y-o.y)*.42;
-        if (score<best) { best=score; b.lock=t; b.port=o; }
+        const distance=Math.abs(o.x-b.lane)*1.35+Math.abs(o.x-b.x)*.23+(b.y-o.y)*.42;
+        if (distance<best) { best=distance; b.lock=t; b.port=o; }
       }
     }
     const aim=b.lock ? Math.atan2(b.port.x-b.x,b.y-b.port.y) : 0;
@@ -194,18 +214,19 @@ window.IronGame.Arsenal = (function ({Data:D, Audio:A, Tactics:T}) {
     if (!fire) return;
     if (contact) {
       const {target,point,port}=contact;
-      T.hit(s,target,s.suit.damage*7.5,port,point);
+      T.strike(s,target,s.suit.damage*7.5,port,point);
       if (!s.reduced) T.effect(s,'spark',point.x,point.y,'#fff295',19,.13);
     }
     A.playKizaruLaser();
   }
   function main(s) {
     const {player:p,suit,power}=s;
+    if (suit.tech) return window.IronGame.Roster.main(s);
     if (power===D.SEEKER) return homing(s);
     if (suit.id==='kizaru') {
       // Keep every muzzle on the field, including at the edges on touch screens.
       const span=12*(power-1), x=T.clamp(p.x,span/2+4,D.WIDTH-span/2-4);
-      const damage=suit.damage*[1.3,2.45,3.85,5.4,6.5][power-1]/power;
+      const damage=suit.damage*D.PWR[power-1]/power;
       for (let i=0;i<power;i++) {
         const dx=i*12-span/2;
         // Stagger the muzzle line into a chevron, retaining parallel trajectories.
@@ -218,7 +239,7 @@ window.IronGame.Arsenal = (function ({Data:D, Audio:A, Tactics:T}) {
       return;
     }
     const red=++s.volley%3===0;
-    const amount=suit.damage*[1.3,2.45,3.85,5.4,6.5][power-1];
+    const amount=suit.damage*D.PWR[power-1];
     shot(s,red?'red':'blue',p.x,p.y-18,0,-770,red?'#ff7e39':'#4197ff',amount,
       [7,10,13,17,20][power-1],{burst:red?44:30});
     A[red?'playGojoRed':suit.sound]();
@@ -243,13 +264,14 @@ window.IronGame.Arsenal = (function ({Data:D, Audio:A, Tactics:T}) {
       if (contact) {
         const {target:t,port,point}=contact;
         b.hit.add(t);
-        T.hit(s,t,b.amount,port,point);
-        if (b.kind==='repel') {
+        T.strike(s,t,b.amount,port,point);
+        if (b.art) window.IronGame.Roster.contact(s,b,t,point);
+        else if (b.kind==='repel') {
           if (!t.part) {
             const push={x:T.clamp((t.x-b.x)*7,-280,280),y:t.ground?-440:-770};
             if (t.dead) {
               // Keep the impulse visible on light fighters killed by the first hit.
-              // The tumbling wreck has no collision or scoring state.
+              // The tumbling wreck has no collision state.
               if (!s.reduced) T.effect(s,'recoil',t.x,t.y,b.color,t.r,.33,{
                 push,body:{kind:t.kind,model:t.model,hull:t.hull,ground:t.ground,r:t.r,x:0,y:0,fire:1}
               });
@@ -258,10 +280,19 @@ window.IronGame.Arsenal = (function ({Data:D, Audio:A, Tactics:T}) {
               t.stun=Math.max(t.stun,.29);
             }
           }
-          T.effect(s,'wave',port.x,port.y,'#ff336c',86,.32);
+          T.effect(s,'redburst',port.x,port.y,'#ff336c',137,.34);
           A.signature('repel');
         } else if (b.kind==='star') {
-          T.effect(s,'dome',b.x,b.y,'#ffac22',s.reduced?16:23,s.reduced?.16:.26);
+          const r=D.SOLAR_RADIUS;
+          // The expanding hemisphere reaches adjacent units ahead of impact.
+          // Never double-hit the primary target or a second part of its hull.
+          for (const e of targets) {
+            if (e===t || e.dead || (t.part && e.part)) continue;
+            if (ports(e).some(o=>o.y<=point.y+e.r && T.distance(o,point)<=r+e.r)) {
+              T.strike(s,e,b.amount*.55);
+            }
+          }
+          T.effect(s,'dome',point.x,point.y,'#ffac22',r,s.reduced?.15:.29);
         } else if (b.burst) {
           if (b.kind==='blue') pull(s,b,88,14,dt);
           area(s,b,b.burst,b.amount*.2);
@@ -274,6 +305,7 @@ window.IronGame.Arsenal = (function ({Data:D, Audio:A, Tactics:T}) {
   }
   function update(s,dt) {
     if (s.review) return;
+    if (T.charging(s) || (s.suit.tech && s.ultimateTime)) { fly(s,dt);return; }
     s.fire-=dt;
     const fire=s.fire<=0;
     if (fire) s.fire+=s.suit.interval;
@@ -286,5 +318,5 @@ window.IronGame.Arsenal = (function ({Data:D, Audio:A, Tactics:T}) {
     }
     fly(s,dt);
   }
-  return {near,area,beam,shot,pull,update,fly,separation,hullMask};
+  return {near,area,beam,purple,shot,pull,update,fly,separation,hullMask};
 })(window.IronGame);

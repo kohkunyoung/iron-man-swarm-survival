@@ -14,6 +14,8 @@
   function sheet(prefix,kinds) {
     kinds.split(' ').forEach((kind,i)=>{fleet[prefix+i]=kind;});
   }
+  Object.assign(fleet,{cnDeck:'jet',cnLight:'jet',cnTwin:'jet',cnCargo:'transport',cn055:'destroyer',
+    cn022:'patrol',cnArmor:'ifv',cnBattery:'rockets',cnRotor:'rotor'});
   sheet('a','tank tank tank tank tank ifv flak ifv rockets battery radar gun tank bunker walker tank');
   sheet('d','gun gun gun tank tank tank tank tank ifv ifv ifv ifv flak battery rockets train');
   sheet('f','patrol patrol patrol patrol frigate frigate destroyer destroyer sub sub sub patrol carrier carrier carrier landing');
@@ -54,15 +56,97 @@
   D.HULLS=fleet;
   D.medium=kind=>sea.includes(kind)?'sea':air.includes(kind)?'air':'land';
   D.PATTERNS=arms;
+  // Arcade profiles. Lock a visible patch of water, then vary the approach,
+  // the position of the wake and the projectile geometry on breaking surface.
+  // [review title, direction, dive seconds, rupture radius, payload, count]
+  const dives={
+    usa_sub:['Silent ambush','track',1.61,58,'pursuit',4],
+    n0:['Vertical breach','rise',1.75,65,'columns',5],
+    v6_14:['Black wake','hook',1.44,47,'mines',3],
+    n2:['Crown tide','rise',1.93,74,'ring',22],
+    v6_15:['Reef turn','flank',1.57,53,'twin',6],
+    v7_10:['Deep sprint','track',1.25,50,'fork',7],
+    v7_13:['Baltic trap','hook',1.6,48,'cross',5],
+    v7_11:['Atlantic spiral','arc',1.89,63,'spiral',13],
+    v7_0:['Coastal ambush','flank',1.36,44,'columns',3],
+    v7_5:['North Sea lock','track',1.57,57,'mines',4],
+    v7_14:['Strait crossing','arc',1.45,51,'cross',4],
+    v7_6:['Orka sweep','flank',1.67,61,'spiral',11],
+    v7_7:['Fjord surge','rise',1.54,51,'fork',5],
+    v7_15:['Scissor wake','hook',1.72,59,'twin',8],
+    v7_8:['Island screen','arc',1.65,56,'ring',18],
+    v7_1:['Shallow rush','track',1.21,39,'twin',4],
+    v7_4:['Gulf vortex','hook',1.83,68,'ring',28],
+    v8_0:['Reef pursuit','flank',1.48,45,'pursuit',3],
+    v7_2:['Midget rush','flank',1.12,35,'fork',3],
+    v7_3:['Shelf salvo','rise',1.68,61,'mines',5],
+    v7_12:['Pressure front','arc',1.99,78,'columns',9],
+    v7_9:['Icebreaker','rise',1.84,70,'cross',6],
+    f8:['Patrol dive','arc',1.21,32,'fork',3],
+    f10:['Fast patrol','hook',1.08,29,'twin',2]
+  };
+  D.DIVES=Object.fromEntries(Object.entries(dives).map(([key,[name,route,delay,radius,burst,count]])=>
+    [key,{name,route,delay,radius,burst,count}]));
+  const stealth=new Set(('usa_raptor usa_raider usa_f47 usa_valkyrie w1 j3 p0 p1 p2 p3 p4 p5 p6 p7 p8 p9 p11 p13 p14 '+
+    'v14_4 v15_13 v15_14 v16_10 v16_12 v16_13 v16_14 v16_15 v17_0 v17_2').split(' '));
+  D.isStealth=key=>stealth.has(key);
+  // Hue, slicing direction, shimmer period and spacing are keyed to the
+  // hull, not to the encounter. Allies of the same aircraft retain its look.
+  const signatures={
+    usa_raptor:['#7aeaff','wake',2.02,17], usa_f47:['#ac9dff','iris',3.26,25],
+    usa_raider:['#cf8fff','film',3.75,23],usa_valkyrie:['#c0ffc8','split',1.66,11],
+    p1:['#46fcff','scan',2.32,27],v16_10:['#77ffc4','split',2.68,34],
+    w1:['#ff6b56','shard',2.17,18],p2:['#ffd07c','wake',2.87,23],
+    p3:['#ff547f','iris',3.12,21],p4:['#80b9ff','shard',2.54,30],
+    p5:['#ed92ff','film',3.42,21],p7:['#ffbf6a','iris',2.7,24],
+    p9:['#f792b1','split',2.66,26],v17_2:['#f4b33e','shard',2.53,16],
+    j3:['#a3e6ff','film',1.91,19],p8:['#ff585b','wake',1.79,14],
+    p11:['#83ffa4','scan',2.07,22],p6:['#81fff6','shard',2.51,23],
+    p14:['#affddc','wake',2.89,24],p0:['#61f6ff','split',1.81,16]
+  };
+  D.STEALTH={};
+  [...stealth].forEach((h,i)=>{
+    const [color,cut,period,n]=signatures[h] ||
+      [['#bff4ff','#ffbcd5','#a6c6ff','#fff7b3','#d0a6ff'][i%5],
+        ['iris','split','film','wake','scan','shard'][i%6],1.66+.049*i,14+i%16];
+    D.STEALTH[h]={color,cut,period,n};
+  });
   const moveNames={
+    blindside:'Blindside',mirror:'Ghost pincer',afterburn:'Silent pass',
+    flanks:'Coaxial sweep',salvoArc:'Ranging shells',canister:'Airburst canister',
+    deckVLS:'Rolling launch',ciws:'Phalanx fire',overwatch:'Combat air patrol',
+    pods:'Wing missiles',carpetRun:'Bomb train',scatter:'Cluster release',twist:'Helical volley',
     tubes:'Bow torpedoes',silos:'Vertical launch',rockets:'Rocket pods',chain:'Chain gun',scissors:'Crossfire',
-    hellfire:'Hellfire',cannon:'Main gun',fault:'Ground strikes',shrapnel:'Canister shot',reactor:'Reactor sweep',
+    hellfire:'Hellfire',cannon:'Main gun',triple:'Triple traverse',shrapnel:'Canister shot',reactor:'Reactor sweep',
     catapult:'Deck launch',broadside:'Broadside',ghost:'Stealth run',pincer:'Pincer',curtain:'Wing barrage',
     split:'Split beams',pulse:'Pulse rings',meteor:'Meteor salvo',scramble:'Flight scramble'
   };
+  // Cinematic attacks are separate from the base 3 / 6 move bags.
+  D.rageProfile=def=>{
+    if (def.id==='usa_f47') return 'prism';
+    if (def.id==='usa_ford') return 'reactor';
+    if (def.pattern==='emals') return 'rails';
+    if (def.kind==='sub') return 'trench';
+    if (def.kind==='carrier') return 'flight';
+    if (def.medium==='sea') return 'broadside';
+    if (['tank','gun'].includes(def.kind)) return 'howitzer';
+    if (['flak','radar','battery'].includes(def.kind)) return 'flak';
+    if (def.medium==='land') return 'battery';
+    if (def.kind==='rotor') return 'rotor';
+    if (['bomber','command','transport'].includes(def.kind)) return 'carpet';
+    if (D.isStealth(def.hull) || def.pattern==='veil') return 'phantom';
+    return 'break';
+  };
+  const fullFire={
+    prism:'Prism lattice', reactor:'Twin reactor sweep', rails:'Triple catapult', trench:'Deep-water rupture',
+    flight:'All decks launch', broadside:'Rolling broadside', howitzer:'Siege cannon',flak:'Skyburst',
+    battery:'Saturation volley',rotor:'Cyclone strike',carpet:'Fire corridor',phantom:'Phantom cross',break:'Sonic break'
+  };
   function attackName(def,key) {
-    if(def.pattern==='emals') return {relay:'Launch sequence',scissors:'Crossing flights',scramble:'Flight scramble'}[key];
-    if(def.pattern==='virginia' && key==='salvo') return 'Bow barrage';
+    if (key==='rage') return fullFire[D.rageProfile(def)];
+    if (key==='launch') return 'Nuclear strike';
+    if(def.pattern==='emals') return {relay:'Launch sequence',scissors:'Crossing flights',scramble:'Flight scramble',lattice:'Parallel launch',stagger:'Alternating launches',gunline:'Sponson fire'}[key];
+    if (key==='breach') return D.DIVES[def.hull].name;
     if(def.world && key==='scissors') return 'Scissor turn';
     return moveNames[key] || D.PATTERNS[key];
   }
@@ -72,7 +156,7 @@
   // Ground support is drawn from the local artillery or launcher class.
   // Names identify the source. Trajectory, volley and aim are arcade rules.
   const artillery={
-    KOR:['Hyunmoo','a8'],JPN:['Type 99','d1'],CHN:['DF-17','d14'],RUS:['BM-30 Smerch','d14'],
+    KOR:['Hyunmoo','a8'],JPN:['Type 99','d1'],CHN:['DF-17','cnBattery'],RUS:['BM-30 Smerch','d14'],
     EUR:['PzH 2000','d2'],ISR:['Iron Dome','d13'],IND:['Pinaka','a8'],GBR:['AS90','d1'],
     TUR:['T-155 Fırtına','d0'],AUS:['M777','d2'],SWE:['Archer','v4_10'],BRA:['ASTROS','a8'],
     FRA:['CAESAR','d1'],DEU:['MARS II','d14'],ITA:['PzH 2000','d2'],ESP:['M109A5E','d1'],
@@ -118,8 +202,8 @@
       map.sectors.push({title:titles[i],name,midboss,boss,escorts:cover,
         before:group(midboss),after:group(boss),crossing:!!crossing,
         art:us?['usa','usa_harbor','usa_air','usa_sky'][i]:art+'_'+i,
-        intro,midIntro,duration:us?[23,22,20,19][i]:[22,22,20,19][i],
-        midAt:us?[12,11.8,10,8.8][i]:[11,11,10,9][i]});
+        intro,midIntro,duration:[44,44,40,38][i],
+        midAt:[22,21,20,18.5][i]});
     });
   }
 
@@ -139,10 +223,10 @@
     ['Fuji Approach','w6 j12 r6',['F-2A','w6','hounds'],['F-15J Eagle','j12','hunt']],
     ['Pacific Test Range','f11 f4 j3',['Aegis System Equipped Vessel','v12_8','salvo','jpn_asev',13800],['GCAP Fighter','p1','veil']]);
   mission('CHN','China','Asia',5,'ZBL-08 · Type 055 · J-10C · J-15',
-    ['Loess Plateau','a7 a8 r1',['Z-10','v13_0','hounds'],['HQ-9 Battery','v5_8','aegis']],
-    ['South China Sea','f1 f6 w2',['Type 076 Sichuan','v6_0','escort','chn_sichuan'],['Type 003 Fujian','chn_fujian','emals',null,15700]],
-    ['Shanghai Skyline','j10 w2 w13',['H-6K','v14_12','carpet'],['J-20 Mighty Dragon','w1','veil','chn_j20']],
-    ['Crimson Ceiling','j10 w15 p2',['Shenyang J-XDS','p2','hunt'],['Chengdu J-36','p3','helix']]);
+    ['Loess Plateau','cnArmor cnBattery cnRotor cnLight',['Z-10','v13_0','hounds'],['HQ-9 Battery','v5_8','aegis']],
+    ['South China Sea','cn022 cn055 cnDeck',['Type 076 Sichuan','v6_0','escort','chn_sichuan'],['Type 003 Fujian','chn_fujian','emals',null,15700]],
+    ['Shanghai Skyline','cnLight cnTwin cnDeck',['H-6K','v14_12','carpet'],['J-20 Mighty Dragon','w1','veil','chn_j20']],
+    ['Crimson Ceiling','cnTwin w15 p2',['Shenyang J-XDS','p2','hunt'],['Chengdu J-36','p3','helix']]);
   mission('RUS','Russia','Europe',4,'BTR-82 · Su-30 · MiG-29 · Mi-24',
     ['Siberian Line','a1 a5 r0',['Mi-28 Havoc','r0','hounds'],['Armored Train','d15','siege']],
     ['Kara Sea','f8 f2 r2',['Kilo-class Submarine','v6_14','surf'],['Admiral Nakhimov','v12_15','barrage','rus_nakhimov']],

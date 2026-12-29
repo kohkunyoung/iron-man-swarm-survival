@@ -14,7 +14,9 @@ window.IronGame = window.IronGame || {};
   var cfg = window.IronGame.Data.AUDIO;
   var ctx = null;
   var intensity = 'normal';
-  var banks = {}, stems = {};
+  var banks = {};
+  const decoded=new Map(), offsets=new Map();
+  let pending=null, bossCue='abyss';
   var sectorKey=null, arrivalSound=null, sectorTrack=null;
   var musicLevel = 0.7, effectsLevel = 0.85;
   var pendingResume = false;
@@ -28,7 +30,7 @@ window.IronGame = window.IronGame || {};
   var lastPlayMap = {};
 
   var noiseBuffer = null;
-  var menuActive=false, menuTrack=null, menuGain=null, crash=null;
+  var menuActive=false, crash=null;
 
   function ensureContext() {
     if (ctx && ctx.state !== 'closed') {
@@ -41,10 +43,6 @@ window.IronGame = window.IronGame || {};
       masterGain = ctx.createGain();
       sfxGain = ctx.createGain();
       bgmGain = ctx.createGain();
-      menuGain=ctx.createGain();
-      menuGain.gain.value=0;
-      menuGain.connect(masterGain);
-
       masterGain.gain.value = muted || document.hidden ? 0 : cfg.master;
       sfxGain.gain.value = cfg.sfx * effectsLevel;
       bgmGain.gain.value = bgmActive ? cfg.music : 0;
@@ -208,13 +206,43 @@ window.IronGame = window.IronGame || {};
     playNoise(0.55, 0.22, 'lowpass', 1200, 90, 0.12);
   }
 
+  // A single decoded effects reel keeps the number of mobile audio buffers
+  // bounded. Trim a soft tail on every slice and track it for pause / seek.
+  const playing=new Map();
+  function foley(key,volume,rate=1,delay=0,skip=0,group='combat') {
+    const cut=window.IronGame.Foley?.[key];
+    if (!banks.foley || !cut || skip>=cut[1] || muted || document.hidden || !unlocked) return false;
+    const sound=ctx.createBufferSource(), bus=ctx.createGain();
+    sound.buffer=banks.foley;
+    sound.playbackRate.value=rate;
+    const when=ctx.currentTime+delay, length=cut[1]-skip;
+    bus.gain.setValueAtTime(volume,when);
+    bus.gain.setValueAtTime(volume,when+length/rate*.83);
+    bus.gain.linearRampToValueAtTime(0,when+length/rate);
+    sound.connect(bus);bus.connect(sfxGain);
+    playing.set(sound,group);
+    sound.onended=()=>{playing.delete(sound);sound.disconnect();bus.disconnect();};
+    sound.start(when,cut[0]+skip,length);
+    return true;
+  }
+  function silence(group) {
+    for(const [sound,tag] of playing) if (!group || tag===group) {
+      sound.stop();sound.disconnect();playing.delete(sound);
+    }
+  }
+  function scroll() {
+    if (!canPlay('selector',73)) return;
+    playNoise(.046,.076,'bandpass',2900,800,0);
+    playTone('triangle',875,381,.047,.084,.002);
+    playTone('sine',261,142,.061,.111,.013);
+  }
+
   // 보스 다층 장갑 파괴 사운드
   function playLayerBreak() {
     if (!canPlay('layerBreak', 140)) return;
-    sample('break', 0.85);
-    playNoise(0.34, 0.25, 'bandpass', 2200, 240, 0);
-    playTone('sawtooth', 740, 95, 0.30, 0.24, 0);
-    playTone('triangle', 1174.66, 587.33, 0.22, 0.18, 0.05);
+    if (!foley('crush',.63,1.19)) sample('break',.59);
+    foley('gravel',.25,1.27,.11);
+    playNoise(.24,.17,'bandpass',2200,240,0);
   }
 
   // 적 원거리/돌진 발사 직전 고대비 락온 경고음
@@ -224,8 +252,16 @@ window.IronGame = window.IronGame || {};
     playTone('square', 1720, 1960, 0.045, 0.085, 0.055);
   }
 
-  function playExplosion(isBig) {
-    if (!canPlay(isBig ? 'bigExp' : 'exp', isBig ? 90 : 55)) return;
+  let blastCount=0;
+  function playExplosion(isBig,water=false) {
+    if (!canPlay(isBig ? 'bigExp' : 'exp', isBig ? 110 : 69)) return;
+    const shift=[.97,1.12,.93,1.06,1][blastCount++%5];
+    const sound=water?'crush':isBig?'rupture':blastCount%3?'burst':'rupture';
+    if (foley(sound,isBig?.48:water?.28:.22,shift*(isBig?.95:1.22))) {
+      if (water) foley('spray',.16,1.49,.036);
+      playTone('sine',isBig?104:156,45,isBig?.36:.15,isBig?.18:.094,0);
+      return;
+    }
     if (isBig) {
       playNoise(0.38, 0.28, 'lowpass', 920, 95, 0);
       playTone('sine', 135, 34, 0.35, 0.28, 0);
@@ -260,16 +296,142 @@ window.IronGame = window.IronGame || {};
     }
   }
 
-  function impact(armor) {
-    if (!canPlay('armor-contact', 145)) return;
-    playNoise(.046,.044,'bandpass',3100,850,0);
-    playTone('triangle',armor?1210:712,armor?470:178,.059,.040,.003);
-    playTone('sine',186,81,.083,.056,0);
+  // A short dry impact reads above continuous fire. Vary pitch in sequence
+  // without consuming the random draws used for formations or attack order.
+  const contact={
+    tank:['plate',.84], gun:['plate',1.06], ifv:['rotorHit',.85],
+    battery:['steel',1.18], rockets:['skin',.87], train:['plate',.94], flak:['steel',1.15],
+    carrier:['steel',.67], landing:['steel',.89], destroyer:['steel',.79],
+    frigate:['steel',.94], patrol:['plate',1.19], sub:['depth',.92],
+    rotor:['rotorHit',1.1], bomber:['skin',.79], jet:['skin',1.17],
+    prop:['rotorHit',.91], command:['skin',.92], drone:['skin',1.38], transport:['plate',1.17]
+  };
+  let tap=0;
+  function impact(def,armor) {
+    if (!canPlay('armor-contact',119)) return;
+    const [name,pitch]=contact[def.kind] || ['plate',1];
+    const rate=pitch*[.97,1.08,1,.92,1.03][tap++%5]*(armor?1.14:1);
+    if(!foley(name,name==='skin'?.29:.204,rate)) {
+      playNoise(.054,.076,'bandpass',3100*pitch,850,0);
+      playTone('triangle',(armor?1210:712)*rate,178,.058,.04,.003);
+    }
+    if (def.kind==='rotor') foley('skin',.102,1.32,.054);
+    if (def.kind==='carrier') foley('depth',.138,.73,.024);
+    if (def.kind==='jet' || def.kind==='drone') playNoise(.123,.047,'highpass',4100,1850,.009);
+    playTone('sine',164*pitch,58*pitch,.098,.063,0);
   }
+  // Keep frequent fire short and behind enemy warning sounds. The long
+  // envelopes are triggered by the actual release frames, including at 2×.
+  function playSaber() {
+    if (!canPlay('saber',155)) return;
+    playNoise(.14,.116,'bandpass',3560,298,0);
+    playTone('sine',1145,307,.125,.057,.009);
+    playTone('triangle',268,110,.115,.067,0);
+  }
+  function playCrayon() {
+    if (!canPlay('crayon',98)) return;
+    playTone('triangle',472,142,.09,.108,0);
+    playNoise(.046,.07,'bandpass',2750,650,0);
+  }
+  function playCannon() {
+    if (!canPlay('air-cannon',143)) return;
+    playNoise(.128,.158,'bandpass',1185,211,.013);
+    playTone('sine',209,54,.134,.155,0);
+  }
+  function pilotCue(key) {
+    if (!canPlay('pilot-'+key,64)) return;
+    switch(key) {
+      case 'slash': case 'gryphon': case 'haki':
+        foley('skin',.26,1.42);
+        playNoise(.31,.2,'bandpass',320,4690,0);
+        playTone('sine',89,366,.37,.19,0);
+        playTone('sine',1227,1915,.42,.061,.013);
+        break;
+      case 'slice':
+        playNoise(.28,.3,'highpass',950,3700,0);
+        playTone('triangle',850,74,.24,.28,.028);
+        foley('gust',.26,2.1);
+        break;
+      case 'roar':
+        foley('crush',.48,.75);
+        playTone('sine',139,31,.68,.36,.05);
+        playNoise(.58,.28,'lowpass',2870,100,.05);
+        break;
+      case 'shield': case 'crayon': case 'rainbow':
+        for(let i=0;i<4;i++) {
+          playTone('sine',370+i*207,970+i*175,.138,.105,i*.062);
+          playNoise(.08,.058,'highpass',4700,790,i*.062);
+        }
+        break;
+      case 'zip': case 'pop':
+        playTone('sine',1321,key==='zip'?3010:429,.139,.117,0);
+        playNoise(.086,.085,'bandpass',2174,469,.016);
+        break;
+      case 'rocket':
+        playNoise(.29,.24,'bandpass',1697,420,0);
+        playTone('sine',169,48,.22,.28,0);
+        break;
+      case 'burst':
+        playTone('triangle',742,199,.396,.161,0);
+        playTone('sine',1484,398,.41,.096,.012);
+        playNoise(.39,.205,'bandpass',1177,4800,.02);
+        break;
+      case 'door': case 'pocket':
+        foley('skin',.24,1.75);
+        for(const hz of [790,1552,2386]) playTone('sine',hz,hz*.98,.6,.083,.06);
+        playNoise(.34,.14,'highpass',4080,830,.08);
+        break;
+      case 'rebound':
+        playTone('sine',438,1505,.123,.149,0);
+        playNoise(.15,.14,'bandpass',2608,400,.02);
+        break;
+      case 'air':
+        playNoise(.27,.185,'bandpass',334,2905,0);
+        playTone('sine',120,425,.268,.145,0);
+        break;
+      case 'cannon':
+        foley('gust',.49,1.63);
+        playTone('sine',209,32,.49,.39,0);
+        playNoise(.44,.28,'bandpass',2317,162,.011);
+        break;
+    }
+  }
+
   function playPlayerHit() {
     if (!canPlay('phit', 120)) return;
+    foley('burst',.47,.81);
     playNoise(0.16, 0.22, 'bandpass', 580, 140, 0);
     playTone('sawtooth', 190, 68, 0.16, 0.20, 0);
+  }
+
+  // Shattering light and falling, detuned resonance, keyed to the pilot.
+  function fall(pilot,last,pace=1) {
+    if (!canPlay('fall',140)) return;
+    const yellow=pilot==='kizaru', k=1/pace;
+    if (pilot==='shanks') {
+      foley('skin',.36,.68*pace);
+      playNoise(.54*k,.19,'highpass',820,5800,.11*k);
+      playTone('sine',980,108,.52*k,.19,.13*k);
+    } else if (pilot==='shinchan') {
+      for(let i=0;i<5;i++) playTone('triangle',940-i*139,188,.155*k,.13,i*.092*k);
+      playNoise(.19*k,.16,'bandpass',1915,328,.52*k);
+    } else if (pilot==='doraemon') {
+      for(const hz of [1181,2364,3489]) playTone('sine',hz,hz*.72,.65*k,.085,.14*k);
+      playTone('triangle',210,59,.54*k,.125,.12*k);
+    } else {
+      foley(yellow?'skin':'crush',.32,(yellow?1.15:.75)*pace,.04*k);
+      foley(yellow?'gravel':'gust',.36,(yellow?1.71:1.24)*pace,.19*k);
+      playNoise(.54*k,.16,yellow?'highpass':'bandpass',yellow?5740:1150,90,.06*k);
+      for(let i=0;i<4;i++) {
+        const pitch=(yellow?2270:750)*(1-.17*i);
+        playTone('sine',pitch,pitch*.37,.18*k,.085,(.12+i*.079)*k);
+      }
+    }
+    playTone('triangle',139,last?23:56,.68*k,.22,.1*k);
+    if (last) {
+      playTone('sine',113,28,.7*k,.33,.43*k);
+      playNoise(.4*k,.15,'lowpass',410,46,.48*k);
+    } else playTone('sine',174,726,.205*k,.098,.48*k);
   }
 
   function playUiClick() {
@@ -301,28 +463,29 @@ window.IronGame = window.IronGame || {};
     bus.gain.setTargetAtTime(value, now, seconds);
   }
 
-  function setBgmIntensity(mode) {
-    if (mode !== 'normal' && mode !== 'intense') return intensity;
-    if (mode !== intensity) {
-      intensity = mode;
-      if (bgmActive && unlocked) syncSector();
-      transition();
-    }
+  function setBgmIntensity(mode,mid=false) {
+    if (mode!=='normal' && mode!=='intense') return intensity;
+    intensity=mode;
+    bossCue=mid?'crisis':'abyss';
+    syncBgm();
     return intensity;
   }
 
-  // 한 번만 디코딩하고 두 트랙의 재생 위치를 맞춘다. 파일을 직접 열어도 fetch가 필요 없다.
+  // Avoid Uint8Array.from's intermediate array of millions of characters.
+  function bytes(data) {
+    const raw=atob(data), chunk=new Uint8Array(raw.length);
+    for (let i=0;i<raw.length;i++) chunk[i]=raw.charCodeAt(i);
+    return chunk.buffer;
+  }
   function prepareSamples() {
-    banks = {}; stems = {}; sectorTrack=null;
-    var engine = ctx, tracks = window.IronGame.Samples || {};
-    Object.keys(tracks).forEach(function (key) {
-      var bytes = Uint8Array.from(atob(tracks[key]), function (c) { return c.charCodeAt(0); });
-      engine.decodeAudioData(bytes.buffer, function (buffer) {
-        if (ctx !== engine) return;
-        banks[key] = buffer;
-        syncBgm();
-      }, function () { /* 지원하지 않는 코덱에서는 합성 효과음을 유지한다. */ });
-    });
+    banks={};sectorTrack=null;pending=null;
+    decoded.clear();
+    const engine=ctx;
+    for (const [key,data] of Object.entries(window.IronGame.Samples || {})) {
+      engine.decodeAudioData(bytes(data),buffer=>{
+        if (ctx===engine) banks[key]=buffer;
+      },()=>{}); // Synthesis is always available on browsers without MP3.
+    }
   }
 
   function sample(key, gain) {
@@ -349,7 +512,13 @@ window.IronGame = window.IronGame || {};
     if (jet) { jet.stop(); jet.disconnect(); }
     jet=ctx.createBufferSource();
     jet.buffer=banks.flyby;
-    jet.connect(sfxGain);
+    const tail=ctx.createGain();
+    tail.gain.setValueAtTime(offset<4.9?1:.42,ctx.currentTime);
+    if (offset<4.9) {
+      tail.gain.setValueAtTime(1,ctx.currentTime+(4.9-offset)/pace);
+      tail.gain.linearRampToValueAtTime(.42,ctx.currentTime+(5.26-offset)/pace);
+    }
+    jet.connect(tail);tail.connect(sfxGain);
     jet.playbackRate.value=pace;
     jetStart=ctx.currentTime-offset/pace;
     jet.start(0,offset);
@@ -360,31 +529,55 @@ window.IronGame = window.IronGame || {};
     sectorKey=key;
     syncBgm();
   }
-  function transition() {
-    mix(stems.flight, !sectorKey && intensity==='normal' ? 1 : 0, .18);
-    mix(stems.boss, !sectorKey && intensity==='intense' ? 1 : 0, .18);
-    if (sectorTrack) mix(sectorTrack.bus,sectorTrack.key==='crisis'?1.15:1,.14);
+  function stopTrack(fade) {
+    if (!sectorTrack) return;
+    const {key,track,bus,origin}=sectorTrack;
+    offsets.set(key,(ctx.currentTime-origin)%track.buffer.duration);
+    mix(bus,0,fade);
+    track.stop(ctx.currentTime+fade*6);
+    sectorTrack=null;
   }
-  function syncSector() {
-    // Switch on the approach cue. Until MP3 decoding completes, keep the field loop.
-    const key=sectorKey && intensity==='intense' && banks.crisis ? 'crisis' : sectorKey;
-    if ((sectorTrack?.key || null)===key) return;
-    if (key && !banks[key]) banks[key]=window.IronGame.Synthesis.sector(ctx,key);
-    if (sectorTrack) {
-      mix(sectorTrack.bus,0,.14);
-      sectorTrack.track.stop(ctx.currentTime+.82);
-      sectorTrack=null;
-    }
-    if (key) {
-      var track=ctx.createBufferSource(), bus=ctx.createGain();
-      track.buffer=banks[key]; track.loop=true;
-      track.connect(bus); bus.connect(bgmGain); bus.gain.value=0;
-      track.onended=function(){ track.disconnect(); bus.disconnect(); };
-      track.start();
-      sectorTrack={key,track,bus};
-    }
-    transition();
+  // Only one decode in flight. An out-of-date completion never changes the
+  // selected cue, even after a rapid review seek or a pause during loading.
+  function loadMusic(key) {
+    if (pending) return;
+    pending=key;
+    const engine=ctx;
+    const done=buffer=>{
+      if (engine!==ctx || pending!==key) return;
+      if (!buffer) {
+        const synth=window.IronGame.Synthesis;
+        buffer=key==='title'?synth.title(ctx):synth.sector(ctx,
+          key==='crisis'?'AIR FORCE':key==='abyss'?'FINAL':key);
+      }
+      decoded.set(key,buffer);
+      if (decoded.size>2) decoded.delete(decoded.keys().next().value);
+      pending=null;
+      syncBgm();
+    };
+    const data=window.IronGame.Music?.[key];
+    if (!data) { done(null);return; }
+    try {
+      engine.decodeAudioData(bytes(data),done,()=>done(null));
+    } catch { done(null); }
   }
+  function syncSector(key) {
+    if (!key) { stopTrack(.023);return; }
+    if (sectorTrack?.key===key) return;
+    const buffer=decoded.get(key);
+    if (!buffer) { loadMusic(key);return; }
+    decoded.delete(key);decoded.set(key,buffer);
+    stopTrack(.14);
+    const track=ctx.createBufferSource(),bus=ctx.createGain();
+    track.buffer=buffer;track.loop=true;
+    track.connect(bus);bus.connect(bgmGain);bus.gain.value=0;
+    track.onended=()=>{track.disconnect();bus.disconnect();};
+    const now=ctx.currentTime,offset=(offsets.get(key)||0)%buffer.duration;
+    track.start(now,offset);
+    sectorTrack={key,track,bus,origin:now-offset};
+    mix(bus,key==='ARMY'?1.15:key==='crisis'||key==='abyss'?1.07:1,.11);
+  }
+
   function stopApproach() {
     if (arrivalSound) { arrivalSound.stop(); arrivalSound.disconnect(); arrivalSound=null; }
   }
@@ -407,6 +600,16 @@ window.IronGame = window.IronGame || {};
     // Cache reusable hull profiles rather than hundreds of stereo buffers.
     const family=id==='usa_raider'?id:def.kind==='sub'?'sub':
       def.medium==='sea'?'usa_ford':def.medium==='land'?'usa_abrams':def.kind==='rotor'?'rotor':'jet';
+    if (offset<.04 && def.world) {
+      const f=1+(def.index%9-4)*.05;
+      if (window.IronGame.Data.isStealth(def.hull)) {
+        foley('beam',.27,2.03*f*pace,span*.36/pace,0,'approach');
+      } else if(def.kind==='tank' || def.kind==='gun') foley('plate',.33,.78*f*pace,span*.69/pace,0,'approach');
+      else if(def.kind==='rotor') foley('stall',.31,1.32*f*pace,span*.25/pace,0,'approach');
+      else if(def.kind==='sub')foley('depth',.37,.91*f*pace,span*.17/pace,0,'approach');
+      else if(def.medium==='sea')foley('spray',.31,.9*f*pace,span*.51/pace,0,'approach');
+      else foley('gust',.36,1.2*f*pace,span*.46/pace,0,'approach');
+    }
     const key='entry_'+family+'_'+span;
     stopApproach();
     banks[key]=banks[key] || window.IronGame.Synthesis.approach(ctx,family,span);
@@ -421,58 +624,59 @@ window.IronGame = window.IronGame || {};
     menuActive=active;
     syncBgm();
   }
-  function syncTitle() {
-    if (!ctx || !unlocked) return;
-    if (!menuActive) {
-      if (menuTrack) {
-        mix(menuGain,0,.026);
-        menuTrack.stop(ctx.currentTime+.16);
-        menuTrack=null;
-      }
-      return;
-    }
-    if (!menuTrack && !muted && !document.hidden && musicLevel) {
-      banks.title=banks.title || window.IronGame.Synthesis.title(ctx);
-      menuTrack=ctx.createBufferSource();
-      menuTrack.buffer=banks.title;
-      menuTrack.loop=true;
-      menuTrack.connect(menuGain);
-      menuTrack.start();
-    }
-    mix(menuGain,muted || document.hidden?0:cfg.music*musicLevel,.065);
-  }
   function stopDefeat() {
+    silence('defeat');
     if (crash) { crash.stop(); crash.disconnect(); crash=null; }
   }
-  function defeat(id,offset,pace=1) {
-    if (!ctx || !unlocked || !bgmActive || offset>=2.24) return;
-    stopDefeat();
+  // Anchor the last pressure wave to the large explosion. Timeline seeking
+  // restarts a layer at its progressed offset and never repeats the attack.
+  function defeat(id,offset=0,pace=1) {
     const def=window.IronGame.Data.BOSSES[id];
-    const profile=def.branch===3?'usa_f47':def.medium==='air'?'usa_raider':def.medium==='sea'?'usa_ford':'usa_abrams';
+    if (!ctx || !def || !unlocked || !bgmActive || offset>=(def.mid?1.48:2.24)) return;
+    stopDefeat();
+    const {kind,medium,mid}=def, water=medium==='sea', air=medium==='air';
+    const last=mid?.91:1.54, shape=.96+(def.index%7)*.014;
+    function layer(at,name,volume,speed=1) {
+      const start=at-offset, pitch=speed*shape;
+      foley(name,volume,pitch*pace,Math.max(0,start/pace),Math.max(0,-start*pitch),'defeat');
+    }
+    layer(.016,contact[kind]?.[0]||'plate',.47,.86);
+    if (kind==='rotor') {
+      layer(.01,'stall',.48,1.29);layer(.44,'skin',.41,.72);
+    } else if (kind==='sub') {
+      layer(.04,'depth',.44,.71);layer(.34,'spray',.56,1.11);
+    } else if (water) {
+      layer(.023,'groan',.53,kind==='carrier'?.93:1.37);
+      layer(.59,'spray',.46,1.29);
+    } else if (air) {
+      layer(.09,'turbine',.44,kind==='bomber'?.88:1.16);
+      layer(.36,'dive',mid?.19:.24,kind==='drone'?1.59:1.19);
+    } else {
+      layer(.09,'crush',.49,1.21);layer(.35,'gravel',.39,.87);
+      if (kind!=='tank') layer(.61,'burst',.32,1.23);
+    }
+    if (def.branch===3 && !mid) layer(.56,'beam',.28,1.6);
+    layer(last,mid?'rupture':'thunder',mid?.54:.63,mid?1.14:water?.87:1.05);
+    // Keep the four original low-end layers as a quiet underlay. Odd-sized
+    // midboss exits use their own mechanical sequence at native pitch.
+    if (mid && banks.foley) return;
+    const profile=def.branch===3?'usa_f47':air?'usa_raider':water?'usa_ford':'usa_abrams';
     banks[profile]=banks[profile] || window.IronGame.Synthesis.defeat(ctx,profile);
     crash=ctx.createBufferSource();
     crash.buffer=banks[profile];
-    crash.playbackRate.value=pace;
-    crash.connect(sfxGain);
-    crash.start(0,offset);
+    const rate=pace*(mid?2.24/1.48:1);
+    crash.playbackRate.value=rate;
+    const bed=ctx.createGain();bed.gain.value=banks.foley?.43:.88;
+    crash.connect(bed);bed.connect(sfxGain);
+    crash.start(0,offset*rate/pace);
   }
 
   function syncBgm() {
-    syncTitle();
-    var enabled = ctx && unlocked && bgmActive && !muted && !document.hidden;
-    if (enabled) syncSector();
-    if (enabled && banks.flight && banks.boss && !stems.flight) {
-      var at = ctx.currentTime + 0.03;
-      ['flight', 'boss'].forEach(function (key) {
-        var track = ctx.createBufferSource(), bus = ctx.createGain();
-        track.buffer = banks[key]; track.loop = true;
-        track.connect(bus); bus.connect(bgmGain);
-        stems[key] = bus; bus.gain.value = 0;
-        track.start(at);
-      });
-      transition();
-    }
-    mix(bgmGain, enabled ? cfg.music * musicLevel * (flying ? .18 : 1) : 0, enabled ? 0.05 : 0.008);
+    if (!ctx || !unlocked) return;
+    const active=!muted && !document.hidden && musicLevel>0;
+    const key=menuActive?'title':bgmActive && sectorKey?(intensity==='intense'?bossCue:sectorKey):null;
+    syncSector(active?key:null);
+    mix(bgmGain,active && key?cfg.music*musicLevel*(flying?.18:1):0,active?.05:.008);
   }
 
   function levels(music, effects) {
@@ -525,6 +729,17 @@ window.IronGame = window.IronGame || {};
           playNoise(.066,.17,'bandpass',3900,350,.054*i);
           playTone('triangle',174,62,.068,.14,.054*i);
         }
+        break;
+      case 'submerge':
+        foley('dive',.39,.97);
+        playTone('sine',1070,920,.35,.18,0);
+        playTone('sine',870,763,.44,.1,.35);
+        break;
+      case 'breach':
+        foley('spray',.64,1.19);
+        foley('crush',.32,.92,.047);
+        playNoise(.48,.28,'bandpass',117,1100,.033);
+        playTone('sine',145,37,.61,.28,0);
         break;
       case 'ping':
         for (const delay of [0,.38]) {
@@ -594,6 +809,7 @@ window.IronGame = window.IronGame || {};
         playTone('triangle',1360,180,.33,.12,.05);
         break;
       case 'bomb':
+        foley('rupture',.37,1.23);
         playNoise(.39,.4,'lowpass',2600,58,0);
         playTone('sine',106,31,.45,.29,.02);
         break;
@@ -604,21 +820,20 @@ window.IronGame = window.IronGame || {};
       case 'shell':
       case 'shrapnel':
       case 'cannon':
-      case 'fault':
-        playTone('sine',kind==='fault'?101:155,31,.53,.41,0);
+      case 'triple':
+        playTone('sine',kind==='triple'?101:155,31,.53,.41,0);
         playNoise(.4,.46,'lowpass',5200,90,.01);
         playNoise(.17,.21,'highpass',kind==='shrapnel'?3600:1900,440,.08);
         if (kind==='cannon') for (let i=1;i<6;i++) {
           playNoise(.057,.11,'bandpass',1600,360,.032*i);
         }
-        if (kind==='fault') for (let i=0;i<4;i++) {
-          playNoise(.18,.28,'bandpass',1200,130,.105*i+.1);
-        }
+        if (kind==='triple') foley('burst',.42,.92);
         break;
     }
   }
   function stopBgm() {
     rotor(false);
+    silence();
     bgmActive = false;
     stopApproach();
     stopDefeat();
@@ -668,23 +883,89 @@ window.IronGame = window.IronGame || {};
     }
   }
 
-  function breach(branch) {
-    if (!canPlay('breach',300)) return;
-    playNoise(.67,.23,'bandpass',branch===1?320:780,branch===1?4900:3200,0);
-    if (branch===0) {
-      for (let i=0;i<6;i++) playNoise(.085,.25,'highpass',2400,450,.08*i);
-      playTone('triangle',134,39,.52,.38,.07);
-    } else if (branch===1) {
-      playNoise(.74,.31,'lowpass',3300,210,.13);
+  function identify(pace=1) {
+    if (!canPlay('final-lock',110)) return;
+    const rate=Math.min(pace,1.55);
+    foley('depth',.54,.96*rate);
+    foley('gust',.29,1.45*rate);
+    playTone('sine',132,37,.67/rate,.26,0);
+  }
+  function breach(branch,pace=1) {
+    if (!canPlay('breach',158)) return;
+    const speed=Math.min(pace,1.68);
+    if (branch===3) {
+      foley('beam',.52,1.61*speed);
+      playNoise(.44/speed,.18,'bandpass',3400,280,.04);
+      playTone('sine',171,42,.62/speed,.245,.01);
+      return;
+    }
+    const key=['sand','spray','gust'][branch];
+    foley(key,.48,[1.22,1.54,1.25][branch]*speed);
+    if (branch===0) foley('gravel',.29,1.38*speed,.07/speed);
+    playNoise(.71/speed,.19,'bandpass',branch===1?340:810,branch===1?4100:1800,0);
+  }
+
+  function overdrive(def,cue) {
+    if (!canPlay('heavy-'+cue,cue==='burst'?127:72)) return;
+    const sea=def.medium==='sea',air=def.medium==='air';
+    if(cue==='charge') {
+      foley(sea?'groan':air?'turbine':'crush',.37,sea?1.24:air?1.45:1.13);
+      playTone('triangle',94,485,.67,.14,0);
+      playTone('sine',67,168,.88,.26,.056);
+    } else if(cue==='line') {
+      foley('beam',.53,1.28);
+      playTone('sawtooth',223,71,.23,.089,0);
+    } else if(cue==='fire') {
+      foley('plate',.62,.92);foley('rupture',.47,.97,.04);
+      playNoise(.41,.38,'lowpass',1800,65,.01);
+      playTone('sine',153,39,.49,.39,.055);
+    } else if(cue==='impact') {
+      foley('thunder',.67,.98);foley('gravel',.34,1.39,.14);
+      playTone('sine',93,23,.68,.41,.016);
     } else {
-      playTone('triangle',branch===3?1520:850,130,.51,.13,.06);
-      playNoise(.48,.27,'lowpass',5800,320,.24);
-      if (branch===3) playTone('sine',152,42,.55,.33,.21);
+      foley(sea?'depth':air?'burst':'rupture',.32,1.07+(def.index%7)*.049);
+      if(sea)foley('spray',.21,1.56,.07);
+      playNoise(.27,.11,'bandpass',1100,113,.015);
+    }
+  }
+
+  function strike(cue,pace=1) {
+    if (!canPlay('strike-'+cue,62)) return;
+    const k=1/pace;
+    if (cue==='tick' || cue==='alarm') {
+      const urgent=cue==='alarm';
+      playTone('triangle',urgent?1160:780,urgent?760:535,.14*k,.16,0);
+      if (urgent) playTone('sine',840,1190,.13*k,.15,.17*k);
+    } else if (cue==='launch') {
+      foley('spray',.53,1.16*pace);
+      playNoise(.86*k,.27,'bandpass',240,2300,.03*k);
+      playTone('sine',48,208,.54*k,.35,0);
+    } else if (cue==='dive') {
+      foley('depth',.56,1.09*pace);
+      playTone('sine',581,97,.74*k,.23,.02*k);
+    } else if (cue==='fall') {
+      playNoise(.65*k,.23,'highpass',2900,70,0);
+      playTone('triangle',1710,92,.65*k,.14,0);
+    } else if (cue==='blast') {
+      foley('burst',.82,.73*pace);
+      foley('depth',.72,.62*pace,.11*k);
+      playNoise(1.65*k,.43,'lowpass',2970,40,.05*k);
+      playTone('sine',110,28,1.8*k,.59,0);
+    } else {
+      foley('gust',.39,.65*pace);
+      playNoise(1.62*k,.28,'bandpass',460,47,0);
+      playTone('sine',1840,1345,1.48*k,.041,0);
     }
   }
 
   window.IronGame.Audio = {
-    breach,
+    overdrive, strike, breach, identify, scroll,
+    critical() {
+      if (!canPlay('critical',157)) return;
+      playNoise(.053,.12,'highpass',1450,7200,0);
+      playTone('triangle',1610,637,.106,.15,0);
+      playTone('sine',330,125,.113,.18,.008);
+    },
     lightSound: lightSound,
     setSector: setSector, approach: approach,
     flyby: flyby, stopFlyby: stopFlyby,
@@ -699,7 +980,7 @@ window.IronGame = window.IronGame || {};
     playDeparture: playDeparture,
     playKizaruLaser: playKizaruLaser,
     playKizaruWarp: playKizaruWarp,
-    signature, rotor,
+    signature, rotor, playSaber, playCrayon, playCannon, pilotCue,
     playGojoBlue: playGojoBlue,
     playGojoRed: playGojoRed,
     playHollowPurple: playHollowPurple,
@@ -713,7 +994,7 @@ window.IronGame = window.IronGame || {};
     playPickup: playPickup,
     playEvolution: playEvolution,
     playWarning: playWarning,
-    impact, playPlayerHit: playPlayerHit,
+    impact, fall, playPlayerHit: playPlayerHit,
     title: title, defeat: defeat,
     hover: function () {
       if (canPlay('hover',55)) playTone('sine',710,908,.036,.06,0);

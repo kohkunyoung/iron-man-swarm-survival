@@ -2,11 +2,26 @@
 
 ## 현재 최신 상태
 
-**v9.0.0** · 기준 커밋 `79c497c`에서 확장했다. 기존 파일럿 2명, 국가·연합 임무 43개, 배경 172개, 중간보스 172기, 구간 보스 172기다. 각 임무는 ARMY → NAVY → AIR FORCE → FINAL로 완결된다. [README.md](README.md)에 실행법, [GDD.md](GDD.md)에 수치와 규칙, [TODO.md](TODO.md)에 검증 절차를 기록했다.
+**v9.3.0** · 기준 커밋 `060e4bd`. 첨부된 인물 세 명을 반영해 키자루·고죠 사토루·샹크스·짱구·도라에몽 5명이다. 국가·연합 43개, 전장 172개, 중간보스 172기와 구간 보스 172기의 순서를 유지한다. 캐릭터를 먼저 고른 뒤 지구본에서 국가를 고른다. 각 임무는 ARMY → NAVY → AIR FORCE → FINAL로 끝난다. [README](README.md)는 조작법, [GDD](GDD.md)는 규칙과 모든 조우, [TODO](TODO.md)는 검증 절차다.
 
-**사용자 작업 우선순위**는 키자루와 미국 전장이다. 다음 변경도 이 조합을 먼저 구현하고 확인한다. 다른 국가의 후속 작업에도 미국 전장의 제작 수준을 적용한다. 국가별 병기 실루엣, 전장 연결, 중간 교전, 보스 등장·무작위 공격·격파, 발사 위치와 조준 예고, 전용 사운드 및 세로 화면 검증을 함께 챙긴다. 기존 저장의 캐릭터와 첫 출격 국가 선택은 보존한다.
+미국과 키자루가 우선 검증 대상이다. 다른 전장도 그 수준에 맞춰 기체별 도입·발사 지점·위험 예고·명판과 사운드·격파·다음 맵 연결을 확인한다. 연출에는 자료와 별도 시안을 먼저 활용하고 캐릭터 추가에는 사용자 제공 자료를 따른다. 임의의 오리지널 캐릭터, 스킬 음성, 도감, 점수·메달 UI는 추가하지 않는다. [전장 명판](docs/elemental-plates.webp) · [광분 공격](docs/overdrive.webp) · [공개 사업 86건](docs/PROJECTS.md)
 
-**연출 작업 방식**은 사용자 요청에 따라 주요 연출마다 별도의 콘셉트 아트를 먼저 그린 뒤 게임에 적용한다. 파일럿 기술은 애니메이션 장면에서 시선·손동작·발사 방향을 참고하고 사용자 제공 원화를 바탕으로 그린다. [보스 필살기 시안](docs/signatures.webp)과 [명판 시안](docs/break-contact.webp)을 참고한다.
+## [Codex] v9.3.0 지구본, 다섯 캐릭터와 전투 개편
+
+- 순차 스크립트는 25개다. `roster.js`는 `arsenal.js` 다음, `onslaught.js`와 `formations.js`는 `campaign.js` 앞, `roster-art.js`는 `renderer.js` 앞, `globe.js`는 `selection.js` 다음과 `game.js` 사이에 둔다. `window.IronGame` 네임스페이스를 유지한다. 게임 디자인 수치는 GDD에 있다.
+- DOM 80개를 `cacheDomElements()`와 맞췄다. 새 ID는 `pilot-step`, `mission-step`, `pilot-pages`, `btn-pilot-confirm`, `btn-change-pilot`, `mission-name`, `mission-globe`, `best-clear`, `hud-time`, `hud-time-label`, `result-time`, `result-label`이다. `best-score`, `hud-score`, `hud-score-label`, `result-score`를 지웠다. 캔버스가 두 개이므로 전투 검사는 `#game-canvas`를 지정한다.
+- `Selection.picker`는 각 줄의 탭·스와이프·휠·키 입력을 모은다. `refreshStage`와 `showStep`에서 `Globe.select(code,enter)`를 호출한다. `Globe.tick(now)`는 지도 화면에서만 돈다. `Globe.position()`은 위경도, 반경, 궤도 각도, 국가 코드와 완료 상태를 돌려준다. 목적지와 도착 코드는 `dataset.destination`, `dataset.centered`다. 국가를 추가하면 `Globe.sites`, `Formations.profiles`, `missions.js`, 국기, 전장 아틀라스, 공개 사업 자료와 테스트를 함께 갱신한다. 지형 픽셀은 파일 실행 시 CORS를 피하려고 내장했다. `Globe`는 도착용 512px 지구를 행 단위로 미리 그린다. 목적지가 바뀌면 구체의 좌표와 조명 정보만 재사용하고 지형 투영은 처음부터 다시 한다.
+- 새 파일럿 ID는 `shanks`, `shinchan`, `doraemon`이다. `Data.SUITS`의 `tech`와 `Data.actions(suit)`로 기술 및 버튼을 연결한다. `Roster`가 계산한 발사 지점과 시전 시간을 `RosterArt`에서 사용한다. `art/roster/`에는 초상화·후면 비행·동작·미국 반응과 공용 기술·컷인 시트가 있다. `Stages.prepare(map,null,suit)`는 로비에서 선택한 캐릭터의 비행 시트와 전장 지형을 먼저 읽는다. `Stages.prepare(map,sector,suit)`가 전투에 필요한 시트만 남기므로 구간 변경 후 원본 캔버스를 장기간 참조하지 않는다.
+- `Tactics.strike`는 `critSeed`로 직접 공격을 굴리고 `Tactics.hit`은 장비 연동·장갑·실제 피해를 처리한다. `BOSS_SCALE`은 정의에 이미 적용된 10배다. `REVIVE_SP`는 80을 더한다. `Tactics.charging`은 무라사키 이동·주포·스킬 입력을 막는다. `PURPLE_CHARGE`, `PURPLE_DAMAGE`, `VOID_STUN`은 2초, 22,000, 3초다. `stasis`는 적과 위험 시계에만 적용한다.
+- `Campaign.patterns(def)`는 중간 3개·구간 6개의 기본 공격을, `program(def)`는 광분과 미국 버지니아 전용 `launch`까지 포함한 시연 목록을 반환한다. `D.DIVES`는 잠수함, `D.STEALTH`는 은신, `D.BOMB_PLANS`는 B-21 폭격, `D.rageProfile`과 `Onslaught`는 광분을 담당한다. `s.strike`가 있는 5.3초 동안은 비행 입력·기술 사용과 시간 기록을 보류한다. 핵 결말 재개는 버튼과 `continueRun` 양쪽에서 막는다. 시연에서는 해당 장면 후 계속 진행한다.
+- `ironman_swarm_save_v1`의 기존 자산과 통계·설정은 유지한다. `Progression.best`가 읽는 `clearTimes`의 키는 국가 코드/파일럿 ID/모드 이름 순이다. 과거 점수는 기존 저장에만 남는다. `review`는 결과에 기록을 쓰지 않는다. 음악 7종과 효과음은 `js/samples.js`, 대체 합성은 `js/synthesis.js`, 재생과 교차 전환은 `js/audio.js`에 있다. `fonts/arcade.css`에 글꼴과 OFL 고지를 포함했다.
+- 배포 시 `Data.META.version`, `index.html`의 `roster-version` 메타와 25개 스크립트·스타일 2개의 `?v=`를 함께 올린다. HTTP(S)에서 `stages.js`가 그림에 같은 버전을 붙인다. `game.js`는 동일 출처에서 상위 버전을 확인하고 로비에서만 교체한다. 로컬 파일, 단일 HTML, 저장소 차단 환경에서는 자동 교체를 하지 않는다. 버전 표식이 들어간 HTML은 정적 리소스 업로드 뒤 배포한다.
+- 검증은 `COLLAB_VERIFY_OK`, DOM 80/80, 규칙 검사 71개, 별점 실측 43개, 전장 렌더링 172개·보스 344기, 브라우저 조작과 캠페인 회귀 검사로 진행한다. 기기별 후속 확인과 재현 명령은 [TODO](TODO.md)를 따른다.
+
+## 이전 버전 기록
+
+아래는 작성 시점의 이력이다. 현재 사양은 위 버전과 GDD를 기준으로 한다.
+
 
 ## [Codex] v9.0.0 전장 확장, 개발자 모드와 보스 내구도
 
@@ -19,10 +34,6 @@
 - DOM ID는 총 72개다. `btn-help`, `guide-modal`, `btn-close-guide`, `guide-nav`, `guide-content`와 별도 도감 페이지를 삭제했다. 빠른 국가 선택 전용 ID는 `btn-missions`, `country-modal`, `btn-close-country`, `mission-search`, `country-options`다. 일반 배속은 `btn-speed`, `btn-pause-speed`다.
 - 시연 설정에 `btn-review`, `review-modal`, `btn-close-review`, `review-mission`, `btn-review-pace`, `btn-review-all`, `review-branch`, `review-parts`를 쓴다. 전투·일시정지에는 `hud-score-label`, `hud-best-label`, `flight-controls`, `review-controls`, `review-index`, `review-action`, `btn-review-replay`, `btn-review-next`, `btn-review-speed`, `pattern-picker`를 추가했다.
 - 검증기는 `COLLAB_VERIFY_OK`다. 규칙 테스트 57개와 실사격 시연, 43개 임무 별점 비교, 모바일 뷰포트에서의 로딩·입력, 세 브라우저의 배경 172개와 보스 344기 등장·교전·파괴를 검사한다. 실제 휴대폰 환경의 성능, 조작감과 속도별 난이도는 별도 확인이 필요하다.
-
-## 이전 버전 기록
-
-아래 항목은 해당 시점의 구현과 기획 이력이다. 현재 동작은 위 버전과 GDD를 기준으로 한다.
 
 ## [Codex] v8.3.0 지구 타이틀과 항모별 공략, 보스 윤곽 판정
 

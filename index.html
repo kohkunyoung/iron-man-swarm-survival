@@ -2,19 +2,21 @@
 <html lang="en-US">
 <head>
   <meta charset="utf-8">
+  <meta name="roster-version" content="9.3.0">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#080924">
-  <meta name="description" content="Choose a pilot and take on one of 43 independent missions in this vertical arcade shooter.">
+  <meta name="description" content="Choose one of five pilots and take on one of 43 independent missions in this vertical arcade shooter.">
   <title>ROSTER RIFT</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="fonts/arcade.css?v=9.3.0">
+  <link rel="stylesheet" href="style.css?v=9.3.0">
 </head>
 <body>
   <div class="sky" aria-hidden="true"><img alt="" fetchpriority="high"></div>
   <div id="save-notice" role="alert" hidden>Storage unavailable. Progress lasts for this session only.</div>
   <main id="lobby">
     <header class="bar">
-      <span>HI-SCORE <strong id="best-score"></strong></span>
+      <span>BEST TIME <strong id="best-clear"></strong></span>
       <input aria-label="Title music volume" id="title-volume" type="range" min="0" max="100">
       <button class="audio" id="btn-sound" aria-label="Toggle sound"></button>
     </header>
@@ -45,18 +47,28 @@
           <path fill="#fffdb7" d="M393 0L395 19 418 22 395 24 393 47 390 24 368 22 390 19Z"/>
         </svg>
       </h1>
+      <canvas id="mission-globe" width="760" height="608" aria-hidden="true" hidden></canvas>
+      <section id="pilot-step" class="select-step">
       <h2 class="choose">PILOT SELECT</h2>
       <div class="picker pilots">
         <button id="pilot-prev" class="nav-arrow" aria-label="Previous pilot" aria-controls="suit-index"></button>
         <div id="suit-index" class="track" role="group" aria-label="Select pilot"></div>
         <button id="pilot-next" class="nav-arrow next" aria-label="Next pilot" aria-controls="suit-index"></button>
       </div>
+      <div class="pilot-footer">
+        <div id="pilot-pages" aria-hidden="true"></div>
+        <button class="primary" id="btn-pilot-confirm">Select pilot <span aria-hidden="true">❯</span></button>
+      </div>
+      </section>
+      <section id="mission-step" class="select-step" hidden>
+      <button id="btn-change-pilot" aria-label="Back to pilot selection"></button>
       <h2 class="choose theater-label">MISSION SELECT</h2>
       <div class="picker missions">
         <button id="stage-prev" class="nav-arrow" aria-label="Previous country" aria-controls="stage-index"></button>
         <div id="stage-index" class="track" role="group" aria-label="Select country"></div>
         <button id="stage-next" class="nav-arrow next" aria-label="Next country" aria-controls="stage-index"></button>
       </div>
+      <div class="mission-name" id="mission-name" aria-live="polite"></div>
       <div class="menu">
         <button id="btn-difficulty" aria-label="Change combat mode"></button>
         <button id="btn-start-game" class="primary"><span>▶</span> START</button>
@@ -66,6 +78,7 @@
         <button id="btn-missions">Find country</button>
         <button id="btn-review">Dev mode</button>
       </div>
+      </section>
     </div>
   </main>
   <section class="shade" id="review-modal" role="dialog" aria-modal="true" aria-label="Developer mode" hidden>
@@ -75,7 +88,7 @@
         <strong id="review-mission"></strong>
         <button id="btn-review-pace" aria-label="Starting review speed"></button>
       </div>
-      <p>Dodge every enemy attack with your weapons off. You’re invincible. Scores and records stay unchanged.</p>
+      <p>Dodge every enemy attack with your weapons off. You’re invincible. Records stay unchanged.</p>
       <button id="btn-review-all" class="primary">Watch full mission</button>
       <h3>Or start from a checkpoint</h3>
       <nav id="review-branch" aria-label="Review stage">
@@ -90,21 +103,21 @@
   <main id="battle" hidden>
     <div class="cabinet">
       <div class="hud">
-        <span><small id="hud-score-label">SCORE</small><b id="hud-score"></b></span>
-        <span><small id="hud-best-label">HI-SCORE</small><b id="hud-best"></b></span>
+        <span class="time-chip"><svg aria-hidden="true" viewBox="0 0 24 24"><path fill="#fdffff" d="M9 1h6v4H9zm8.5 5L20 3l2 2-2.3 3z"/><circle cx="12" cy="13.5" r="9" fill="#259de8" stroke="#b4efff" stroke-width="2.4"/><path d="M12 8.6v5l3.6 2.2" fill="none" stroke="white" stroke-width="2.6" stroke-linecap="round"/></svg><small id="hud-time-label">TIME</small><b id="hud-time"></b></span>
+        <span class="time-chip"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 1l3.5 6.9 7.6 1.2-5.5 5.4 1.4 7.6-7-3.6-7 3.6 1.4-7.6L.9 9.1l7.6-1.2Z" fill="#ffb511" stroke="#ffef91" stroke-width="1.2" stroke-linejoin="round"/><path fill="#fff39a" d="M12 3v9L3 9.7l6.4-1z"/></svg><small id="hud-best-label">BEST</small><b id="hud-best"></b></span>
         <span id="hud-stage"></span>
-        <button id="btn-pause" aria-label="Pause">Ⅱ</button>
+        <button id="btn-pause" aria-label="Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path stroke="white" stroke-width="5" stroke-linecap="round" d="M7 5v14M17 5v14"/></svg></button>
         <div class="ribbon"><strong id="hud-lives"></strong><strong id="hud-boss"></strong><span id="hud-graze"></span></div>
       </div>
       <canvas id="game-canvas" width="420" height="740" aria-label="Roster Rift vertical shooter"></canvas>
       <div class="controls" id="flight-controls">
+        <button id="btn-skill-1" class="action"><b></b><i aria-hidden="true"></i><small></small></button>
+        <button id="btn-skill-2" class="action"><b></b><i aria-hidden="true"></i><small></small></button>
+        <button id="btn-skill-3" class="action" hidden><b></b><i aria-hidden="true"></i><small></small></button>
+        <button id="btn-ultimate" class="action"><b></b><i aria-hidden="true"></i><small></small></button>
         <div class="status">
-          <div id="hud-power"></div><div id="hud-sp"></div>
+          <div id="hud-power"></div><div class="power-meter" aria-hidden="true"></div><div id="hud-sp"></div>
         </div>
-        <button id="btn-skill-1" class="action"><b></b><small></small></button>
-        <button id="btn-skill-2" class="action"><b></b><small></small></button>
-        <button id="btn-skill-3" class="action" hidden><b></b><small></small></button>
-        <button id="btn-ultimate" class="action"><b></b><small></small></button>
       </div>
       <div class="controls review-controls" id="review-controls" hidden>
         <div class="status"><small id="review-index"></small><b id="review-action"></b></div>
@@ -138,33 +151,38 @@
   </section>
   <section class="shade" id="result-modal" role="dialog" aria-modal="true" aria-label="Mission results" hidden>
     <div class="box">
-      <div class="insignia" aria-hidden="true">★</div>
+      <div class="insignia" aria-hidden="true"><span>★</span></div>
       <h2 id="result-title"></h2>
-      <strong id="result-score"></strong>
+      <div class="timing"><small id="result-label"></small><strong id="result-time"></strong></div>
       <div id="result-stats"></div>
-      <button id="btn-continue" class="primary" hidden>Continue · +3 Lives</button>
+      <button id="btn-continue" class="primary" hidden>Continue · 3 Lives + 80 SP</button>
       <div class="actions"><button id="btn-result-lobby">Main Menu</button><button id="btn-retry">Retry</button></div>
     </div>
   </section>
-  <script src="js/data.js"></script>
-  <script src="js/missions.js"></script>
-  <script src="js/atlas.js"></script>
-  <script src="js/progression.js"></script>
-  <script src="js/samples.js"></script>
-  <script src="js/synthesis.js"></script>
-  <script src="js/audio.js"></script>
-  <script src="js/tactics.js"></script>
-  <script src="js/arsenal.js"></script>
-  <script src="js/abilities.js"></script>
-  <script src="js/operations.js"></script>
-  <script src="js/campaign.js"></script>
-  <script src="js/stages.js"></script>
-  <script src="js/entrance.js"></script>
-  <script src="js/us-scenes.js"></script>
-  <script src="js/light.js"></script>
-  <script src="js/world-art.js"></script>
-  <script src="js/renderer.js"></script>
-  <script src="js/selection.js"></script>
-  <script src="js/game.js"></script>
+  <script src="js/data.js?v=9.3.0"></script>
+  <script src="js/missions.js?v=9.3.0"></script>
+  <script src="js/atlas.js?v=9.3.0"></script>
+  <script src="js/progression.js?v=9.3.0"></script>
+  <script src="js/samples.js?v=9.3.0"></script>
+  <script src="js/synthesis.js?v=9.3.0"></script>
+  <script src="js/audio.js?v=9.3.0"></script>
+  <script src="js/tactics.js?v=9.3.0"></script>
+  <script src="js/arsenal.js?v=9.3.0"></script>
+  <script src="js/roster.js?v=9.3.0"></script>
+  <script src="js/abilities.js?v=9.3.0"></script>
+  <script src="js/operations.js?v=9.3.0"></script>
+  <script src="js/onslaught.js?v=9.3.0"></script>
+  <script src="js/formations.js?v=9.3.0"></script>
+  <script src="js/campaign.js?v=9.3.0"></script>
+  <script src="js/stages.js?v=9.3.0"></script>
+  <script src="js/entrance.js?v=9.3.0"></script>
+  <script src="js/us-scenes.js?v=9.3.0"></script>
+  <script src="js/light.js?v=9.3.0"></script>
+  <script src="js/world-art.js?v=9.3.0"></script>
+  <script src="js/roster-art.js?v=9.3.0"></script>
+  <script src="js/renderer.js?v=9.3.0"></script>
+  <script src="js/selection.js?v=9.3.0"></script>
+  <script src="js/globe.js?v=9.3.0"></script>
+  <script src="js/game.js?v=9.3.0"></script>
 </body>
 </html>

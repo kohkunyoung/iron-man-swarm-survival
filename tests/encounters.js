@@ -12,7 +12,9 @@ async () => {
     const s=C.start(P.load({selectedStage:index,selectedSuit:'gojo'}),{review:true,pace:1});
     for(const [branch,sector] of map.sectors.entries()) {
       C.jump(s,branch*4);
-      await artReady(sector.art,...sector.escorts,sector.midboss,sector.boss,'blast','foam');
+      await artReady(sector.art,...sector.escorts,sector.midboss,sector.boss,'blast','foam','wreck','combat','elements','badges');
+      if([sector.midboss,sector.boss].some(id=>D.BOSSES[id].kind==='carrier')) await artReady('flights');
+      if(map.code==='USA' && branch===3) await artReady('gojoReaction');
       if (sector.art==='usa_harbor') await artReady('usa_ocean','outlet');
       const chart=Stages.hull(sector.art);
       check(chart.width>=300 && chart.height>=500,sector.art+' chart size '+chart.width+'×'+chart.height);
@@ -41,6 +43,8 @@ async () => {
         printed.clear();
         C.advance(s,D.plateStart(s)-.12); R.renderGame(s);
         check(printed.has(def.name),'Missing introduction '+id);
+        C.advance(s,.55); R.renderGame(s);
+        check(g.globalAlpha===1 && g.globalCompositeOperation==='source-over','Name wipe '+id);
         C.advance(s,intro-s.clock+.88); R.renderGame(s);
         check(s.boss?.def===def && s.boss.attack,'No combat '+id);
         for(let j=0;j<45 && s.boss.cloak;j++) C.advance(s,.1);

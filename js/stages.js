@@ -4,6 +4,22 @@ window.IronGame.Stages = (function () {
   'use strict';
 
   var paths = {
+    shanksPortrait: 'art/roster/shanks-portrait.webp',
+    shanksFlight: 'art/roster/shanks-flight.webp',
+    shanksAction: 'art/roster/shanks-action.webp',
+    shanksReaction: 'art/roster/shanks-reaction.webp',
+    shinchanPortrait: 'art/roster/shinchan-portrait.webp',
+    shinchanFlight: 'art/roster/shinchan-flight.webp',
+    shinchanAction: 'art/roster/shinchan-action.webp',
+    shinchanReaction: 'art/roster/shinchan-reaction.webp',
+    doraemonPortrait: 'art/roster/doraemon-portrait.webp',
+    doraemonFlight: 'art/roster/doraemon-flight.webp',
+    doraemonAction: 'art/roster/doraemon-action.webp',
+    doraemonReaction: 'art/roster/doraemon-reaction.webp',
+    rush:'art/roster/rush.webp',
+    tricks:'art/roster/techniques.webp',
+    sorcery:'art/sorcery.webp', pilots:'art/pilots.webp', whiteout:'art/whiteout.webp', heavyFX:'art/heavy-effects.webp',
+    sheet_aces:'art/world/aces.webp',
     foam:'art/world/foam.webp',
     flags:'art/world/flags.webp',
     runway:'art/world/runway.webp',
@@ -79,8 +95,10 @@ window.IronGame.Stages = (function () {
     sunburst:'art/sunburst.webp', infinity:'art/infinity.webp', flare:'art/flare.webp',
     techniques:'art/techniques.webp', usa_bomb:'art/usa_bomb.webp', usa_impact:'art/usa_impact.webp',
     usa_sub:'art/usa_sub.webp', usa_deck:'art/usa_deck.webp',
+    flights:'art/naval-flights.webp',wreck:'art/destruction.webp',
+    elements:'art/elements.webp',combat:'art/combat-strip.webp',badges:'art/impact-badges.webp',
     interceptors:'art/interceptors.webp', outlet:'art/usa_outlet.webp',
-    title: 'art/title.webp', yasakani:'art/yasakani.webp', usa_ocean:'art/usa_ocean.webp',
+    orbit:'art/world/orbit.webp',title: 'art/title.webp', yasakani:'art/yasakani.webp', usa_ocean:'art/usa_ocean.webp',
     kor: 'art/kor.webp', usa: 'art/usa.webp', jpn: 'art/jpn.webp',
     chn: 'art/chn.webp', rus: 'art/rus.webp', eur: 'art/eur.webp', isr: 'art/isr.webp',
     kor_aegis: 'art/kor_aegis.webp', kor_arsenal: 'art/kor_arsenal.webp',
@@ -90,7 +108,7 @@ window.IronGame.Stages = (function () {
     usa_stryker: 'art/usa_stryker.webp', usa_bradley: 'art/usa_bradley.webp',
     usa_burke: 'art/usa_burke.webp', usa_hornet: 'art/usa_hornet.webp',
     usa_raptor: 'art/usa_raptor.webp', usa_valkyrie: 'art/usa_valkyrie.webp',
-    usa_cargo: 'art/usa_cargo.webp', kizaruReaction: 'art/kizaru-reaction.webp',
+    usa_cargo: 'art/usa_cargo.webp', kizaruReaction: 'art/kizaru-reaction.webp', gojoReaction:'art/gojo-reaction.webp',
     usa_raider: 'art/usa_raider.webp', usa_ford: 'art/usa_ford.webp',
     jpn_izumo: 'art/jpn_izumo.webp', jpn_asev: 'art/jpn_asev.webp',
     chn_sichuan: 'art/chn_sichuan.webp', chn_fujian: 'art/chn_fujian.webp',
@@ -101,6 +119,9 @@ window.IronGame.Stages = (function () {
     gojoPortrait: 'art/gojo-portrait.webp', gojoFlight: 'art/gojo-flight.webp'
   };
   const D=window.IronGame.Data;
+  if (/^https?:$/.test(window.location?.protocol)) {
+    for (const key in paths) if (paths[key].startsWith('art/')) paths[key]+='?v='+D.META.version;
+  }
   const images=Object.create(null), sprites=new Map(), surfaces=new Map();
   const charts=new Map();
   for (const map of D.CHAPTERS) {
@@ -112,18 +133,18 @@ window.IronGame.Stages = (function () {
     if (images[key] || !Object.hasOwn(paths,key)) return images[key];
     const img=document.createElement('img');
     images[key]=img;
-    if (key==='usa' || key==='runway' || key.startsWith('chart_')) img.fetchPriority='high';
+    if (key==='usa' || key==='runway' || key.startsWith('chart_') || key.endsWith('Flight')) img.fetchPriority='high';
     img.src=paths[key];
     return img;
   }
   // Only keep the selected operation and its active branch decoded. The
   // browser HTTP cache still serves a fast replay. A chart holds four tiles.
-  const common=['title','runway','kizaruFlight','gojoFlight','blast','foam','flare'];
+  const common=['title','runway','blast','foam','flare'];
   const usAssets=[
     ['usa_units','usa_stryker','usa_bradley'],
     ['outlet','usa_ocean','usa_burke','usa_hornet','usa_units','usa_deck'],
     ['usa_units','usa_raptor','usa_valkyrie','usa_bomb','usa_impact'],
-    ['usa_units','usa_raptor','usa_valkyrie','interceptors','kizaruReaction']
+    ['usa_units','usa_raptor','usa_valkyrie']
   ];
   function fileFor(id) {
     const key=D.BOSSES[id]?.hull || id;
@@ -135,27 +156,34 @@ window.IronGame.Stages = (function () {
   }
   function prepare(map,sector,suit) {
     if (!map) return;
-    // Lobby selection only needs terrain. This keeps a swipe through 43
-    // flags from also decoding all their weapon sheets and cut-ins.
+    // Request the selected pilot while choosing a country. Swiping through
+    // flags retains this flight sheet without loading weapons or cut-ins.
     const retain=new Set(common);
+    if (D.SUITS[suit]) retain.add(suit+'Flight');
     const us=map.code==='USA';
     if (us) retain.add('usa');
     else retain.add('chart_'+map.art);
     const add=key=>retain.add(fileFor(key));
     if (sector) {
-      add(sector.art);
-      add('battery');
+      add(sector.art); add('heavyFX');
+      if (D.SUITS[suit]?.tech) { add(suit+'Action');add('tricks');add('rush'); }
+      else add('pilots');
+      add('battery');add('combat');add('elements');add('badges');add('wreck');
       if (!us && branchNeedsGun(map,sector)) add(map.gunHull);
       const branch=map.sectors.indexOf(sector);
       if (us) {
+        if (branch===1) add('whiteout');
         add('usa_cargo');
+        if (branch===3) add((suit||'kizaru')+'Reaction');
         for (const key of usAssets[branch]) add(key);
       }
+      if (map.code==='CHN') add('cnCargo');
       if (map.code==='CHN' && branch===1) add('usa_ocean');
       if (!us || branch===3) for (const id of sector.escorts) add(id);
       add(sector.midboss);add(sector.boss);
-      if (suit==='gojo') add('infinity');
-      else {add('techniques');add('yasakani');add('sunburst');}
+      if ([sector.midboss,sector.boss].some(id=>D.BOSSES[id].kind==='carrier')) add('flights');
+      if (suit==='gojo') {add('infinity');add('sorcery');}
+      else if (!D.SUITS[suit]?.tech) {add('techniques');add('yasakani');add('sunburst');}
     }
     if (!us || sector?.art!=='usa_harbor') route=null;
     for (const key of Object.keys(images)) if (!retain.has(key)) delete images[key];
@@ -353,7 +381,7 @@ window.IronGame.Stages = (function () {
     }
     if (state.waveSeed==='chn_fujian' && state.midDefeated) {
       const sea=surface('usa_ocean');
-      const exit=state.phase==='wave' ? Math.min(1,Math.max(0,(state.clock-13)/5)) : 1;
+      const exit=state.phase==='wave' ? Math.min(1,Math.max(0,(state.clock-state.sector.midAt-2)/5)) : 1;
       if (sea && exit>0) {
         g.save();
         g.globalAlpha=exit;
@@ -379,5 +407,22 @@ window.IronGame.Stages = (function () {
       g.fillRect(x,Math.floor(y)-9,1,i%4===0 ? 8:2);
     }
   }
-  return {draw, hull, onArtReady, prepare, paths};
+  // Four painted exposures per action. Interpolate by exposure time, so a
+  // speed change or a replay seek always resolves to the same two drawings.
+  function strip(g,row,progress,x,y,w,h=w,rotation=0,key='combat') {
+    const img=hull(key);
+    if (!img || progress<0 || progress>=1 || w<=0 || h<=0) return;
+    const u=progress*3.65,i=Math.min(3,Math.floor(u));
+    const mix=i===3?0:Math.min(1,Math.max(0,(u-i-.33)/.67));
+    const cell=img.width/4, alpha=g.globalAlpha;
+    g.save();g.translate(x,y);g.rotate(rotation);
+    for (let n=0;n<2;n++) {
+      const a=n?mix:1-mix;
+      if (!a) continue;
+      g.globalAlpha=alpha*a*(progress>.87?(1-progress)/.13:1);
+      g.drawImage(img,(i+n)*cell+1,row*cell+1,cell-2,cell-2,-w/2,-h/2,w,h);
+    }
+    g.restore();
+  }
+  return {draw, hull, onArtReady, prepare, paths, strip};
 })();

@@ -156,5 +156,62 @@ window.IronGame.Selection=(function () {
     },true);
     return {show,step,align};
   }
-  return {flag,rating,picker};
+  // Hand-drawn 32px silhouettes stay readable beside the input and SP cost.
+  const icons={
+    slash:'<path d="m2 24 11-10 2 2L30 1q-1 10-13 18l1 3-4 2-2-2-8 8z"/><path d="M1 14Q6 0 19 3 9 5 1 14" fill="#ffed85"/>',
+    haki:'<path d="M1 6 11 16 16 2l5 14L31 6l-5 18H6ZM6 26h20v4H6z"/><circle cx="16" cy="19" r="3" fill="white"/>',
+    gryphon:'<path d="M0 3 14 12l2-5 8 1 2 4 6 1-3 7-3-3-5 6-1 7-8-5-7 1 5-5-6-2 4-2-7-5 5 1z"/><path d="M18 11l5 1-4 2z" fill="#8f2243"/>',
+    crayon:'<path d="M29 2l-2 11L11 29l-8-8L20 4z"/><path d="M17 8l8 8M7 18l8 8" stroke="#ffedb5" stroke-width="3"/>',
+    shield:'<path d="M3 6 16 1 29 6Q29 25 16 31 3 25 3 6" fill="none" stroke="currentColor" stroke-width="2.2"/>'+star(16,15,10),
+    rainbow:'<path d="M1 26Q16-8 31 26" fill="none" stroke="#ff7062" stroke-width="4"/><path d="M5 28Q16 3 27 28" fill="none" stroke="currentColor" stroke-width="5"/>'+star(16,20,10),
+    air:'<ellipse cx="16" cy="9" rx="14" ry="6" stroke="currentColor" stroke-width="3.1" fill="none"/><path d="M4 15Q16 22 28 15L24 22Q16 27 8 22ZM10 25Q16 29 22 25l-3 6h-6z"/>',
+    door:'<path d="M3 29V2h23v27h-4V6H7v23Z"/><path d="M15 8 30 2v29l-15-4Z"/><circle cx="19" cy="18" r="2" fill="white"/>',
+    pocket:'<path d="M1 14h30A15 15 0 0 1 1 14Z"/><path d="M2 20Q15 15 30 20" fill="none" stroke="#ec9234" stroke-width="3"/><circle cx="16" cy="24" r="3.6" fill="#803328"/>'+star(16,7,7),
+    strike:'<path d="M3 29 19 9l3 3Z"/><path d="m23 1 1.7 6L31 9l-6.3 2L23 18l-2-7-6.8-2L21 7Z" fill="#fffaa4"/><path d="m1 22 11-9M10 31l8-12" stroke="currentColor" stroke-width="2"/>',
+    support:'<path d="M10 19 26 3l4-1-2 7-14 14zm-4-4 11 11-2.5 2L4 17zm2 7 2 2-6 6-3-1z"/><path d="M1 14Q8 4 18 5Q6 9 1 14" fill="#fff9ae"/>',
+    flare:'<path d="m16 0 3 11L29 5l-6 10 9 3-10 2 5 10-11-7-10 7 4-10-10-2 9-3L3 5l10 6Z"/><circle cx="16" cy="17" r="5.4" fill="#ffb726"/><circle cx="16" cy="17" r="3"/>',
+    repel:'<circle cx="16" cy="16" r="8.8"/><circle cx="16" cy="16" r="13.7" fill="none" stroke="currentColor" stroke-dasharray="13 4" stroke-width="2"/><circle cx="18" cy="18" r="5" fill="#ff9188"/>',
+    vortex:'<path d="M30 12C21-6 1 6 7 19 6 10 20 4 30 12M3 6C-7 23 10 36 21 25 12 30 3 18 3 6M15 30c19 0 20-24 4-21 9 3 9 15-4 21"/><circle cx="16" cy="16" r="5"/>',
+    lance:'<path d="m0 28 10-14 1 6L26 1l-2 7 7-2-17 17h6L4 32l4-9z"/><path d="M4 18 8 4l8 4M17 27l11-11v9" fill="none" stroke="currentColor" stroke-width="2"/>',
+    domain:'<path d="M0 16Q16-5 32 16 16 37 0 16Zm6 0Q16 30 26 16 16 2 6 16Z" fill-rule="evenodd"/><circle cx="16" cy="16" r="6.3"/><circle cx="18" cy="14" r="3" fill="#3d75ed"/><path d="M16 2v4m0 20v4M6 4l2 4m16 16 2 4M6 28l2-4M24 8l2-4" stroke="currentColor" stroke-width="2.5"/>'
+  };
+  function icon(id,pilot) {
+    const key=id==='ultimate'?(window.IronGame.Data.SUITS[pilot]?.tech?.[2] || (pilot==='gojo'?'domain':'flare')):id;
+    return '<svg viewBox="0 0 32 32" fill="currentColor" aria-hidden="true">'+icons[key]+'</svg>';
+  }
+  // Small original series emblems, backed by an accessible title.
+  function insignia(suit) {
+    const marine=suit.id==='kizaru';
+    const extras={
+      shanks:'<circle r="16" fill="#4b1c33" stroke="#ffe479" stroke-width="2"/><path d="M-11 -4 1 12M-5 -10 7 9M2 -13 11 4" stroke="#ff8665" stroke-width="3.6"/><path d="M-11 11 11-11M-10 2l8 8" stroke="white" stroke-width="2.8"/>',
+      shinchan:'<circle r="16" fill="#ce303b" stroke="#fff471" stroke-width="2"/><g fill="#ffe76e">'+star(1,0,14)+'</g><path d="M-10 0-3-4 1 0 6-6 11-1" fill="none" stroke="#371c43" stroke-width="3"/>',
+      doraemon:'<circle r="16" fill="#0078b9" stroke="#9ff3ff" stroke-width="2"/><circle r="11" fill="#ffe136" stroke="#713c21" stroke-width="1.7"/><path d="M-11-3H11M0 1v10" stroke="#532516" stroke-width="2.4"/><circle cy="3" r="3.6" fill="#50201a"/>'
+    };
+    const glyph=extras[suit.id] || (marine?
+      '<circle r="16" fill="#154f96" stroke="#ffce4e" stroke-width="2"/>'+
+      '<path d="M-8 -4H8M0 -6V11M-12 0Q0 21 12 0M-12 6V0L-7 1M12 6V0L7 1" fill="none" stroke="white" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>'+
+      '<circle cy="-9" r="3" stroke="#ffeb9a" stroke-width="2.2" fill="#e54832"/>':
+      '<circle r="16" fill="#190d3b" stroke="#e3b4ff" stroke-width="2"/>'+
+      '<path d="M-15 -2Q-2 -17 14 1Q0 16 -15 -2ZM-8 8L-4 13M0 10V15M8 7L5 12" fill="none" stroke="#d8c4ff" stroke-width="2"/>'+
+      '<circle r="6.6" fill="#72ffff"/><circle r="3"/><circle r="1.9" cx="3" cy="-3" fill="white"/>');
+    return '<span class="origin"><svg viewBox="-18 -18 36 36" aria-hidden="true">'+glyph+'</svg>'+
+      suit.origin+'</span>';
+  }
+  function card(suit,src,D) {
+    const k=suit.id==='kizaru';
+    function stat(title,value,pct,tone) {
+      return '<span class="meter"><span>'+title+'</span><b>'+value+'</b><i style="--value:'+Math.min(100,pct)+'%;--hue:'+tone+'"></i></span>';
+    }
+    const dmg=suit.damage*D.PWR[0],rate=1/suit.interval;
+    const trait=suit.style || (k?'Piercing beams':'Slow field · '+Math.round(D.INFINITY_SLOW*100)+'%');
+    return '<span class="portrait"><img alt="" draggable="false" src="'+src+'">'+insignia(suit)+
+      '<strong>'+suit.call+'<small>'+suit.trait+'</small></strong></span>'+
+      '<span class="profile"><span class="loadout">'+trait+'</span>'+
+      stat('Power',Math.round(dmg),dmg/1.2,'#ff904d')+stat('Rate',+rate.toFixed(1)+'/s',rate*10,'#4feeff')+
+      stat('Critical',Math.round(D.CRIT_CHANCE*100)+'%',D.CRIT_CHANCE*100,'#ffdb60')+
+      '<span class="loadout-icons">'+D.actions(suit).map((skill,i)=>
+        '<span style="--key:'+skill.color+'" title="'+suit.skills[i]+'"><b>'+skill.label+'</b>'+icon(skill.id,suit.id)+'<small>'+skill.cost+'</small></span>'
+      ).join('')+'</span><span class="cost-hint">SP COST</span></span>';
+  }
+  return {flag,rating,picker,icon,card};
 })();

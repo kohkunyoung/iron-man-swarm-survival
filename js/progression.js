@@ -11,7 +11,7 @@ window.IronGame.Progression = (function (D) {
     s.credits = integer(s.credits);
     s.bestTime = number(s.bestTime);
     s.bestKills = integer(s.bestKills);
-    s.bestScore = Math.max(integer(s.bestScore), integer(s.highScore), integer(s.hiScore));
+    s.clearTimes = map(s.clearTimes);
     s.unlockedSuits = Object.keys(D.SUITS);
     if (!s.unlockedSuits.includes(s.selectedSuit)) s.selectedSuit = D.DEFAULT_SUIT;
     s.selectedStage = Number.isInteger(s.selectedStage) && s.selectedStage >= 0 && s.selectedStage < D.CHAPTERS.length
@@ -30,9 +30,8 @@ window.IronGame.Progression = (function (D) {
     s.records = map(s.records);
     for (const id of s.unlockedSuits) {
       const r = s.records[id] = map(s.records[id]);
-      for (const k of ['kills','total','wins','score','loop']) r[k] = integer(r[k]);
+      for (const k of ['kills','total','wins','loop']) r[k] = integer(r[k]);
       r.time = number(r.time);
-      s.bestScore = Math.max(s.bestScore, r.score);
     }
     return s;
   }
@@ -45,11 +44,22 @@ window.IronGame.Progression = (function (D) {
     s.counted = s.kills;
     save.bestTime = Math.max(save.bestTime, s.time);
     save.bestKills = Math.max(save.bestKills, s.kills);
-    save.bestScore = Math.max(save.bestScore, s.score);
     r.time = Math.max(r.time, s.time);
     r.kills = Math.max(r.kills, s.kills);
-    r.score = Math.max(r.score, s.score);
-    if (s.victory && !s.winRecorded) { r.wins++; s.winRecorded = true; }
+    if (s.victory && !s.winRecorded) {
+      r.wins++; s.winRecorded = true;
+      const key=runKey(s.map.code,s.suit.id,s.difficulty.name);
+      const prior=number(save.clearTimes[key]);
+      s.personalBest=s.elapsed>0 && (!prior || s.elapsed<prior);
+      if (s.personalBest) save.clearTimes[key]=s.elapsed;
+    }
   }
-  return { load, bank };
+  // The timer advances in simulation seconds, so changing playback speed
+  // cannot manufacture a faster record. Legacy survival time stays separate.
+  function runKey(country,id,mode) { return [country,id,mode].join('/'); }
+  function best(save) {
+    const key=runKey(D.CHAPTERS[save.selectedStage].code,save.selectedSuit,D.DIFFICULTIES[save.difficulty].name);
+    return number(save.clearTimes[key]);
+  }
+  return { load, bank, best };
 })(window.IronGame.Data);

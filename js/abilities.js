@@ -1,9 +1,9 @@
 'use strict';
 /* Only player-triggered techniques consume SP. Timers run on the simulation clock. */
-window.IronGame.Abilities = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G}) {
+window.IronGame.Abilities = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Roster}) {
   function ready(s,index) {
     const skill=D.actions(s.suit)[index];
-    return !s.review && !!skill && s.mode==='playing' && ['wave','warning','boss'].includes(s.phase) &&
+    return !s.review && !s.strike && !T.charging(s) && !(skill?.id==='lance' && s.player.entry>0) && !s.hitStop?.terminal && !!skill && s.mode==='playing' && ['wave','warning','boss'].includes(s.phase) &&
       !s.wreck && !s.boss?.dead && s.sp>=skill.cost && !s.ultimateTime &&
       !s.skills.some(c=>c.id===skill.id);
   }
@@ -16,7 +16,16 @@ window.IronGame.Abilities = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G}) 
     T.clear(s);
     T.effect(s,'wave',s.player.x,s.player.y,s.suit.color,span*.92,.62);
     if (s.suit.id==='kizaru') G.area(s,s.player,span,275);
-    else s.ultimateTick=1.38;
+    else {
+      s.ultimateTick=1.82;
+      // A domain covers the battlefield, including submerged and cloaked targets.
+      // Pull them back into view so the 3 s of immobility is a real opening.
+      for (const unit of s.enemies) { unit.cloak=null;unit.lock=null; }
+      if (s.boss) {
+        s.boss.cloak=s.boss.ambush=null;
+        s.boss.launches=[];
+      }
+    }
     A.power();
     A[s.suit.id==='gojo' ? 'playDomainExpansion' : 'playKizaruWarp']();
     return true;
@@ -98,18 +107,18 @@ window.IronGame.Abilities = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G}) 
 
   // Domain timing is shared by the hand sign, damage pulses and the screen-space iris.
   function domainPose(s) {
-    const t=4-s.ultimateTime, out=ramp((t-3.36)/.64);
-    const zoom=ramp(t/.72)*(1-out);
+    const t=4-s.ultimateTime, out=ramp((t-3.66)/.34);
+    const zoom=ramp(t/.65)*(1-out);
     const height=D.PILOT_SIZE+zoom*(Math.min(D.WIDTH*1.46,D.HEIGHT*.88)-D.PILOT_SIZE);
-    const x=s.player.x+(D.WIDTH/2-s.player.x)*zoom;
-    const y=s.player.y+(D.HEIGHT*.43-s.player.y)*zoom;
-    return {t,frame:t<.45?0:t<1.21?1:2,x,y,height,out};
+    const x=s.player.x+(D.WIDTH*(.5+.156*ramp((t-1.31)/.64))-s.player.x)*zoom;
+    const y=s.player.y+(D.HEIGHT*(.41+.13*ramp((t-1.38)/.58))-s.player.y)*zoom;
+    return {t,frame:t<.45?0:t<1.21?1:2,x,y,height:height*(1-.58*ramp((t-1.38)/.58)*(1-out)),out};
   }
   function technique(s,c) {
     if (c.id==='repel') {
       if (!c.released && c.elapsed>=.16) {
         c.released=true;
-        G.shot(s,'repel',s.player.x,s.player.y-30,0,-720,'#ff153e',940,32,{pierce:true});
+        G.shot(s,'repel',s.player.x,s.player.y-30,0,-720,'#ff153e',1190,32,{pierce:true});
         A.playGojoRed();
       }
     } else if (c.id==='vortex') {
@@ -117,22 +126,21 @@ window.IronGame.Abilities = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G}) 
       const dt=c.elapsed-c.previous;
       // Pull the units themselves. Heavy machinery moves less and bosses keep their mounts.
       for (const e of s.enemies) {
-        if (e.dead || e.y<0 || T.distance(e,c)>c.radius) continue;
+        if (e.dead || e.cloak || e.y<0 || T.distance(e,c)>c.radius) continue;
         const u=1-Math.exp(-dt*(e.ground?3:6));
         e.x+=(c.x-e.x)*u;
         e.y+=(c.y-e.y)*u;
         e.stun=Math.max(e.stun,.075);
       }
       while (c.pulses<12 && c.elapsed>=.23+c.pulses*.2) {
-        G.area(s,c,c.radius,135);
+        G.area(s,c,c.radius,175);
         if (c.pulses%4===0) A.playGojoBlue();
         c.pulses++;
       }
-    } else if (!c.released && c.elapsed>=.32) {
+    } else if (!c.released && c.elapsed+1e-9>=D.PURPLE_CHARGE) {
       c.released=true;
-      c.x=s.player.x;c.y=s.player.y-20;
-      // The custom discharge in Light.sorcery shares this locked channel.
-      G.beam(s,c,{x:c.x,y:-50},'#b752ff',c.width,2560,0);
+      // Commit the channel and let the pilot move again on the release frame.
+      G.purple(s,c);
       T.effect(s,'wave',c.x,c.y,'#cb99ff',94,.34);
       A.playHollowPurple();A.signature('purple');
     }
@@ -141,13 +149,17 @@ window.IronGame.Abilities = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G}) 
     s.ultimateTick-=dt;
     while (s.ultimateTick<=0 && s.ultimateShots<6) {
       const first=s.ultimateShots===0;
-      for (const unit of T.live(s)) T.hit(s,unit,first?1620:480);
+      for (const unit of T.live(s)) T.strike(s,unit,first?3200:960);
       s.ultimateShots++;
-      s.ultimateTick+=.45;
+      s.ultimateTick+=.365;
       T.effect(s,'wave',D.WIDTH*.5,D.HEIGHT*.41,'#a1e9ff',D.HEIGHT*.68,.6);
       if (first) { A.signature('domain');T.clear(s); }
     }
-    if (!s.ultimateTime) T.clear(s);
+    if (!s.ultimateTime) {
+      T.clear(s);
+      s.stasis=D.VOID_STUN;
+      T.effect(s,'wave',D.WIDTH/2,D.HEIGHT*.4,'#e3feff',D.HEIGHT,.54);
+    }
   }
   function use(s,index) {
     if (!ready(s,index)) return false;
@@ -155,6 +167,7 @@ window.IronGame.Abilities = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G}) 
     s.sp-=cost;
     s.uses++;
     T.notice(s,label,color);
+    if (s.suit.tech) return Roster.cast(s,index);
     if (id==='ultimate') return ultimate(s);
     const support=id==='support';
     if (s.suit.id==='kizaru') {
@@ -164,7 +177,8 @@ window.IronGame.Abilities = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G}) 
       s.skills.push(c);
       A.lightSound(support?'draw':'charge');
     } else {
-      const duration=id==='repel'?.68:id==='vortex'?2.72:.93;
+      const duration=id==='repel'?.68:id==='vortex'?2.72:D.PURPLE_CHARGE+.61;
+      if (id==='lance') A.signature('domain');
       const y=T.clamp(s.player.y-236,65,D.HEIGHT*.58);
       s.skills.push({id,remaining:duration,duration,elapsed:0,previous:0,pulses:0,
         x:s.player.x,y:id==='vortex'?y:s.player.y-20,
@@ -176,13 +190,15 @@ window.IronGame.Abilities = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G}) 
   // The glowing fingertip and the actual ray share their anchor. Lock on release.
   function fingertip(s,c) {
     if (c.id==='strike') {
-      const k=fingerScale(s,c);
-      return {x:T.clamp(s.player.x-82*k,5,D.WIDTH-5),y:Math.max(5,s.player.y-473*k)};
+      const k=fingerScale(s,c), t=c.elapsed;
+      const frame=t<.104?0:t<.27?1:t<.53?2:3;
+      const [dx,dy]=[[103,-108],[61,-143],[62,-145],[78,-90]][frame];
+      return {x:T.clamp(s.player.x+dx*k,5,D.WIDTH-5),y:Math.max(5,s.player.y+dy*k),frame,k,dx,dy};
     }
     return c.origin || {x:Math.min(s.player.x+13,D.WIDTH-3),y:Math.max(4,s.player.y-29)};
   }
   function fingerScale(s,c) {
-    return (D.PILOT_SIZE+(s.reduced?15:76*ramp(c.elapsed/.23)*(1-ramp((c.elapsed-.52)/.35))))/1024;
+    return (D.PILOT_SIZE+10+(s.reduced?0:30*ramp(c.elapsed/.23)*(1-ramp((c.elapsed-.52)/.29))))/362;
   }
   function laser(s,c) {
     if (!c.origin && c.elapsed>=.27) {
@@ -192,7 +208,7 @@ window.IronGame.Abilities = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G}) 
       const aim=front.sort((a,b)=>Math.abs(a.x-x)-Math.abs(b.x-x) || b.y-a.y)[0];
       c.impact=aim ? {x:aim.x,y:aim.y} : {x,y:Math.max(0,y-355)};
       c.radius=Math.min(202,D.WIDTH*.39);
-      G.beam(s,c.origin,c.impact,'#ffce32',12,335,.19);
+      G.beam(s,c.origin,c.impact,'#ffce32',12,335,0);
       A.lightSound('fire');
     }
     if (c.elapsed>=.34 && !c.blast) {
@@ -217,21 +233,24 @@ window.IronGame.Abilities = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G}) 
       });
       if (!port) continue;
       c.hit.add(t);
-      T.hit(s,t,t.part ? (t.part==='core'?1750:520) : t.hp);
+      if (t.part) T.strike(s,t,t.part==='core'?1750:520,port);
+      else T.hit(s,t,t.hp);
       T.effect(s,'cut',port.x,port.y,'#ffe76e',42,.29);
     }
   }
   function update(s,dt) {
     if (s.ultimateTime>0) {
-      s.ultimateTime=Math.max(0,s.ultimateTime-dt);
-      if (s.suit.id==='kizaru') barrage(s);
+      s.ultimateTime=s.ultimateTime<=dt+1e-9?0:s.ultimateTime-dt;
+      if (s.suit.tech) Roster.finale(s);
+      else if (s.suit.id==='kizaru') barrage(s);
       else domain(s,dt);
     }
     s.skills=s.skills.filter(c=>{
       c.previous=c.elapsed;
       c.remaining-=dt;
       c.elapsed=c.duration-c.remaining;
-      if (s.suit.id==='gojo') technique(s,c);
+      if (s.suit.tech) Roster.skill(s,c);
+      else if (s.suit.id==='gojo') technique(s,c);
       else if (c.id==='strike') laser(s,c);
       else sword(s,c);
       return c.remaining>0;

@@ -4,15 +4,25 @@
 window.IronGame.Operations=(function ({Data:D,Tactics:T,Audio:A,Arsenal,Atlas}) {
   const PI=Math.PI;
   const navalNames={RUS:'Zircon',IND:'BrahMos',SWE:'RBS 15',FRA:'Exocet',TUR:'Atmaca'};
+  // Both legs mix close formations and ranged support. The last group
+  // enters early enough to complete a pass before the next encounter.
   const schedules=[
     [[0,'ground'],[1.2,'supply','P'],[2,'formation'],[3.2,'ground'],[4.4,'formation'],[5.7,'heavy','SP'],[7,'hazard'],[8.5,'formation'],
-      [11.3,'formation'],[12.4,'supply','SP'],[13.1,'ground'],[14.5,'formation'],[16,'hazard'],[17,'heavy','SP'],[18.8,'formation']],
+      [10.3,'ground'],[11.9,'formation'],[13.6,'heavy','SP'],[14.9,'ground'],[16.2,'hazard'],[17.4,'formation'],[18.9,'ground'],
+      [22.3,'formation'],[23.4,'supply','P'],[24.3,'ground'],[25.5,'formation'],[27,'hazard'],[28,'heavy','SP'],[29.8,'formation'],
+      [31.5,'ground'],[33,'formation'],[34.4,'heavy','SP'],[35.7,'hazard'],[37.4,'ground'],[38.7,'formation'],[40.1,'ground']],
     [[0,'formation'],[1.3,'supply','P'],[2,'ground'],[3.6,'formation'],[5,'heavy','SP'],[6.4,'hazard'],[7.9,'ground'],[8.6,'formation'],
-      [11.3,'ground'],[12,'formation'],[13.2,'supply','SP'],[14.5,'formation'],[15.8,'hazard'],[17.1,'heavy','SP'],[18.4,'formation']],
+      [10.2,'ground'],[11.9,'heavy','SP'],[13.3,'formation'],[14.7,'hazard'],[15.9,'ground'],[17.6,'formation'],
+      [21.4,'ground'],[22.6,'supply','P'],[23.8,'formation'],[25.4,'ground'],[26.8,'hazard'],[28.1,'heavy','SP'],[29.4,'formation'],
+      [31.1,'ground'],[32.7,'formation'],[34.4,'heavy','SP'],[36.1,'hazard'],[37.5,'formation'],[39,'ground'],[40.4,'formation']],
     [[0,'formation'],[1.2,'supply','P'],[2.1,'formation'],[3.8,'heavy','SP'],[5,'formation'],[6.5,'hazard'],[7.9,'formation'],
-      [10.3,'formation'],[11.8,'supply','SP'],[12.8,'heavy','SP'],[14.3,'formation'],[15.4,'hazard'],[16.8,'formation']],
+      [9.5,'formation'],[11.2,'heavy','SP'],[12.6,'formation'],[14.1,'hazard'],[15.4,'formation'],[16.9,'formation'],
+      [20.3,'formation'],[21.8,'supply','P'],[22.8,'heavy','SP'],[24.3,'formation'],[25.4,'hazard'],[26.8,'formation'],
+      [28.6,'formation'],[30.2,'heavy','SP'],[31.7,'formation'],[33.2,'hazard'],[34.9,'formation'],[36.6,'formation']],
     [[0,'formation'],[1,'supply','P'],[2.1,'heavy','SP'],[3.5,'formation'],[4.8,'hazard'],[6,'formation'],[7.2,'heavy','SP'],
-      [9.3,'formation'],[10.5,'supply','SP'],[12,'formation'],[13.2,'hazard'],[14.4,'heavy','SP'],[15.9,'formation']]
+      [8.7,'formation'],[10.1,'formation'],[11.4,'heavy','SP'],[12.9,'hazard'],[14.6,'formation'],[15.9,'formation'],
+      [18.8,'formation'],[20.5,'supply','P'],[22,'formation'],[23.2,'hazard'],[24.4,'heavy','SP'],[25.9,'formation'],
+      [27.4,'formation'],[28.6,'heavy','SP'],[30.1,'hazard'],[31.5,'formation'],[33.1,'heavy','SP'],[34.7,'formation']]
   ];
   // First attack is the weapon's signature. Remaining cards depend on
   // platform and mission, so even the same airframe can fly different roles.
@@ -45,20 +55,28 @@ window.IronGame.Operations=(function ({Data:D,Tactics:T,Audio:A,Arsenal,Atlas}) 
     ARE:'scissors',PRK:'vls',ZAF:'rotary',EGY:'rotary',CAN:'vls',ARG:'bank',CHL:'scout'
   };
   function deck(def) {
+    if (def.hull==='usa_raptor') return ['blindside','mirror','afterburn'];
     const extra=roles[def.kind].filter(k=>k!==def.pattern);
     const final=def.branch===3 && !def.mid;
     for (let i=0;i<def.index%extra.length;i++) extra.push(extra.shift());
-    const cards=[def.pattern,...extra.slice(0,def.mid?1:final?3:2)];
     const special=final?trials[def.country]:specialty[def.kind];
-    cards.push(special);
-    return cards;
+    // No duplicates even if a primary attack is already in the family's
+    // rotation. Keep the platform-specific or prototype move for the finale.
+    const reserve=def.medium==='sea'?['salvo','surf','squall','barrage','aegis','relay']:
+      def.medium==='land'?['barrage','rake','relay','hammer','siege','salvo']:
+      ['hounds','rake','helix','barrage','hunt','relay'];
+    const pool=new Set([def.pattern,...extra,specialty[def.kind],...reserve]);
+    pool.delete(special);
+    const moves=[...pool].slice(0,def.mid?2:5).concat(special);
+    if (def.kind==='sub') moves[1]='breach';
+    return moves;
   }
   // Normalized mount locations are measured from the center of each hull.
   // Port pairs stay inside the drawing when a wide aircraft banks or dives.
   function geometry(def) {
     const info=Atlas[def.hull], kind=def.kind, air=def.medium==='air', sea=def.medium==='sea';
-    const ratio=info?info.rect[2]/info.rect[3]:def.hull==='usa_raptor'?245/257:.92;
-    const small=def.mid?.82:1;
+    const ratio=info?info.rect[2]/info.rect[3]:def.hull==='usa_raptor'?592/800:.92;
+    const small=def.hull==='usa_raptor'?.995:def.mid?.82:1;
     let width,height;
     if (air && kind!=='rotor') {
       width=Math.min(D.WIDTH*(kind==='bomber'?.89:.72)*small,440*small,312*small*ratio);
@@ -79,6 +97,7 @@ window.IronGame.Operations=(function ({Data:D,Tactics:T,Audio:A,Arsenal,Atlas}) 
   function layout(def) {
     if (mountCache.has(def.hull)) return mountCache.get(def.hull);
     const {kind,medium}=def, air=medium==='air', sea=medium==='sea', sub=kind==='sub';
+    if (def.hull==='usa_raptor') return [[-.244,-.025],[.244,-.025],[-.058,-.366],[0,.398]];
     const mask=Arsenal.hullMask(def.hull);
     const paint=(x,y)=>!!(mask[y] & (1<<x));
     function pair(u,v,min,max) {
@@ -119,6 +138,7 @@ window.IronGame.Operations=(function ({Data:D,Tactics:T,Audio:A,Arsenal,Atlas}) 
       b.bank+=b.turn.dir*.46*arc*(b.turn.cross?Math.cos(PI*u):1);
       b.y+=D.HEIGHT*.12*arc;
     }
+    specialPose(b);
     const mounts=layout(b.def);
     const c=Math.cos(b.bank),s=Math.sin(b.bank);
     for (const p of b.parts) {
@@ -133,7 +153,34 @@ window.IronGame.Operations=(function ({Data:D,Tactics:T,Audio:A,Arsenal,Atlas}) 
   }
   // The simulation owns the queue. Drawing, including the attract-mode
   // preview, never consumes randomness or advances the firing sequence.
-  function create({spawn,fire,fan,aim,payload,nextAttack}) {
+  const ease=t=>{t=T.clamp(t,0,1);return t*t*(3-2*t);};
+  function specialPose(b) {
+    const c=b.cloak;
+    if (c?.type==='deep') {
+      const u=ease((c.age-.18)/(c.delay-.21)), v=ease((c.age-c.delay-.27)/.87);
+      const arc=Math.sin(Math.PI*u), sign=c.side;
+      const sweep=({track:.09,flank:.27,arc:.34,hook:-.25,rise:0})[c.route];
+      let x=c.ox+(c.x-c.ox)*u+sign*D.WIDTH*sweep*arc;
+      let y=c.oy+(c.y-c.oy)*u;
+      if (c.route==='rise') y+=arc*D.HEIGHT*.15;
+      if (c.route==='hook') x+=D.WIDTH*sign*.19*Math.sin(2*PI*u);
+      if (c.small) { b.x=c.ox; b.y=c.oy; }
+      b.x+=(T.clamp(x,24,D.WIDTH-24)-b.x)*(1-v);
+      b.y+=(y-b.y)*(1-v);
+      b.bank=sign*arc*sweep*.93;
+    }
+    const a=b.ambush;
+    if (!a) return;
+    const u=ease((a.age-.18)/.55), v=1-ease((a.age-a.end+.85)/.85);
+    const sweep=a.move==='afterburn'?ease((a.age-1.02)/1.33):0;
+    const lane=a.move==='mirror'?a.side*.127:a.side*.218;
+    const x=D.WIDTH*(.5+lane*(1-2*sweep));
+    b.x+=(a.ox+(x-a.ox)*u-b.x)*v;
+    b.y+=Math.sin(PI*sweep)*D.HEIGHT*.156*v;
+    b.bank+=a.side*(.47*Math.sin(PI*sweep)-.15)*u*v;
+  }
+
+  function create({spawn,fire,fan,aim,payload,nextAttack,submerge}) {
     function support(s) {
       const {sector,map,midDefeated}=s;
       const escorts=midDefeated?sector.after:sector.before;
@@ -214,6 +261,13 @@ window.IronGame.Operations=(function ({Data:D,Tactics:T,Audio:A,Arsenal,Atlas}) 
         }});
       }
       b.timer=gap;
+      if (lead==='breach') { submerge(s,b);return; }
+      if (b.def.hull==='usa_raptor') {
+        const move=lead,end=move==='afterburn'?3.04:move==='mirror'?2.93:2.69;
+        b.cloak=b.ambush={type:'raptor',age:0,ox:b.x,oy:b.y,move,end,side:b.x>D.WIDTH/2?-1:1,
+          x:s.player.x,y:s.player.y,emitted:0};
+        b.timer=end+.16;A.signature('vanish');return;
+      }
       switch (lead) {
         case 'bracer': {
           const count=hard?4:3;
@@ -257,7 +311,7 @@ window.IronGame.Operations=(function ({Data:D,Tactics:T,Audio:A,Arsenal,Atlas}) 
         case 'wake':
           for(const d of [-1,1]) {
             const torpedo=payload(s,'torpedo',core,.61+(d>0?.14:0),d*16,0);
-            torpedo.bend=d*81;torpedo.flight=1.57;
+            torpedo.bend=d*81;torpedo.flight=1.38;
           }
           repeat(3,.27,core,j=>fire(s,core,PI/2,148+j*21,'cross'));
           A.signature('ping');b.timer=2.77;break;
@@ -383,11 +437,48 @@ window.IronGame.Operations=(function ({Data:D,Tactics:T,Audio:A,Arsenal,Atlas}) 
         for (const o of engine.ports) fire(s,o,aim(s,o),v+32);
       }
     }
+    function ambush(s,b,dt) {
+      const a=b.ambush, was=a.age, core=b.parts[3];
+      a.age+=dt;
+      if (was<.72 && a.age>=.72) A.signature('glitch');
+      if (a.age>=.98) b.cloak=null;
+      if (!a.cancelled) {
+        const ports=b.parts.slice(0,2).filter(p=>!p.dead);
+        const speed=229+s.threat*16;
+        const schedule={blindside:[1.23,.106,5],mirror:[1.25,.35,3],afterburn:[1.18,.181,7]};
+        const [start,step,n]=schedule[a.move];
+        if (a.emitted<n && a.age>=start+step*a.emitted) {
+          const j=a.emitted++;
+          const heading=p=>Math.atan2(a.y-p.y,a.x-p.x);
+          if (a.move==='blindside') {
+            // Lock the old position: the opening is a lateral escape lane.
+            const p=ports[j%ports.length] || core;
+            fire(s,p,heading(p),speed+46+j*18,'cross');
+            if (j===4) fan(s,core,5,speed*.72,.24,heading(core));
+          } else if (a.move==='mirror') {
+            for (const p of ports.length?ports:[core]) {
+              const m=fire(s,p,heading(p)+(p.x>b.x?-1:1)*(.63-j*.16),speed*.88,'rocket');
+              m.steer=.89;
+            }
+            fan(s,core,3,speed*.69,.23,heading(core));
+          } else {
+            // Drop a string of airburst mines from the moving wing.
+            const p=ports[j%ports.length] || core;
+            const m=fire(s,p,Math.PI/2,.41*speed,'mine');
+            m.fuse=.66+.082*(j%2);m.count=8;
+          }
+          T.effect(s,'burst',core.x,core.y,'#d7f7ff',18,.13);
+          A.signature(a.move==='mirror'?'rocket':a.move==='blindside'?'intercept':'emals');
+        }
+      }
+      if (a.age>=a.end) b.ambush=null;
+    }
     function update(s,b,dt) {
       b.recoil=Math.max(0,(b.recoil||0)-dt);
       if (b.turn && (b.turn.time+=dt)>1.65) b.turn=null;
       if (b.dive && (b.dive+=dt)>1.43) b.dive=0;
-      if (b.cloak) {
+      if (b.ambush) ambush(s,b,dt);
+      else if (b.cloak && !b.cloak.type) {
         const old=b.cloak.age;
         b.cloak.age+=dt;
         if (old<.61 && b.cloak.age>=.61 && !b.cloak.cancelled) {
@@ -396,6 +487,9 @@ window.IronGame.Operations=(function ({Data:D,Tactics:T,Audio:A,Arsenal,Atlas}) 
         if (old<2.46 && b.cloak.age>=2.46) A.signature('glitch');
         if (b.cloak.age>=3.05) b.cloak=null;
       }
+      flush(s,b,dt);
+    }
+    function flush(s,b,dt) {
       if (b.queue?.length) b.queue=b.queue.filter(q=>{
         if (q.part.dead) return false;
         if ((q.delay-=dt)>0) return true;
@@ -415,7 +509,7 @@ window.IronGame.Operations=(function ({Data:D,Tactics:T,Audio:A,Arsenal,Atlas}) 
         A.signature('depth');b.spent=true;
       }
     }
-    return {support,salvo,update,guide};
+    return {support,salvo,update,guide,flush};
   }
-  return {schedules,geometry,locate,create,deck};
+  return {schedules,geometry,locate,create,deck,specialPose};
 })(window.IronGame);
