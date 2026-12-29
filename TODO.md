@@ -1,4 +1,4 @@
-# IRON MAN · SWARM SURVIVAL — v6.0 RIFT 점검표
+# ROSTER RIFT — v6.0 RIFT 점검표
 
 ## 이번 버전에서 확인한 내용
 

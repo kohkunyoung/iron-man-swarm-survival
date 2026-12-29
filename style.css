@@ -1,5 +1,5 @@
 /**
- * IRON MAN: SWARM SURVIVAL (아이언맨: 스웜 서바이벌)
+ * ROSTER RIFT (로스터 리프트)
  * style.css — 다크 사이버펑크 + 자비스(J.A.R.V.I.S.) 홀로그램 HUD & 글래스모피즘 UI
  */
 
@@ -162,18 +162,8 @@ button:not(.muted) .sound-off, button.muted .sound-on { display: none; }
 .difficulty-btn, .lobby-actions button { display: flex; align-items: center; }
 .lobby-topbar { gap: 2.5cqw; }
 
-.stark {
-  display: grid;
-  text-align: center;
-  color: #edfbff;
-  transform: skew(-13deg);
-}
-.stark b { font: 1000 4.9cqw/.95 Arial, sans-serif; letter-spacing: -.055em; }
-.stark span { font: bold 1.48cqw/1.3 Arial, sans-serif; letter-spacing: .22em; }
 .edition {
   font: bold 2.45cqw/1.4 var(--font-mono);
-  border-left: 1px solid #43607b;
-  padding-left: 2.5cqw;
   color: #92b1c9;
   margin-right: auto;
   letter-spacing: .045em;
@@ -200,27 +190,49 @@ button:not(.muted) .sound-off, button.muted .sound-on { display: none; }
 
 .lobby-hero { margin: 1.3cqh auto 0; width: min(100%, 46cqh); }
 .hero-title { line-height: 1; }
-.wordmark { display: block; width: 100%; filter: drop-shadow(0 3px 5px #050512); }
-.hero-title span {
+.wordmark {
+  display: flex;
+  justify-content: center;
+  align-items: baseline;
+  gap: .25em;
+  white-space: nowrap;
+  transform: skewX(-9deg);
+  font: 1000 min(12.2cqw, 5.45cqh)/1 "Arial Black", "DejaVu Sans", system-ui, sans-serif;
+  letter-spacing: -.065em;
+  filter: drop-shadow(0 2px 0 #375474) drop-shadow(0 4px 0 #081422) drop-shadow(0 4px 8px #020610);
+}
+.wordmark b {
+  font-weight: inherit;
+  color: #e6f7ff;
+  background: linear-gradient(180deg, #fbffff 19%, #f0f8ff 53%, #a4bdd4 55%, #6a8eac 86%, #b9def8);
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  -webkit-text-stroke: .035cqw #d7eaff;
+}
+.wordmark b:last-child {
+  color: #83efff;
+  background-image: linear-gradient(180deg, #f2ffff 24%, #9aeeff 52%, #36abc8 54%, #23799b 84%, #70dcff);
+  -webkit-text-stroke-color: #92e8fc;
+}
+.hero-name {
   display: flex;
   justify-content: center;
   align-items: center;
-  color: #ffd36b;
-  font: 1000 min(4.95cqw, 2.6cqh)/1.15 Arial, sans-serif;
-  letter-spacing: .21em;
-  transform: skew(-10deg);
-  margin-top: .35cqh;
-  text-shadow: 0 2px 0 #743210, 0 1px 8px #ff74044d;
+  gap: 1em;
+  margin-top: .55cqh;
+  color: #dff5ff;
+  font: 750 min(3.7cqw, 2.35cqh)/1.2 var(--font-sans);
+  letter-spacing: .16em;
+  white-space: nowrap;
+  text-shadow: 0 1px 5px #06101c;
 }
-.hero-title span::before, .hero-title span::after {
+.hero-name::before, .hero-name::after {
   content: '';
   flex: 1;
-  height: .48em;
-  background: linear-gradient(90deg, transparent, #ff7a2b 76%, transparent 76% 80%, #ffb538 80% 87%, transparent 87% 91%, #ffda73 91%);
-  transform: skew(-22deg);
-  margin: 0 .65em 0 .3em;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #65d0ed);
 }
-.hero-title span::after { transform: skew(-22deg) scaleX(-1); margin: 0 .3em 0 .44em; }
+.hero-name::after { transform: scaleX(-1); }
 
 .suit-nav {
   flex: 1;
@@ -1275,7 +1287,7 @@ button:not(.muted) .sound-off, button.muted .sound-on { display: none; }
 @container (max-height: 390px) {
   .lobby-records { display: none; }
   .lobby-hero { width: 36cqh; }
-  .lobby-hero span { font-size: 2.25cqh; }
+  .hero-name { font-size: 2.25cqh; }
   .lobby-topbar { height: 30px; }
   .hud-layer { --pad-h: 30px; }
   .hud-slot { height: 5.4cqw; }

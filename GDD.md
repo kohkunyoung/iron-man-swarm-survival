@@ -1,4 +1,4 @@
-# IRON MAN · SWARM SURVIVAL — v6.0 RIFT 게임 기획서
+# ROSTER RIFT — v6.0 RIFT 게임 기획서
 
 ## 1. 전장의 흐름
 

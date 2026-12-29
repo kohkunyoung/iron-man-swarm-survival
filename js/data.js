@@ -1,5 +1,5 @@
 /**
- * IRON MAN: SWARM SURVIVAL (아이언맨: 스웜 서바이벌)
+ * ROSTER RIFT (로스터 리프트)
  * js/data.js — v6.0 RIFT 기획·밸런스·캐릭터·보스 순수 데이터 모듈
  *
  * [GPT / Codex / 기획자 협업 가이드]
@@ -12,9 +12,9 @@ window.IronGame = window.IronGame || {};
 window.IronGame.Data = {
   // 기본 메타 정보
   META: {
-    title: 'IRON MAN: SWARM SURVIVAL',
-    koTitle: '아이언맨: 스웜 서바이벌',
-    version: '6.0.3',
+    title: 'ROSTER RIFT',
+    koTitle: '로스터 리프트',
+    version: '6.0.4',
     edition: 'RIFT',
     targetSurvivalSec: 630
   },

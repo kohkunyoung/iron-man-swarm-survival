@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#080B14">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="description" content="IRON MAN: SWARM SURVIVAL (아이언맨: 스웜 서바이벌) v6.0.3 RIFT — 종스크롤 슈팅, 챕터 7개, 보스 17종, 전용 무기 분기, 완벽 회피와 각성, 무설치 모바일 세로형 탄막 슈팅 웹 게임">
-  <title>IRON MAN: SWARM SURVIVAL · v6.0.3 RIFT</title>
+  <meta name="description" content="ROSTER RIFT (로스터 리프트) v6.0.4 — 종스크롤 슈팅, 챕터 7개, 보스 17종, 전용 무기 분기, 완벽 회피와 각성, 무설치 모바일 세로형 탄막 슈팅 웹 게임">
+  <title>ROSTER RIFT · 로스터 리프트</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23080B14' stroke='%2300E5FF' stroke-width='4'/%3E%3Cpolygon points='32,14 50,46 14,46' fill='none' stroke='%2300E5FF' stroke-width='4'/%3E%3Ccircle cx='32' cy='34' r='8' fill='%23FFFFFF'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="style.css">
 </head>
@@ -16,15 +16,14 @@
     <canvas id="panorama" width="1728" height="972" aria-hidden="true"></canvas>
     <div id="game-frame" class="game-frame">
       <!-- 메인 게임 & 로비 비행 프리뷰 캔버스 -->
-      <canvas id="game-canvas" aria-label="아이언맨 스웜 서바이벌 게임 화면"></canvas>
+      <canvas id="game-canvas" aria-label="로스터 리프트 게임 화면"></canvas>
 
       <!-- =================================================================
            1단계: 타이틀 & 아머 강화 로비 오버레이
            ================================================================= -->
       <section id="lobby-screen" class="lobby-screen" aria-label="메인 타이틀 로비">
         <header class="lobby-topbar">
-          <div class="stark"><b>STARK</b><span>INDUSTRIES</span></div>
-          <span class="edition">RIFT <b>6.0.3</b></span>
+          <span class="edition">v<b>6.0.4</b></span>
           <span class="wallet" aria-label="보유 크레딧">
             <svg width="21" height="21" viewBox="0 0 24 24" aria-hidden="true">
               <path d="M12 1 22 6.5V17.5L12 23 2 17.5V6.5Z" fill="#ffba37" stroke="#ffe38c"/>
@@ -37,36 +36,9 @@
           <button type="button" id="btn-lobby-mute" class="icon-btn" aria-label="음소거 전환"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="sound-on"><path d="M3 9H7L12 5V19L7 15H3ZM16 8Q20 12 16 16M19 5Q26 12 19 19"/></svg><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="sound-off"><path d="M3 9H7L12 5V19L7 15H3ZM16 9L22 15M22 9L16 15"/></svg></button>
         </header>
         <div class="lobby-hero">
-          <h1 class="hero-title" aria-label="아이언맨 스웜 서바이벌">
-            <svg viewBox="-6 -1 379 63" class="wordmark" aria-hidden="true">
-              <defs>
-                <linearGradient id="metal" x2="0" y2="1">
-                  <stop stop-color="#b4c4d6"/><stop offset=".09" stop-color="white"/>
-                  <stop offset=".46" stop-color="#f4fbff"/><stop offset=".49" stop-color="#b4c7d9"/>
-                  <stop offset=".76" stop-color="#859fb7"/><stop offset=".98" stop-color="white"/>
-                </linearGradient>
-                <linearGradient id="bevel" x2="0" y2="1">
-                  <stop stop-color="white"/><stop offset=".52" stop-color="#7c9bb5"/>
-                  <stop offset="1" stop-color="#293950"/>
-                </linearGradient>
-                <path id="title-plates" fill-rule="evenodd" d="
-                  M3 2H18V51H3Z
-                  M23 2H61L69 9V29L62 35L72 51H54L45 35H38V51H23Z M38 13V24H54V13Z
-                  M82 2H114L122 10V43L114 51H82L74 43V10Z M89 14V39H107V14Z
-                  M127 2H143L161 28V2H176V51H160L142 26V51H127Z
-                  M194 2H214L225 27L236 2H256V51H241V23L230 49H220L209 23V51H194Z
-                  M274 2H296L313 51H297L294 42H275L272 51H256Z M279 31H291L285 13Z
-                  M314 2H330L348 28V2H363V51H347L329 26V51H314Z"/>
-              </defs>
-              <g transform="translate(9 0) skewX(-9)">
-                <use href="#title-plates" y="7" fill="#670515" stroke="#1c0614" stroke-width="4"/>
-                <use href="#title-plates" y="5" fill="#bf1422" stroke="#f63620" stroke-width="2.1"/>
-                <use href="#title-plates" y="2" fill="#1d2739" stroke="#0b1729" stroke-width="2.6"/>
-                <use href="#title-plates" fill="url(#metal)" stroke="url(#bevel)" stroke-width="2.4"/>
-                <use href="#title-plates" fill="none" stroke="#f7fbff" stroke-width=".65"/>
-              </g>
-            </svg>
-            <span>SWARM SURVIVAL</span>
+          <h1 class="hero-title" aria-label="로스터 리프트">
+            <span class="wordmark" aria-hidden="true"><b>ROSTER</b> <b>RIFT</b></span>
+            <span class="hero-name" aria-hidden="true">로스터 리프트</span>
           </h1>
         </div>
         <nav class="suit-nav" aria-label="출격 캐릭터 선택">
