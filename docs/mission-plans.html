@@ -3,6 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ROSTER RIFT · 전장 설계 노트</title>
+<link rel="icon" href="data:,">
 <style>
 *{box-sizing:border-box}
 body{--tone:#6fe4ff;margin:0;background:#080e19;color:#e3ebf7;font:16px/1.72 system-ui,sans-serif;word-break:keep-all;overflow-wrap:anywhere}
@@ -43,17 +44,25 @@ footer{padding:24px 2px 34px;font-size:13px;color:#a6b7cc} [hidden]{display:none
  .lead{padding:18px}.lead>strong{margin-bottom:12px}
  td,th{padding:10px 3px;font-size:13px}main{padding-top:15px}
 }
+#variants{margin:0 0 16px}
+.filters{display:flex;align-items:center;gap:8px;margin:22px 0;flex-wrap:wrap}
+.filters input,.filters select{font:inherit;border:1px solid #485b72;border-radius:6px;background:#101b2c;color:white;padding:10px;min-height:46px}
+.filters input{min-width:min(245px,100%)}
+#new ol{padding-left:24px;font-size:15px;color:#deedff}
+#new li::marker{color:var(--tone)}
+#origin{margin:10px 0 20px}
 </style>
-<header><div class="brand">ROSTER <span>RIFT</span></div><nav id="tabs" aria-label="기획서"><button>전장 구상</button><button>별점 실측</button><button>신규 후보</button></nav></header>
+<header><div class="brand">ROSTER <span>RIFT</span></div><nav id="tabs" aria-label="기획서"><button>전장 구상</button><button>별점 실측</button><button>후속 30국</button></nav></header>
 <main>
 <section>
 <nav id="countries" aria-label="국가"></nav>
+<nav id="variants" aria-label="중국 보스 패턴"><button>03 · J-20 웨이룽</button><button>04 · 푸젠</button></nav>
 <div class="hero">
 <div class="lead" id="intro"></div>
-<figure><canvas width="800" height="820" aria-label="최종보스 대표 패턴 예시"></canvas><div class="toolbar"><button id="play">정지</button><input aria-label="공격 시점" id="time" type="range" min="0" max="599" value="0"><output></output></div></figure>
+<figure><canvas width="800" height="820" aria-label="보스 대표 패턴 예시"></canvas><div class="toolbar"><button id="play">정지</button><input aria-label="공격 시점" id="time" type="range" min="0" max="599" value="0"><output></output></div></figure>
 </div>
 <p class="hint" id="avoid"></p>
-<h2>전장 진행안</h2>
+<h2>전장 진행안</h2><p id="origin"></p>
 <p>각 임무는 4구간에서 끝난다. 중간보스를 격파하면 P·SP를 한 개씩 받고 편대전이 이어진다. 구간 보스의 코어를 깨면 짧은 정지와 연쇄 폭발 뒤 위로 이탈한다.</p>
 <div class="grid" id="waves"></div>
 <h2>모바일 교전 원칙</h2>
@@ -89,12 +98,15 @@ footer{padding:24px 2px 34px;font-size:13px;color:#a6b7cc} [hidden]{display:none
 <p>미국은 현재 12초 만에 첫 중간보스에 들어가므로 같은 19초 표에서 제외했다. 일반 적탄에 추가 1.13배가 붙고 독립된 4구간과 중간보스 2기가 있다. 중국과 별은 같아도 현재 임무 길이와 보스 수는 미국이 앞선다.</p>
 </section>
 <section hidden>
-<small>EXPANSION / 06</small><h1>다음에 열 전장</h1>
-<p>전력 규모와 전장 콘셉트을 고려한 게임용 제안이다. 기존 7개 임무가 3.5성 이상에 몰려 있어 첫 추가분에는 쉬운 임무를 포함한다.</p>
+<small>RESERVE / 30</small><h1>후속 전장 30개국</h1>
+<p>자국에서 개발한 기체·함정·차량으로 서로 다른 전투를 만들 수 있는 나라를 우선 골랐다. 공동 개발이나 현지 생산이 큰 비중을 차지하는 후보도 포함했다. 유럽 개별 임무는 기존 EU 연합 임무와 별도로 끝난다.</p>
+<p class="hint">먼저 제작할 후보는 프랑스, 독일, 남아프리카공화국이다. 항모 비행단, 기갑 부대, 초원 저공전을 번갈아 추가하면 연속해서 비슷한 보스를 만나지 않는다. 별점은 게임 난이도 제안이다.</p>
+<div class="filters"><input type="search" id="q" aria-label="후속 전장 검색" placeholder="국가·장비·지형 검색"><select id="region" aria-label="지역"><option value="">전 지역</option><option>유럽</option><option>아시아</option><option>아프리카</option><option>아메리카</option></select><strong id="count" aria-live="polite"></strong></div>
 <div id="new" class="grid"></div>
 </section>
-<footer>ROSTER RIFT · 전장 설계 노트 01<br>별점은 v8.2.1에 적용했다. 확장 구간과 공격 시연은 기획 단계다. 그림은 현행 전장과 보스 원화를 활용했다. 일부 병기와 성능은 게임을 위해 각색했다.</footer>
+<footer>ROSTER RIFT · 전장 설계 노트 02<br>별점 실측은 게임 v8.2.1 기준이다. 신규 전장과 보스 패턴은 기획 시안이다. 시제기·퇴역 장비와 가상 편제를 포함하며 장비 성능은 게임에 맞게 각색했다.</footer>
 </main>
+<script src="expansion.js"></script>
 <script>
 const routes=[
 {
@@ -127,7 +139,7 @@ const routes=[
  waves:[
  ['인공섬 활주로','청록색 산호초와 방파제 사이로 콘크리트 활주로가 길게 이어진다.','소형 무인기는 일렬 진입 후 갈라지고 대공차량은 해당 방향으로 짧게 점사한다.','Z-10 공격헬기','먼지 기둥 속에서 급정지한다. 양익 로켓, 조준 기관포, 측면 이동 사격을 쓴다. 양쪽 포드를 먼저 잘라낸다.','이동식 방공 지휘대','활주로가 갈라지며 레이더가 펼쳐진다. 추적 원, 계단식 요격탄, 좌우 차량 증원을 섞는다. 지휘 안테나가 쓰러지며 활주로 불이 나간다.'],
  ['상륙함 전단','모래빛 얕은 물에서 진한 남색 외해로 바뀐다.','미사일정이 부채탄을 쏘고 저공 드론이 항적을 따라 2열로 들어온다.','055형 구축함','파도를 가로질러 측면부터 나타난다. 함수포, 쌍열 유도탄, 좌우 교차탄을 쓴다. 발사대 파괴로 유도탄 수를 줄인다.','076형 쓰촨','격납고가 열려 무인기가 줄지어 날아오른다. 직렬 출격, 양쪽 함포, 후속 편대의 가위형 진입. 격파 시 드론이 통제력을 잃고 바다로 떨어진다.'],
- ['태풍의 눈','회전하는 구름 외곽에서 고요한 중심으로 들어간다.','J-20이 짧게 조준하고 GJ-11이 뒤따라 지연탄을 흩뿌린다.',null,null,'무인기 지휘기','구름 속 점들이 한 대의 지휘기 주변에 정렬한다. 방패 편대, 쐐기 돌진, 좌우 동시 포위를 섞는다. 릴레이가 끊기면 편대 간격이 넓어진다.'],
+ ['태풍의 눈','회전하는 먹구름을 벗어나면 구름 벽 안쪽에 푸른 하늘이 열린다.','J-10C 두 대가 짧게 조준하고 GJ-11이 비행운을 따라 지연탄을 흩뿌린다.',null,null,'J-20 웨이룽','번개에 실루엣이 드러난다. 양옆 GJ-11의 시차 교차탄, 동체 하부의 직선 연사, 구름 속으로 이탈한 뒤 비행운 두 줄을 따라 쏘는 갈래탄을 섞는다. 호위기를 먼저 격추하면 그쪽 교차탄이 사라진다. 마지막 급선회에서 구름이 갈라지고 아래에 푸젠 전단이 보인다.'],
  ['항모 결전','황혼의 바다와 갑판 유도등이 위쪽으로 모인다.','J-15 계열이 3개 출격로에서 차례로 이륙한다. 한 편대가 이탈한 뒤 마지막 편대가 합류한다.',null,null,'003형 푸젠','세 줄 순차 사출, 두 호위함의 안쪽 포격, 갑판을 비운 뒤 쏟아지는 함재기 총공세. 살아 있는 사출기만 다음 패턴에 참가한다. 코어 노출 뒤에도 항상 한 통로는 남긴다.']
  ],pattern:'먼저 켜진 두 사출로에서 편대가 내려오고 세 번째는 뒤늦게 출발한다. 세 번째 쪽에서 대기하다 첫 편대가 빠진 길로 건너간다.'
 },
@@ -165,17 +177,17 @@ const routes=[
  ],pattern:'반사경까지 이어지는 첫 선을 보고 다음 선이 닿지 않는 외곽으로 피한다. 반사경을 부수면 두 번째 선이 끊어진다.'
 }
 ];
-const additions=[
- ['브라질',2.5,'아마존 수로와 대서양','강줄기가 합쳐지는 위치를 보고 피하는 입문용 전장. 순찰정과 슈퍼 투카노가 느린 호를 그린다.','재규어 계열 헬기 → 아틀란치쿠','수로 안개에서 헬기 편대가 솟아오른다. 갑판 한쪽을 부수면 해당 방향의 증원이 멎는다.'],
- ['인도',4.5,'몬순과 인도양','산악 활주로에서 빗줄기를 뚫고 함대까지 내려간다. 테자스와 미사일정의 속도 차를 읽는다.','Su-30MKI 편대장 → 비크란트','함재기가 도약 갑판을 넘어 그림자를 드리운다. 빗속에 보이는 물결이 다음 순항탄의 출발점이다.'],
- ['영국',4,'북해와 도버 해협','흰 절벽을 따라 타이푼과 멀린 헬기가 들어온다. 짙은 해무는 적탄 아래에만 깐다.','45형 구축함 → 퀸 엘리자베스','두 함교가 따로 신호를 보낸다. 한쪽을 깨면 수직 이륙 편대와 함포 중 하나가 사라진다.'],
- ['튀르키예',3.5,'해협과 드론 편대','다리 아래에서 TB2가 표식을 남기고 소형정이 좌우로 분리된다.','아큰즈 무인기 → 아나돌루','갑판 이륙 드론이 나선형을 그린다. 먼저 마주치는 중계기를 부수면 나선 한쪽이 풀린다.'],
- ['호주',3.5,'산호초와 붉은 내륙','산호초의 얕은 물빛이 해안 사막으로 변한다. 초계기와 호위 무인기가 엇갈린다.','호바트급 구축함 → MQ-28 지휘 편대','아지랑이에 비친 가짜 편대가 흩어지며 그림자를 드리운 진짜 편대만 사격한다.'],
- ['스웨덴',3,'발트해 군도와 극광','섬 사이의 고속정과 도로에서 이륙하는 그리펜이 짧은 간격으로 교대한다.','비스뷔급 초계함 → 그리펜 E 편대장','도로 유도등으로 편대 진입 방향을 알린다. 편대가 선회하는 사이 남은 통로로 이동한다.']
-];
+routes.push(...expansion);
 const $=s=>document.querySelector(s),nav=$('#countries'),panes=document.querySelectorAll('main section');
-$('#new').innerHTML=additions.map(([country,stars,title,p,route,move],i)=>
- '<article><small>0'+(i+1)+' / ★ '+stars+'</small><h3>'+country+' · '+title+'</h3><p>'+p+'</p><strong>'+route+'</strong><p>'+move+'</p></article>').join('');
+function filterReserve(){
+ const term=$('#q').value.trim().toLowerCase(),region=$('#region').value;
+ const matches=reserve.filter(row=>(!region||row[1]===region)&&row.join(' ').toLowerCase().includes(term));
+ $('#count').textContent=matches.length+' / '+reserve.length;
+ $('#new').innerHTML=matches.map(([country,area,stars,origin,enemy,mids,stages,pattern])=>
+  '<article><small>'+area+' · ★ '+stars+'</small><h3>'+country+'</h3><p>'+origin+'</p><p><b>일반 적</b>'+enemy+'</p><p><b>중간보스</b>'+mids+'</p><strong>배경과 구간 보스</strong><ol>'+stages.split(' / ').map(s=>'<li>'+s+'</li>').join('')+'</ol><p><b>대표 연출과 공격</b>'+pattern+'</p></article>').join('')||'<p>조건에 맞는 전장이 없어. 지역을 바꾸거나 검색어를 줄여 봐.</p>';
+}
+$('#q').oninput=$('#region').onchange=filterReserve;
+filterReserve();
 const canvas=$('canvas'),g=canvas.getContext('2d'),tau=2*Math.PI;
 g.scale(2,2);
 const back=new Image(),ship=new Image(),time=$('#time'),play=$('#play');
@@ -194,12 +206,23 @@ Array.from($('#tabs').children).forEach((b,i)=>b.onclick=()=>{
  active=i;press($('#tabs'),i);last=0;
  panes.forEach((p,j)=>p.hidden=i!==j);
 });
-function select(i){
- route=routes[i];press(nav,i);frame=0;
+let duel=false;
+const china=routes.findIndex(r=>r.id==='chn');
+Array.from($('#variants').children).forEach((button,i)=>button.onclick=()=>select(china,i===0));
+function select(i,j20=i===china){
+ duel=j20;
+ $('#variants').hidden=i!==china;
+ press($('#variants'),duel?0:1);
+ route=routes[i];press(nav,i);frame=playing?0:240;
  document.body.style.setProperty('--tone',route.tint);
- back.src='../art/'+route.id+'.webp';ship.src='../art/'+route.id+'_'+route.boss+'.webp';
+ if(!route.kind){back.src='../art/'+route.id+'.webp';ship.src=duel?'j20.webp':'../art/'+route.id+'_'+route.boss+'.webp'}
  $('#intro').innerHTML='<small>FINAL / '+route.id.toUpperCase()+' · '+route.waves[3][5]+'</small><h1>'+route.title+'</h1><strong>'+route.theme+'</strong><p><b>등장</b>'+route.scene+'</p><p><b>소리와 격파</b>'+route.cue+'</p>';
  $('#avoid').innerHTML='<b>회피 예시</b>'+route.pattern;
+ $('#origin').textContent=route.origin?'★ '+route.stars+' 제안 · '+route.origin:'';
+ if(duel){
+  $('#intro').innerHTML='<small>STAGE 03 / CHN · J-20 웨이룽</small><h1>태풍의 눈</h1><strong>호위기의 교차 사격을 뚫고 J-20의 직선 연사를 피한다.</strong><p><b>등장</b>천둥이 치는 순간 구름 위로 기수가 뚫고 나온다. 금빛 캐노피가 번쩍이고 양옆으로 GJ-11 두 기가 붙는다.</p><p><b>소리와 격파</b>낮은 제트음에 좌우 발사음을 한 박자씩 겹친다. 한쪽 엔진이 꺼진 채 급선회하며 구름을 가르면 파도 소리와 함께 푸젠 전단이 내려다보인다.</p>';
+  $('#avoid').innerHTML='<b>회피 예시</b>먼저 왼쪽 호위기가 쏜 탄열 뒤로 들어간다. J-20의 하부 발사구가 빛나면 중앙을 비우고 바깥에서 반격한다.';
+ }
  $('#waves').innerHTML=route.waves.map(([area,scene,enemy,mid,sub,name,pattern],n)=>
   '<article><small>0'+(n+1)+' / '+(n===3?'FINAL':'STAGE')+'</small><h3>'+area+'</h3><p>'+scene+'</p><p><b>일반 적</b>'+enemy+'</p>'+
   (mid?'<strong><b>중간보스</b>'+mid+'</strong><p>'+sub+'</p>':'')+
@@ -223,16 +246,136 @@ function line(x,y,a,b,w,c,dash=false){
  g.strokeStyle=c;g.lineWidth=w;g.stroke();g.setLineDash([]);
 }
 function shot(x,y,r=5){dot(x,y,r+1,'#6b0a3b');dot(x,y,r,'#ff1862');dot(x,y,r*.46,'#fff')}
+// Six-second timing diagrams, in logical canvas coordinates.
+function drawConcept(t){
+ const id=route.id,sea=route.kind==='carrier',accent=route.tint,hot='#ff6896';
+ const sky=g.createLinearGradient(0,0,0,380);
+ sky.addColorStop(0,sea?'#0c4358':'#263f67');sky.addColorStop(1,'#091329');
+ g.fillStyle=sky;g.fillRect(0,0,400,375);
+ for(let i=0;i<90;i++){
+  const x=i*113%410-10,y=(i*37+t*26)%392-12;
+  if(sea)line(x,y,x+18,y-2,1,'#90ecfa33');
+  else dot(x,y,15+i%5*6,'#9cc8ff0b');
+ }
+ function hull(x,y,size,pts,fill,edge){
+  g.save();g.translate(x,y);g.scale(size,size);g.beginPath();
+  for(let i=0;i<pts.length;i+=2)g.lineTo(pts[i],pts[i+1]);
+  g.closePath();g.fillStyle=fill;g.fill();g.lineWidth=1.5;g.strokeStyle=edge;g.stroke();g.restore();
+ }
+ function plane(x,y,s,ghost=false){
+  g.save();g.globalAlpha=ghost ? .32 : 1;
+  hull(x+4,y+8,s,[0,29,-32,-10,-19,-18,19,-18,32,-10],'#040d213d','transparent');
+  hull(x,y,s,[0,29,-8,9,-32,-10,-19,-18,-6,-13,0,-20,6,-13,19,-18,32,-10,8,9],'#526583',accent);
+  hull(x,y,s,[-7,-12,0,16,7,-12,0,-6],'#182941','#92acbc');
+  dot(x,y+5*s,2.8*s,'#ffdb77');g.restore();
+ }
+ function stream(x,y,X,Y,at,n=6,speed=1.55){
+  if(t>=at-.82&&t<at)line(x,y,X,Y,2,hot,true);
+  if(t>at-.32&&t<at+.3)dot(x,y,7,'#ffe985');
+  for(let i=0;i<n;i++){
+   const k=(t-at-i*.145)/speed;
+   if(k>=0&&k<=1)shot(x+(X-x)*k,y+(Y-y)*k);
+  }
+ }
+ if(duel){
+  for(let i=0;i<7;i++){
+   g.beginPath();g.ellipse(200,80,110+i*20,60+i*11,t*.32+i*.075,0,5.3);
+   g.lineWidth=7;g.strokeStyle='#8de5ff17';g.stroke();
+  }
+  const y=87-106*Math.pow(Math.max(0,1-t/.84),2);
+  if(ship.complete&&ship.naturalWidth)g.drawImage(ship,114,y-86,172,172);
+  for(const d of [-1,1]){
+   const x=200+d*139;
+   plane(x,y+37,1.04);stream(x,154,400-x,393,d<0?1.48:2.13);
+  }
+  if(t<.26)g.fillStyle='rgba(218,241,255,'+(.26-t)+')';
+  if(t<.26)g.fillRect(0,0,400,375);
+  if(t>3.05)for(const x of [187,213])stream(x,140,x,400,4,10,.84);
+  return;
+ }
+ if(sea){
+  for(const d of [-1,1])for(let i=0;i<8;i++)
+   line(200+d*53,126,200+d*(64+i*9),-10,2,'#a8fff547');
+  hull(200,84,1,[-54,-75,48,-75,69,-55,69,29,52,42,40,78,-37,78,-56,39,-56,-13,-68,-26],'#53647a','#97b3c9');
+  for(const d of [-1,1]){
+   line(200+d*30,22,200+d*30,142,2,'#ffedab',true);
+   for(let j=0;j<3;j++){
+    const x=183+d*17,y=40+39*j;
+    if(id==='bra')dot(x,y,13,'#e4f2ff',1);
+    plane(x,y,.41);
+   }
+  }
+  for(const y of id==='gbr'?[41,99]:[51]){
+   g.fillStyle='#263548';g.fillRect(229,y-14,27,38);g.fillStyle='#728da2';g.fillRect(231,y-11,21,29);
+   dot(241,y,6,accent);line(234,y+12,247,y+12,2,'#0a132b');
+  }
+ }
+ if(id==='ind'){
+  for(let i=0;i<65;i++)line(i*31%405,(i*53+t*127)%380,i*31%405-4,(i*53+t*127)%380+10,1,'#c3ecff33');
+  for(let i=0;i<2;i++){
+   const k=t-.6-i*1.63,x=135+130*i;
+   if(k<0||k>3)continue;
+   const y=131+k*108;
+   plane(183+(x-183)*Math.min(1,k),y,.72);
+   if(k<2.15){
+    dot(x,293,85,'#fe628222');dot(x,293,85,hot,2);dot(x,293,85*(1-k/2.15),'#ffe2a8',2);
+   }else{
+    dot(x,293,85,'#ff205cb3');dot(x,293,84*(3-k),'#fff4d3',7);
+   }
+  }
+ }else if(id==='gbr'){
+  for(let i=-2;i<=2;i++)stream(240,99,200+i*93,394,1.42,4);
+  for(const d of [-1,1]){
+   const x=200+d*97;
+   line(241,41,x,154,1,accent,true);
+   stream(x,154,x,401,3.6,8);
+   plane(x,154+Math.max(0,t-3.48)*155,.75);
+  }
+ }else if(id==='tur'){
+  for(const d of [-1,1])for(let i=0;i<12;i++){
+   const k=(t-.35-i*.25)/2.65;
+   if(k<0||k>1)continue;
+   const x=200+d*(35+115*Math.sin(k*5)**2),y=130+268*k;
+   if(i%4===0)plane(x,y,.6);else shot(x,y,6);
+  }
+ }else if(id==='bra'){
+  for(const d of [-1,1]){
+   const x=200+d*134;
+   line(200+d*34,120,x,135,2,accent,true);dot(x,135,12,'#96b2c6');
+   line(x-26*Math.cos(t*14),135-15*Math.sin(t*14),x+26*Math.cos(t*14),135+15*Math.sin(t*14),3,'white');
+   stream(x,146,200+12*d,391,1.3,17,2.3);
+  }
+ }else if(id==='aus'){
+  plane(200,58,1.5);
+  for(const d of [-1,1])for(const fake of [false,true]){
+   const x=200+d*(fake?146:69);
+   if(!fake)line(x,20,x,121,4,'#caeceeaa');
+   plane(x,121+(fake?t*37:0),1.04,fake);
+   if(!fake)stream(x,151,x,392,1.8,18);
+  }
+ }else if(id==='swe'){
+  const reverse=t>=3;
+  for(let i=0;i<5;i++){
+   const x=48+i*76,k=reverse?4-i:i;
+   const at=(reverse?3:0)+.83+k*.23;
+   const lit=k!==3&&t>at-.8;
+   line(x-30,0,x-30,375,1,'#94cab35c',true);
+   for(let y=24;y<375;y+=43)dot(x-30,y,3,lit?'#ffc46c':'#40636c');
+   plane(x,92-Math.abs(i-2)*21,i===2?1.08:.66);
+   if(k!==3)stream(x,110-Math.abs(i-2)*21,x,395,at,3,.89);
+  }
+ }
+}
 function draw(){
  const t=frame/100;time.value=Math.floor(frame);
  $('output').textContent=t.toFixed(1)+'s';
  g.fillStyle='#0a1526';g.fillRect(0,0,400,410);
- if(back.complete && back.naturalWidth){
+ if(!route.kind && back.complete && back.naturalWidth){
   const h=400*back.naturalHeight/back.naturalWidth;
   g.drawImage(back,0,(410-h)*.35,400,h);
  }
  g.fillStyle='#051021a8';g.fillRect(0,0,400,410);
- if(ship.complete && ship.naturalWidth){
+ if(!route.kind && !duel && ship.complete && ship.naturalWidth){
   const s=Math.min(254/ship.naturalWidth,132/ship.naturalHeight);
   g.drawImage(ship,200-ship.naturalWidth*s/2,74-ship.naturalHeight*s/2,ship.naturalWidth*s,ship.naturalHeight*s);
  }
@@ -243,7 +386,8 @@ function draw(){
    line(x,y,a,b,hot?17:2,pink,!hot);if(hot)line(x,y,a,b,6,white);
    dot(x,y,7,gold);
  };
- if(route.id==='kor'){
+ if(duel||route.kind)drawConcept(t);
+ else if(route.id==='kor'){
   [98,200,302].forEach((x,j)=>{
    const at=2.7+(2-j)*.85;
    if(t<.4+j*.53||t>at+.61)return;
@@ -297,9 +441,12 @@ function draw(){
  }
  g.fillStyle='#060e1fee';g.fillRect(0,375,400,35);
  g.font='bold 13px system-ui';g.fillStyle=white;g.textAlign='center';
- g.fillText('최종 패턴 시안   /   점선은 예고, 붉은색은 공격',200,397);
+ g.fillText('공격 패턴 시안   /   점선은 예고, 붉은색은 공격',200,397);
 }
 back.onload=ship.onload=draw;
-press($('#tabs'),0);toggle(playing);select(0);requestAnimationFrame(loop);
+press($('#tabs'),0);toggle(playing);const start=routes.findIndex(r=>r.id===location.hash.slice(1));
+select(start<0?china:start, start===china || (start<0 && location.hash!=='#fujian'));
+if(location.hash==='#reserve')$('#tabs').children[2].click();
+requestAnimationFrame(loop);
 </script>
 </html>
