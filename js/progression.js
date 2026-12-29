@@ -36,7 +36,7 @@ window.IronGame.Progression = (function (D) {
     return s;
   }
 
-  // 스테이지 정산, 루프 재개, 패배나 중도 복귀가 겹쳐도 출격당 한 번만 누적한다.
+  // 국가 정산, 패배나 중도 복귀가 겹쳐도 출격당 한 번만 누적한다.
   function bank(s, save) {
     const r = save.records[s.suit.id];
     r.total += s.kills - s.counted;
@@ -47,8 +47,7 @@ window.IronGame.Progression = (function (D) {
     r.time = Math.max(r.time, s.time);
     r.kills = Math.max(r.kills, s.kills);
     r.score = Math.max(r.score, s.score);
-    if (s.cleared > 0 && !s.winRecorded) { r.wins++; s.winRecorded = true; }
-    r.loop = Math.max(r.loop, s.cleared);
+    if (s.victory && !s.winRecorded) { r.wins++; s.winRecorded = true; }
   }
   return { load, bank };
 })(window.IronGame.Data);

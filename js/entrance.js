@@ -213,40 +213,40 @@ function reaction(portrait, t, W) {
   ctx.restore();
 }
 
-function bossTitle(t) {
-  const open = easeOut((t - 5.0) / .35);
-  if (!open) return;
-  const y = 406;
-  const border = Math.min(W - 12, 294) * open;
-  rect((W - border) / 2, y - 22, border, 95, '#090919d9');
-  rect((W - border) / 2, y - 22, border, 2, '#a64d80');
-  rect((W - border) / 2, y + 72, border, 2, '#a64d80');
-  for (let i = 0; i < 5; i++) {
-    const l = (i * 4 + 3) * open;
-    rect((W - border) / 2 + 8, y + i * 9 - 5, l, 3, '#e3a656');
-    rect((W + border) / 2 - 8 - l, y + i * 9 - 5, l, 3, '#e3a656');
+// The same plate is drawn in the 640-unit flyby and in live field coordinates.
+function nameplate(g,s,width,y,open) {
+  if (open<=0) return;
+  const name=D.BOSSES[s.waveSeed].name;
+  const final=s.encounter===s.map.bosses.length-1;
+  const label=final?'FINAL BOSS':'BOSS  0'+(s.encounter+1);
+  const font='px "DejaVu Sans", sans-serif';
+  g.save();
+  g.translate(width/2,y);
+  g.globalAlpha*=open;
+  g.font='900 44'+font;
+  const plate=Math.min(width-16,Math.max(270,g.measureText(name).width+68),620);
+  const size=Math.min(44,44*(plate-46)/g.measureText(name).width);
+  const edge=plate*open/2;
+  g.fillStyle='#050b20eb'; g.fillRect(-edge,-44,edge*2,88);
+  for (const side of [-1,1]) {
+    g.fillStyle='#d48535';
+    g.fillRect(-edge,side*43-1,edge*2,2);
+    g.fillStyle='#ffdd79';
+    for (let i=0;i<4;i++) g.fillRect(side*(edge-6-i*4),-32,side*2,10);
   }
-  ctx.save();
-  ctx.globalAlpha = open;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.font = 'bold 14px "DejaVu Sans Mono", monospace';
-  ctx.fillStyle = '#ffcc64';
-  ctx.fillText('F I N A L   B O S S', W / 2, y - 3);
-  ctx.font = 'bold 47px "DejaVu Sans", sans-serif';
-  ctx.lineJoin = 'miter';
-  ctx.lineWidth = 4;
-  ctx.strokeStyle = '#171236';
-  ctx.strokeText('F-47', W / 2 + 2, y + 35);
-  const chrome = ctx.createLinearGradient(0, y + 15, 0, y + 54);
-  chrome.addColorStop(0, '#fffaf0');
-  chrome.addColorStop(.38, '#95cdfc');
-  chrome.addColorStop(.49, '#473e87');
-  chrome.addColorStop(.53, '#f8f5ff');
-  chrome.addColorStop(1, '#838bfa');
-  ctx.fillStyle = chrome;
-  ctx.fillText('F-47', W / 2, y + 32);
-  ctx.restore();
+  g.textAlign='center';
+  g.textBaseline='middle';
+  g.font='bold 16px monospace';
+  g.fillText(label,0,-25);
+  g.font='900 '+size+font;
+  g.lineWidth=4;
+  g.strokeStyle='#171236';
+  g.strokeText(name,1,14,plate-22);
+  const chrome=g.createLinearGradient(0,12-size*.38,0,12+size*.38);
+  for (const [u,c] of [[0,'#ffffff'],[.43,'#b4e6ff'],[.5,'#728ccc'],[.56,'#ffffff'],[1,'#bfc9ff']]) chrome.addColorStop(u,c);
+  g.fillStyle=chrome;
+  g.fillText(name,0,12,plate-22);
+  g.restore();
 }
 
 function draw(g,s) {
@@ -283,9 +283,9 @@ function draw(g,s) {
     reaction(portrait, t, width);
     ctx.restore();
   }
-  bossTitle(t);
+  nameplate(ctx,s,W,431,easeOut((t-5)/.35));
   for (let y = 1; y < H; y += 3) rect(0, y, W, 1, '#100b280f');
   ctx.restore();
 }
-return {draw};
+return {draw,nameplate};
 })(window.IronGame);

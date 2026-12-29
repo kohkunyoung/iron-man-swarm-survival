@@ -41,7 +41,7 @@ window.IronGame.Arsenal = (function ({Data:D, Audio:A, Tactics:T}) {
     const {player:p,suit,power}=s;
     const laser=suit.id==='kizaru';
     const red=!laser && ++s.volley%3===0;
-    const amount=suit.damage*s.scale*[1.3,2.45,3.85,5.4][power-1];
+    const amount=suit.damage*[1.3,2.45,3.85,5.4][power-1];
     const radius=[4,7,10,14][power-1]+(laser?0:3);
     shot(s,laser?'ray':red?'red':'blue',p.x,p.y-18,0,laser?-1120:-770,
       laser?suit.color:red?'#ff7e39':'#4197ff',amount,radius,
@@ -61,21 +61,15 @@ window.IronGame.Arsenal = (function ({Data:D, Audio:A, Tactics:T}) {
     s.shots=s.shots.filter(b=>{
       b.age+=dt;
       const last={x:b.x,y:b.y};
-      if (b.home) {
-        const n=near(s,b);
-        if (n) {
-          const angle=Math.atan2(n.y-b.y,n.x-b.x), rate=Math.min(1,b.home*dt);
-          b.vx+=(Math.cos(angle)*640-b.vx)*rate;
-          b.vy+=(Math.sin(angle)*640-b.vy)*rate;
-        }
-      }
       b.x+=b.vx*dt; b.y+=b.vy*dt;
       if (b.kind==='purple') T.clear(s,b,b.r+6);
       for (const t of targets) {
         if (t.dead || b.hit.has(t) || !ports(t).some(p=>separation(last,b,p)<=t.r+b.r)) continue;
         b.hit.add(t);
         T.hit(s,t,b.amount);
-        if (b.burst) {
+        if (b.kind==='star') {
+          if (!s.reduced) T.effect(s,'burst',b.x,b.y,'#ff9721',20,.16);
+        } else if (b.burst) {
           if (b.kind==='blue') pull(s,b,88,14,dt);
           area(s,b,b.burst,b.amount*.2);
           T.effect(s,'burst',b.x,b.y,b.color,b.burst*.76,.23);

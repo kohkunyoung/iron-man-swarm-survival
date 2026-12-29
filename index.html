@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#080924">
-  <meta name="description" content="Choose your pilot and fight through seven theaters in this vertical arcade shooter.">
+  <meta name="description" content="Choose a pilot and take on one of seven independent missions in this vertical arcade shooter.">
   <title>ROSTER RIFT</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="style.css">
@@ -20,16 +20,25 @@
     </header>
     <div class="selection">
       <h1 aria-label="ROSTER RIFT"></h1>
-      <h2 class="choose">PILOT &amp; THEATER</h2>
-      <div id="suit-index" role="group" aria-label="Select pilot"></div>
+      <h2 class="choose">PILOT SELECT</h2>
+      <div class="picker pilots">
+        <button id="pilot-prev" class="nav-arrow" aria-label="Previous pilot" aria-controls="suit-index"></button>
+        <div id="suit-index" class="track" role="group" aria-label="Select pilot"></div>
+        <button id="pilot-next" class="nav-arrow next" aria-label="Next pilot" aria-controls="suit-index"></button>
+      </div>
       <div class="brief">
         <span><b>SHOT</b><strong id="shot-name"></strong></span>
         <span><b>ULTIMATE</b><strong id="ultimate-name"></strong></span>
       </div>
-      <div id="stage-index" role="group" aria-label="Select starting theater"></div>
-      <p id="stage-brief"></p>
+      <h2 class="choose theater-label">MISSION SELECT</h2>
+      <div class="picker missions">
+        <button id="stage-prev" class="nav-arrow" aria-label="Previous country" aria-controls="stage-index"></button>
+        <div id="stage-index" class="track" role="group" aria-label="Select country"></div>
+        <button id="stage-next" class="nav-arrow next" aria-label="Next country" aria-controls="stage-index"></button>
+      </div>
+      <p id="stage-brief" aria-live="polite"></p>
       <div class="menu">
-        <button id="btn-difficulty" aria-label="Change difficulty"></button>
+        <button id="btn-difficulty" aria-label="Change combat mode"></button>
         <button id="btn-start-game" class="primary"><span>▶</span> START</button>
         <button id="btn-help">Field Guide</button>
       </div>
@@ -42,7 +51,7 @@
         <span>HI-SCORE<b id="hud-best"></b></span>
         <span id="hud-stage"></span>
         <button id="btn-pause" aria-label="Pause">Ⅱ</button>
-        <div class="ribbon"><strong id="hud-lives"></strong><span id="hud-graze"></span></div>
+        <div class="ribbon"><strong id="hud-lives"></strong><strong id="hud-boss"></strong><span id="hud-graze"></span></div>
       </div>
       <canvas id="game-canvas" width="420" height="740" aria-label="Roster Rift vertical shooter"></canvas>
       <div class="controls">
@@ -82,7 +91,6 @@
       <h2 id="result-title"></h2>
       <strong id="result-score"></strong>
       <div id="result-stats"></div>
-      <button id="btn-loop" class="primary" hidden></button>
       <div class="actions"><button id="btn-result-lobby">Main Menu</button><button id="btn-retry">Retry</button></div>
     </div>
   </section>
@@ -99,6 +107,7 @@
   <script src="js/entrance.js"></script>
   <script src="js/us-scenes.js"></script>
   <script src="js/renderer.js"></script>
+  <script src="js/selection.js"></script>
   <script src="js/game.js"></script>
 </body>
 </html>

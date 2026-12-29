@@ -115,13 +115,51 @@ def check_ui(page, url):
     }""")
     assert run("readSave().records.gojo.total===430 && readSave().bestScore===12700")
     assert run("readSave().credits===1000 && readSave().upgrades.damage===2 && readSave().muted")
-    assert page.locator('#suit-index button').count() == 2
+    assert page.locator('#suit-index button').count() == run('Object.keys(IronGame.Data.SUITS).length')
     assert page.locator('#stage-index button').count() == 7
     assert page.locator('#suit-index button[aria-pressed=true]').inner_text().find("KIZARU") >= 0
     for w, h in [(320, 568), (390, 844), (1280, 720), (360, 640)]:
         page.set_viewport_size({"width": w, "height": h})
         assert run("document.body.scrollWidth<=innerWidth+1")
         assert run("document.querySelector('#btn-start-game').getBoundingClientRect().bottom<=innerHeight")
+    assert run('''() => [...document.querySelectorAll('#stage-index button')].every((card,i)=>{
+      const stars=IronGame.Data.CHAPTERS[i].stars;
+      return card.querySelector('.flag') && card.querySelectorAll('.rating g').length===5 &&
+        card.querySelectorAll('.rating g[fill="#ffdb55"]').length===stars &&
+        stars>=1 && stars<=5 && card.getAttribute('aria-label').includes(stars+' out of 5');
+    })''')
+    for row in ['#suit-index', '#stage-index']:
+        assert run("id=>{const el=document.querySelector(id);return el.scrollWidth>el.clientWidth}",row)
+        box=page.locator(row).bounding_box()
+        x, y = box['x']+box['width']*.68, box['y']+box['height']*.5
+        page.mouse.move(x,y)
+        page.mouse.down()
+        page.mouse.move(x-84,y,steps=6)
+        page.mouse.up()
+        assert run("id=>document.querySelector(id).children[1].getAttribute('aria-pressed')==='true'",row)
+        page.locator(row+' button[aria-pressed=true]').focus()
+        page.keyboard.press("ArrowLeft")
+        assert run("id=>document.querySelector(id).children[0].getAttribute('aria-pressed')==='true'",row)
+    # A real touch transfers implicit pointer capture from the pressed card to its row.
+    if page.context.browser.browser_type.name == 'chromium':
+        cdp=page.context.new_cdp_session(page)
+        for row,back in [('#suit-index','#pilot-prev'),('#stage-index','#stage-prev')]:
+            box=page.locator(row).bounding_box()
+            x,y=box['x']+box['width']*.72,box['y']+box['height']*.5
+            for i in range(9):
+                cdp.send('Input.dispatchTouchEvent', {
+                    'type':'touchMove' if i else 'touchStart',
+                    'touchPoints':[{'x':x-i*13,'y':y}]
+                })
+            cdp.send('Input.dispatchTouchEvent', {'type':'touchEnd','touchPoints':[]})
+            assert run("id=>document.querySelector(id).children[1].getAttribute('aria-pressed')==='true'",row)
+            # A tap immediately after a swipe must still work.
+            page.tap(back)
+            assert run("id=>document.querySelector(id).children[0].getAttribute('aria-pressed')==='true'",row)
+        cdp.detach()
+    page.tap('#stage-next')
+    assert run('readSave().selectedStage===1')
+    page.tap('#stage-prev')
     page.tap("#btn-help")
     assert page.locator('button[data-buy]').count() == 0
     assert "Yasakani no Magatama" in page.locator('#guide-content').inner_text()
@@ -167,6 +205,8 @@ def check_ui(page, url):
         C.advance(s,s.sector.intro-s.clock+.06);
         if (s.boss?.def.id!==id) throw Error(id);
         tick();
+        if (!printed.has(s.boss.def.name) || document.querySelector('#hud-boss').textContent!==s.boss.def.name)
+          throw Error('Missing boss name '+id);
         const c=s.boss.parts[3];
         IronGame.Tactics.hit(s,c,c.max);
         IronGame.Tactics.hit(s,c,c.max);
@@ -203,6 +243,7 @@ def check_ui(page, url):
     page.set_viewport_size({"width": 360, "height": 640})
     page.wait_for_function("IronGame.Data.WIDTH < 550")
     run("IronGame.Campaign.advance(s,1.6);tick()")
+    assert page.locator('#hud-boss').inner_text()=='F-47' and run("printed.has('F-47')")
     assert run("s.boss.def.id==='usa_f47' && s.boss.width>IronGame.Data.WIDTH*.89 && s.phase==='boss'")
     run('''() => {
       const c=s.boss.parts[3];
@@ -218,15 +259,21 @@ def check_ui(page, url):
     page.tap('#btn-resume')
     run('IronGame.Campaign.advance(s,1.95);tick()')
     assert run("s.phase==='clear' && !s.wreck && s.defeated.length===4")
+    run("IronGame.Campaign.advance(s,3.3);tick(45)")
+    assert run("s.mode==='result' && s.victory && s.map.code==='USA' && readSave().records.kizaru.wins===1")
+    assert page.locator('#result-title').inner_text()=='USA MISSION CLEAR'
+    assert page.locator('#btn-loop').count()==0
+    page.tap('#btn-retry')
+    assert run("IronGame.Game.getState().waveSeed==='usa_abrams'")
     page.tap("#btn-pause")
     page.tap("#btn-pause-lobby")
     page.tap('#btn-sound')
     # 스테이지 선택 테스트: 러시아(4번) 직접 선택 출격 확인 후 한국(0번) 재선택
     page.tap('#stage-index button[data-stage="4"]')
-    assert "RUS" in page.locator('#stage-brief').inner_text()
+    assert "Russia" in page.locator('#stage-brief').inner_text()
     page.tap('#btn-start-game')
     run("window.s=IronGame.Game.getState(); tick(3)")
-    assert run("s.map.code==='RUS' && s.scale===1 && s.lives===3 && s.sp===0 && s.power===1")
+    assert run("s.map.code==='RUS' && s.threat===2 && s.lives===3 && s.sp===0 && s.power===1")
     page.tap("#btn-pause")
     page.tap("#btn-pause-lobby")
     page.tap('#stage-index button[data-stage="0"]')
@@ -293,7 +340,10 @@ def check_ui(page, url):
     page.locator('#sfx-level').fill('73')
     page.uncheck("#cinema-enabled")
     page.tap("#btn-resume")
-    run("tick(180)")
+    assert run("!s.ultimateShots && s.ultimateTime>2 && !s.cutin")
+    run("tick(64)")
+    assert run("s.ultimateShots>0 && s.ultimateShots<250 && s.shots.some(b=>b.kind==='star') && s.shots.every(b=>b.vy<0)")
+    run("tick(116)")
     assert run("s.ultimateShots===250 && !s.ultimateTime")
     page.keyboard.press("Space")
     assert run("s.uses===4 && s.ultimateTime>0 && !s.cutin")

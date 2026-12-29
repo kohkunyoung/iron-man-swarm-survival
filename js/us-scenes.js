@@ -1,7 +1,7 @@
 'use strict';
 // US intermissions. Pose and particles are functions of elapsed time, so a
 // paused frame is stable and drawing never changes combat state or its RNG.
-window.IronGame.USScenes=(function({Data:D,Stages}) {
+window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
   const sat=x=>Math.max(0,Math.min(1,x));
   const smooth=x=>sat(x)**2*(3-2*sat(x));
   const seed=i=>Math.abs(Math.sin(i*143.67+7.72)*1372.4)%1;
@@ -208,23 +208,24 @@ window.IronGame.USScenes=(function({Data:D,Stages}) {
       const cy=y+153*(1-rise);
       const depth=smooth((t-.08)/1.04);
       const shade=g.createRadialGradient(x,cy,0,x,cy,w*.72);
-      shade.addColorStop(0,'#000113de');shade.addColorStop(1,'#012c4800');
+      shade.addColorStop(0,'#00142baf');shade.addColorStop(1,'#012c4800');
       g.fillStyle=shade;g.globalAlpha=depth*(1-rise);
       g.fillRect(0,0,W,H);g.globalAlpha=1;
-      shadow(boss.id,ship,x+7,cy+18,w*(.9+.16*swell-.06*rise),h,depth*(.99-.49*rise));
+      shadow(boss.id,ship,x+7,cy+18,w*(.9+.16*swell-.06*rise),h,depth*(.78-.47*rise));
       for (let i=0;i<7;i++) {
         const a=(i/7+t*.47)%1;
         g.strokeStyle='rgba(167,232,255,'+swell*(1-a)*.67+')';
         g.lineWidth=2.8;
         g.beginPath(); g.ellipse(x,cy+22,w*(.32+a*.41),22+a*78,0,0,tau); g.stroke();
       }
-      spray(g,t,cy-h*.34,x,w,s.reduced,0);
+      const surface=cy-h/2+h*smooth((t-1.27)/1.44);
+      spray(g,t,surface-18,x,w,s.reduced,0);
       // The waterline uncovers the hull from the deck down.
       g.save();
-      g.beginPath(); g.rect(0,0,W,cy-h/2+h*smooth((t-1.27)/1.44)); g.clip();
+      g.beginPath(); g.rect(0,0,W,surface); g.clip();
       g.drawImage(ship,x-w/2,cy-h/2,w,h);
       g.restore();
-      spray(g,t,cy+h*.4,x,w,s.reduced,1);
+      spray(g,t,surface-7,x,w,s.reduced,1);
     } else if (!sea && !tank) {
       if (t<3.26) bunker(g,s);
       if (ship && t>=2.72) {
@@ -236,7 +237,13 @@ window.IronGame.USScenes=(function({Data:D,Stages}) {
     g.restore();
     const warning=!tank && !sea && t<2;
     const bonus=s.arrival.sheltered && t>=2 && t<3.08;
-    const caption=warning?'BUNKER BUSTER  /  FIND COVER':bonus?'COVER  +1,000':boss.name.toUpperCase();
+    if (!warning && !bonus) {
+      const start=tank?1.1:sea?2.28:3.1;
+      const open=smooth((t-start)/.3)*smooth((s.sector.intro-t)/.2);
+      Entrance.nameplate(g,s,W,Math.min(H*.69,Math.max(H*.56,y+h/2+63)),open);
+      return;
+    }
+    const caption=warning?'BUNKER BUSTER  /  FIND COVER':'COVER  +1,000';
     const size=Math.min(22,W*.049), ty=warning?H*.26:H*.51;
     g.save();
     g.globalAlpha=smooth(t/.18)*smooth((s.sector.intro-t)/.32);
@@ -244,7 +251,7 @@ window.IronGame.USScenes=(function({Data:D,Stages}) {
     g.textBaseline='middle';g.textAlign='center';
     const width=Math.min(W-12,g.measureText(caption).width+44);
     g.fillStyle='#030e20e8';g.fillRect(x-width/2,ty-size,width,size*2);
-    g.fillStyle=bonus?'#5cfbff':warning?'#ff5c94':'#ffce62';
+    g.fillStyle=bonus?'#5cfbff':'#ff5c94';
     g.fillRect(x-width/2,ty-size,5,size*2);g.fillRect(x+width/2-5,ty-size,5,size*2);
     g.fillStyle='#fff';g.fillText(caption,x,ty,width-24);
     g.restore();

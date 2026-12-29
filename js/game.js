@@ -1,9 +1,9 @@
 /* 브라우저 진입점. 메인 루프와 DOM, 스테이지 선택, 키보드·터치, 저장소를 처리한다. */
 'use strict';
-window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Renderer, Campaign, Abilities, Tactics:T, Audio:A}) {
+window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Renderer, Campaign, Abilities, Tactics:T, Audio:A}) {
   const dom={}, keys=new Set(), pilots=Object.keys(D.SUITS);
   let s={mode:'lobby'}, save, blocked=false, last=null, drag=null, tab='guide', focusBeforeGuide;
-  let savedStage=0, lastStage=-1;
+  let savedStage=0, pilotPicker, stagePicker;
   function cacheDomElements() {
     const ids = {
       saveNotice: 'save-notice',
@@ -11,10 +11,14 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Renderer, Camp
       bestScore: 'best-score',
       btnSound: 'btn-sound',
       titleVolume: 'title-volume',
+      pilotPrev: 'pilot-prev',
       suitIndex: 'suit-index',
+      pilotNext: 'pilot-next',
       shotName: 'shot-name',
       ultimateName: 'ultimate-name',
+      stagePrev: 'stage-prev',
       stageIndex: 'stage-index',
+      stageNext: 'stage-next',
       stageBrief: 'stage-brief',
       btnDifficulty: 'btn-difficulty',
       btnStartGame: 'btn-start-game',
@@ -25,6 +29,7 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Renderer, Camp
       hudStage: 'hud-stage',
       btnPause: 'btn-pause',
       hudLives: 'hud-lives',
+      hudBoss: 'hud-boss',
       hudGraze: 'hud-graze',
       gameCanvas: 'game-canvas',
       hudPower: 'hud-power',
@@ -50,7 +55,6 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Renderer, Camp
       resultTitle: 'result-title',
       resultScore: 'result-score',
       resultStats: 'result-stats',
-      btnLoop: 'btn-loop',
       btnResultLobby: 'btn-result-lobby',
       btnRetry: 'btn-retry',
     };
@@ -102,77 +106,76 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Renderer, Camp
     dom.battle.hidden=dom.pauseModal.hidden=dom.resultModal.hidden=true;
     dom.bestScore.textContent=digits(save.bestScore);
     dom.btnDifficulty.textContent=D.DIFFICULTIES[save.difficulty].name+' ›';
+    refreshPilot();
+    refreshStage();
+  }
+  function refreshPilot(animate=false) {
     const suit=D.SUITS[save.selectedSuit];
     dom.shotName.textContent=suit.shot;
     dom.ultimateName.textContent=suit.skills[2];
+    pilotPicker.show(pilots.indexOf(suit.id),animate);
     pilots.forEach((id,i)=>{
-      const button=dom.suitIndex.children[i], selected=id===suit.id;
-      button.setAttribute('aria-pressed',String(selected));
-      button.firstElementChild.textContent=selected?'1P':'0'+(i+1);
+      dom.suitIndex.children[i].firstElementChild.textContent=id===suit.id?'1P':String(i+1).padStart(2,'0');
     });
+  }
+  function refreshStage(animate=false) {
     const map=D.CHAPTERS[save.selectedStage];
-    const finalBoss=D.BOSSES[map.bosses.at(-1)].name;
-    dom.stageBrief.textContent=map.sectors ? 'USA  /  EXTREME   ·   M1A2 → FORD → B-21 → F-47' : map.code+'  /  '+map.hazardName+'  ·  '+finalBoss;
-    D.CHAPTERS.forEach((_,i)=>{
-      const button=dom.stageIndex.children[i];
-      if (button) button.setAttribute('aria-pressed',String(i===save.selectedStage));
-    });
+    stagePicker.show(save.selectedStage,animate);
+    dom.stageBrief.innerHTML='<b>'+map.country+'</b><span>'+map.bosses.length+' BOSSES</span>'+
+      '<span>FINAL &nbsp;<strong>'+D.BOSSES[map.bosses.at(-1)].name+'</strong></span>';
   }
-  function select(id) {
+  function select(i) {
     if (s.mode!=='lobby') return;
-    save.selectedSuit=id;
-    write(); showLobby();
+    save.selectedSuit=pilots[i];
+    write(); refreshPilot(true);
   }
-  function selectStage(index) {
+  function selectStage(i) {
     if (s.mode!=='lobby') return;
-    save.selectedStage=(index+D.CHAPTERS.length)%D.CHAPTERS.length;
-    write(); showLobby();
+    save.selectedStage=i;
+    write(); refreshStage(true);
   }
   function setupRoster() {
     document.documentElement.style.setProperty('--title','url("'+Stages.paths.title+'")');
-    pilots.forEach(id=>{
+    pilots.forEach((id,i)=>{
       const suit=D.SUITS[id];
       const b=document.createElement('button');
       b.className='card';
       b.style.setProperty('--tone',suit.color);
-      b.innerHTML='<span></span><img alt="" src="'+Stages.paths[id+'Portrait']+'"><strong>'+suit.call+'<small>'+(id==='kizaru'?'LIGHT':'INFINITY')+'</small></strong>';
-      b.addEventListener('click',()=>select(id));
+      b.innerHTML='<span></span><img alt="" draggable="false" src="'+Stages.paths[id+'Portrait']+'"><strong>'+suit.call+'<small>'+suit.trait+'</small></strong>';
+      b.addEventListener('click',()=>select(i));
       dom.suitIndex.appendChild(b);
     });
     D.CHAPTERS.forEach((ch,i)=>{
       const b=document.createElement('button');
       b.className='stage-btn';
       b.dataset.stage=String(i);
-      b.setAttribute('aria-label','Start in '+ch.country);
-      b.innerHTML=ch.code+'<small>'+ch.country+'</small>';
+      b.dataset.stars=String(ch.stars);
+      b.title=ch.country+' · '+ch.stars+' out of 5 stars';
+      b.setAttribute('aria-label',b.title);
+      b.innerHTML=Selection.flag(ch.code)+'<strong>'+ch.code+'</strong>'+Selection.rating(ch.stars);
       b.addEventListener('click',()=>selectStage(i));
       dom.stageIndex.appendChild(b);
     });
+    pilotPicker=Selection.picker(dom.suitIndex,dom.pilotPrev,dom.pilotNext,select);
+    stagePicker=Selection.picker(dom.stageIndex,dom.stagePrev,dom.stageNext,selectStage);
   }
   function clearInput() { keys.clear(); drag=null; last=null; }
-  function start(loop) {
+  function start() {
     A.title(false); A.unlock(); A.playUiClick(); clearInput();
     dom.lobby.hidden=dom.resultModal.hidden=dom.pauseModal.hidden=true;
     dom.battle.hidden=false;
-    Renderer.resize(dom.gameCanvas,loop ? s : null);
-    if (loop) {
-      if (!Campaign.nextLoop(s)) return;
-    } else {
-      s=Campaign.start(save);
-      savedStage=0;
-    }
-    lastStage=-1;
+    Renderer.resize(dom.gameCanvas);
+    s=Campaign.start(save);
+    savedStage=0;
     A.startBgm();
     hud();
     Renderer.renderGame(s);
   }
   function hud() {
-    if (lastStage!==s.chapter) {
-      lastStage=s.chapter;
-      const step=Campaign.stepOf(s)+1;
-      dom.hudStage.textContent=s.map.code+' '+(s.loop===1?'':s.loop+'-')+step+'/7';
-    }
     function set(el,value) { if (el.textContent!==value) el.textContent=value; }
+    set(dom.hudStage,s.map.code+' '+(s.encounter+1)+'/'+s.map.bosses.length);
+    const showBoss=['approach','warning','flyby','boss'].includes(s.phase) || s.wreck;
+    set(dom.hudBoss,showBoss?D.BOSSES[s.waveSeed].name:'');
     set(dom.hudScore,digits(s.score));
     set(dom.hudBest,digits(Math.max(s.score,save.bestScore)));
     set(dom.hudLives,'✈ × '+s.lives);
@@ -211,29 +214,26 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Renderer, Camp
   }
   function result() {
     clearInput(); bank(); A.stopBgm();
-    const step=Campaign.stepOf(s)+1;
-    dom.resultTitle.textContent=s.victory ? (s.loop===1?'1CC VICTORY':s.loop+'-ALL') : 'GAME OVER';
+    dom.resultTitle.textContent=s.victory ? s.map.code+' MISSION CLEAR' : 'GAME OVER';
     dom.resultScore.textContent=digits(s.score);
     dom.resultStats.innerHTML=[
-      ['Last theater',s.map.code+' ('+s.loop+'-'+step+')'],['Kills',s.kills],['Parts destroyed',s.parts],
+      ['Mission',s.map.country],['Bosses',s.defeated.length+' / '+s.map.bosses.length],['Kills',s.kills],['Parts destroyed',s.parts],
       ['Grazes',s.grazes],['Skills used',s.uses],['Flight time',Math.floor(s.time)+'s']
     ].map(([label,n])=>'<div class="stat"><span>'+label+'</span><strong>'+n+'</strong></div>').join('');
-    dom.btnLoop.hidden=!s.victory;
-    dom.btnLoop.textContent='Start Loop '+(s.loop+1)+' ▶';
     dom.resultModal.hidden=false;
-    (s.victory?dom.btnLoop:dom.btnRetry).focus();
+    (s.victory?dom.btnResultLobby:dom.btnRetry).focus();
   }
   function paintGuide() {
     const suit=D.SUITS[save.selectedSuit];
     for (const b of dom.guideNav.children) b.classList.toggle('current',b.dataset.tab===tab);
     const row=(id,name,desc)=>'<div class="row">'+badge(id)+'<div>'+name+'<small>'+desc+'</small></div></div>';
     if (tab==='theaters') {
-      dom.guideContent.innerHTML='<h3>Campaign route</h3>'+
-        '<p>Pick a starting theater. Clear all seven to unlock the next loop.</p>'+
+      dom.guideContent.innerHTML='<h3>Mission select</h3>'+
+        '<p>Swipe to pick a country. Stars show mission difficulty out of five. Your run ends after its last boss. The combat mode adjusts enemy fire and armor.</p>'+
         D.CHAPTERS.map(ch=>{
           const route=ch.bosses.map(id=>D.BOSSES[id].name).join(' → ');
           return '<div class="row"><span class="badge" style="--tone:#67ecff">'+ch.code+'</span><div>'+
-            ch.country+' · '+ch.zone+' <em>'+route+'</em>'+
+            ch.country+' · '+ch.stars+'/5 · '+ch.zone+' <em>'+route+'</em>'+
             '<small>Units &nbsp; '+ch.units+' / Threat &nbsp; '+ch.hazardName+'</small></div></div>';
         }).join('');
     } else if (tab==='records') {
@@ -241,9 +241,8 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Renderer, Camp
         '<p>High score '+digits(save.bestScore)+' · Most kills '+save.bestKills+' · Longest flight '+Math.floor(save.bestTime)+'s</p>'+
         pilots.map(id=>{
           const p=D.SUITS[id], r=save.records[id];
-          const bestLoop=r.loop>1 ? r.loop+'-ALL' : r.wins>0 ? '1CC' : 'No clears';
-          return '<div class="row"><span class="badge" style="--tone:'+p.color+'">'+(id==='kizaru'?'K':'G')+'</span><div>'+
-            p.name+' <em>'+bestLoop+'</em><small>Best '+digits(r.score)+' · Kills '+r.total+' · Clears '+r.wins+' · Longest '+Math.floor(r.time)+'s</small></div></div>';
+          return '<div class="row"><span class="badge" style="--tone:'+p.color+'">'+p.call[0]+'</span><div>'+
+            p.name+'<small>Best '+digits(r.score)+' · Kills '+r.total+' · Clears '+r.wins+' · Longest '+Math.floor(r.time)+'s</small></div></div>';
         }).join('')+
         '<p>Every sortie starts with three spare lives, 0 SP and power level one.</p>';
     } else {
@@ -295,9 +294,8 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Renderer, Camp
       if (!dom.btnStartGame.contains(e.target)) prime();
       if (e.target.closest('button:enabled')) A.playUiClick();
     },true);
-    dom.btnStartGame.addEventListener('click',()=>start(false));
-    dom.btnRetry.addEventListener('click',()=>start(false));
-    dom.btnLoop.addEventListener('click',()=>start(true));
+    dom.btnStartGame.addEventListener('click',()=>start());
+    dom.btnRetry.addEventListener('click',()=>start());
     dom.btnResultLobby.addEventListener('click',showLobby);
     dom.btnPauseLobby.addEventListener('click',showLobby);
     dom.btnPause.addEventListener('click',pause);
@@ -318,7 +316,9 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Renderer, Camp
       tab=b.dataset.tab; paintGuide(); dom.guideContent.scrollTop=0;
     });
     window.addEventListener('resize',()=>{
-      if (!dom.battle.hidden) {
+      if (s.mode==='lobby') {
+        pilotPicker.align(false); stagePicker.align(false);
+      } else if (!dom.battle.hidden) {
         Renderer.resize(dom.gameCanvas,s);
         if (s.player) Renderer.renderGame(s);
       }
@@ -349,18 +349,14 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Renderer, Camp
         if (code==='Escape') closeGuide();
         return;
       }
-      if (s.mode==='lobby' && ['ArrowLeft','ArrowRight'].includes(code)) {
+      if (s.mode==='lobby' && ['ArrowLeft','ArrowRight'].includes(code) && e.target!==dom.titleVolume) {
+        const mission=dom.stageIndex.contains(e.target) || e.target===dom.stagePrev || e.target===dom.stageNext;
         e.preventDefault();
-        if (dom.stageIndex.contains(e.target)) {
-          selectStage(save.selectedStage+(code==='ArrowLeft'?-1:1));
-        } else {
-          const i=pilots.indexOf(save.selectedSuit)+(code==='ArrowLeft'?-1:1);
-          select(pilots[(i+pilots.length)%pilots.length]);
-        }
+        (mission?stagePicker:pilotPicker).step(code==='ArrowLeft'?-1:1,true);
         return;
       }
       if (s.mode==='lobby' && code==='Enter' && (e.target===document.body || dom.suitIndex.contains(e.target) || dom.stageIndex.contains(e.target))) {
-        e.preventDefault(); start(false); return;
+        e.preventDefault(); start(); return;
       }
       if (code==='Escape' || code==='KeyP') {
         if (!e.repeat) s.mode==='paused' ? resume() : pause();

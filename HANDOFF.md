@@ -2,9 +2,18 @@
 
 ## 현재 최신 상태
 
-**v7.5.0** · 직전 기준은 `b8b2442`다. 7개국과 파일럿 2명, 보스 16종, WebP 38개와 타이틀 PNG 1개를 사용한다. [README.md](README.md)에 실행법, [GDD.md](GDD.md)에 패턴과 수치, [TODO.md](TODO.md)에 검증 절차를 기록했다.
+**v7.6.0** · 직전 기준은 `27e867e`다. 7개국과 파일럿 2명, 보스 16종, WebP 38개와 타이틀 PNG 1개를 사용한다. [README.md](README.md)에 실행법, [GDD.md](GDD.md)에 패턴과 수치, [TODO.md](TODO.md)에 검증 절차를 기록했다.
 
 **사용자 작업 우선순위**는 키자루와 미국 전장이다. 다음 변경도 이 조합을 먼저 구현하고 확인한다. 다른 파일럿과 국가로의 확장은 별도 요청에 맞춘다. 기존 저장의 캐릭터와 첫 출격 국가 선택은 보존한다.
+
+## [Codex] v7.6.0 독립 임무와 선택 화면, 포드 정면 등장, 황금빛 난사
+
+- `js/selection.js`를 `game.js` 바로 앞에 로드한다. `IronGame.Selection.picker`는 줄의 실제 카드 간격을 사용한다. 카드를 누른 터치가 줄로 넘어갈 때 자식의 `lostpointercapture`를 무시한다. 새 파일럿은 `Data.SUITS`의 `trait` 및 기본 속성, `Stages.paths`의 초상화와 비행 시트, 전용 전투 로직을 함께 준비한다.
+- 스크립트 15개와 DOM 51개다. `pilot-prev`, `pilot-next`, `stage-prev`, `stage-next`, `hud-boss`를 추가했고 `btn-loop`는 제거했다. `Entrance.nameplate`가 보스 16종의 이름을 그린다.
+- `selectedStage`는 한 임무를 뜻한다. `Data.CHAPTERS[].stars`는 1~5, `s.threat`는 0~4다. `BOSSES[].hp`에 단독 출격 기준 내구도를 저장한다. `stepOf`, `nextLoop`, `STEP_HP`, `STAGE_SCALES`를 삭제했다. 마지막 보스 후 `clear`에서 승리를 확정하고 3.85초 후 결과 화면으로 간다. `Progression.bank`는 승리를 한 번만 더하고 이전 `records[id].loop` 값은 보존한다.
+- `usa_ford.webp`는 정면 이미지다. `Campaign.geometry`와 `mounts.carrier`는 폭 508px 상한과 세로 비율 1008/1561을 쓴다. 밝은 `usa_harbor.webp`는 별 입자와 기존 어두운 필터를 덜어 냈다.
+- `Abilities.lightPose(s,t)`가 황금빛 발사점 두 개의 궤적과 발사 좌표를 함께 제공한다. 40 SP, 3초, 1.04초부터 50회 × 5발을 위로 쏜다. 키자루 본체는 기존 비행 시트다. 본체의 새 회전 동작에는 사용자 제공 원화가 필요하다.
+- 검증은 `COLLAB_VERIFY_OK`, 규칙 20개, Chromium·Firefox·WebKit에서 파일럿별 국가 7곳을 따로 완주하는 방식이다.
 
 ## [Codex] v7.5.0 미국 보스 진입과 SP 전투
 
@@ -12,14 +21,14 @@
 - `Data.CHAPTERS[1].sectors`의 첫 3개에 `intro`를 추가했다. `approach` 중 전투를 멈추고 이동을 허용한다. `s.arrival.lane`은 화면 비율로 저장한다. `USScenes.approach`는 `Campaign.geometry`와 같은 착지 좌표를 쓴다. F-47은 `flyby` 후 `sentinel` 패턴으로 사격한다. 사선 돌진은 삭제했다.
 - 공통 전투에 `Data.ITEMS` P와 SP, `Data.SKILLS` 3개, `s.sp`, `s.ultimateTime`을 사용한다. `Abilities.ready/use(s,index)`는 0부터 2까지 E, R, Q 순이다. 메달, 서브 웨폰, 캡슐 슬롯, 폭탄과 회피 버튼은 없다. 기존 저장 규약은 유지했다.
 - DOM 47개와 스크립트 14개다. `ultimate-name`, `hud-sp`, `btn-ultimate`를 추가했다. `bomb-name`, `hud-chain`, `hud-sub`, `hud-bombs`, `btn-dash`, `btn-bomb`은 삭제했다.
-- 키자루의 궁극기는 40 SP로 발동하는 기존 250발이다. 하단에서 한 바퀴 돌며 카메라에 접근한 뒤 위로 발사하는 6컷 시안과 모형 영상을 별도 전달한다. 사용자 승인 전에는 새 동작을 게임에 넣지 않는다.
+- 키자루의 궁극기는 40 SP로 발동하는 기존 250발이다. 하단에서 한 바퀴 돌며 카메라에 접근한 뒤 위로 발사하는 6컷 시안과 모형 영상을 별도 전달한다. 이 시안의 회전과 사격 타이밍은 v7.6.0의 빛 연출에 반영했다.
 
 ## [Codex] v7.4.0 미국 연출과 공통 영문 UI
 
 - 미국에서만 `s.sector.title`, `s.wreck`, `depart`를 사용한다. `s.wreck.age`는 슬로 모션과 독립적인 연출 시간이다. 전투 시계는 감속하고 회수·스킬 시간은 기존 전투 시간을 따른다. `Arsenal.fly`는 격파 중 새 자동 사격 없이 이미 발사한 탄만 갱신한다. 최종전은 이탈 없이 정산한다.
 - `js/synthesis.js`를 audio 앞에, `js/us-scenes.js`를 renderer 앞에 추가했다. `Synthesis.title(ctx)`와 `Synthesis.defeat(ctx,id)`는 로컬 합성 버퍼를 반환한다. `Audio.defeat(id,offset)`은 일시정지 후 재생 위치를 복원한다. `USScenes`는 타이틀·연쇄 폭발·이탈을 그린다.
 - DOM 50개, 스크립트 14개다. `title-volume`과 `music-level`은 같은 저장 필드 `music`에 연결했다. 저장 키와 스키마는 동일하다. 공통 영문 화면과 표시 문자열 외에 다른 국가의 진행, 전투 규칙과 원화는 변경하지 않았다.
-- **키자루의 새 궁극기 동작은 승인 대기 중이다.** 4컷 콘셉트아트만 별도 전달했다. 승인 전에는 기존 3초 250발 로직을 유지한다.
+- 당시 키자루 궁극기는 4컷 콘셉트아트를 전달하고 기존 3초 250발 로직을 유지했다.
 
 ## [Codex] v7.3.0 미국 전장과 F-47 진입
 

@@ -103,9 +103,10 @@ window.IronGame.Stages = (function () {
         }
       }
     }
-    g.fillStyle=state.boss || state.phase==='approach'?'#03051a72':'#04051c3c';
+    const combat=state.boss || state.phase==='approach';
+    g.fillStyle=key==='usa_harbor' ? (combat?'#00234929':'#0039630a') : (combat?'#03051a72':'#04051c3c');
     g.fillRect(0,0,w,h);
-    if (state.reduced) return;
+    if (state.reduced || key==='usa_harbor') return;
     const stars=Math.max(36,Math.round(36*w/420));
     for (let i=0;i<stars;i++) {
       const x=(i*121)%w, y=(i*89+state.scroll*(1.36+i%3))%(h+12);

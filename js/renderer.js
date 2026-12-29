@@ -1,6 +1,6 @@
 /* 화면 비율에 맞춘 정수 픽셀 버퍼. 국가별 실존 전투기·무인기 도트와 기습 무기 예고선을 렌더링한다. */
 'use strict';
-window.IronGame.Renderer = (function ({Data:D, Stages, USScenes:US, Tactics:T, Abilities:Skills}) {
+window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Tactics:T, Abilities:Skills}) {
   const tau=Math.PI*2;
   const round=Math.round, sin=Math.sin, cos=Math.cos;
   let g;
@@ -223,7 +223,15 @@ window.IronGame.Renderer = (function ({Data:D, Stages, USScenes:US, Tactics:T, A
     const {x,y,width:w,height:h}=b;
     const wing=b.def.pattern==='pincer';
     const distance=wing?44+Math.max(0,.94-b.timer)*65:18;
-    shadow(b.def.id,ship,x+7,y+distance,w,h,wing?.76:.5);
+    const carrier=b.def.pattern==='carrier';
+    shadow(b.def.id,ship,x+7,y+distance,w,h,wing?.76:carrier?.31:.5);
+    if (carrier) {
+      for (let i=0;i<84;i++) {
+        const t=(time*.76+i*.618)%1;
+        const u=(i%2?1:-1)*t;
+        rect(x+u*w*.38,y+h*(.48-.24*t)+6*sin(i+time*5),3+(i%8),2,i%3?'#93eaffaa':'#ffffff');
+      }
+    }
     if (b.def.pattern==='sentinel' && !b.parts[2].dead) {
       for (const o of b.parts[2].ports) {
         const trail=34+sin(time*34)*8;
@@ -331,7 +339,14 @@ window.IronGame.Renderer = (function ({Data:D, Stages, USScenes:US, Tactics:T, A
   }
   function projectile(b) {
     const {x,y,color:c,r}=b;
-    if (b.kind==='star') { star(x,y,7,c); return; }
+    if (b.kind==='star') {
+      const t=Math.min(.042,b.age), dx=b.vx*t, dy=b.vy*t;
+      line(x,y,x-dx,y-dy,6,'#ff830975');
+      line(x,y,x-dx*.77,y-dy*.77,3,c);
+      line(x,y,x-dx*.45,y-dy*.45,2,'#fffbd7');
+      star(x,y,6,c);
+      return;
+    }
     if (b.kind==='blue' || b.kind==='red' || b.kind==='purple') {
       const big=b.kind==='purple';
       disc(x,y,r*1.17,c+'5a'); ring(x,y,r,c,big?4:2);
@@ -394,7 +409,76 @@ window.IronGame.Renderer = (function ({Data:D, Stages, USScenes:US, Tactics:T, A
       for (let i=0;i<7;i++) rect(x+sin(i*2.7)*r*t,y+cos(i*2.7)*r*t,3,3,i%2?c:'#fff');
     }
   }
+  // Foreshortened amber orbits. Reconstruct the trails from the clock so that
+  // pausing, display frequency and reduced effects never change the volley.
+  function lightWheel(s) {
+    const {t,x,y,turn,scale,lights,recover,cross}=Skills.lightPose(s);
+    const charge=Math.max(0,1-Math.abs(t-1.04)/.23);
+    const r=scale*21, fade=Math.min(1,t*8)*(1-recover);
+    const alpha=s.opacity*fade;
+    g.save();
+    g.globalAlpha=alpha;
+    if (!s.reduced) {
+      const halo=g.createRadialGradient(x,y,1,x,y,r*1.64);
+      halo.addColorStop(0,'#ffff9b96');
+      halo.addColorStop(.42,'#ffbc353e');
+      halo.addColorStop(1,'#ff740000');
+      rect(x-2*r,y-2*r,4*r,4*r,halo);
+      for (let i=0;i<42;i++) {
+        const a=i*2.4+turn*.25, u=(i*.618+t*.89)%1;
+        const dist=r*(.48+u+recover);
+        const dx=cos(a)*dist, dy=sin(a)*dist;
+        g.globalAlpha=alpha*(1-u);
+        line(x+dx,y+dy,x+dx*1.15,y+dy*1.15,1+i%3,i%2?'#ffad17':'#fffdac');
+      }
+      for (let j=0;j<2;j++) {
+        g.save();
+        g.globalAlpha=.77*alpha;
+        g.translate(x,y);
+        g.rotate((j?1:-1)*(.46+turn));
+        g.scale(1,.36+.24*charge);
+        for (let k=0;k<3;k++) {
+          const a=t*(j?4:-4)+k*tau/3;
+          g.beginPath();g.arc(0,0,r*1.23,a,a+1.62);
+          g.strokeStyle='#ff9e16';g.lineWidth=6;g.stroke();
+          g.strokeStyle='#fffbd0';g.lineWidth=2;g.stroke();
+        }
+        g.restore();
+      }
+      if (cross>.01) {
+        g.globalAlpha=alpha*cross;
+        for (const side of [-1,1]) {
+          const dx=r*.86*side;
+          line(x-dx,y+r*.56,x+dx,y-r*1.26,10,'#ff9418');
+          line(x-dx,y+r*.56,x+dx,y-r*1.26,4,'#fffaca');
+        }
+        star(x,y-r*.35,r*.68,'#ffffff');
+      }
+      if (t<1.13) for (let n=13;n>0;n--) {
+        const trail=Skills.lightPose(s,Math.max(0,t-n*.013));
+        g.globalAlpha=alpha*(1-n/14)*.64;
+        for (const o of trail.lights) disc(o.x,o.y,o.size*3,'#ffc32b');
+      }
+    }
+    g.globalAlpha=alpha;
+    const pulse=t>=1.04 && t<2.62 ? .5+.5*sin(t*50) : charge;
+    for (const o of lights) {
+      const size=o.size*(3+pulse);
+      disc(o.x,o.y,1.48*size,'#ff81198a');
+      ring(o.x,o.y,size,'#ffda55',3);
+      star(o.x,o.y,size*1.6,'#ffdd37');
+      disc(o.x,o.y,size*.56,'#fffde7');
+      if (pulse>0) line(o.x,o.y,o.x,o.y-size*(2+3*pulse),2,'#fffcc7');
+    }
+    if (charge>0 && !s.reduced) {
+      g.globalAlpha=alpha*charge;
+      line(x-176,y-31,x+176,y-31,3,'#fff9c3');
+      star(x,y-31,54*charge,'#ffffff');
+    }
+    g.restore();
+  }
   function specials(s) {
+    if (s.ultimateTime>0 && s.suit.id==='kizaru') lightWheel(s);
     for (const skill of s.skills) {
       if (skill.id==='support') {
         if (s.suit.id==='gojo') ring(s.player.x,s.player.y,85,'#77ccff');
@@ -417,10 +501,10 @@ window.IronGame.Renderer = (function ({Data:D, Stages, USScenes:US, Tactics:T, A
     } else if (s.phase==='warning') {
       const hue=Math.floor(s.time*6)%2?'#ff365a':'#ff9c40';
       const incoming=D.BOSSES[s.waveSeed];
-      panel(246,114,hue);
-      text('WARNING',cx,280,36,hue);
-      text(incoming ? incoming.name : '// FLAGSHIP APPROACHING',cx,317,17,'#fff1c1');
-      if (incoming?.arms) text(incoming.arms,cx,341,13,'#9eeaff');
+      const y=H*.44;
+      text('WARNING',cx,y-75,36,hue);
+      Entrance.nameplate(g,s,W,y,Math.min(1,s.clock*5));
+      text(incoming.arms,cx,y+65,14,'#9eeaff');
     } else if (s.sector && s.mission>0) {
       US.title(g,s);
     } else if (s.mission>0) {
@@ -432,7 +516,7 @@ window.IronGame.Renderer = (function ({Data:D, Stages, USScenes:US, Tactics:T, A
       text('THREAT: '+s.map.hazardName,cx,y+86,12,'#ff9b85');
     } else if (s.boss) {
       const mode=s.boss.phase ? ['','TARGET LOCK','DRONE ESCORT','HEAVY BARRAGE'][s.boss.phase] : s.boss.exposed?'OVERHEAT':'';
-      text('['+s.map.code+'] '+s.boss.def.name+(mode?'  /  '+mode:''),cx,15,14,s.boss.exposed?'#ff9473':'#fffecd');
+      if (mode) text(mode,cx,40,14,s.boss.exposed?'#ff9473':'#fffecd');
     }
     if (s.cutin>0) {
       const art=Stages.hull(s.suit.id+'Portrait'), left=Math.max(0,cx-210);
@@ -456,7 +540,7 @@ window.IronGame.Renderer = (function ({Data:D, Stages, USScenes:US, Tactics:T, A
   }
   function renderGame(s) {
     const W=D.WIDTH, H=D.HEIGHT;
-    if (s.phase==='flyby') { window.IronGame.Entrance.draw(g,s); return; }
+    if (s.phase==='flyby') { Entrance.draw(g,s); return; }
     if (s.phase==='approach') {
       US.approach(g,s,shadow);
       player(s); drawEnemyDangerForeground(s);

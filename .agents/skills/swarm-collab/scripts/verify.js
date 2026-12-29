@@ -12,7 +12,7 @@ const vm = require('vm');
 const ROOT = path.resolve(__dirname, '../../../..');
 const SCRIPTS = [
   'js/data.js', 'js/progression.js', 'js/samples.js', 'js/synthesis.js', 'js/audio.js', 'js/tactics.js',
-  'js/arsenal.js', 'js/abilities.js', 'js/campaign.js', 'js/stages.js', 'js/entrance.js', 'js/us-scenes.js', 'js/renderer.js', 'js/game.js'
+  'js/arsenal.js', 'js/abilities.js', 'js/campaign.js', 'js/stages.js', 'js/entrance.js', 'js/us-scenes.js', 'js/renderer.js', 'js/selection.js', 'js/game.js'
 ];
 const failures = [];
 
@@ -223,7 +223,7 @@ if (failures.length === 0) {
     const D = IG.Data;
     assert(D.CONFIG && D.CONFIG.saveKey === 'ironman_swarm_save_v1', 'Data.CONFIG.saveKey must remain ironman_swarm_save_v1');
     assert(!('SHOP_UPGRADES' in D), 'SHOP_UPGRADES must be removed in pure-skill mode');
-    assert(Object.keys(D.SUITS).join(',') === 'kizaru,gojo', 'Roster must contain strictly kizaru and gojo');
+    assert(D.SUITS.kizaru && D.SUITS.gojo, 'Missing core pilots');
     for (const suit of Object.values(D.SUITS)) {
       assert(suit.shot && suit.skills.length===3 && suit.labels.length===3 && IG.Audio[suit.sound], 'Invalid weapon set ' + suit.id);
     }
@@ -237,6 +237,7 @@ if (failures.length === 0) {
     assert(D.CHAPTERS.length === 7 && route.length === 16 && new Set(route).size === 16, '7-country 16-boss campaign incomplete');
     assert(D.CHAPTERS.map(c => c.code).join(',') === 'KOR,USA,JPN,CHN,RUS,EUR,ISR', 'Expected 7 country codes KOR..ISR');
     for (const ch of D.CHAPTERS) {
+      assert(Number.isInteger(ch.stars) && ch.stars>=1 && ch.stars<=5, 'Invalid star rating '+ch.code);
       assert(ch.country && ch.hazard && ch.hazardName && ch.bosses.length === (ch.code==='USA'?4:2), 'Incomplete chapter metadata ' + ch.code);
     }
     for (const id of route) assert(D.BOSSES[id]?.hp > 0 && D.BOSSES[id].pattern, 'Invalid boss ' + id);
@@ -246,7 +247,7 @@ if (failures.length === 0) {
     art.push('kizaruReaction','usa_harbor','usa_air','usa_sky','usa_stryker','usa_bradley',
       'usa_hornet','usa_burke','usa_raptor','usa_valkyrie','usa_cargo');
     assert(IG.Samples.flyby?.length>10000, 'Missing local flyby sound');
-    assert(new Set(art.map(id => assets[id])).size === 38, 'Expected 38 unique WebP assets');
+    assert(new Set(art.map(id => assets[id])).size === art.length, 'Expected unique WebP assets');
     for (const key of [...art, 'title']) {
       const src = assets[key];
       assert(src && src.startsWith('art/') && fs.existsSync(path.join(ROOT,src)), 'Missing local art ' + key);
@@ -258,10 +259,11 @@ if (failures.length === 0) {
       const suitKeys = Object.keys(D.SUITS);
       for (const [i, sid] of suitKeys.entries()) {
         elements['suit-index'].children[i].click();
-        elements['stage-index'].children[i * 3].click();
+        const stage=i*3 % D.CHAPTERS.length;
+        elements['stage-index'].children[stage].click();
         elements['btn-start-game'].click();
         const state = IG.Game.getState();
-        assert(state.mode === 'playing' && state.suit.id === sid && state.chapter === i * 3, 'Could not launch suit/stage: ' + sid);
+        assert(state.mode === 'playing' && state.suit.id === sid && state.chapter === stage, 'Could not launch suit/stage: ' + sid);
         for (let f = 0; f < 15; f++) {
           nowMs += 33;
           rafCb(nowMs);

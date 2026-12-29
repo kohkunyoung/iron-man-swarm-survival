@@ -41,9 +41,9 @@ test('저장 키 하위 호환 보존, 아이언맨 제거 이관, 스테이지 
   assert.equal(save.upgrades.damage,5);
   assert.ok(save.muted && save.reducedEffects && !save.cutIns && save.records.gojo.other);
   const s=C.start(P.load(JSON.parse(JSON.stringify(save))));
-  assert.deepEqual([s.lives,s.power,s.sp,s.chapter,C.stepOf(s)],[3,1,0,4,0]);
+  assert.deepEqual([s.lives,s.power,s.sp,s.chapter,s.threat],[3,1,0,4,2]);
   assert.equal(s.map.code,'RUS');
-  assert.equal(s.scale,1);
+  assert.equal(s.map.stars,3);
   assert.equal(P.load({selectedStage:99}).selectedStage,0);
 });
 
@@ -203,27 +203,60 @@ test('X 위치 사격으로 기함 좌우 무장·추진기를 개별 봉인하�
   assert.ok(b.dead && !s.bullets.length);
 });
 
-test('선택 국가부터 7개국 16종 기함 순회 정산, 1CC 이후 루프 증가와 중복 정산 방지',()=>{
-  const s=fresh('kizaru',3), save=P.load({selectedStage:3});
+test('7개국 단독 임무, 16기함과 별 난이도, 최종 정산 후 다른 국가로 넘어가지 않는다',()=>{
+  const save=P.load({records:{kizaru:{loop:8}}});
   assert.equal(D.CHAPTERS.length,7);
   assert.equal(new Set(D.CHAPTERS.flatMap(c=>c.bosses)).size,16);
-  assert.equal(D.BOSSES.kor_aegis.hp,6200);
-  assert.equal(D.BOSSES.isr_ironbeam.hp,216000);
-  // 시작 국가가 CHN(3)일 때 마지막 7번째 전장은 JPN(2)이다.
-  s.chapter=2; s.map=D.CHAPTERS[2]; s.encounter=1;
-  const b=boss(s,'jpn_asev');
-  T.hit(s,b.parts[3],999999);T.hit(s,b.parts[3],999999);
-  C.advance(s,1.3);
-  assert.equal(s.phase,'clear');
-  assert.equal(s.summary.bonus,10000);
-  assert.equal(s.summary.rate,100);
-  C.advance(s,4);
-  P.bank(s,save);
-  const v=s.speed;
-  assert.ok(s.victory && s.cleared===1 && C.nextLoop(s));
-  assert.ok(s.loop===2 && s.chapter===3 && s.speed>v);
-  P.bank(s,save);
-  assert.equal(save.records.kizaru.wins,1);
+  assert.deepEqual(D.CHAPTERS.map(c=>c.stars),[1,5,2,3,3,4,4]);
+  for (const [chapter,map] of D.CHAPTERS.entries()) {
+    const s=fresh('kizaru',chapter);
+    assert.equal(s.threat,map.stars-1);
+    for (const [index,id] of map.bosses.entries()) {
+      assert.equal(s.waveSeed,id);
+      const b=C.spawnBoss(s);
+      assert.equal(b.def.id,id);
+      T.hit(s,b.parts[3],999999);T.hit(s,b.parts[3],999999);
+      C.advance(s,s.sector ? 3.75 : 1.22);
+      assert.equal(s.phase,index===map.bosses.length-1?'clear':'wave');
+      assert.equal(s.chapter,chapter);
+      P.bank(s,save);
+    }
+    assert.equal(s.summary.bonus,10000);
+    assert.equal(s.summary.rate,Math.round(100*s.stage.kills/s.stage.spawned));
+    assert.equal(s.summary.score,s.summary.rate*100+10000);
+    C.advance(s,10);
+    assert.deepEqual([s.mode,s.victory,s.chapter,s.settlements],['result',true,chapter,1]);
+    assert.deepEqual(s.defeated,map.bosses);
+    P.bank(s,save);
+    assert.equal(save.records.kizaru.wins,chapter+1);
+    assert.equal(save.records.kizaru.loop,8);
+  }
+});
+
+test('황금빛 발사점이 하단에서 한 바퀴 돌고 전방으로 50회 5발씩 발사한다',()=>{
+  for (const dt of [1/120,1/60,.037]) {
+    const s=fresh();
+    s.sp=40; s.player.x=31; s.player.y=128;
+    target(s,99,175); target(s,240,688);
+    assert.ok(A.use(s,2));
+    assert.equal(s.sp,0);
+    A.update(s,.5);
+    const middle=A.lightPose(s);
+    assert.ok(Math.abs(middle.turn-Math.PI)<.001 && middle.scale>1 && middle.y>D.HEIGHT*.75);
+    A.update(s,.5);
+    const at=A.lightPose(s);
+    assert.ok(at.turn===2*Math.PI && at.scale===4.4 && at.y>D.HEIGHT*.75);
+    assert.equal(s.ultimateShots,0);
+    assert.ok(at.lights[0].x<at.x && at.lights[1].x>at.x);
+    while (s.ultimateTime>.38) A.update(s,dt);
+    assert.equal(s.shots.length,250);
+    assert.ok(s.shots.every(b=>b.vy<0 && b.kind==='star' && b.y===at.lights[0].y));
+    for (const o of at.lights) assert.equal(s.shots.filter(b=>b.x===o.x).length,125);
+    bullet(s,5); A.update(s,.4);
+    assert.equal(s.bullets.length,0);
+    assert.equal(A.lightPose(s).scale,1);
+    assert.equal(A.lightPose(s).x,s.player.x);
+  }
 });
 
 function usaEncounter(index,cutIns=true) {
@@ -237,7 +270,7 @@ function usaEncounter(index,cutIns=true) {
   return s;
 }
 
-test('미국 첫 출격과 순회 중 내구도, 전장 4개와 보급·공격 모델',()=>{
+test('미국 보스 내구도, 전장 4개와 보급·공격 모델',()=>{
   const models=new Set();
   const route=D.CHAPTERS[1].bosses;
   assert.deepEqual(route,['usa_abrams','usa_ford','usa_raider','usa_f47']);
@@ -256,9 +289,15 @@ test('미국 첫 출격과 순회 중 내구도, 전장 4개와 보급·공격 �
     }
     assert.equal(s.hazardCount,1);
     const b=C.spawnBoss(s);
-    assert.ok(Number.isFinite(b.parts[3].hp) && b.def.hp===s.sector.floor);
-    s.startStage=0; s.scale=D.STAGE_SCALES[1];
-    assert.equal(C.spawnBoss(s).def.hp,D.BOSSES[route[i]].hp);
+    assert.equal(b.parts[3].hp,[8000,11000,12000,20500][i]*s.difficulty.hp);
+    if (b.def.pattern==='carrier') {
+      b.age=1.15; C.locate(b);
+      assert.equal(b.height/b.width,1008/1561);
+      const [left,right,catapult,core]=b.parts;
+      assert.equal(left.x+right.x,2*b.x);
+      assert.ok(left.x<catapult.ports[0].x && catapult.ports[1].x<right.x);
+      assert.ok(core.x===b.x && core.y>left.y && b.y>b.height/2);
+    }
   }
   assert.deepEqual([...models].sort(),['bradley','burke','cargo','hornet','raptor','stryker','valkyrie']);
 });
@@ -321,14 +360,17 @@ test('F-47 그림자 연출에서 전투·입력·보급 시간 정지 및 전�
 test('F-47은 상단에서 사격하고 편대를 호출한다',()=>{
   const s=usaEncounter(3),b=boss(s,s.waveSeed);
   s.player.safe=80;
+  let drones=false, barrage=false;
   for(let i=0;i<120;i++){
     if(i===64) T.hit(s,b.parts[3],b.parts[3].max*.7);
     const {x,y}=b;
     C.advance(s,.1);
+    drones ||= s.enemies.some(e=>e.launched && e.model==='valkyrie');
+    barrage ||= b.phase===3 && s.bullets.length>=9;
     assert.ok(Math.abs(b.x-x)<10 && Math.abs(b.y-y)<3 && b.y<D.HEIGHT*.4);
     assert.equal(s.hazards.length,0);
   }
-  assert.ok(s.stage.spawned>4 && b.phase===3 && s.bullets.length);
+  assert.ok(drones && barrage && b.phase===3);
 });
 
 test('미국 보스 진입 3종 무적, 이동, 점수, 일시 정지와 전투 인계',()=>{
