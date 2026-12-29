@@ -14,6 +14,8 @@ window.IronGame.Progression = (function (D) {
     s.bestScore = Math.max(integer(s.bestScore), integer(s.highScore), integer(s.hiScore));
     s.unlockedSuits = Object.keys(D.SUITS);
     if (!s.unlockedSuits.includes(s.selectedSuit)) s.selectedSuit = D.DEFAULT_SUIT;
+    s.selectedStage = Number.isInteger(s.selectedStage) && s.selectedStage >= 0 && s.selectedStage < D.CHAPTERS.length
+      ? s.selectedStage : D.DEFAULT_STAGE;
     if (!Object.keys(D.DIFFICULTIES).includes(s.difficulty)) s.difficulty = D.DEFAULT_DIFFICULTY;
     s.muted = s.muted === true;
     s.cutIns = s.cutIns !== false;

@@ -74,7 +74,7 @@ if (cacheStart >= 0 && cacheEnd > cacheStart) {
   assert(missingDomIds.length === 0, 'DOM IDs used in cacheDomElements() but missing from index.html: ' + missingDomIds.join(', '));
 }
 
-// 4. Headless Boot, Data Schema Check & Multi-Suit Combat Smoke Test
+// 4. Headless Boot, Data Schema Check & Multi-Suit / Stage-Select Combat Smoke Test
 if (failures.length === 0) {
   function makeClassList(initial) {
     const set = new Set(initial || []);
@@ -86,7 +86,8 @@ if (failures.length === 0) {
           if (set.has(c)) { set.delete(c); return false; }
           set.add(c); return true;
         }
-        if (force) set.add(c); else set.delete(c);
+        if (force) set.add(c); else set.delete(x => set.delete(x));
+        if (!force) set.delete(c);
         return !!force;
       },
       contains: c => set.has(c)
@@ -232,27 +233,31 @@ if (failures.length === 0) {
       assert(item && item.color && item.name, 'Missing capsule ' + id);
     }
     const route = D.CHAPTERS.flatMap(ch => ch.bosses);
-    assert(D.CHAPTERS.length === 7 && route.length === 17 && new Set(route).size === 17, 'Campaign incomplete');
-    assert(route.at(-1) === 'nexus', 'Final boss must be nexus');
+    assert(D.CHAPTERS.length === 7 && route.length === 14 && new Set(route).size === 14, '7-country 14-boss campaign incomplete');
+    assert(D.CHAPTERS.map(c => c.code).join(',') === 'KOR,USA,JPN,CHN,RUS,EUR,ISR', 'Expected 7 country codes KOR..ISR');
+    for (const ch of D.CHAPTERS) {
+      assert(ch.country && ch.hazard && ch.hazardName && ch.bosses.length === 2, 'Incomplete chapter metadata ' + ch.code);
+    }
     for (const id of route) assert(D.BOSSES[id]?.hp > 0 && D.BOSSES[id].pattern, 'Invalid boss ' + id);
     const assets = IG.Stages.paths;
     const art = route.concat(D.CHAPTERS.map(c => c.art),
       Object.keys(D.SUITS).flatMap(id => [id + 'Flight',id + 'Portrait']));
-    assert(new Set(art.map(id => assets[id])).size === 28, 'Expected 28 unique WebP assets');
+    assert(new Set(art.map(id => assets[id])).size === 25, 'Expected 25 unique WebP assets');
     for (const key of [...art, 'title']) {
       const src = assets[key];
       assert(src && src.startsWith('art/') && fs.existsSync(path.join(ROOT,src)), 'Missing local art ' + key);
     }
-    // Smoke-run lobby + 15 frames of combat per suit
+    // Smoke-run lobby + Stage Select + 15 frames of combat per suit
     try {
       nowMs += 16;
       if (rafCb) rafCb(nowMs);
       const suitKeys = Object.keys(D.SUITS);
       for (const [i, sid] of suitKeys.entries()) {
         elements['suit-index'].children[i].click();
+        elements['stage-index'].children[i * 3].click();
         elements['btn-start-game'].click();
         const state = IG.Game.getState();
-        assert(state.mode === 'playing' && state.suit.id === sid, 'Could not launch suit: ' + sid);
+        assert(state.mode === 'playing' && state.suit.id === sid && state.chapter === i * 3, 'Could not launch suit/stage: ' + sid);
         for (let f = 0; f < 15; f++) {
           nowMs += 33;
           rafCb(nowMs);

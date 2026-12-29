@@ -1,18 +1,18 @@
-/* 일곱 전장의 바닥과 보스 기체. 화면 폭이 넓어도 좌우 빈틈이나 이음새 없이 타일을 확장한다. */
+/* 7개국 실존 지형과 14종 현존·차세대 기함 원화. 화면 폭이 넓어도 좌우 빈틈 없이 타일을 확장한다. */
 window.IronGame.Stages = (function () {
   'use strict';
 
   var paths = {
     title: 'art/title.png',
-    city: 'art/city.webp', factory: 'art/factory.webp', void: 'art/void.webp',
-    sea: 'art/sea.webp', sky: 'art/sky.webp', ruins: 'art/ruins.webp',
-    rift: 'art/rift.webp', talon: 'art/talon.webp', crusher: 'art/crusher.webp',
-    reef: 'art/reef.webp', dread: 'art/dread.webp', volt: 'art/volt.webp',
-    citadel: 'art/citadel.webp', stalker: 'art/stalker.webp', furnace: 'art/furnace.webp',
-    lance: 'art/lance.webp', reaper: 'art/reaper.webp', eclipse: 'art/eclipse.webp',
-    nexus: 'art/nexus.webp',
-    rush_carrier: 'art/assault.webp', inquisitor: 'art/twins.webp',
-    vanguard: 'art/wing.webp', commander: 'art/tank.webp', sentinel: 'art/eye.webp',
+    kor: 'art/kor.webp', usa: 'art/usa.webp', jpn: 'art/jpn.webp',
+    chn: 'art/chn.webp', rus: 'art/rus.webp', eur: 'art/eur.webp', isr: 'art/isr.webp',
+    kor_aegis: 'art/kor_aegis.webp', kor_arsenal: 'art/kor_arsenal.webp',
+    usa_raider: 'art/usa_raider.webp', usa_ford: 'art/usa_ford.webp',
+    jpn_izumo: 'art/jpn_izumo.webp', jpn_asev: 'art/jpn_asev.webp',
+    chn_sichuan: 'art/chn_sichuan.webp', chn_fujian: 'art/chn_fujian.webp',
+    rus_nakhimov: 'art/rus_nakhimov.webp', rus_belgorod: 'art/rus_belgorod.webp',
+    eur_pang: 'art/eur_pang.webp', eur_fcas: 'art/eur_fcas.webp',
+    isr_saar: 'art/isr_saar.webp', isr_ironbeam: 'art/isr_ironbeam.webp',
     kizaruPortrait: 'art/kizaru-portrait.webp', kizaruFlight: 'art/kizaru-flight.webp',
     gojoPortrait: 'art/gojo-portrait.webp', gojoFlight: 'art/gojo-flight.webp'
   };
@@ -90,14 +90,14 @@ window.IronGame.Stages = (function () {
         }
       }
     }
-    g.fillStyle=state.boss?'#03051a88':'#04051c52';
+    g.fillStyle=state.boss?'#03051a72':'#04051c3c';
     g.fillRect(0,0,w,h);
     if (state.reduced) return;
-    const stars=Math.max(41,Math.round(41*w/420));
+    const stars=Math.max(36,Math.round(36*w/420));
     for (let i=0;i<stars;i++) {
       const x=(i*121)%w, y=(i*89+state.scroll*(1.36+i%3))%(h+12);
-      g.fillStyle=['#83cffc70','#ffc55396','#cfffff46'][i%3];
-      g.fillRect(x,Math.floor(y)-9,1,i%4===0 ? 9:2);
+      g.fillStyle=['#83cffc58','#ffc55372','#cfffff38'][i%3];
+      g.fillRect(x,Math.floor(y)-9,1,i%4===0 ? 8:2);
     }
   }
   return {draw, hull, onArtReady, paths};

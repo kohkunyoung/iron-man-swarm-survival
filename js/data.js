@@ -1,4 +1,4 @@
-/* ROSTER RIFT 7.1 · 순수 실력 아케이드 출격 데이터. 기본 논리 높이는 740이며 폭은 화면비에 맞춰 확장된다. */
+/* ROSTER RIFT 7.2 · 7개국 실존·개발 무기 전장 및 스테이지 선택 데이터. */
 window.IronGame = window.IronGame || {};
 window.IronGame.Data = (function () {
   'use strict';
@@ -23,39 +23,60 @@ window.IronGame.Data = (function () {
     W: { name: '윙맨', color: '#3dffd7', active: true },
     F: { name: '특이점', color: '#bb76ff', active: true, info: '전방 중력장으로 적을 끌어당겨 빙결 폭발' },
     B: { name: '스마트 봄', color: '#ffcf34', info: '폭탄 +1 · 최대 5개 · 사용 시 무적과 전체 적탄 소거' },
-    '1UP': { name: '익스텐드', color: '#ff8ecb', info: '예비기 +1 · 20만, 60만, 120만 점 또는 지정 보스 부위 전멸' }
+    '1UP': { name: '익스텐드', color: '#ff8ecb', info: '예비기 +1 · 20만, 60만, 120만 점 또는 지정 기함 부위 전멸' }
   };
+  // 국가별 중간보스(현용 주력 기함/폭격기) · 최종보스(전략 플랫폼/차세대 개발 병기) 14종
   const roster = [
-    ['talon', '블러드 탈론', 5800, 'fan'], ['vanguard', '울트론 뱅가드', 13600, 'cross'],
-    ['crusher', '아이언 크러셔', 21000, 'scissor'], ['commander', '울트론 커맨더', 33600, 'salvo'],
-    ['reef', '심해의 리프', 38400, 'spiral'], ['rush_carrier', '어설트 캐리어', 43000, 'cross'],
-    ['dread', '기함 드레드노트', 57200, 'salvo'], ['volt', '썬더볼트', 66000, 'scissor'],
-    ['citadel', '천공의 성채', 78000, 'spiral'], ['stalker', '애시 스토커', 88000, 'fan'],
-    ['furnace', '용광로 타이탄', 103000, 'salvo'], ['lance', '실버 랜스', 110000, 'scissor'],
-    ['inquisitor', '트윈 인퀴지터', 57000, 'cross'], ['sentinel', '프라임 센티널', 136000, 'spiral'],
-    ['reaper', '보이드 리퍼', 149000, 'fan'], ['eclipse', '침식의 일식', 164000, 'spiral'],
-    ['nexus', '균열의 심장 넥서스', 216000, 'collapse']
+    ['kor_aegis', '정조대왕함 이지스 구축함', 6200, 'fan', 'KVLS 수직발사관 · CIWS'],
+    ['kor_arsenal', '한국형 합동화력함', 13800, 'salvo', '현무-V VLS · 천광 레이저'],
+    ['usa_raider', 'B-21 레이더 스텔스 폭격기', 21500, 'scissor', '회전 무장창 · HELIOS 포드'],
+    ['usa_ford', '제럴드 R. 포드 슈퍼캐리어', 34000, 'cross', 'EMALS 드론단 · SeaRAM'],
+    ['jpn_izumo', '이즈모급 경항모 개장형', 42000, 'fan', 'F-35B 갑판 · 팔랑크스'],
+    ['jpn_asev', '차세대 이지스 탑재함 ASEV', 57200, 'salvo', '쌍열 전자기 레일건 · HVGP'],
+    ['chn_sichuan', '076형 쓰촨 드론강습함', 68000, 'cross', 'EMALS 사출기 · GJ-21 편대'],
+    ['chn_fujian', '003형 푸젠 전자기항모', 82000, 'spiral', '3트랙 EMALS · 초음속 대함포'],
+    ['rus_nakhimov', '키로프급 나히모프 제독함', 94000, 'salvo', '80셀 UKSK · 판치르-M'],
+    ['rus_belgorod', 'K-329 벨고로드 핵잠수함', 114000, 'spiral', '포세이돈 어뢰관 · 잠수 사일로'],
+    ['eur_pang', '차세대 핵추진 항모 PANG', 128000, 'cross', '아스터-30 · 라팔 M 편대'],
+    ['eur_fcas', 'FCAS 6세대 합동지휘기', 148000, 'scissor', '원격 캐리어 · 라인메탈 레이저'],
+    ['isr_saar', '사르 6급 C-Dome 초계함', 168000, 'fan', 'C-Dome · 가브리엘 V'],
+    ['isr_ironbeam', '아이언 빔 · 애로우-3 요새', 216000, 'collapse', '아이언 빔 450 · 애로우-3']
   ];
   const BOSSES = {};
-  roster.forEach(([id, name, hp, pattern], index) => {
-    BOSSES[id] = { id, name, hp, pattern, index, extend: id === 'dread' || id === 'sentinel' };
+  roster.forEach(([id, name, hp, pattern, arms], index) => {
+    BOSSES[id] = { id, name, hp, pattern, arms, index, extend: id === 'jpn_asev' || id === 'eur_fcas' };
   });
+  const STAGE_SCALES = [1, 2.4, 4.3, 6.5, 8.5, 10.8, 14];
+  const STEP_HP = [
+    [6200, 13800], [21500, 34000], [42000, 57200], [68000, 82000],
+    [94000, 114000], [128000, 148000], [168000, 216000]
+  ];
   const CHAPTERS = [
-    ['네온 시티', 'city', 112, 1, ['talon', 'vanguard']],
-    ['기계 병기 공장', 'factory', 98, 2.4, ['crusher', 'commander']],
-    ['해상 항공모함', 'sea', 104, 4.3, ['reef', 'rush_carrier', 'dread']],
-    ['공중 요새', 'sky', 80, 6.5, ['volt', 'citadel']],
-    ['붕괴 도시', 'ruins', 117, 8.5, ['stalker', 'furnace']],
-    ['우주 궤도', 'void', 71, 10.8, ['lance', 'inquisitor', 'sentinel']],
-    ['차원 균열', 'rift', 90, 14, ['reaper', 'eclipse', 'nexus']]
-  ].map(([name, art, speed, scale, bosses]) => ({name, art, speed, scale, bosses}));
+    ['KOR', '대한민국', '서해 초계 방공선', 'kor', 110, 1, 'gunboat',
+      'KF-21 보라매 · 가오리-X 무인기', 'hyunmoo', '현무-V · HyCORE 극초음속 미사일', ['kor_aegis', 'kor_arsenal']],
+    ['USA', '미국', '네바다 51구역 성층권', 'usa', 104, 2.4, 'turret',
+      'F-22A 랩터 · XQ-58A 발키리', 'arrw', 'AGM-183A ARRW 극초음속 활공탄', ['usa_raider', 'usa_ford']],
+    ['JPN', '일본', '도쿄만 야간 해상 기지', 'jpn', 102, 4.3, 'gunboat',
+      'F-2A · GCAP 스텔스기 · 모가미급', 'railgun', 'ATLA 함재 전자기 레일건', ['jpn_izumo', 'jpn_asev']],
+    ['CHN', '중국', '남중국해 인공섬 요새', 'chn', 106, 6.5, 'gunboat',
+      'J-20 · GJ-11 리젠 · 055형 구축함', 'df17', 'DF-17 극초음속 활공 탄도탄', ['chn_sichuan', 'chn_fujian']],
+    ['RUS', '러시아', '북극해 유빙 잠수함 기지', 'rus', 96, 8.5, 'train',
+      'Su-57 · S-70 오호트니크 · 판치르 열차', 'zircon', '3M22 지르콘 극초음속 순항미사일', ['rus_nakhimov', 'rus_belgorod']],
+    ['EUR', '유럽연합', '알프스 설산 방공 협곡', 'eur', 114, 10.8, 'turret',
+      '라팔 · 타이푼 · nEUROn · IRIS-T', 'taurus', '스톰 섀도 · 타우러스 순항미사일', ['eur_pang', 'eur_fcas']],
+    ['ISR', '이스라엘', '네게브 다층 방공 벨트', 'isr', 98, 14, 'turret',
+      'F-35I · 하롭 자폭드론 · 트로피 포대', 'ironbeam', '아이언 돔 & 아이언 빔 레이저망', ['isr_saar', 'isr_ironbeam']]
+  ].map(([code, country, zone, art, speed, scale, ground, units, hazard, hazardName, bosses]) => ({
+    code, country, zone, name: code + ' ' + country + ' · ' + zone,
+    art, speed, scale, ground, units, hazard, hazardName, bosses
+  }));
   return {
-    META: {title: 'ROSTER RIFT', version: '7.1.0'}, CONFIG: {saveKey:'ironman_swarm_save_v1'},
+    META: {title: 'ROSTER RIFT', version: '7.2.0'}, CONFIG: {saveKey:'ironman_swarm_save_v1'},
     AUDIO: {master: .80, music: .84, sfx: .82},
     BASE_WIDTH: 420, BASE_HEIGHT: 740, WIDTH: 420, HEIGHT: 740, CORE: 5.5, GRAZE: 24, TRACKING: 1.15,
-    SUITS, ITEMS, CHAPTERS, BOSSES,
+    SUITS, ITEMS, CHAPTERS, BOSSES, STAGE_SCALES, STEP_HP,
     MEDALS: [200, 500, 1000, 2000, 5000], EXTENDS: [200000, 600000, 1200000],
-    DEFAULT_SUIT: 'kizaru', DEFAULT_DIFFICULTY: 'standard',
+    DEFAULT_SUIT: 'kizaru', DEFAULT_STAGE: 0, DEFAULT_DIFFICULTY: 'standard',
     DIFFICULTIES: {
       standard: {name: 'STANDARD', speed: 1, hp: 1.15},
       overload: {name: 'OVERLOAD', speed: 1.16, hp: 1.5},

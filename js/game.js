@@ -1,4 +1,4 @@
-/* 브라우저 진입점. 메인 루프와 DOM, 키보드·터치, 저장소만 여기서 처리한다. */
+/* 브라우저 진입점. 메인 루프와 DOM, 스테이지 선택, 키보드·터치, 저장소를 처리한다. */
 'use strict';
 window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Renderer, Campaign, Abilities, Tactics:T, Audio:A}) {
   const dom={}, keys=new Set(), pilots=Object.keys(D.SUITS);
@@ -13,6 +13,8 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Renderer, Camp
       suitIndex: 'suit-index',
       shotName: 'shot-name',
       bombName: 'bomb-name',
+      stageIndex: 'stage-index',
+      stageBrief: 'stage-brief',
       btnDifficulty: 'btn-difficulty',
       btnStartGame: 'btn-start-game',
       btnHelp: 'btn-help',
@@ -109,10 +111,22 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Renderer, Camp
       button.setAttribute('aria-pressed',String(selected));
       button.firstElementChild.textContent=selected?'1P':'0'+(i+1);
     });
+    const map=D.CHAPTERS[save.selectedStage];
+    const finalBoss=D.BOSSES[map.bosses.at(-1)].name;
+    dom.stageBrief.textContent='['+map.code+' '+map.country+'] '+map.hazardName+' · '+finalBoss;
+    D.CHAPTERS.forEach((_,i)=>{
+      const button=dom.stageIndex.children[i];
+      if (button) button.setAttribute('aria-pressed',String(i===save.selectedStage));
+    });
   }
   function select(id) {
     if (s.mode!=='lobby') return;
     save.selectedSuit=id;
+    A.playUiClick(); write(); showLobby();
+  }
+  function selectStage(index) {
+    if (s.mode!=='lobby') return;
+    save.selectedStage=(index+D.CHAPTERS.length)%D.CHAPTERS.length;
     A.playUiClick(); write(); showLobby();
   }
   function setupRoster() {
@@ -125,6 +139,15 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Renderer, Camp
       b.innerHTML='<span></span><img alt="" src="'+Stages.paths[id+'Portrait']+'"><strong>'+suit.name+'<small>'+suit.call+'</small></strong>';
       b.addEventListener('click',()=>select(id));
       dom.suitIndex.appendChild(b);
+    });
+    D.CHAPTERS.forEach((ch,i)=>{
+      const b=document.createElement('button');
+      b.className='stage-btn';
+      b.dataset.stage=String(i);
+      b.setAttribute('aria-label',ch.country+' 스테이지 선택');
+      b.innerHTML=ch.code+'<small>'+ch.country+'</small>';
+      b.addEventListener('click',()=>selectStage(i));
+      dom.stageIndex.appendChild(b);
     });
   }
   function clearInput() { keys.clear(); drag=null; last=null; }
@@ -151,7 +174,8 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Renderer, Camp
   function hud() {
     if (lastStage!==s.chapter) {
       lastStage=s.chapter;
-      dom.hudStage.textContent='STAGE '+(s.loop===1?'':s.loop+'-')+(s.chapter+1);
+      const step=Campaign.stepOf(s)+1;
+      dom.hudStage.textContent=s.map.code+' '+(s.loop===1?'':s.loop+'-')+step+'/7';
     }
     function set(el,value) { if (el.textContent!==value) el.textContent=value; }
     set(dom.hudScore,digits(s.score));
@@ -194,10 +218,11 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Renderer, Camp
   }
   function result() {
     clearInput(); bank(); A.stopBgm();
+    const step=Campaign.stepOf(s)+1;
     dom.resultTitle.textContent=s.victory ? (s.loop===1?'1CC 승리':s.loop+'-ALL') : 'GAME OVER';
     dom.resultScore.textContent=digits(s.score);
     dom.resultStats.innerHTML=[
-      ['도달 스테이지',s.loop+'-'+(s.chapter+1)],['격추 수',s.kills],['보스 부위 파괴',s.parts],
+      ['최종 작전 구역',s.map.code+' ('+s.loop+'-'+step+')'],['격추 수',s.kills],['기함 부위 봉인',s.parts],
       ['그레이즈',s.grazes],['골드바 최대 체인','×'+s.bestChain],['비행 시간',Math.floor(s.time)+'초']
     ].map(([label,n])=>'<div class="stat"><span>'+label+'</span><strong>'+n+'</strong></div>').join('');
     dom.btnLoop.hidden=!s.victory;
@@ -209,7 +234,16 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Renderer, Camp
     const suit=D.SUITS[save.selectedSuit];
     for (const b of dom.guideNav.children) b.classList.toggle('current',b.dataset.tab===tab);
     const row=(id,name,desc)=>'<div class="row">'+badge(id)+'<div>'+name+'<small>'+desc+'</small></div></div>';
-    if (tab==='records') {
+    if (tab==='theaters') {
+      dom.guideContent.innerHTML='<h3>7개국 전장 및 현존·개발 중 실전 병기</h3>'+
+        '<p>로비에서 원하는 출격 국가를 선택하면 해당 국가부터 7개국 전장을 순회 돌파합니다.</p>'+
+        D.CHAPTERS.map(ch=>{
+          const [mid,fin]=ch.bosses.map(id=>D.BOSSES[id].name);
+          return '<div class="row"><span class="badge" style="--tone:#67ecff">'+ch.code+'</span><div>'+
+            ch.country+' · '+ch.zone+' <em>'+mid+' → '+fin+'</em>'+
+            '<small>편대: '+ch.units+' / 기습 무기: '+ch.hazardName+'</small></div></div>';
+        }).join('');
+    } else if (tab==='records') {
       dom.guideContent.innerHTML='<h3>전체 최고 전적 · 순수 실력 모드</h3>'+
         '<p>최고 점수 '+digits(save.bestScore)+' · 최다 격추 '+save.bestKills+'기 · 최장 비행 '+Math.floor(save.bestTime)+'초</p>'+
         pilots.map(id=>{
@@ -224,8 +258,8 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Renderer, Camp
         '<p>중앙의 하늘색 점만 보호하세요. 적탄을 10번 스치면 4초 동안 연사가 빨라집니다. 예비기 0에서 한 번 더 맞으면 종료됩니다.</p>'+
         '<p>같은 원거리 서브 무기를 두 번 주우면 진화합니다. 다른 종류를 주우면 교체됩니다. 전술 슬롯이 가득 차면 먼저 하나 사용하세요.</p>'+
         Object.entries(D.ITEMS).map(([id,v])=>row(id,v.name,id==='B'?suit.bomb+' · '+v.info:suit[id]||v.info)).join('')+
-        '<p>황금 골드바가 빛날 때 연속으로 주우면 200 → 500 → 1,000 → 2,000 → 5,000점으로 오릅니다. 놓치면 초기화됩니다.</p>'+
-        '<p>보스의 좌우 포, 추진기와 중앙 코어의 정면에서 쏘세요. 드레드노트와 프라임 센티널의 보조 장비를 전부 부수면 1UP이 나옵니다.</p>';
+        '<p>편대 구간 중 국가별 극초음속 미사일·전자기 레일건·고출력 레이저 예고선이 뜨면 즉시 궤적 밖으로 이탈하세요.</p>'+
+        '<p>기함의 좌우 무장 포탑과 추진기를 정면에서 파괴하면 해당 탄막이 봉인됩니다. 일본 ASEV와 유럽 FCAS 지휘기의 부위를 전멸시키면 1UP이 출현합니다.</p>';
     }
   }
   function openGuide(page) {
@@ -315,11 +349,15 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Renderer, Camp
       }
       if (s.mode==='lobby' && ['ArrowLeft','ArrowRight'].includes(code)) {
         e.preventDefault();
-        const i=pilots.indexOf(save.selectedSuit)+(code==='ArrowLeft'?-1:1);
-        select(pilots[(i+pilots.length)%pilots.length]);
+        if (dom.stageIndex.contains(e.target)) {
+          selectStage(save.selectedStage+(code==='ArrowLeft'?-1:1));
+        } else {
+          const i=pilots.indexOf(save.selectedSuit)+(code==='ArrowLeft'?-1:1);
+          select(pilots[(i+pilots.length)%pilots.length]);
+        }
         return;
       }
-      if (s.mode==='lobby' && code==='Enter' && (e.target===document.body || dom.suitIndex.contains(e.target))) {
+      if (s.mode==='lobby' && code==='Enter' && (e.target===document.body || dom.suitIndex.contains(e.target) || dom.stageIndex.contains(e.target))) {
         e.preventDefault(); start(false); return;
       }
       if (code==='Escape' || code==='KeyP') {

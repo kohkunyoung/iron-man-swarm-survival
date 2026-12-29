@@ -1,23 +1,37 @@
-/* 화면 비율에 맞춘 정수 픽셀 버퍼. 적탄과 판정점은 모든 아군 효과 위에 그린다. */
+/* 화면 비율에 맞춘 정수 픽셀 버퍼. 국가별 실존 전투기·무인기 도트와 기습 무기 예고선을 렌더링한다. */
 'use strict';
 window.IronGame.Renderer = (function ({Data:D, Stages, Tactics:T, Arsenal:G, Abilities:Skills}) {
   const tau=Math.PI*2;
   const round=Math.round, sin=Math.sin, cos=Math.cos;
   let g;
-  const sprites={};
-  // 적기 중심선까지의 픽셀을 좌우 반전해 조립한다.
+  const sprites={fighters:{},heavies:{}};
+  // 국가별 실존 전투기(쌍발 스텔스·카나드 델타·자폭 드론) 및 스텔스 전익 무인기(UCAV) 도트 설계도
   const grids={
-    fighter:[
-      '....3....','....4..3.','...232.4.','3..25323.','4.2345322','432334555',
-      '333223456','234523366','123452344','122334532','.11223522','...112432','......232','.......21'],
+    stealth:[
+      '....23...','...2342..','....234..','..3.2452.','.34.23452','343223455',
+      '333323456','234433466','123443344','.12233442','..1123432','....12332','......232','.......21'],
+    canard:[
+      '.....2...','....232..','...3343..','34..2452.','443223452','334323455',
+      '233333456','.23443466','..2344344','..1233432','...123432','....12332','......232','.......21'],
+    harop:[
+      '....22...','....232..','33..243..','44322452.','334433452','223433455',
+      '.12333456','..1234466','..2344344','...123442','....12432','.....2332','......242','.......21'],
     supply:[
       '..11....33...','..34...344...','.3453..344441','.346433257773','.334434233333',
       '.324435222342','1133234223353','3422344257777','4344234224444','3343233233333',
       '2543424234333','2353233223333','2323433335777','.133242323333','..13123343322','.....11222333'],
-    heavy:[
-      '.......34.....','....3.3443..24','....4332334333','..3.4433345234','..4.4323334444',
-      '34432343332233','43332544333444','24322333223355','24431233533256','23432233432235',
-      '22344323452334','.2234122344333','..123.22323442','...12..33.2343','...........232','............12']
+    ucav:[
+      '..........23..','........22342.','......22334432','....2233443344','..233443323454',
+      '23344332233455','34433223344556','23322112344566','.111...1234554','........123443','.........12343','..........1232','...........122','............11']
+  };
+  const nationSchemes={
+    kor:['stealth',['#263040','#4e5d73','#7d8fa8','#c9d8ea','#38d4ff','#fff59e']],
+    usa:['stealth',['#2a3242','#5a677d','#92a1b8','#dce7f5','#63e6ff','#fff7ad']],
+    jpn:['stealth',['#172c52','#24538f','#3b7bc4','#a9d6ff','#5df2ff','#fff59e']],
+    chn:['canard',['#232a38','#444f63','#6e7c94','#bac7db','#ff5252','#ffe98a']],
+    rus:['stealth',['#1e2e42','#446587','#87aecf','#e3f1fc','#ff5945','#fff39c']],
+    eur:['canard',['#252e3d','#4c5a70','#7c8da6','#cdd9eb','#52e3ff','#fff5a6']],
+    isr:['harop',['#383126','#6b5e49','#a39171','#e3d5b8','#ff9e3d','#fff7b2']]
   };
   function bake(kind,palette) {
     const rows=grids[kind], mid=rows[0].length-1;
@@ -64,9 +78,11 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Tactics:T, Arsenal:G, Abi
     canvas.width=D.WIDTH; canvas.height=D.HEIGHT;
     g=canvas.getContext('2d',{alpha:false});
     g.imageSmoothingEnabled=false;
-    sprites.fighter=bake('fighter',['#201238','#504677','#8179af','#d5e9f9','#ff235a','#fff77a']);
     sprites.supply=bake('supply',['#391438','#761733','#e21d34','#ff7652','#ffb53f','#fff7e7','#ffde38']);
-    sprites.heavy=bake('heavy',['#2a1c42','#4f375f','#8a7ca7','#d7ecf6','#ff4532','#fff993']);
+    for (const [art,[grid,pal]] of Object.entries(nationSchemes)) {
+      sprites.fighters[art]=bake(grid,pal);
+      sprites.heavies[art]=bake('ucav',pal);
+    }
   }
   function rect(x,y,w,h,color) {
     g.fillStyle=color;
@@ -103,46 +119,77 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Tactics:T, Arsenal:G, Abi
   }
 
   function enemy(e,s) {
-    const {x,y}=e;
+    const {x,y}=e, art=s.map.art;
     if (e.dead || y < -48) return;
     if (e.ground) {
       const train=e.kind==='train', boat=e.kind==='gunboat';
       if (train || boat) {
-        const size=train ? 48 : 38;
-        for (let i=0;i<4;i++) rect(x-size/2+i*4,y-30-i*5,size-i*8,62+10*i,['#0a0822','#51486b','#a6adc5','#434963'][i]);
+        const size=train ? 44 : 36;
+        for (let i=0;i<4;i++) rect(x-size/2+i*4,y-30-i*5,size-i*8,62+10*i,['#091022','#46566e','#8ea1ba','#5c6e87'][i]);
         for (let i=-1;i<=1;i+=2) {
-          rect(x-15,y+i*26-5,30,11,'#322f40');
-          rect(x-12,y+i*26-3,24,4,boat?'#87d5eb':'#eb9133');
+          rect(x-14,y+i*24-5,28,10,'#273244');
+          rect(x-11,y+i*24-3,22,4,boat?'#6fe3ff':'#d8e6f5');
         }
       }
-      disc(x,y,20,'#0c0928'); ring(x,y,16,'#ffb54a',4);
-      for (let i=0;i<8;i++) rect(x+16*cos(i*tau/8)-3,y+16*sin(i*tau/8)-3,6,6,'#7b6472');
+      disc(x,y,19,'#0c1226'); ring(x,y,15,art==='isr'?'#d8be8a':'#8fa4bf',3);
       const a=Math.atan2(s.player.y-y,s.player.x-x);
-      line(x,y,x+26*cos(a),y+26*sin(a),9,'#231e37');
-      line(x,y,x+25*cos(a),y+25*sin(a),5,'#d4dae5');
-      disc(x,y,12,'#696380'); ring(x,y,10,'#beb2bf'); disc(x,y,6,'#c23740');
+      line(x,y,x+25*cos(a),y+25*sin(a),8,'#1d2436');
+      line(x,y,x+24*cos(a),y+24*sin(a),4,'#dce6f2');
+      disc(x,y,11,'#5c6c84'); ring(x,y,9,'#c8d6e8'); disc(x,y,5,'#ff4545');
       if (e.fire<.37) star(x,y,7,'#ff394d');
     } else {
-      const size={fighter:39,supply:60,heavy:83}[e.kind];
+      const size={fighter:40,supply:60,heavy:86}[e.kind];
+      const sprite=e.kind==='supply' ? sprites.supply : (e.kind==='heavy' ? sprites.heavies[art] : sprites.fighters[art]) || sprites.fighters.kor;
       g.save(); g.translate(round(x),round(y));
       if (e.bank) g.rotate(e.bank);
       for (const side of [-1,1]) {
-        const dx=size*.23*side;
-        rect(dx-3,-size*.48,6,12,'#ff2a48');
-        rect(dx-1,-size*.55,2,11+sin(s.time*33)*3,'#ffe95d');
+        const dx=size*.2*side;
+        rect(dx-2,-size*.46,5,11,'#ff5138');
+        rect(dx-1,-size*.53,2,10+sin(s.time*33)*3,'#ffe96b');
       }
-      g.drawImage(sprites[e.kind],round(-size/2),round(-size*.34),size,round(size*.68));
+      g.drawImage(sprite,round(-size/2),round(-size*.35),size,round(size*.7));
       g.restore();
       if (e.kind==='supply' && e.cargo) text(e.cargo,x,y-4,15,'#ffed86');
     }
     if (e.flash>0) star(x,y,11,'#ff8454');
     if (e.stun>0) ring(x,y,e.r+4,'#8bf6ff');
   }
+  function drawHazards(s) {
+    if (!s.hazards || !s.hazards.length) return;
+    for (const h of s.hazards) {
+      if (!h.fired) {
+        const pulse=Math.floor(s.time*16)%2;
+        const ratio=1-h.warn/h.maxWarn;
+        g.save();
+        g.setLineDash([10,7]);
+        line(h.x0,h.y0,h.x1,h.y1,pulse?3:2,pulse?'#fff7a8':h.color);
+        g.setLineDash([]);
+        g.restore();
+        if (h.reticle) {
+          ring(h.x1,h.y1,38-ratio*20,h.color,2.5);
+          ring(h.x1,h.y1,14,'#fff4b8',1.5);
+          text(h.tag,h.x1,h.y1-28,11,h.color);
+        } else {
+          const mx=(h.x0+h.x1)/2, my=T.clamp((h.y0+h.y1)*.38,44,D.HEIGHT-120);
+          star(h.x0,Math.max(14,h.y0),8,h.color);
+          text('⚠ '+h.tag,mx,my,11,pulse?'#fff6b0':h.color);
+        }
+      } else {
+        const alpha=Math.max(0,h.life/.36);
+        g.save();
+        g.globalAlpha=alpha;
+        line(h.x0,h.y0,h.x1,h.y1,11,h.color);
+        line(h.x0,h.y0,h.x1,h.y1,4,'#ffffff');
+        if (h.reticle) ring(h.x1,h.y1,46*(1.1-alpha),h.color,3);
+        g.restore();
+      }
+    }
+  }
   function boss(b,time) {
     if (!b || b.dead) return;
     const x=round(b.x), y=round(b.y);
     const ship=Stages.hull(b.def.id);
-    const w=b.exposed ? 242 : 294, h=b.exposed ? 166 : 200;
+    const w=b.exposed ? 252 : 296, h=b.exposed ? 178 : 210;
     if (ship) {
       if (b.shed>0) {
         g.save(); g.globalAlpha=b.shed/.62;
@@ -158,37 +205,39 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Tactics:T, Arsenal:G, Abi
     for (const t of b.parts) for (const o of t.ports) {
       const px=round(o.x),py=round(o.y);
       if (t.dead) {
-        disc(px,py,17,'#170c1b'); ring(px,py,15,'#643043',3);
-        rect(px-9,py+2,11,4,'#f8511c');
-        disc(px+5*sin(time*9),py-16-((time*32)%44),8,'#352644b8');
+        disc(px,py,15,'#15101b'); ring(px,py,13,'#5c3542',2.5);
+        rect(px-7,py+1,10,4,'#ff5924');
+        disc(px+5*sin(time*9),py-15-((time*32)%40),7,'#333a4eb8');
         continue;
       }
       const core=t.part==='core', engine=t.part==='engine';
-      const color=core ? b.exposed ? '#ff3c89' : '#ff453d' : engine ? '#42d6ff' : '#ffac35';
+      const color=core ? b.exposed ? '#ff336e' : '#ff4d42' : engine ? '#42e0ff' : '#ffba3b';
       if (engine) {
-        const tail=12+round(8*(1+sin(time*37)));
-        rect(px-4,py-tail-10,8,tail,'#0f80d2');
-        rect(px-2,py-tail-6,4,tail,'#91ffff');
+        const tail=11+round(7*(1+sin(time*37)));
+        rect(px-4,py-tail-8,8,tail,'#1088db');
+        rect(px-2,py-tail-5,4,tail,'#9efbff');
       }
-      if (!core && !engine) for (const dx of [-7,7]) {
-        rect(px+dx-5,py+4,10,24,'#181327');
-        rect(px+dx-3,py+5,5,19,'#a396a5');
-        rect(px+dx-4,py+20,8,3,'#ec6045');
+      if (!core && !engine) {
+        rect(px-11,py-9,22,18,'#263042');
+        rect(px-9,py-7,18,14,'#8c9db5');
+        for (const dx of [-5,5]) {
+          rect(px+dx-3,py+5,6,17,'#1a2130');
+          rect(px+dx-2,py+6,4,15,'#cad6e8');
+        }
       }
-      const r=core ? b.exposed?26:18 : engine?11:15;
-      disc(px,py,r+3,'#130d20');
-      for (let i=0;i<8;i++) {
-        const a=i*tau/8, dx=cos(a)*r, dy=sin(a)*r;
-        rect(px+dx-4,py+dy-4,8,8,'#171329');
-        rect(px+dx-3,py+dy-3,6,5,dy<=0?'#c6bfd5':'#564869');
-        rect(px+dx-2,py+dy-2,3,3,'#4a3d53');
-        rect(px+dx-1,py+dy-1,2,2,'#f2dbab');
+      const r=core ? (b.exposed?22:15) : engine?9:11;
+      ring(px,py,r+2,'#111728',3);
+      ring(px,py,r,color,2);
+      disc(px,py,r*.48,color);
+      disc(px-1,py-1,r*.24,'#fffce0');
+      if (core && b.exposed) {
+        for (const sx of [-1,1]) for (const sy of [-1,1]) {
+          line(px+sx*26,py+sy*16,px+sx*26,py+sy*26,2,'#ff4a78');
+          line(px+sx*16,py+sy*26,px+sx*26,py+sy*26,2,'#ff4a78');
+        }
       }
-      ring(px,py,r-3,'#655875',2);
-      ring(px,py,r-5,color,1);
-      disc(px,py,r*.57,color); disc(px-1,py-1,r*.29,'#fffbb6');
-      if (b.timer<.28 && !engine) star(px,py,r+2,color);
-      if (t.flash>0 || core && b.exposed && Math.sin(time*13)>.7) star(px,py,r+4,'#ffce55');
+      if (b.timer<.28 && !engine) star(px,py,r+3,color);
+      if (t.flash>0 || core && b.exposed && Math.sin(time*13)>.7) star(px,py,r+5,'#ffd863');
     }
   }
 
@@ -328,29 +377,32 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Tactics:T, Arsenal:G, Abi
     if (s.phase==='clear') {
       const r=s.summary;
       panel(217,249,'#ffc635');
-      text('STAGE '+(s.chapter+1)+' CLEAR',cx,255,33,'#ffe95c');
+      text(s.map.code+' '+s.map.country+' CLEAR',cx,255,30,'#ffe95c');
       for (const [i,line] of ['격추율      '+r.rate+'%', '골드바 최대 체인    ×'+r.chain,
         '노미스 보너스    +'+r.bonus].entries()) text(line,cx,302+31*i,17,'#fff');
       text('STAGE BONUS  +'+r.score+' PTS',cx,417,21,'#6dfcff');
     } else if (s.phase==='warning') {
       const hue=Math.floor(s.time*6)%2?'#ff365a':'#ff9c40';
-      panel(250,108,hue);
-      text('WARNING',cx,286,38,hue);
-      text('// HUGE BATTLESHIP APPROACHING',cx,330,17,'#fff1c1');
+      const incoming=D.BOSSES[s.waveSeed];
+      panel(246,114,hue);
+      text('WARNING',cx,280,36,hue);
+      text(incoming ? incoming.name : '// FLAGSHIP APPROACHING',cx,317,17,'#fff1c1');
+      if (incoming?.arms) text(incoming.arms,cx,341,13,'#9eeaff');
     } else if (s.mission>0) {
-      const y=255;
-      panel(y,100,'#64deff');
-      text('STAGE '+(s.chapter+1)+' — MISSION START!',cx,y+32,24,'#ffe662');
-      text(s.map.name,cx,y+68,18,'#f9ffff');
+      const y=248;
+      panel(y,108,'#64deff');
+      text('['+s.map.code+'] '+s.map.country+' — MISSION START!',cx,y+30,21,'#ffe662');
+      text(s.map.zone+'  ·  '+s.map.units,cx,y+62,14,'#f9ffff');
+      text('위협 경보: '+s.map.hazardName,cx,y+86,12,'#ff9b85');
     } else if (s.boss) {
-      text(s.boss.def.name+(s.boss.exposed?'  /  OVERHEAT':''),cx,15,14,s.boss.exposed?'#ff9473':'#fffecd');
+      text('['+s.map.code+'] '+s.boss.def.name+(s.boss.exposed?'  /  OVERHEAT':''),cx,15,14,s.boss.exposed?'#ff9473':'#fffecd');
     }
     if (s.cutin>0) {
       const art=Stages.hull(s.suit.id+'Portrait'), left=Math.max(0,cx-210);
       panel(54,98,s.suit.color);
       if (art) g.drawImage(art,0,36,art.width,166,left,57,156,92);
       text(s.suit.bomb,left+288,107,17,s.suit.color);
-    } else if (s.notice && s.phase!=='clear') text(s.notice.text,cx,H-21,16,s.notice.color);
+    } else if (s.notice && s.phase!=='clear') text(s.notice.text,cx,H-21,15,s.notice.color);
   }
   function drawEnemyDangerForeground(s) {
     for (const b of s.bullets) {
@@ -379,6 +431,7 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Tactics:T, Arsenal:G, Abi
     for (const e of s.enemies) if (e.ground) enemy(e,s);
     for (const e of s.enemies) if (!e.ground) enemy(e,s);
     boss(s.boss,s.time);
+    drawHazards(s);
     g.globalAlpha=s.opacity;
     specials(s);
     for (const b of s.shots) projectile(b);

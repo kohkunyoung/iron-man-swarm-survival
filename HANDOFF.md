@@ -2,42 +2,35 @@
 
 ## 현재 최신 상태
 
-**v7.1.0**은 상점 영구 강화 없이 순수 실력(피지컬)만으로 돌파하는 풀스크린 아케이드 종스크롤 슈팅이다. 7개 스테이지, 보스 17종, 캐릭터 2명(`kizaru`, `gojo`), 원거리 서브 화기 3종(`M`, `L`, `E`), 난이도 3개를 제공하며, 전투 화면(`#game-canvas`)이 모바일과 PC 와이드 화면 모두에서 좌우 빈 여백 없이 화면 전체 폭을 채운다.
+**v7.2.0**은 로비에서 **파일럿 2명(`kizaru`, `gojo`)**과 **첫 출격 국가 스테이지 7개국(`KOR · USA · JPN · CHN · RUS · EUR · ISR`)**을 직접 선택해, 실물 사진·공식 컨셉 도면 기반으로 제작된 각국의 현존·차세대 개발 실전 병기 편대·중간 기습 무기·기함 14종을 순수 실력(피지컬)으로 돌파하는 풀스크린 아케이드 종스크롤 슈팅이다.
 
-직전 기준 커밋은 `3ae3736` (`[Codex] 로스터 리프트를 픽셀 아케이드 종스크롤 슈팅으로 전면 개편`)이다. 실행법은 [README.md](README.md), 수치는 [GDD.md](GDD.md), 검증은 [TODO.md](TODO.md)에 있다.
+직전 기준 커밋은 `dceb70b` (`[Antigravity] 상점 강화·아이언맨·회전 배리어 삭제 및 전장 좌우 전체 폭 확장 (v7.1.0)`)이다. 실행법은 [README.md](README.md), 수치는 [GDD.md](GDD.md), 검증은 [TODO.md](TODO.md)에 있다.
 
-## [Antigravity] v7.1.0 인계 (순수 피지컬 모드 · 아이언맨/배리어 삭제 · 좌우 여백 제거)
+## [Antigravity] v7.2.0 인계 (7개국 스테이지 선택 & 실물·컨셉도 기반 현존·차세대 병기 1차 적용)
 
 ### 이번 작업 핵심 변경
 
-1. **상점 강화 기능 전면 삭제 (순수 실력 아케이드 전환):**
-   - `Data.SHOP_UPGRADES`, `Progression.purchase` / `talents` / `remaining` / `thresholds`, `Tactics.reward`, 오토 봄(`s.auto`), 주포·서브·전술·배럴 롤 영구 스탯 배율을 모두 제거했다. 모든 출격은 `lives: 3`, `bombs: 2`, `power: 1` 고정 조건으로 시작한다.
-   - 로비와 결과 화면의 `CR` 재화 표시 및 `#btn-open-shop` / `#shop-modal`을 제거하고, `#btn-help`로 여는 읽기 전용 **도감 · 파일럿 전적 모달**(`#guide-modal`, `#btn-close-guide`, `#guide-nav`, `#guide-content`)로 대체했다.
-2. **아이언맨(`interceptor`) 삭제:**
-   - `Data.SUITS`에서 `interceptor`를 제거해 `kizaru`, `gojo` 2인 로스터로 구성하고 `Data.DEFAULT_SUIT`를 `'kizaru'`로 변경했다.
-   - `Stages.paths`와 `art/`에서 `interceptor-portrait.webp`, `interceptor-flight.webp`를 삭제해 고유 WebP 에셋 수는 **28개**(전장 7 + 보스 17 + 파일럿 2×2)다.
-   - 기존 저장 데이터에 `selectedSuit: 'interceptor'`가 남아 있어도 `Progression.load`가 자동으로 `'kizaru'`로 안전하게 이관한다.
-3. **회전 배리어(`S`) 서브 기술 삭제:**
-   - `Data.ITEMS`에서 `S`(`아크 배리어` / `하이퍼 플라즈마 실드`), `Arsenal.barrier`, `Renderer`의 회전 호 렌더링을 제거하고 `Campaign.deploy`의 서브 보급 순환을 `'MLE'[s.index % 3]`으로 조정했다.
-4. **전투 화면 좌우 빈 여백 완전 제거 (Full-Width Playfield):**
-   - `#battle`의 좌우 `<aside>` 패널(`pilot-art`, `pilot-name`, `route`, `quick-guide`)과 `.cabinet`의 고정 좁은 폭(`--field`) 제한을 제거해 `#game-canvas`가 항상 뷰포트 전체 폭(`100vw`)을 채운다.
-   - `Renderer.resize(canvas, state)`가 실제 캔버스 표시 비율에 맞춰 `Data.WIDTH`(420~1680)와 `Data.HEIGHT`(740~940)를 정수로 갱신하며, `Tactics` / `Arsenal` / `Abilities` / `Campaign` / `Renderer` 모두 고정 상수가 아닌 실시간 `Data.WIDTH`, `Data.HEIGHT`를 참조한다(Node 단위 테스트에서는 기본 `420 × 740` 유지).
-   - `Stages.draw`는 폭이 560px을 넘을 때 중앙 타일을 기준으로 좌우 대칭(미러링) 타일링을 수행해 픽셀 밀도 왜곡이나 경계선 이음새 없이 와이드 화면 전체를 채운다.
+1. **실물 사진 및 공식 컨셉 도면 기반 7개국 전장·14종 보스 32비트 픽셀 원화 전면 교체 (`art/*.webp`):**
+   - 기존 추상·판타지풍 배경 7종과 보스 17종 WebP를 제거하고, 실제 위성/항공 지형과 방산 컨셉 도면 비례를 반영한 **7개국 지형 타일**(`kor`, `usa`, `jpn`, `chn`, `rus`, `eur`, `isr`)과 **14종 중간/최종 기함·폭격기·잠수함 스프라이트**(`kor_aegis`, `kor_arsenal`, `usa_raider`, `usa_ford`, `jpn_izumo`, `jpn_asev`, `chn_sichuan`, `chn_fujian`, `rus_nakhimov`, `rus_belgorod`, `eur_pang`, `eur_fcas`, `isr_saar`, `isr_ironbeam`)를 `Stages.paths`에 연결했다. 고유 WebP 수는 **25개**(지형 7 + 기함 14 + 파일럿 2×2) + `art/title.png` 1개다.
+2. **로비 7개국 스테이지 선택 및 순회 밸런스 스케일링:**
+   - 로비에 `#stage-index`(7개국 선택 버튼)와 `#stage-brief`(선택 국가 기습 무기·주력 기함 브리핑), 도감 모달에 `theaters`(`7개국 병기`) 탭을 추가했고 `Progression.load`가 `save.selectedStage`(`0..6`, 기본값 `0 = KOR`)를 저장·복원한다.
+   - `Campaign.stepOf(s)`가 시작 국가(`s.startStage`) 대비 현재 진행 단계(`0..6`)를 계산해 `Data.STAGE_SCALES`와 `Data.STEP_HP`를 적용하므로, 어느 국가를 첫 스테이지로 선택해도 파워 1 기준 밸런스가 맞고 7개국을 모두 클리어하면 `1CC` 및 `2-ALL` 루프로 이어진다.
+3. **국가별 실존 전투기·스텔스 UCAV 도트 및 중간 기습 무기(`s.hazards`):**
+   - `Renderer.init`에서 국가별 주력기(`KF-21`, `F-22A`, `F-2A 해양미채`, `J-20`, `Su-57 북극미채`, `라팔`, `F-35I/하롭`)와 전익 스텔스 무인기(`가오리-X`, `XQ-58A`, `GCAP`, `GJ-11`, `S-70`, `nEUROn`, `헤론 TP`) 도트를 국가별 실물 도장으로 베이킹한다.
+   - 편대 구간 `6.9초`·`13.9초`마다 `Campaign.launchHazard(s, volley)`가 국가 고유 기습 무기(`hyunmoo`, `arrw`, `railgun`, `df17`, `zircon`, `taurus`, `ironbeam`)를 0.85초 예고선·경보음(`Audio.playEnemyLockOn`)과 함께 발동하며, 스마트 봄(`Tactics.clear(s)`) 사용 시 예고 중인 기습도 함께 소거된다.
 
 ### DOM과 저장 계약
 
-- HTML ID **47개** 모두 `js/game.js`의 `cacheDomElements()`와 1:1 일치한다(`COLLAB_VERIFY_OK {"scripts":11,"htmlDomIds":47,"boundDomIds":47}`).
-- 신규/변경 DOM ID: `guide-modal`, `btn-close-guide`, `guide-nav`, `guide-content`.
-- 제거된 DOM ID: `credits`, `btn-open-shop`, `pilot-art`, `pilot-name`, `route`, `quick-guide`, `shop-modal`, `shop-credits`, `btn-close-shop`, `lab-nav`, `shop-content`.
-- 저장 키 `ironman_swarm_save_v1`의 기존 하위 호환 필드(`credits`, `bestTime`, `bestKills`, `muted`, `upgrades`, `unlockedSuits`, `selectedSuit`, `difficulty`)는 `Progression.load`에서 손실 없이 보존된다.
+- HTML ID **49개** 모두 `js/game.js`의 `cacheDomElements()`와 1:1 일치한다(`COLLAB_VERIFY_OK {"scripts":11,"htmlDomIds":49,"boundDomIds":49}`).
+- 신규 추가된 DOM ID: `stage-index`, `stage-brief`.
+- 저장 키 `ironman_swarm_save_v1`의 기존 하위 호환 필드(`credits`, `bestTime`, `bestKills`, `muted`, `upgrades`, `unlockedSuits`, `selectedSuit`, `difficulty`)에 더해 `selectedStage`(`0..6`)를 안전하게 읽고 보존한다.
 
-### 다음 작업자(Codex / Antigravity) 참고 사항
+### 다음 작업자 참고 사항
 
-- 사용자가 **국가별 스테이지 선택 기능 + 국가별 현존·개발 중 실전 무기 기반 잡몹/중간 기습 공격/중간보스/최종보스 구성**을 차기 업데이트로 기획 중이다(이번 커밋에서는 사용자 지시에 따라 코드 미적용, 구상안만 전달).
-- 화면 폭이 동적으로 변하므로 신규 적 패턴이나 UI 오버레이를 추가할 때는 `210`이나 `420`을 하드코딩하지 말고 반드시 `D.WIDTH / 2`, `D.WIDTH`, `D.HEIGHT`를 실시간으로 읽어야 한다.
+- 보스 ID 목록이 14종(`kor_aegis`~`isr_ironbeam`)으로 개편되었으며 `extend: true` 기함은 `jpn_asev`와 `eur_fcas`(또는 `startStage > 0`일 때 진행 단계 3·6번째 최종 기함)다.
+- 화면 폭이 동적으로 확장되므로 기습 패턴·보스 연출 추가 시 항상 실시간 `Data.WIDTH`, `Data.HEIGHT`를 사용한다.
 
 ## 이전 인계 요약
 
-- v7.0.0 `3ae3736` (`[Codex]`): 픽셀 원화 30종과 캡슐 드롭 기반 아케이드 종스크롤 슈팅으로 전면 개편.
-- v6.0.5 `b93cf9e`: 보스 기본 내구도 2배 상향 및 체력 수치 비공개 처리.
-- v6.0.4 `24045ae`: 표시 제목을 `ROSTER RIFT`로 변경.
+- v7.1.0 `dceb70b` (`[Antigravity]`): 상점 강화·아이언맨·회전 배리어(`S`) 삭제 및 전장 좌우 전체 폭(`100vw`) 반응형 확장.
+- v7.0.0 `3ae3736` (`[Codex]`): 픽셀 원화와 캡슐 드롭 기반 아케이드 종스크롤 슈팅으로 전면 개편.

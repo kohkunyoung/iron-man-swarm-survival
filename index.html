@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#080924">
-  <meta name="description" content="로스터 리프트. 두 명의 파일럿으로 일곱 전장을 순수 실력으로 돌파하는 아케이드 종스크롤 슈팅">
+  <meta name="description" content="로스터 리프트. 7개국 현존·차세대 실전 무기 전장을 순수 실력으로 돌파하는 아케이드 종스크롤 슈팅">
   <title>ROSTER RIFT · 로스터 리프트</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="style.css">
@@ -19,12 +19,14 @@
     </header>
     <div class="selection">
       <h1 aria-label="ROSTER RIFT · 로스터 리프트"></h1>
-      <h2 class="choose">PLAYER SELECT</h2>
+      <h2 class="choose">PLAYER &amp; STAGE SELECT</h2>
       <div id="suit-index" role="group" aria-label="캐릭터 선택"></div>
       <div class="brief">
         <span><b>SHOT</b><strong id="shot-name"></strong></span>
         <span><b>BOMB</b><strong id="bomb-name"></strong></span>
       </div>
+      <div id="stage-index" role="group" aria-label="출격 국가 스테이지 선택"></div>
+      <p id="stage-brief"></p>
       <div class="menu">
         <button id="btn-difficulty" aria-label="난이도 변경"></button>
         <button id="btn-start-game" class="primary"><span>▶</span> 출격 <small>START</small></button>
@@ -55,9 +57,9 @@
   </main>
   <section class="shade" id="guide-modal" role="dialog" aria-modal="true" aria-label="도감 및 전적" hidden>
     <div class="box shop">
-      <header><h2>도감 · 파일럿 전적</h2><button id="btn-close-guide" aria-label="닫기">×</button></header>
+      <header><h2>도감 · 7개국 전장 브리핑</h2><button id="btn-close-guide" aria-label="닫기">×</button></header>
       <nav id="guide-nav">
-        <button data-tab="guide">조작 · 도감</button><button data-tab="records">파일럿 전적</button>
+        <button data-tab="guide">조작 · 도감</button><button data-tab="theaters">7개국 병기</button><button data-tab="records">파일럿 전적</button>
       </nav>
       <div id="guide-content"></div>
     </div>

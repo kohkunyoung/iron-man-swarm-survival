@@ -26,6 +26,7 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A}) {
   }
   function clear(s, center, range) {
     const before = s.bullets.length;
+    if (!center && s.hazards) s.hazards = [];
     s.bullets = center ? s.bullets.filter(b => distance(b, center)>range) : [];
     return before - s.bullets.length;
   }

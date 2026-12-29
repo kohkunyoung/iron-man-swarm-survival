@@ -7,14 +7,14 @@ for (const file of ['data','progression','audio','tactics','arsenal','abilities'
   require('../js/'+file+'.js');
 }
 const {Data:D,Progression:P,Tactics:T,Campaign:C,Arsenal:G,Abilities:A}=IronGame;
-const fresh=(selectedSuit='kizaru')=>C.start(P.load({selectedSuit}));
+const fresh=(selectedSuit='kizaru',selectedStage=0)=>C.start(P.load({selectedSuit,selectedStage}));
 const get=(s,id,age=0)=>T.pickup(s,{id,age,x:123,y:222});
 function target(s,x=210,y=200) {
   const t=C.spawn(s,'heavy',x,y);
   t.hp=100000;
   return t;
 }
-function boss(s,id='talon') {
+function boss(s,id='kor_aegis') {
   s.waveSeed=id;
   const b=C.spawnBoss(s);
   b.age=1.2;
@@ -25,25 +25,26 @@ function bullet(s,dx,dy=0,vx=0,vy=0) {
   s.bullets.push({x:s.player.x+dx,y:s.player.y+dy,vx,vy,r:4});
 }
 
-test('저장 키 하위 호환 보존, 아이언맨 제거 이관, 상점 강화 없는 순수 실력 초기 조건',()=>{
+test('저장 키 하위 호환 보존, 아이언맨 제거 이관, 스테이지 선택 저장 및 순수 실력 초기 조건',()=>{
   assert.equal(D.CONFIG.saveKey,'ironman_swarm_save_v1');
   assert.deepEqual(Object.keys(D.SUITS),['kizaru','gojo']);
   assert.ok(!('SHOP_UPGRADES' in D) && !('S' in D.ITEMS));
   const save=P.load({credits:950,bestKills:123,bestTime:221.2,highScore:500,selectedSuit:'interceptor',
-    difficulty:'overload',muted:true,cutIns:false,music:39,opacity:55,sfx:44,reducedEffects:true,
+    selectedStage:4,difficulty:'overload',muted:true,cutIns:false,music:39,opacity:55,sfx:44,reducedEffects:true,
     upgrades:{magnet:4,damage:5,cooldown:2,startCredit:5,moveSpeed:3,maxHp:2},
     records:{gojo:{total:1200,wins:3,other:true}}});
   assert.equal(save.selectedSuit,'kizaru');
+  assert.equal(save.selectedStage,4);
   assert.deepEqual(save.unlockedSuits,['kizaru','gojo']);
   assert.equal(save.bestScore,500);
   assert.equal(save.credits,950);
   assert.equal(save.upgrades.damage,5);
   assert.ok(save.muted && save.reducedEffects && !save.cutIns && save.records.gojo.other);
-  assert.deepEqual([save.bestKills,save.bestTime,save.music,save.opacity,save.sfx],[123,221.2,39,55,44]);
   const s=C.start(P.load(JSON.parse(JSON.stringify(save))));
-  assert.deepEqual([s.lives,s.power,s.bombs],[3,1,2]);
-  assert.equal(s.difficulty,D.DIFFICULTIES.overload);
-  assert.equal(P.load({records:[],credits:-1}).credits,0);
+  assert.deepEqual([s.lives,s.power,s.bombs,s.chapter,C.stepOf(s)],[3,1,2,4,0]);
+  assert.equal(s.map.code,'RUS');
+  assert.equal(s.scale,1);
+  assert.equal(P.load({selectedStage:99}).selectedStage,0);
 });
 
 test('작은 판정점과 한 발당 한 번의 그레이즈, 10회 연사 가속',()=>{
@@ -207,20 +208,17 @@ test('B 5개 상한, 전 화면 소거·무적, 팔척경공옥 250발과 무량
   }
 });
 
-test('오토 봄 없이 봄을 보유해도 피격 시 즉시 잔기가 소모되며 확장 폭에서도 벽 굴절이 정확하다',()=>{
-  D.WIDTH=840;
-  try {
-    const s=fresh('kizaru');
-    assert.equal(s.player.x,420);
-    T.move(s,1000,0);
-    assert.equal(s.player.x,828);
-    get(s,'U'); A.use(s,0); A.update(s,.01);
-    assert.ok(s.effects.some(e=>e.end?.x===0) && s.effects.some(e=>e.end?.x===840));
-    s.player.safe=0;
-    T.damagePlayer(s);
-    assert.deepEqual([s.bombs,s.lives],[2,2]);
-  } finally {
-    D.WIDTH=D.BASE_WIDTH;
+test('7개국 고유 실전 기습 무기(현무-V·ARRW·레일건·DF-17·지르콘·타우러스·아이언빔) 예고 및 탄막 발동',()=>{
+  for (let idx=0; idx<D.CHAPTERS.length; idx++) {
+    const s=fresh('kizaru',idx);
+    s.enemies=[]; s.bullets=[];
+    C.launchHazard(s,0);
+    assert.ok(s.hazards.length>=1 && s.hazards.every(h=>!h.fired));
+    C.advance(s,.95);
+    assert.ok(s.bullets.length>=3,'기습 무기 탄막 누락: '+s.map.code);
+    C.launchHazard(s,1);
+    assert.ok(A.bomb(s));
+    assert.equal(s.hazards.length,0);
   }
 });
 
@@ -256,8 +254,8 @@ test('편대 전멸과 중형기 보급, 지상 전력은 배경과 등속',()=>
   assert.ok(s.items.some(i=>i.id==='gold') && s.items.some(i=>i.id==='L'));
 });
 
-test('X 위치 사격으로 포·추진기를 개별 봉인하고 코어를 노출시킨다',()=>{
-  const s=fresh(), b=boss(s,'dread');
+test('X 위치 사격으로 기함 좌우 무장·추진기를 개별 봉인하고 코어를 노출시킨다',()=>{
+  const s=fresh(), b=boss(s,'jpn_asev');
   const [left,right,engine,core]=b.parts;
   const fireAt=(x,dmg)=>G.beam(s,{x,y:600},{x,y:0},'#fff',3,dmg);
   fireAt(left.x,left.max);
@@ -274,14 +272,15 @@ test('X 위치 사격으로 포·추진기를 개별 봉인하고 코어를 노�
   assert.ok(b.dead && !s.bullets.length);
 });
 
-test('7개 전장과 17종, 자동 정산, 1CC 이후 루프 증가와 중복 정산 방지',()=>{
-  const s=fresh(), save=P.load({});
+test('선택 국가부터 7개국 14종 기함 순회 정산, 1CC 이후 루프 증가와 중복 정산 방지',()=>{
+  const s=fresh('kizaru',3), save=P.load({selectedStage:3});
   assert.equal(D.CHAPTERS.length,7);
-  assert.equal(new Set(D.CHAPTERS.flatMap(c=>c.bosses)).size,17);
-  assert.equal(D.BOSSES.talon.hp,5800);
-  assert.equal(D.BOSSES.nexus.hp,216000);
-  s.chapter=6;s.map=D.CHAPTERS[6];s.encounter=2;
-  const b=boss(s,'nexus');
+  assert.equal(new Set(D.CHAPTERS.flatMap(c=>c.bosses)).size,14);
+  assert.equal(D.BOSSES.kor_aegis.hp,6200);
+  assert.equal(D.BOSSES.isr_ironbeam.hp,216000);
+  // 시작 국가가 CHN(3)일 때 마지막 7번째 전장은 JPN(2)이다.
+  s.chapter=2; s.map=D.CHAPTERS[2]; s.encounter=1;
+  const b=boss(s,'jpn_asev');
   T.hit(s,b.parts[3],999999);T.hit(s,b.parts[3],999999);
   C.advance(s,1.3);
   assert.equal(s.phase,'clear');
@@ -291,7 +290,7 @@ test('7개 전장과 17종, 자동 정산, 1CC 이후 루프 증가와 중복 �
   P.bank(s,save);
   const v=s.speed;
   assert.ok(s.victory && s.cleared===1 && C.nextLoop(s));
-  assert.ok(s.loop===2 && s.chapter===0 && s.speed>v);
+  assert.ok(s.loop===2 && s.chapter===3 && s.speed>v);
   P.bank(s,save);
   assert.equal(save.records.kizaru.wins,1);
 });

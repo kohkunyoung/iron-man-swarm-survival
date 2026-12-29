@@ -1,4 +1,4 @@
-"""브라우저 DOM과 게임 입력, 전체 폭 채움을 함께 확인한다. Python Playwright 필요."""
+"""브라우저 DOM, 7개국 스테이지 선택, 실전 기습 무기, 전체 폭 채움을 함께 확인한다. Python Playwright 필요."""
 from argparse import ArgumentParser
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -77,6 +77,7 @@ def check_ui(page, url):
     assert run("readSave().records.gojo.total===430 && readSave().bestScore===12700")
     assert run("readSave().credits===1000 && readSave().upgrades.damage===2 && readSave().muted")
     assert page.locator('#suit-index button').count() == 2
+    assert page.locator('#stage-index button').count() == 7
     assert page.locator('#suit-index button[aria-pressed=true]').inner_text().find("키자루") >= 0
     for w, h in [(320, 568), (390, 844), (1280, 720), (360, 640)]:
         page.set_viewport_size({"width": w, "height": h})
@@ -85,14 +86,25 @@ def check_ui(page, url):
     page.tap("#btn-help")
     assert page.locator('button[data-buy]').count() == 0
     assert "팔척경공옥" in page.locator('#guide-content').inner_text()
-    assert "아크 배리어" not in page.locator('#guide-content').inner_text()
+    page.tap('[data-tab="theaters"]')
+    theaters_text = page.locator('#guide-content').inner_text()
+    assert "한국형 합동화력함" in theaters_text and "B-21 레이더" in theaters_text and "아이언 빔" in theaters_text
     page.tap('[data-tab="records"]')
     assert "순수 실력 모드" in page.locator('#guide-content').inner_text()
     page.tap('#btn-close-guide')
+    # 스테이지 선택 테스트: 러시아(4번) 직접 선택 출격 확인 후 한국(0번) 재선택
+    page.tap('#stage-index button[data-stage="4"]')
+    assert "RUS" in page.locator('#stage-brief').inner_text()
+    page.tap('#btn-start-game')
+    run("window.s=IronGame.Game.getState(); tick(3)")
+    assert run("s.map.code==='RUS' && s.scale===1 && s.lives===3 && s.bombs===2 && s.power===1")
+    page.tap("#btn-pause")
+    page.tap("#btn-pause-lobby")
+    page.tap('#stage-index button[data-stage="0"]')
     page.tap('#suit-index button:nth-child(1)')
     page.tap('#btn-start-game')
     run("window.s=IronGame.Game.getState(); tick(3)")
-    assert run("s.suit.id==='kizaru' && s.lives===3 && s.bombs===2 && s.power===1")
+    assert run("s.suit.id==='kizaru' && s.map.code==='KOR' && s.lives===3 && s.bombs===2 && s.power===1")
     for w, h in [(1280, 720), (390, 844), (360, 640)]:
         page.set_viewport_size({"width": w, "height": h})
         box = page.locator("#game-canvas").bounding_box()
@@ -197,7 +209,7 @@ def main():
             browser = getattr(playwright, args.engine).launch(executable_path=args.executable)
             page = browser.new_page(viewport={"width": 360, "height": 640}, has_touch=True)
             check_ui(page, url)
-            print(args.engine, "UI·전체폭·저장·입력·캡슐·봄·잔기·부위·재출격 통과", flush=True)
+            print(args.engine, "UI·스테이지선택·전체폭·저장·기습무기·캡슐·봄·잔기·부위 통과", flush=True)
             if args.campaign:
                 test = (ROOT / "tests/campaign.js").read_text()
                 for suit in page.evaluate("Object.keys(IronGame.Data.SUITS)"):
