@@ -23,21 +23,43 @@ body:before {
   background:radial-gradient(ellipse at center,#05073d24 25%,transparent 65%),
     repeating-linear-gradient(0deg,#130d350f 0 2px,#01061733 2px 3px);
 }
+/* Beveled metal controls share a raised rim and a recessed active face. */
 button {
-  font:inherit; font-weight:900; color:var(--paper); cursor:pointer;
-  border:2px solid #7185bc; background:linear-gradient(#2b3765,#16193c);
-  box-shadow:inset 0 2px #586696,inset 0 -4px #0b0f29,0 3px #05041e;
-  padding:10px 14px; touch-action:manipulation; text-shadow:1px 2px #02041a;
+  --hi:#50677d; --mid:#2a3d52; --shade:#192a3d; --rim:#819bb0;
+  --edge:#081523; --glint:#b0c8db; --accent:#81eaff;
+  font:900 14px/1.08 "Arial Narrow","DejaVu Sans",system-ui,sans-serif;
+  text-transform:uppercase; letter-spacing:.045em; color:#f5faff; cursor:pointer;
+  border:1px solid var(--rim); border-bottom:3px solid var(--edge);
+  background:
+    linear-gradient(116deg,transparent 10%,#d5edff12 22%,transparent 44%),
+    repeating-linear-gradient(#fff0 0 2px,#090f1b0f 2px 3px),
+    linear-gradient(var(--hi),var(--mid) 48%,var(--shade) 51%,var(--mid));
+  box-shadow:inset 0 2px var(--glint),inset 0 -2px #030c1988,inset 2px 0 #ffffff24,inset -2px 0 #050e2055;
+  padding:10px 14px; touch-action:manipulation; text-shadow:0 2px 2px #030a14;
+  clip-path:polygon(7px 0,100% 0,100% calc(100% - 7px),calc(100% - 7px) 100%,0 100%,0 7px);
+  transition:filter .11s, transform .1s, box-shadow .11s;
 }
-button:focus-visible {outline:3px solid white; outline-offset:3px}
-button:enabled:hover {filter:brightness(1.18)}
-button:enabled:active {transform:translateY(2px)}
-button:disabled {cursor:default; filter:saturate(.6); color:#9299ba}
-button.primary {
-  color:#341129; background:linear-gradient(#ffe674 0 44%,#ffca3c 45% 83%,#f39927 84%);
-  text-shadow:0 1px #fff47c; border-color:#ffea8a;
-  box-shadow:inset 0 2px #fff8d6,inset 0 -4px #c35422,0 0 0 2px #9d351c,0 5px #120824;
+button:focus-visible {outline:2px solid white; outline-offset:-4px}
+@media (hover:hover) {
+  button:enabled:hover {filter:brightness(1.28); transform:translateY(-2px); border-color:var(--accent)}
 }
+button:enabled:active {
+  filter:brightness(.88); transform:translateY(2px) scale(.98);
+  box-shadow:inset 0 4px 9px #030814a6,inset 0 -2px var(--accent);
+}
+button:disabled {cursor:default; filter:saturate(.4); color:#a7b7c8}
+button.primary,#btn-retry {
+  --hi:#fff197; --mid:#ffbb31; --shade:#ff9411; --edge:#843a0a;
+  --glint:#fff8bf; --rim:#ffd661; --accent:#fff9d9;
+  color:#251609; text-shadow:0 1px #fff39d;
+}
+#btn-start-game {position:relative; letter-spacing:.08em}
+#btn-start-game:before,#btn-start-game:after {
+  content:""; position:absolute; top:16%; bottom:16%; width:8%; opacity:.53;
+  background:repeating-linear-gradient(-58deg,#38240d 0 4px,transparent 4px 8px);
+}
+#btn-start-game:before {left:3%}
+#btn-start-game:after {right:3%; transform:scaleX(-1)}
 img, canvas {image-rendering:pixelated}
 #save-notice {position:fixed; left:0; right:0; bottom:0; z-index:10; text-align:center; background:#9b1740; font-size:13px}
 #lobby {
@@ -49,7 +71,8 @@ img, canvas {image-rendering:pixelated}
   text-shadow:2px 2px #03021a; color:#ff7172; font-size:clamp(13px,1.4vw,17px); letter-spacing:1px;
 }
 .bar strong {color:white; letter-spacing:2px}
-.audio {margin-left:auto; font-size:13px; min-width:90px; padding:6px 9px; color:var(--light)}
+#title-volume {margin:0 10px 0 auto; width:clamp(58px,15vw,112px); cursor:pointer}
+.audio {margin-left:0; font-size:11px; min-width:99px; padding:6px 9px; color:var(--light)}
 .selection {
   width:min(680px,94vw,calc(var(--height) * .96)); margin:auto; text-align:center;
   display:flex; flex-direction:column; align-items:center;
@@ -75,11 +98,11 @@ h1 {
 #suit-index {width:min(100%,520px); display:grid; grid-template-columns:repeat(2,1fr); gap:3.2%; filter:drop-shadow(0 6px 0 #05031e)}
 .card {
   position:relative; isolation:isolate; border:0; padding:0; clip-path:var(--cut);
-  height:clamp(176px,31vh,310px); background:#6576b3; box-shadow:none;
+  height:clamp(176px,31vh,310px); background:linear-gradient(145deg,#d4e5fb,#394f63 40%,#bcd5ef); box-shadow:inset 0 2px #f2ffff;
 }
 .card img {position:absolute; inset:5px; width:calc(100% - 10px); height:calc(100% - 10px); object-fit:cover; object-position:50% 20%; z-index:-2}
 .card:before {content:""; position:absolute; inset:3px; border:2px solid #110e28; background:linear-gradient(transparent 55%,#05051acc 77%,#040520 93%); z-index:-1}
-.card[aria-pressed=true] {background:#ffd83e; transform:translateY(-4px)}
+.card[aria-pressed=true] {background:linear-gradient(130deg,#ffef8a,#fa9b19 47%,#ffeb68); transform:translateY(-3px)}
 .card[aria-pressed=true]:before {border-color:#fff2a0; box-shadow:inset 0 0 0 2px #f37c20}
 .card span {
   position:absolute; left:4px; top:4px; color:#b5c6e3; background:#090f34e6; font-size:15px; padding:2px 10px;
@@ -100,12 +123,12 @@ h1 {
 }
 .stage-btn {
   padding:6px 2px; font-size:clamp(11px,1.5vh,14px); line-height:1.15;
-  border-color:#5a6b9e; color:#c8d7f5; background:linear-gradient(#1f284e,#101430);
+  --hi:#374c63; --mid:#203346; --shade:#162739; --glint:#68839d; color:#dceafa;
 }
-.stage-btn small {display:block; font:700 clamp(9px,1.2vh,11px)/1.2 system-ui,sans-serif; color:#8fa4cc; margin-top:2px}
+.stage-btn small {display:block; font:700 clamp(9px,1.2vh,11px)/1.2 system-ui,sans-serif; color:#c0d4e7; margin-top:3px; text-transform:none}
 .stage-btn[aria-pressed=true] {
-  border-color:#ffe36e; color:#fff8c6; background:linear-gradient(#355992,#172954);
-  box-shadow:inset 0 2px #7fe6ff,inset 0 -3px #0c1634,0 0 0 1px #ffcf48;
+  --hi:#23728e; --mid:#194459; --shade:#0c3347; border-color:#ffe36e; color:#fff8c6;
+  box-shadow:inset 0 2px #7fe6ff,inset 0 -3px #ffcf48;
 }
 .stage-btn[aria-pressed=true] small {color:#67ecff}
 #stage-brief {
@@ -116,8 +139,8 @@ h1 {
 .menu button {font-size:clamp(13px,1.9vh,18px); padding:0; height:clamp(39px,5.6vh,54px)}
 .menu #btn-start-game {height:clamp(46px,7vh,68px); font-size:clamp(19px,3.1vh,30px)}
 #btn-start-game span {font-size:.72em}
-#btn-start-game small {font-size:.68em; letter-spacing:2px; vertical-align:middle}
-#btn-difficulty {font-size:clamp(12px,1.8vh,16px); color:#99efff}
+
+#btn-difficulty {font-size:clamp(11px,1.65vh,15px); color:#99efff}
 /* 전투 화면: 좌우 여백 없이 화면 전체 폭을 꽉 채운다. */
 #battle {
   position:fixed; inset:0; display:flex; flex-direction:column;
@@ -127,7 +150,7 @@ h1 {
 .cabinet {width:100%; height:100%; display:flex; flex-direction:column; background:#080722; overflow:hidden}
 #game-canvas {display:block; width:100%; flex:1; min-height:0; touch-action:none}
 .hud,.controls {
-  width:100%; flex-shrink:0; background:linear-gradient(#1f2354,#080921);
+  width:100%; flex-shrink:0; background:linear-gradient(#223143,#0b1423);
   font-size:13px; color:var(--paper); text-shadow:1px 1px #030312;
   padding-inline:max(10px,calc(50% - 360px));
 }
@@ -155,7 +178,10 @@ h1 {
 .action {--tone:#82a1df; padding:0; width:clamp(54px,16.5%,92px); height:55px; font-size:12px; color:var(--tone); border-color:var(--tone)}
 .action b {display:block; font-size:24px; line-height:1.1}
 .action small {font-weight:bold; color:white}
-#btn-bomb {--tone:#ffda4b; background:linear-gradient(#a32342,#450e31); box-shadow:inset 0 2px #ff7461,inset 0 -4px #450928}
+#btn-bomb {--tone:#ffdc64; --hi:#bf4e39; --mid:#8c2724; --shade:#571a22; --glint:#ffb669}
+.action {--glint:var(--tone); border-bottom-color:var(--edge)}
+#btn-dash {--tone:#8fefff}
+.action b {text-shadow:0 2px 1px #08091a,0 0 12px currentColor}
 .action:disabled {opacity:.52}
 .badge {display:inline-grid; place-items:center; flex-shrink:0; min-width:30px; height:28px; padding:0 5px; border:2px solid; color:var(--tone); background:#0e122f; box-shadow:inset 0 -4px #292b48; font-size:15px; line-height:1}
 .shade {
@@ -163,7 +189,7 @@ h1 {
   overflow:auto; overscroll-behavior:contain;
 }
 .box {
-  margin:auto; background:#101334; border:3px solid #818fd3; padding:clamp(15px,3vw,25px);
+  margin:auto; background:linear-gradient(150deg,#203348,#0c1728 60%); border:2px solid #8296ae; padding:clamp(15px,3vw,25px);
   box-shadow:0 0 0 4px #090821,inset 0 0 0 3px #262d5c; width:min(416px,100%); text-align:center;
 }
 .box h2 {font-size:24px; color:var(--yellow); text-shadow:2px 2px #922547}
@@ -176,7 +202,7 @@ input[type=checkbox] {width:21px; height:21px}
 #result-score {display:block; font-size:32px; color:var(--light); margin:10px}
 #btn-loop {width:100%; margin-top:10px}
 .shop {width:min(600px,100%); text-align:left; padding:0}
-.shop header {display:flex; justify-content:space-between; gap:14px; padding:14px; align-items:center; background:#24284e}
+.shop header {display:flex; justify-content:space-between; gap:14px; padding:14px; align-items:center; background:#263b50}
 .shop header button {font-size:22px; width:39px; padding:1px}
 #guide-nav {display:flex; gap:4px; padding:8px}
 #guide-nav button {flex:1; padding:9px 2px; font-size:13px}
@@ -192,7 +218,7 @@ input[type=checkbox] {width:21px; height:21px}
   #lobby {padding-inline:8px; overflow:hidden; gap:4px}
   .bar {letter-spacing:0; min-height:30px}
   .bar strong {letter-spacing:0}
-  .audio {font-size:11px; min-width:74px; padding:5px 2px; margin-left:10px}
+  .audio {font-size:10px; min-width:82px; padding:7px 2px; margin-left:0}
   .selection {width:min(95vw,520px)}
   h1 {width:100%; margin-bottom:2%}
   .choose {margin-bottom:2.2%; font-size:clamp(13px,3.6vw,18px)}
@@ -206,11 +232,12 @@ input[type=checkbox] {width:21px; height:21px}
   #stage-index {gap:3px; margin-bottom:4px}
   .stage-btn {padding:5px 1px; font-size:11px}
   .stage-btn small {display:none}
-  #stage-brief {font-size:11px; padding:4px 6px; margin-bottom:2%}
-  #btn-start-game small {display:none}
-  #btn-difficulty {font-size:clamp(11px,2.9vw,14px)}
+  #stage-brief {font-size:clamp(9px,2.65vw,11px); padding:4px 6px; margin-bottom:2%}
+  .actions button,#guide-nav button {font-size:11px}
+  #btn-start-game span {display:none}
+  #btn-difficulty {font-size:clamp(9px,2.6vw,13px); letter-spacing:0}
   .menu {grid-template-columns:1fr 1.45fr 1fr}
-  .menu button {font-size:13px; height:40px}
+  .menu button {font-size:clamp(9px,2.8vw,13px); height:40px}
   .menu #btn-start-game {height:46px}
   #guide-content .row {gap:8px; font-size:14px}
   .row small {font-size:12px}
@@ -233,4 +260,22 @@ input[type=checkbox] {width:21px; height:21px}
   .controls {height:48px}
   .action {height:40px}
   .action b {font-size:17px}
+}
+
+@media (prefers-reduced-motion:reduce) {button {transition:none}}
+@media (max-height:480px) and (min-width:540px) {
+  #lobby {padding-block:4px}
+  .selection {width:min(85vw,490px); display:grid; grid-template-columns:46% 54%; gap:5px 0}
+  h1,.choose,#suit-index {grid-column:1}
+  .choose {font-size:12px}
+  .brief,#stage-index,#stage-brief,.menu {grid-column:2; width:96%; margin:0 0 0 auto}
+  .brief {grid-row:1; font-size:10px}
+  #stage-index {grid-row:2}
+  #stage-brief {grid-row:3; align-self:start; white-space:normal}
+  .menu {grid-row:3; align-self:end; grid-template-columns:1fr 1fr; gap:4px}
+  #btn-start-game {grid-column:1/-1; grid-row:1}
+  .menu #btn-start-game,.menu button {height:32px}
+  #suit-index {grid-row:3}
+  .card {min-height:128px}
+  .card strong {font-size:12px}
 }

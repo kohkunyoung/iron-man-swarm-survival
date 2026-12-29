@@ -160,5 +160,5 @@ window.IronGame.Arsenal = (function ({Data:D, Audio:A, Tactics:T}) {
     secondary(s,dt);
     fly(s,dt);
   }
-  return {near,area,beam,shot,pull,options,update,separation};
+  return {near,area,beam,shot,pull,options,update,fly,separation};
 })(window.IronGame);

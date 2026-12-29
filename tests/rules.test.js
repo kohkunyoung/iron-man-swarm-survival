@@ -301,7 +301,7 @@ function usaEncounter(index,cutIns=true) {
   for (let i=0;i<index;i++) {
     const b=C.spawnBoss(s);
     T.hit(s,b.parts[3],1e9); T.hit(s,b.parts[3],1e9);
-    C.advance(s,1.12);
+    C.advance(s,3.75);
   }
   return s;
 }
@@ -408,11 +408,72 @@ test('F-47 직선 돌진과 호위기 출격, 시차 교차 예고, 폭탄 소�
   assert.ok(first.x0===second.x1 && second.warn-first.warn>.57);
   assert.ok(A.bomb(s));
   assert.ok(!s.bullets.length && !s.hazards.length);
-  T.hit(s,core,1e9); C.advance(s,3.2);
+  T.hit(s,core,1e9); C.advance(s,4.65);
   assert.equal(s.phase,'clear');
   assert.deepEqual(s.defeated,D.CHAPTERS[1].bosses);
   C.advance(s,4);
   assert.equal(s.map.code,'JPN');
   assert.equal(s.sector,undefined);
   assert.equal(s.speed,1);
+});
+
+test('US sector titles, hitstop, slow motion, recovery and departure use separate clocks',()=>{
+  const us=fresh('kizaru',1);
+  assert.deepEqual(us.map.sectors.map(r=>r.title),['ARMY','NAVY','AIR FORCE','FINAL']);
+  const b=boss(us,us.waveSeed), c=b.parts[3];
+  T.hit(us,c,c.max);T.hit(us,c,c.max);
+  const item=T.drop(us,'U',30,50), time=us.time;
+  C.advance(us,.1);
+  assert.equal(us.time,time);assert.equal(item.age,0);
+  assert.equal(us.wreck.rate,0);
+  C.advance(us,1);
+  assert.equal(us.wreck.rate,.25);
+  assert.ok(Math.abs(item.age-.25)<.00001);
+  assert.ok(!A.bomb(us) && !A.dash(us));
+  us.mode='paused';const paused=us.wreck.age;
+  C.advance(us,1);assert.equal(us.wreck.age,paused);
+  us.mode='playing';C.advance(us,.9);
+  assert.ok(us.wreck.rate>.25 && us.wreck.rate<1);
+  C.advance(us,.65);
+  assert.equal(us.phase,'depart');assert.equal(us.wreck,null);
+  const age=item.age, x=us.player.x;
+  T.move(us,20,10);C.advance(us,.85,{x:1,y:0});
+  assert.equal(item.age,age);assert.equal(us.player.x,x);
+  assert.equal(us.sector.title,'ARMY');
+  C.advance(us,.28);
+  assert.equal(us.sector.title,'NAVY');assert.equal(us.phase,'wave');
+  assert.ok(us.clock<.1 && us.mission>1.5);
+  assert.deepEqual(us.defeated,['usa_abrams']);
+});
+
+test('Non-US boss kills retain the original salvage window and next wave',()=>{
+  for (const chapter of [0,2,3,4,5,6]) {
+    const s=fresh('kizaru',chapter);
+    const b=boss(s,s.waveSeed);
+    T.hit(s,b.parts[3],1e8); T.hit(s,b.parts[3],1e8);
+    C.advance(s,.2);assert.equal(s.phase,'salvage');assert.ok(!s.wreck);
+    C.advance(s,.92);assert.equal(s.phase,'wave');assert.equal(s.encounter,1);
+    assert.equal(s.waveLength,19);assert.equal(s.speed,1);
+  }
+});
+
+test('US English runtime strings and four distinct stereo defeat buffers',()=>{
+  assert.doesNotMatch(JSON.stringify(D),/[가-힣ㄱ-ㅎㅏ-ㅣ]/);
+  require('../js/synthesis.js');
+  const ctx={createBuffer(ch,n,sr) {
+    const channels=Array.from({length:ch},()=>new Float32Array(n));
+    return {duration:n/sr,getChannelData:i=>channels[i]};
+  }};
+  const synth=IronGame.Synthesis;
+  const buffers=D.CHAPTERS[1].bosses.map(id=>synth.defeat(ctx,id));
+  const title=synth.title(ctx);
+  assert.equal(title.duration,16);
+  const rms=(v)=>Math.sqrt(v.reduce((a,b)=>a+b*b,0)/v.length);
+  for (const clip of buffers.concat(title)) {
+    const L=clip.getChannelData(0),R=clip.getChannelData(1);
+    assert.ok(rms(L)>.02 && rms(R)>.02);
+    assert.notDeepEqual(L,R);
+    if (clip!==title) assert.equal(clip.duration,2.24);
+  }
+  assert.equal(new Set(buffers.map(b=>rms(b.getChannelData(0)))).size,4);
 });

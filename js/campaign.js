@@ -526,7 +526,11 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
       s.phase='salvage'; s.clock=0; s.boss=null;
       if (s.sector) { s.enemies=[]; T.clear(s); }
     } else if (s.phase==='salvage' && s.clock>=1.08 && s.bombTime<=0) {
-      if (++s.encounter===s.map.bosses.length) settle(s);
+      if (s.sector && s.encounter<s.map.bosses.length-1) {
+        s.phase='depart'; s.clock=0;
+        s.shots=[]; s.effects=[]; s.notice=null;
+        A.playDash();
+      } else if (++s.encounter===s.map.bosses.length) settle(s);
       else wave(s);
     } else if (s.phase==='clear' && s.clock>=3.85) {
       if (stepOf(s)>=D.CHAPTERS.length-1) {
@@ -535,8 +539,28 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
     }
   }
   function update(s,dt,input) {
-    s.time+=dt;
+    // Only the US death sequence has a second clock. The salvage window,
+    // drops and skills continue to consume the same amount of game time.
+    if (s.wreck) {
+      const w=s.wreck;
+      w.age+=dt;
+      if (w.age<=.10) return;
+      const u=T.clamp((w.age-1.6)/.64,0,1);
+      w.rate=.25+.75*u*u*(3-2*u);
+      dt*=w.rate;
+      if (u===1) s.wreck=null;
+    }
     const p=s.player;
+    if (s.phase==='depart') {
+      s.clock+=dt;
+      s.scroll+=s.map.speed*dt*(1+s.clock*3);
+      if (s.clock>=1.18) {
+        s.encounter++;
+        wave(s);
+      }
+      return;
+    }
+    s.time+=dt;
     if (s.phase==='flyby') {
       s.clock+=dt;
       if (s.clock<D.FLYBY_DURATION) { A.flyby(s.clock); return; }
@@ -562,7 +586,7 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
     }
     if (p.entry>0) T.move(s,0,-125*dt);
     flow(s,dt);
-    if (s.phase==='flyby' || s.mode!=='playing') return;
+    if (s.phase==='flyby' || s.phase==='depart' || s.mode!=='playing') return;
     const frozen=s.suit.id==='gojo' && s.bombTime>0;
     const step=frozen ? 0 : dt;
     const groundStep=s.map.speed*step*(s.phase==='clear'?2:1);
@@ -572,7 +596,7 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
       updateHazards(s,step);
       if (s.boss) bossMotion(s,frozen ? dt*.1 : dt);
       Skills.update(s,dt);
-      G.update(s,dt);
+      if (s.wreck) G.fly(s,dt); else G.update(s,dt);
       incoming(s,step);
     }
     if (s.mode==='playing') T.drift(s,dt);

@@ -10,6 +10,7 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Renderer, Camp
       lobby: 'lobby',
       bestScore: 'best-score',
       btnSound: 'btn-sound',
+      titleVolume: 'title-volume',
       suitIndex: 'suit-index',
       shotName: 'shot-name',
       bombName: 'bomb-name',
@@ -76,6 +77,7 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Renderer, Camp
     write();
   }
   function applyOptions() {
+    dom.titleVolume.value=dom.musicLevel.value=save.music;
     A.levels(save.music,save.sfx);
     A.setMuted(save.muted);
     dom.btnSound.textContent=save.muted ? 'SOUND OFF' : 'SOUND ON';
@@ -98,7 +100,7 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Renderer, Camp
   function showLobby() {
     if (s.mode==='paused') bank();
     s={mode:'lobby'};
-    A.stopBgm();
+    A.stopBgm(); A.title(true);
     dom.lobby.hidden=false;
     dom.battle.hidden=dom.pauseModal.hidden=dom.resultModal.hidden=true;
     dom.bestScore.textContent=digits(save.bestScore);
@@ -113,7 +115,7 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Renderer, Camp
     });
     const map=D.CHAPTERS[save.selectedStage];
     const finalBoss=D.BOSSES[map.bosses.at(-1)].name;
-    dom.stageBrief.textContent=map.sectors ? '[USA 미국 · 최고난도] M1A2 → 포드 → B-21 → F-47' : '['+map.code+' '+map.country+'] '+map.hazardName+' · '+finalBoss;
+    dom.stageBrief.textContent=map.sectors ? 'USA  /  EXTREME   ·   M1A2 → FORD → B-21 → F-47' : map.code+'  /  '+map.hazardName+'  ·  '+finalBoss;
     D.CHAPTERS.forEach((_,i)=>{
       const button=dom.stageIndex.children[i];
       if (button) button.setAttribute('aria-pressed',String(i===save.selectedStage));
@@ -122,12 +124,12 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Renderer, Camp
   function select(id) {
     if (s.mode!=='lobby') return;
     save.selectedSuit=id;
-    A.playUiClick(); write(); showLobby();
+    write(); showLobby();
   }
   function selectStage(index) {
     if (s.mode!=='lobby') return;
     save.selectedStage=(index+D.CHAPTERS.length)%D.CHAPTERS.length;
-    A.playUiClick(); write(); showLobby();
+    write(); showLobby();
   }
   function setupRoster() {
     document.documentElement.style.setProperty('--title','url("'+Stages.paths.title+'")');
@@ -136,7 +138,7 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Renderer, Camp
       const b=document.createElement('button');
       b.className='card';
       b.style.setProperty('--tone',suit.color);
-      b.innerHTML='<span></span><img alt="" src="'+Stages.paths[id+'Portrait']+'"><strong>'+suit.name+'<small>'+suit.call+'</small></strong>';
+      b.innerHTML='<span></span><img alt="" src="'+Stages.paths[id+'Portrait']+'"><strong>'+suit.call+'<small>'+(id==='kizaru'?'LIGHT':'INFINITY')+'</small></strong>';
       b.addEventListener('click',()=>select(id));
       dom.suitIndex.appendChild(b);
     });
@@ -144,7 +146,7 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Renderer, Camp
       const b=document.createElement('button');
       b.className='stage-btn';
       b.dataset.stage=String(i);
-      b.setAttribute('aria-label',ch.country+' 스테이지 선택');
+      b.setAttribute('aria-label','Start in '+ch.country);
       b.innerHTML=ch.code+'<small>'+ch.country+'</small>';
       b.addEventListener('click',()=>selectStage(i));
       dom.stageIndex.appendChild(b);
@@ -152,7 +154,7 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Renderer, Camp
   }
   function clearInput() { keys.clear(); drag=null; last=null; }
   function start(loop) {
-    A.unlock(); clearInput();
+    A.title(false); A.unlock(); A.playUiClick(); clearInput();
     dom.lobby.hidden=dom.resultModal.hidden=dom.pauseModal.hidden=true;
     dom.battle.hidden=false;
     Renderer.resize(dom.gameCanvas,loop ? s : null);
@@ -168,7 +170,7 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Renderer, Camp
     Renderer.renderGame(s);
   }
   function subName() {
-    if (!s.sub) return '미장착';
+    if (!s.sub) return 'None';
     return D.ITEMS[s.sub][s.rank===2?'sub':'name'];
   }
   function hud() {
@@ -187,7 +189,7 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Renderer, Camp
     set(dom.hudSub,s.sub ? '['+s.sub+'] '+(s.rank===2?'MAX':'Ⅰ') : 'SUB –');
     dom.hudSub.style.color=s.sub?D.ITEMS[s.sub].color:'#99a1c3';
     set(dom.hudBombs,'💣 ×'+s.bombs);
-    const lock=s.phase==='clear' || s.phase==='flyby';
+    const lock=s.phase==='clear' || s.phase==='flyby' || s.phase==='depart' || !!s.wreck;
     dom.btnBomb.disabled=lock || !s.bombs || s.bombTime>0;
     dom.btnDash.disabled=lock || s.player.cool>0;
     set(dom.btnDash.firstElementChild,s.player.cool>0 ? s.player.cool.toFixed(1) : '↻');
@@ -197,7 +199,7 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Renderer, Camp
       if (b.dataset.item!==(id||'')) {
         b.dataset.item=id||'';
         b.style.setProperty('--tone',id?D.ITEMS[id].color:'#8598b8');
-        b.setAttribute('aria-label',id ? s.suit[id]||D.ITEMS[id].name : '빈 전술 슬롯 '+(i+1));
+        b.setAttribute('aria-label',id ? s.suit[id]||D.ITEMS[id].name : 'Empty tactical slot '+(i+1));
         set(b.firstElementChild,id || '–');
       }
     });
@@ -207,7 +209,7 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Renderer, Camp
     if (s.mode!=='playing') return;
     s.mode='paused'; clearInput(); A.stopBgm();
     dom.pauseLoadout.textContent=s.suit.name+' · '+s.map.name+' · '+s.difficulty.name+' / POWER '+s.power+' · '+subName()+
-      ' / '+s.slots.map(id=>id ? s.suit[id]||D.ITEMS[id].name : '빈 슬롯').join(' · ');
+      ' / '+s.slots.map(id=>id ? s.suit[id]||D.ITEMS[id].name : 'Empty').join(' · ');
     dom.pauseModal.hidden=false;
     dom.btnResume.focus();
   }
@@ -216,18 +218,19 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Renderer, Camp
     dom.pauseModal.hidden=true;
     s.mode='playing'; clearInput(); A.unlock(); A.startBgm();
     if (s.phase==='flyby') A.flyby(s.clock);
+    if (s.wreck) A.defeat(s.wreck.boss.def.id,s.wreck.age);
   }
   function result() {
     clearInput(); bank(); A.stopBgm();
     const step=Campaign.stepOf(s)+1;
-    dom.resultTitle.textContent=s.victory ? (s.loop===1?'1CC 승리':s.loop+'-ALL') : 'GAME OVER';
+    dom.resultTitle.textContent=s.victory ? (s.loop===1?'1CC VICTORY':s.loop+'-ALL') : 'GAME OVER';
     dom.resultScore.textContent=digits(s.score);
     dom.resultStats.innerHTML=[
-      ['최종 작전 구역',s.map.code+' ('+s.loop+'-'+step+')'],['격추 수',s.kills],['기함 부위 봉인',s.parts],
-      ['그레이즈',s.grazes],['골드바 최대 체인','×'+s.bestChain],['비행 시간',Math.floor(s.time)+'초']
+      ['Last theater',s.map.code+' ('+s.loop+'-'+step+')'],['Kills',s.kills],['Parts destroyed',s.parts],
+      ['Grazes',s.grazes],['Best gold chain','×'+s.bestChain],['Flight time',Math.floor(s.time)+'s']
     ].map(([label,n])=>'<div class="stat"><span>'+label+'</span><strong>'+n+'</strong></div>').join('');
     dom.btnLoop.hidden=!s.victory;
-    dom.btnLoop.textContent=(s.loop+1)+'주차 도전 ▶';
+    dom.btnLoop.textContent='Start Loop '+(s.loop+1)+' ▶';
     dom.resultModal.hidden=false;
     (s.victory?dom.btnLoop:dom.btnRetry).focus();
   }
@@ -236,31 +239,31 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Renderer, Camp
     for (const b of dom.guideNav.children) b.classList.toggle('current',b.dataset.tab===tab);
     const row=(id,name,desc)=>'<div class="row">'+badge(id)+'<div>'+name+'<small>'+desc+'</small></div></div>';
     if (tab==='theaters') {
-      dom.guideContent.innerHTML='<h3>7개국 전장 및 현존·개발 중 실전 병기</h3>'+
-        '<p>로비에서 원하는 출격 국가를 선택하면 해당 국가부터 7개국 전장을 순회 돌파합니다.</p>'+
+      dom.guideContent.innerHTML='<h3>Campaign route</h3>'+
+        '<p>Pick a starting theater. Clear all seven to unlock the next loop.</p>'+
         D.CHAPTERS.map(ch=>{
           const route=ch.bosses.map(id=>D.BOSSES[id].name).join(' → ');
           return '<div class="row"><span class="badge" style="--tone:#67ecff">'+ch.code+'</span><div>'+
             ch.country+' · '+ch.zone+' <em>'+route+'</em>'+
-            '<small>편대: '+ch.units+' / 기습 무기: '+ch.hazardName+'</small></div></div>';
+            '<small>Units &nbsp; '+ch.units+' / Threat &nbsp; '+ch.hazardName+'</small></div></div>';
         }).join('');
     } else if (tab==='records') {
-      dom.guideContent.innerHTML='<h3>전체 최고 전적 · 순수 실력 모드</h3>'+
-        '<p>최고 점수 '+digits(save.bestScore)+' · 최다 격추 '+save.bestKills+'기 · 최장 비행 '+Math.floor(save.bestTime)+'초</p>'+
+      dom.guideContent.innerHTML='<h3>Career records</h3>'+
+        '<p>High score '+digits(save.bestScore)+' · Most kills '+save.bestKills+' · Longest flight '+Math.floor(save.bestTime)+'s</p>'+
         pilots.map(id=>{
           const p=D.SUITS[id], r=save.records[id];
-          const bestLoop=r.loop>1 ? r.loop+'-ALL' : r.wins>0 ? '1CC' : '미완주';
+          const bestLoop=r.loop>1 ? r.loop+'-ALL' : r.wins>0 ? '1CC' : 'No clears';
           return '<div class="row"><span class="badge" style="--tone:'+p.color+'">'+(id==='kizaru'?'K':'G')+'</span><div>'+
-            p.name+' <em>'+bestLoop+'</em><small>최고 '+digits(r.score)+' · 누적 격추 '+r.total+'기 · 완주 '+r.wins+'회 · 최장 '+Math.floor(r.time)+'초</small></div></div>';
+            p.name+' <em>'+bestLoop+'</em><small>Best '+digits(r.score)+' · Kills '+r.total+' · Clears '+r.wins+' · Longest '+Math.floor(r.time)+'s</small></div></div>';
         }).join('')+
-        '<p>영구 스탯 강화 없이 모든 출격이 동일한 조건(예비기 3 · 봄 2 · 파워 1)에서 시작합니다.</p>';
+        '<p>Every sortie starts with three spare lives, two bombs and power level one.</p>';
     } else {
-      dom.guideContent.innerHTML='<h3>'+suit.name+' · '+suit.shot+'</h3><p>자동 사격 · 드래그 또는 WASD / 방향키 이동 · Shift 정밀 이동 · X 배럴 롤 · Q / Space 봄 · E / R 전술 · Esc 일시정지</p>'+
-        '<p>중앙의 하늘색 점만 보호하세요. 적탄을 10번 스치면 4초 동안 연사가 빨라집니다. 예비기 0에서 한 번 더 맞으면 종료됩니다.</p>'+
-        '<p>같은 원거리 서브 무기를 두 번 주우면 진화합니다. 다른 종류를 주우면 교체됩니다. 전술 슬롯이 가득 차면 먼저 하나 사용하세요.</p>'+
+      dom.guideContent.innerHTML='<h3>'+suit.name+' · '+suit.shot+'</h3><p>Auto-fire is on. Drag or use WASD / arrow keys to move. Hold Shift for precision. X rolls, Q or Space drops a bomb, E and R trigger skills, and Esc pauses.</p>'+
+        '<p>Protect the cyan dot. Graze 10 bullets for four seconds of rapid fire. A hit with no spare lives ends the run.</p>'+
+        '<p>Collect a matching sub-weapon to upgrade it. A different one replaces it. Use a skill to free up a full slot.</p>'+
         Object.entries(D.ITEMS).map(([id,v])=>row(id,v.name,id==='B'?suit.bomb+' · '+v.info:suit[id]||v.info)).join('')+
-        '<p>편대 구간 중 국가별 극초음속 미사일·전자기 레일건·고출력 레이저 예고선이 뜨면 즉시 궤적 밖으로 이탈하세요.</p>'+
-        '<p>기함의 좌우 무장 포탑과 추진기를 정면에서 파괴하면 해당 탄막이 봉인됩니다. 일본 ASEV와 유럽 FCAS 지휘기의 부위를 전멸시키면 1UP이 출현합니다.</p>';
+        '<p>Move away from warning lines before the strike hits.</p>'+
+        '<p>Line up your shots with boss parts to disable attacks. Destroy all parts on the ASEV or FCAS for an extra life.</p>';
     }
   }
   function openGuide(page) {
@@ -277,7 +280,7 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Renderer, Camp
     focusBeforeGuide?.focus();
   }
   function settings() {
-    for (const [el,key] of [[dom.musicLevel,'music'],[dom.sfxLevel,'sfx'],[dom.fxOpacity,'opacity'],
+    for (const [el,key] of [[dom.titleVolume,'music'],[dom.musicLevel,'music'],[dom.sfxLevel,'sfx'],[dom.fxOpacity,'opacity'],
       [dom.cinemaEnabled,'cutIns'],[dom.reducedEffects,'reducedEffects'],[dom.mute,'muted']]) {
       const prop=typeof save[key]==='boolean'?'checked':'value';
       el[prop]=save[key];
@@ -288,6 +291,20 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Renderer, Camp
     }
   }
   function menu() {
+    // Capture activation even on empty lobby space and on keyboard navigation.
+    // Do not decode the soundtrack on touch-down. Firefox can discard the
+    // following click if synthesis delays the touch-end event.
+    const prime=()=>{ if (s.mode==='lobby') A.unlock(); };
+    dom.titleVolume.addEventListener('input',prime);
+    document.addEventListener('keydown',e=>{ if (!e.repeat) prime(); },true);
+    document.addEventListener('pointerover',e=>{
+      const b=e.target.closest('button:enabled');
+      if (b && e.pointerType==='mouse' && !b.contains(e.relatedTarget)) A.hover();
+    });
+    document.addEventListener('click',e=>{
+      if (!dom.btnStartGame.contains(e.target)) prime();
+      if (e.target.closest('button:enabled')) A.playUiClick();
+    },true);
     dom.btnStartGame.addEventListener('click',()=>start(false));
     dom.btnRetry.addEventListener('click',()=>start(false));
     dom.btnLoop.addEventListener('click',()=>start(true));
@@ -299,7 +316,8 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Renderer, Camp
     dom.btnCloseGuide.addEventListener('click',closeGuide);
     dom.btnSound.addEventListener('click',()=>{
       save.muted=A.toggleMute(); dom.mute.checked=save.muted;
-      applyOptions(); write(); A.playUiClick();
+      applyOptions(); write();
+      if (!save.muted) A.playUiClick();
     });
     dom.btnDifficulty.addEventListener('click',()=>{
       const choices=Object.keys(D.DIFFICULTIES);
@@ -328,6 +346,7 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Renderer, Camp
   }
   function action(code) {
     if (s.mode!=='playing') return;
+    if (s.wreck || s.phase==='depart') return;
     if (code==='KeyX') {
       const {x,y}=direction();
       if (x || y) {
@@ -374,7 +393,7 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Renderer, Camp
     for (const [b,code] of [[dom.btnDash,'KeyX'],[dom.btnBomb,'KeyQ'],[dom.btnSkill1,'KeyE'],[dom.btnSkill2,'KeyR']]) {
       b.addEventListener('pointerdown',e=>{
         if (e.button!==0 || b.disabled) return;
-        e.preventDefault(); action(code);
+        e.preventDefault(); A.playUiClick(); action(code);
       });
       b.addEventListener('click',e=>{ if (!e.detail) action(code); });
     }

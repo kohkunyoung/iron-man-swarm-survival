@@ -1,7 +1,7 @@
 'use strict';
 /* 액티브 캡슐과 봄은 서로 다른 자원을 쓴다. 모든 예약 동작은 게임 시간으로 처리한다. */
 window.IronGame.Abilities = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G}) {
-  const available = s => s.mode==='playing' && s.phase!=='clear' && s.phase!=='flyby';
+  const available = s => s.mode==='playing' && s.phase!=='clear' && s.phase!=='flyby' && s.phase!=='depart' && !s.wreck;
   function dash(s) {
     const p=s.player;
     if (!available(s) || p.cool>0) return false;
@@ -44,7 +44,7 @@ window.IronGame.Abilities = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G}) 
     const skill={id,remaining:timer,life:timer,delay:0,step:0,force,x:p.x,y:Math.max(84,p.y-194)};
     s.slots[index]=null;
     s.uses++;
-    T.notice(s,s.suit[id] || '특이점 · 극저온 빙결',D.ITEMS[id].color);
+    T.notice(s,s.suit[id] || 'Singularity · Deep Freeze',D.ITEMS[id].color);
     if (id==='U' && s.suit.id==='gojo') {
       purple(s,force*1680);
     } else {

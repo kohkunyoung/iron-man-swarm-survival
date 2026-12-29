@@ -5,7 +5,7 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A}) {
   const distance = (a, b) => Math.hypot(a.x-b.x, a.y-b.y);
   function move(s, dx, dy) {
     const p = s.player;
-    if (s.mode !== 'playing' || s.phase==='flyby') return;
+    if (s.mode !== 'playing' || s.phase==='flyby' || s.phase==='depart' || s.wreck?.age<.10) return;
     if (dx || dy) {
       const length = Math.hypot(dx, dy);
       p.dx = dx/length; p.dy = dy/length;
@@ -43,7 +43,7 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A}) {
     while (s.score >= D.EXTENDS[s.extendIndex]) {
       s.extendIndex++;
       drop(s, '1UP', D.WIDTH/2, 54);
-      notice(s, 'EXTEND  ·  1UP 출현');
+      notice(s, 'EXTEND  ·  1UP INBOUND');
     }
   }
   function bright(item) { return Math.cos(item.age * Math.PI * 2 / 1.16) > .38; }
@@ -126,7 +126,7 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A}) {
     s.special += 10;
     if (s.special >= 100) {
       s.special = 0; s.boost = 4;
-      notice(s,'GRAZE RUSH  ·  연사 가속','#71faff');
+      notice(s,'GRAZE RUSH  ·  RAPID FIRE','#71faff');
     }
     label(s,'GRAZE',s.player.x,s.player.y-22,'#71faff');
     effect(s,'spark',bullet.x,bullet.y,'#aaffff',19,.21);
@@ -135,7 +135,7 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A}) {
 
   function damagePlayer(s) {
     const p = s.player;
-    if (s.mode !== 'playing' || p.safe>0 || s.phase==='clear' || s.phase==='flyby') return;
+    if (s.mode !== 'playing' || p.safe>0 || s.phase==='clear' || s.phase==='flyby' || s.phase==='depart' || s.wreck?.age<.10) return;
     A.playPlayerHit();
     effect(s,'burst',p.x,p.y,'#ff6b28',68,.47);
     clear(s,p,186);
@@ -145,7 +145,7 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A}) {
     if (!s.lives) { s.mode='result'; s.victory=false; return; }
     s.lives--; p.x=D.WIDTH/2; p.y=D.HEIGHT-52; p.safe=2.45; p.entry=.48;
     p.roll=0;
-    notice(s,'RESTART  ·  예비기 ×'+s.lives,'#ff998b');
+    notice(s,'RESTART  ·  LIVES ×'+s.lives,'#ff998b');
   }
   function live(s) {
     if (!s.boss || s.boss.dead || s.boss.dashing || s.boss.age < 1) return s.enemies.filter(e => !e.dead && e.y>0);
@@ -162,22 +162,29 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A}) {
       s.boss.timer = .42;
       t.hp = Math.max(t.hp,t.max*.36);
       effect(s,'burst',t.x,t.y,'#ffcf56',92,.6);
-      notice(s,'ARMOR BREAK  ·  코어 노출');
+      notice(s,'ARMOR BREAK  ·  CORE EXPOSED');
       A.playLayerBreak();
     }
     if (t.hp > 0) return;
     t.dead = true;
     const {x,y} = t;
-    effect(s,'burst',x,y,'#ff8738',t.part ? 48 : t.r*1.8,.41);
+    const cinematic=s.sector && t.part==='core';
+    if (!cinematic) effect(s,'burst',x,y,'#ff8738',t.part ? 48 : t.r*1.8,.41);
     if (t.part) {
       const boss = s.boss;
-      A.playLayerBreak();
+      if (!cinematic) A.playLayerBreak();
       if (t.part === 'core') {
         boss.dead = true;
         s.kills++; s.stage.kills++;
         s.defeated.push(boss.def.id);
         points(s, 8500+s.chapter*2000);
         clear(s);
+        if (cinematic) {
+          s.wreck={boss,age:0,rate:0};
+          s.notice=null;
+          A.defeat(boss.def.id,0);
+          return;
+        }
         A.playChainExplosion();
         for (let i=-2;i<=2;i++) effect(s,'burst',x+i*49,y-32+Math.cos(i*3)*24,'#ff9936',65,.55+.1*i);
       } else {

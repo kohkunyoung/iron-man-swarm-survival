@@ -1,6 +1,6 @@
 /* 화면 비율에 맞춘 정수 픽셀 버퍼. 국가별 실존 전투기·무인기 도트와 기습 무기 예고선을 렌더링한다. */
 'use strict';
-window.IronGame.Renderer = (function ({Data:D, Stages, Tactics:T, Arsenal:G, Abilities:Skills}) {
+window.IronGame.Renderer = (function ({Data:D, Stages, USScenes:US, Tactics:T, Arsenal:G, Abilities:Skills}) {
   const tau=Math.PI*2;
   const round=Math.round, sin=Math.sin, cos=Math.cos;
   let g;
@@ -107,7 +107,8 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Tactics:T, Arsenal:G, Abi
     g.font='900 '+size+'px "Courier New", monospace';
     g.textAlign=align; g.textBaseline='middle';
     g.lineWidth=3.5; g.strokeStyle='#06021a';
-    g.strokeText(value,round(x),round(y)); g.fillStyle=color; g.fillText(value,round(x),round(y));
+    const limit=Math.max(1,D.WIDTH-16);
+    g.strokeText(value,round(x),round(y),limit); g.fillStyle=color; g.fillText(value,round(x),round(y),limit);
   }
   function panel(y,height,c) {
     const W=D.WIDTH;
@@ -458,9 +459,9 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Tactics:T, Arsenal:G, Abi
     if (s.phase==='clear') {
       const r=s.summary;
       panel(217,249,'#ffc635');
-      text(s.map.code+' '+s.map.country+' CLEAR',cx,255,30,'#ffe95c');
-      for (const [i,line] of ['격추율      '+r.rate+'%', '골드바 최대 체인    ×'+r.chain,
-        '노미스 보너스    +'+r.bonus].entries()) text(line,cx,302+31*i,17,'#fff');
+      text(s.map.code+'  /  STAGE CLEAR',cx,255,30,'#ffe95c');
+      for (const [i,line] of ['KILL RATE       '+r.rate+'%', 'BEST GOLD CHAIN  ×'+r.chain,
+        'NO-MISS BONUS   +'+r.bonus].entries()) text(line,cx,302+31*i,17,'#fff');
       text('STAGE BONUS  +'+r.score+' PTS',cx,417,21,'#6dfcff');
     } else if (s.phase==='warning') {
       const hue=Math.floor(s.time*6)%2?'#ff365a':'#ff9c40';
@@ -469,15 +470,17 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Tactics:T, Arsenal:G, Abi
       text('WARNING',cx,280,36,hue);
       text(incoming ? incoming.name : '// FLAGSHIP APPROACHING',cx,317,17,'#fff1c1');
       if (incoming?.arms) text(incoming.arms,cx,341,13,'#9eeaff');
+    } else if (s.sector && s.mission>0) {
+      US.title(g,s);
     } else if (s.mission>0) {
       const y=248;
       panel(y,108,'#64deff');
       text('['+s.map.code+'] '+s.map.country+' — MISSION START!',cx,y+30,21,'#ffe662');
-      const place=s.sector ? (s.encounter+1)+'/4   '+s.sector.name+'   /   '+D.BOSSES[s.waveSeed].name : s.map.zone+'  ·  '+s.map.units;
+      const place=s.map.zone+'  ·  '+s.map.units;
       text(place,cx,y+62,14,'#f9ffff');
-      text('위협 경보: '+s.map.hazardName,cx,y+86,12,'#ff9b85');
+      text('THREAT: '+s.map.hazardName,cx,y+86,12,'#ff9b85');
     } else if (s.boss) {
-      const mode=s.boss.phase ? ['','고속 돌파','무인기 호위','교차 돌진'][s.boss.phase] : s.boss.exposed?'OVERHEAT':'';
+      const mode=s.boss.phase ? ['','HIGH-SPEED PASS','DRONE ESCORT','CROSS STRIKE'][s.boss.phase] : s.boss.exposed?'OVERHEAT':'';
       text('['+s.map.code+'] '+s.boss.def.name+(mode?'  /  '+mode:''),cx,15,14,s.boss.exposed?'#ff9473':'#fffecd');
     }
     if (s.cutin>0) {
@@ -503,7 +506,9 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Tactics:T, Arsenal:G, Abi
   function renderGame(s) {
     const W=D.WIDTH, H=D.HEIGHT;
     if (s.phase==='flyby') { window.IronGame.Entrance.draw(g,s); return; }
+    if (s.wreck) { g.save(); US.shake(g,s); }
     Stages.draw(g,s);
+    if (s.phase==='depart') { US.depart(g,s,pilot); return; }
     if (s.bombTime>0 && s.suit.id==='gojo') {
       const cx=W/2, cy=H*.33, reach=Math.ceil(Math.hypot(W,H)*.76);
       rect(0,0,W,H,'#050013dd');
@@ -525,11 +530,14 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Tactics:T, Arsenal:G, Abi
       effect(f);
     }
     g.globalAlpha=1;
+    if (s.wreck) US.explode(g,s);
     for (const item of s.items) capsule(item);
     player(s);
     for (const f of s.effects) if (f.kind==='label') effect(f);
     overlay(s);
     drawEnemyDangerForeground(s);
+    if (s.wreck) g.restore();
+    if (s.sector && s.encounter>0 && s.phase==='wave' && s.clock<.4) US.fade(g,1-s.clock/.4);
   }
   return {init,resize,renderGame};
 })(window.IronGame);

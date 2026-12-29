@@ -16,6 +16,15 @@ class Handler(SimpleHTTPRequestHandler):
 
 INIT = """
 window.jetStarts=[];window.jetStops=0;
+window.titleStarts=0;window.titleStops=0;window.crashes=[];
+window.printed=new Set();
+const proto2d=CanvasRenderingContext2D.prototype;
+const fill=proto2d.fillText;
+proto2d.fillText=function(value,...args) {
+  if (/[가-힣ㄱ-ㅎㅏ-ㅣ]/.test(value)) throw Error('Untranslated canvas text '+value);
+  printed.add(value);
+  return fill.call(this,value,...args);
+};
 if (window.AudioBufferSourceNode) {
   const proto=AudioBufferSourceNode.prototype;
   for (const name of ['start','stop']) {
@@ -25,6 +34,11 @@ if (window.AudioBufferSourceNode) {
         if (name==='start') jetStarts.push(args[1]||0);
         else jetStops++;
       }
+      if (this.loop && this.buffer?.duration===16) {
+        if (name==='start') titleStarts++;
+        else titleStops++;
+      }
+      if (name==='start' && this.buffer?.duration===2.24) crashes.push(this.buffer);
       return original.apply(this,args);
     };
   }
@@ -57,6 +71,12 @@ def check_ui(page, url):
     page.add_init_script(INIT)
     page.goto(url)
     run = page.evaluate
+    assert run("document.documentElement.lang==='en-US' && !titleStarts")
+    assert run("!/[가-힣ㄱ-ㅎㅏ-ㅣ]/.test(document.body.innerText)")
+    page.tap('[data-stage="1"]')
+    assert run("readSave().selectedStage===1")
+    if run('!!window.AudioBufferSourceNode'):
+        assert run('titleStarts===1')
     run(LEGACY)
     page.reload()
     page.wait_for_function("Object.keys(IronGame.Stages.paths).every(k => IronGame.Stages.hull(k))")
@@ -92,39 +112,52 @@ def check_ui(page, url):
     assert run("readSave().credits===1000 && readSave().upgrades.damage===2 && readSave().muted")
     assert page.locator('#suit-index button').count() == 2
     assert page.locator('#stage-index button').count() == 7
-    assert page.locator('#suit-index button[aria-pressed=true]').inner_text().find("키자루") >= 0
+    assert page.locator('#suit-index button[aria-pressed=true]').inner_text().find("KIZARU") >= 0
     for w, h in [(320, 568), (390, 844), (1280, 720), (360, 640)]:
         page.set_viewport_size({"width": w, "height": h})
         assert run("document.body.scrollWidth<=innerWidth+1")
         assert run("document.querySelector('#btn-start-game').getBoundingClientRect().bottom<=innerHeight")
     page.tap("#btn-help")
     assert page.locator('button[data-buy]').count() == 0
-    assert "팔척경공옥" in page.locator('#guide-content').inner_text()
+    assert "Yasakani no Magatama" in page.locator('#guide-content').inner_text()
     page.tap('[data-tab="theaters"]')
     theaters_text = page.locator('#guide-content').inner_text()
     assert "F-47" in theaters_text and "M1A2" in theaters_text
-    assert "한국형 합동화력함" in theaters_text and "B-21 레이더" in theaters_text and "아이언 빔" in theaters_text
+    assert "Arsenal Ship" in theaters_text and "B-21 Raider" in theaters_text and "Iron Beam" in theaters_text
     page.tap('[data-tab="records"]')
-    assert "순수 실력 모드" in page.locator('#guide-content').inner_text()
+    assert "Career records" in page.locator('#guide-content').inner_text()
     page.tap('#btn-close-guide')
     # 미국 첫 출격에서 실제 네 구간을 순회해 컷인과 사운드의 일시정지/재개를 확인한다.
     page.tap('#stage-index button[data-stage="1"]')
     assert 'F-47' in page.locator('#stage-brief').inner_text()
+    assert run("titleStarts===0")
     page.tap('#btn-sound')
+    page.locator('#title-volume').fill('44')
+    assert run("readSave().music===44 && document.querySelector('#music-level').value==='44'")
+    if run('!!window.AudioBufferSourceNode'):
+        assert run("titleStarts===1")
     page.tap('#btn-start-game')
+    assert run('titleStops===titleStarts')
     run("""() => {
       window.s=IronGame.Game.getState();
       s.player.safe=120;
       for (const id of ['usa_abrams','usa_ford','usa_raider']) {
-        IronGame.Campaign.advance(s,15.8);
+        IronGame.Campaign.advance(s,.6); tick();
+        IronGame.Campaign.advance(s,15.2);
         if (s.boss?.def.id!==id) throw Error(id);
         tick();
         const c=s.boss.parts[3];
         IronGame.Tactics.hit(s,c,c.max);
         IronGame.Tactics.hit(s,c,c.max);
-        IronGame.Campaign.advance(s,1.1);
+        for (const t of [.05,.76,.82,1.42,.54]) {
+          IronGame.Campaign.advance(s,t); tick();
+        }
+        if (s.phase!=='depart') throw Error('Missing departure');
+        IronGame.Campaign.advance(s,.15);
       }
-      IronGame.Campaign.advance(s,9.04);tick();
+      IronGame.Campaign.advance(s,.6);tick();
+      if (!['ARMY','NAVY','AIR FORCE','FINAL'].every(t=>printed.has(t))) throw Error('Missing titles');
+      IronGame.Campaign.advance(s,8.44);tick();
     }""")
     assert run("s.phase==='flyby' && !s.boss && s.suit.id==='kizaru'")
     assert page.locator("#btn-bomb").is_disabled()
@@ -144,8 +177,23 @@ def check_ui(page, url):
     page.set_viewport_size({"width": 1280, "height": 720})
     run("tick()")
     page.set_viewport_size({"width": 360, "height": 640})
+    page.wait_for_function("IronGame.Data.WIDTH < 550")
     run("IronGame.Campaign.advance(s,1.6);tick()")
     assert run("s.boss.def.id==='usa_f47' && s.boss.width>IronGame.Data.WIDTH*.89 && s.phase==='boss'")
+    run('''() => {
+      const c=s.boss.parts[3];
+      IronGame.Tactics.hit(s,c,c.max);IronGame.Tactics.hit(s,c,c.max);
+      IronGame.Campaign.advance(s,.78);tick();
+    }''')
+    if run('!!window.AudioBufferSourceNode'):
+        assert run('new Set(crashes).size===4')
+    page.tap("#btn-pause")
+    age=run('s.wreck.age')
+    run('tick(10)')
+    assert run('s.wreck.age')==age
+    page.tap('#btn-resume')
+    run('IronGame.Campaign.advance(s,1.95);tick()')
+    assert run("s.phase==='clear' && !s.wreck && s.defeated.length===4")
     page.tap("#btn-pause")
     page.tap("#btn-pause-lobby")
     page.tap('#btn-sound')

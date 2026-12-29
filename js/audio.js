@@ -27,6 +27,7 @@ window.IronGame = window.IronGame || {};
   var lastPlayMap = {};
 
   var noiseBuffer = null;
+  var menuActive=false, menuTrack=null, menuGain=null, crash=null;
 
   function ensureContext() {
     if (ctx && ctx.state !== 'closed') {
@@ -39,6 +40,9 @@ window.IronGame = window.IronGame || {};
       masterGain = ctx.createGain();
       sfxGain = ctx.createGain();
       bgmGain = ctx.createGain();
+      menuGain=ctx.createGain();
+      menuGain.gain.value=0;
+      menuGain.connect(masterGain);
 
       masterGain.gain.value = muted || document.hidden ? 0 : cfg.master;
       sfxGain.gain.value = cfg.sfx * effectsLevel;
@@ -79,6 +83,7 @@ window.IronGame = window.IronGame || {};
   }
 
   function unlock() {
+    if (unlocked && ctx?.state==='running') return;
     if (!ensureContext()) return;
     unlocked = true;
     if (ctx.state !== 'running' && !pendingResume) {
@@ -315,7 +320,9 @@ window.IronGame = window.IronGame || {};
 
   function playUiClick() {
     if (!canPlay('ui', 30)) return;
-    playTone('sine', 920, 1240, 0.045, 0.09, 0);
+    playTone('triangle', 640, 174, .078, .17, 0);
+    playNoise(.047,.11,'bandpass',3600,920,0);
+    playTone('sine', 1230, 1370, .052, .064, .024);
   }
 
   function playDash() {
@@ -409,7 +416,45 @@ window.IronGame = window.IronGame || {};
     mix(stems.boss, intensity === 'intense' ? 1 : 0, 0.24);
   }
 
+  function title(active) {
+    menuActive=active;
+    syncBgm();
+  }
+  function syncTitle() {
+    if (!ctx || !unlocked) return;
+    if (!menuActive) {
+      if (menuTrack) {
+        mix(menuGain,0,.026);
+        menuTrack.stop(ctx.currentTime+.16);
+        menuTrack=null;
+      }
+      return;
+    }
+    if (!menuTrack && !muted && !document.hidden && musicLevel) {
+      banks.title=banks.title || window.IronGame.Synthesis.title(ctx);
+      menuTrack=ctx.createBufferSource();
+      menuTrack.buffer=banks.title;
+      menuTrack.loop=true;
+      menuTrack.connect(menuGain);
+      menuTrack.start();
+    }
+    mix(menuGain,muted || document.hidden?0:cfg.music*musicLevel,.065);
+  }
+  function stopDefeat() {
+    if (crash) { crash.stop(); crash.disconnect(); crash=null; }
+  }
+  function defeat(id,offset) {
+    if (!ctx || !unlocked || !bgmActive || offset>=2.24) return;
+    stopDefeat();
+    banks[id]=banks[id] || window.IronGame.Synthesis.defeat(ctx,id);
+    crash=ctx.createBufferSource();
+    crash.buffer=banks[id];
+    crash.connect(sfxGain);
+    crash.start(0,offset);
+  }
+
   function syncBgm() {
+    syncTitle();
     var enabled = ctx && unlocked && bgmActive && !muted && !document.hidden;
     if (enabled && banks.flight && banks.boss && !stems.flight) {
       var at = ctx.currentTime + 0.03;
@@ -438,12 +483,14 @@ window.IronGame = window.IronGame || {};
   }
 
   function startBgm() {
+    menuActive=false;
     bgmActive = true;
     syncBgm();
   }
 
   function stopBgm() {
     bgmActive = false;
+    stopDefeat();
     stopFlyby();
   }
 
@@ -501,6 +548,10 @@ window.IronGame = window.IronGame || {};
     playEvolution: playEvolution,
     playWarning: playWarning,
     playPlayerHit: playPlayerHit,
+    title: title, defeat: defeat,
+    hover: function () {
+      if (canPlay('hover',55)) playTone('sine',710,908,.036,.06,0);
+    },
     playUiClick: playUiClick
   };
 })();
