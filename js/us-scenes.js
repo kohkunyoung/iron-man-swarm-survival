@@ -36,7 +36,7 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
     g.lineWidth=6; g.strokeStyle='#061626'; g.strokeText(s.sector.title,0,2);
     g.fillStyle=metal; g.fillText(s.sector.title,0,0);
     g.fillStyle='#8befff'; g.font='900 15px "Nunito",sans-serif';
-    g.fillText(s.sector.name.toUpperCase(),0,size*.73);
+    g.fillText((s.location?s.location+'  /  '+s.forecast:s.sector.name).toUpperCase(),0,size*.73);
     g.restore();
   }
   function depart(g,s,pilot,t=s.clock) {
@@ -385,13 +385,79 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
     circle(g,0,0,w*.096,'#090516');g.restore();
   }
 
+  function runwayDamage(g,s) {
+    for (const {side,x,head,at} of s.arrival.towers || []) {
+      const t=s.clock-at,fall=smooth(t/.64);
+      g.save();g.translate(x,head);
+      g.globalAlpha=smooth(s.clock/.28)*(1-smooth((s.clock-2.69)/.42));
+      // Footing and bolted bracing below the shear line.
+      g.fillStyle='#070d21a6';g.fillRect(-18,74,45,19);
+      for (let i=0;i<3;i++) {
+        g.fillStyle=['#121628','#73727a','#bd9f76'][i];g.fillRect(-20+i*3,69-i*4,40-i*6,9);
+      }
+      for (const d of [-1,1]) {
+        ray(g,14*d,65,7*d,0,7,'#111727');ray(g,14*d,65,7*d,0,3,'#998c79');
+        for (let i=0;i<3;i++) {
+          const r=7+i*2;
+          ray(g,r*d,i*21,-(r+2)*d,i*21+21,4,'#1e1c27');
+          ray(g,r*d,i*21,-(r+2)*d,i*21+21,1,'#d0b887');
+        }
+      }
+      g.save();
+      const u=sat(t/.83);
+      g.translate(side*41*u,88*u*u);
+      g.rotate(side*(.02*Math.sin(16*s.clock)+fall*(s.reduced?.7:1.95)));
+      g.globalAlpha*=1-smooth((u-.59)/.41);
+      for(const d of [-1,1]) {
+        ray(g,7*d,1,6*d,-33,6,'#242438');ray(g,7*d,1,6*d,-33,2,'#c0c8d2');
+        ray(g,6*d,-31,-6*d,0,3,'#443c42');
+      }
+      for (let i=0;i<2;i++) {
+        g.fillStyle=i?'#edac45':'#262538';g.fillRect(-23,-38+i*3,46,9-i*6);
+      }
+      if (side>0) {
+        g.fillStyle='#1a1a30';g.fillRect(-19,-57,38,20);
+        for(let i=0;i<4;i++) {
+          g.fillStyle='#b69c72';g.fillRect(i*9-17,-55,7,15);
+          g.fillStyle='#ffdf8f';g.fillRect(i*9-16,-53,5,11);
+        }
+        ray(g,0,-55,0,-73,3,'#212134');
+      } else {
+        circle(g,0,-48,15,'#181a2b');circle(g,0,-49,13,'#788299');
+        circle(g,-3,-51,10,'#c4d4df');
+        for (let i=-1;i<=1;i++) ray(g,-11,-49+6*i,10,-49+6*i,1,'#545578');
+        ray(g,0,-62,0,-73,3,'#202231');
+      }
+      circle(g,0,-73,6,'#f3231e88');circle(g,0,-73,3,s.clock%.5>.2?'#fff49a':'#ff4138');
+      g.restore();
+      if (t>=0 && t<1.08) {
+        g.save();
+        if (t<.58) blast(g,t*1.26,58,false,s.reduced);
+        const count=s.reduced?6:29;
+        for (let i=0;i<count;i++) {
+          const age=t/(.5+seed(i)*.56);
+          if (age>1) continue;
+          const vx=side*(seed(i+26)*2-1.44)*117, vy=52+seed(i+9)*125;
+          const px=vx*age,py=age*(259*age-vy);
+          g.save();g.translate(px,py);g.rotate(age*i);
+          g.globalAlpha*=1-age*age;
+          if(i%4===1) circle(g,0,0,6+age*17,'#59424588');
+          else {
+            g.fillStyle=i%2?'#262539':'#ffa431';g.fillRect(-4,-3,9,5);
+            g.fillStyle=age<.42?'#fff9ac':'#928073';g.fillRect(-4,-3,9,1.5);
+          }
+          g.restore();
+        }
+        g.restore();
+      }
+      g.restore();
+    }
+  }
   function longbow(g,s,shadow,ship,w,h,y) {
     const t=s.clock, W=D.WIDTH, x=W/2, reduced=s.reduced;
-    const sweep=smooth(t/1.14), approach=smooth((t-.88)/1.56);
-    const settle=smooth((t-1.65)/1.35), bank=reduced?0:1-settle;
-    const scale=1+.30*bank, drift=(1-approach)*bank;
-    const angle=-.18*drift+.09*approach*bank;
-    const cx=x+W*.18*drift, cy=y-(y+h*.74)*(1-approach)+bank*54;
+    const sweep=smooth(t/1.14),settle=smooth((t-1.65)/1.35),bank=reduced?0:1-settle;
+    const {scale,angle,approach,x:cx,y:cy}=window.IronGame.Campaign.longbowPose(t,w,h,y);
+    runwayDamage(g,s);
     const sx=x+7+W*.21*bank*(1-sweep)-bank*27*sweep;
     const sy=y+18+(reduced?0:105*(1-settle))-(y+245)*(1-sweep);
     const size=1+.24*bank;

@@ -94,6 +94,7 @@ async id => {
   let continues=0,criticals=0,kills=0,parts=0,hazards=0,misses=0,totalTime=0,uses=0,formations=0;
   try {
     for (const [chapter,map] of D.CHAPTERS.entries()) {
+      if (map.code!=='USA') continue;
       click('#btn-pilot-confirm');
       click('#stage-index button[data-stage="'+chapter+'"]');
       click('#btn-start-game');
@@ -148,7 +149,7 @@ async id => {
       continues+=s.continues; criticals+=s.criticals;
       totalTime+=s.elapsed; uses+=s.uses; formations+=s.formations;
       const save=readSave();
-      check(save.records[id].total===kills && save.records[id].wins===chapter+1 && IronGame.Progression.best(save)===s.elapsed,'저장');
+      check(save.records[id].total===kills && save.records[id].wins===1 && IronGame.Progression.best(save)===s.elapsed,'저장');
       click('#btn-result-lobby');
       // Return control between simulated missions so the browser can finish
       // image requests and discard resources from the previous operation.
@@ -158,12 +159,12 @@ async id => {
     Renderer.renderGame=render;
     Math.random=random;
   }
-  check(mids.size===172 && mids.has('usa_apache') && mids.has('usa_sub'),'중간보스 누락');
-  check(visited.size===43 && summaries.size===43 && warnings.size===344 &&
-    Object.keys(D.BOSSES).every(id=>warnings.has(id)),'43개 작전의 보스·중간보스 소개 누락');
-  check(hazards===43*16,'국가별 기습 무기 누락 '+hazards);
+  check(mids.size===4 && mids.has('usa_apache') && mids.has('usa_sub'),'중간보스 누락');
+  check(visited.size===1 && summaries.size===1 && warnings.size===8 &&
+    D.CHAPTERS[1].sectors.every(v=>warnings.has(v.midboss) && warnings.has(v.boss)),'미국 보스 소개 누락');
+  check(hazards===16,'기습 무기 누락 '+hazards);
   check(['turret','gunboat','heavy'].every(k=>ground.has(k)) && formations && parts && uses,'공격 및 보급 누락');
   check(criticals>100,'크리티컬 미발동');
   check(ammo.size===2 && Object.keys(D.ITEMS).every(k=>ammo.has(k)),'캡슐 누락 '+Array.from(ammo));
-  return [id,Math.round(totalTime)+'s',kills+' kills',parts+' parts',hazards+' hazards',misses+' misses',continues+' continues',criticals+' crits','43 MISSIONS OK'].join(' ');
+  return [id,Math.round(totalTime)+'s',kills+' kills',parts+' parts',hazards+' hazards',misses+' misses',continues+' continues',criticals+' crits','USA OK'].join(' ');
 }

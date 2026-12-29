@@ -275,7 +275,7 @@ input[type=checkbox] {width:21px; height:21px}
   .rating {width:min(82%,62px)}
   .theater-label {font-size:13px; margin-bottom:0}
   .actions button {font-size:11px}
-  #btn-start-game span {display:none}
+  #btn-start-game span:not(.seal) {display:none}
   #btn-difficulty {font-size:clamp(10px,3.2vw,16px); letter-spacing:0}
   .menu {grid-template-columns:1fr 1.45fr 1fr}
   .menu button {font-size:clamp(11px,3.5vw,17px); height:40px}
@@ -620,3 +620,25 @@ input[type=checkbox] {width:21px; height:21px}
   #result-modal .box {animation:debrief .36s cubic-bezier(.24,.8,.38,1.24)}
   @keyframes debrief {from {opacity:0;transform:translateY(18px) scale(.93)}}
 }
+
+/* The next cover fades up only after its local image is ready. */
+.sky img {opacity:0;transition:opacity .85s ease}
+.sky img.visible {opacity:1}
+@media(prefers-reduced-motion:reduce){.sky img{transition:none}}
+.seal {
+  display:inline-flex;align-items:center;justify-content:center;gap:.55em;color:#ffdd89;
+  font:400 13px/1 var(--display);letter-spacing:.07em;
+}
+.seal i {position:relative;width:.9em;height:.72em;background:currentColor;border-radius:2px;margin-top:.29em}
+.seal i:before {content:"";position:absolute;left:15%;bottom:70%;width:70%;height:94%;box-sizing:border-box;border:2px solid currentColor;border-bottom:0;border-radius:60% 60% 0 0}
+.seal i:after {content:"";position:absolute;background:#161826;width:19%;height:52%;top:22%;left:40%;border-radius:50%}
+.stage-btn {position:relative}
+:is(.card,.stage-btn):has(.seal)>:not(.seal) {filter:grayscale(.8) brightness(.52)}
+:is(.card,.stage-btn)>.seal {
+  position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+  padding:.55em .95em;background:linear-gradient(#23334a,#081020);
+  border:1px solid #e1ab4a;box-shadow:0 2px 6px #0009;border-radius:5px;font-size:18px
+}
+.stage-btn>.seal {top:32%;font-size:clamp(9px,2.24vw,12px);letter-spacing:0;gap:.28em;padding:.45em .31em}
+button:disabled:has(.seal),#btn-review:disabled {cursor:default;filter:saturate(.46);opacity:.87}
+.primary .seal {font-size:20px;color:white}

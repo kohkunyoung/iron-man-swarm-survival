@@ -577,9 +577,9 @@ test('Q 검지 광선이 전방에서 폭발하고 W 검은 오른쪽부터 일�
   assert.ok(A.use(s,0)); A.update(s,.26);
   assert.equal(center.hp,100000);
   A.update(s,.02);
-  assert.equal(center.hp,100000-335);
+  assert.equal(center.hp,100000-440);
   A.update(s,.08);
-  assert.equal(near.hp,100000-850);assert.equal(other.hp,100000);
+  assert.equal(near.hp,100000-1100);assert.equal(other.hp,100000);
   const right=target(s,386,537),left=target(s,34,535);
   assert.ok(A.use(s,1)); A.update(s,.37);
   assert.ok(right.dead && !left.dead);
@@ -823,14 +823,14 @@ test('키자루 P6는 끊김 없는 한 줄로 표적을 재탐색하고 피격 
   assert.equal(s.shots.length,0);
   assert.equal(s.ray.lock,a);
   assert.equal(s.ray.width,19);
-  assert.equal(a.hp,1e5-345);
+  assert.equal(a.hp,1e5-450);
   assert.equal(b.hp,1e5);
   a.dead=true;
   G.update(s,.01);
   assert.equal(s.ray.lock,b);assert.equal(b.hp,1e5);
   assert.ok(Math.abs(T.distance(s.ray.points.at(-1),b)-b.r-9.5)<.001);
   G.update(s,.12);
-  assert.equal(b.hp,1e5-345);
+  assert.equal(b.hp,1e5-450);
   s.player.safe=0;T.damagePlayer(s);
   assert.equal(s.power,5);assert.equal(s.ray,null);
 });
@@ -1839,4 +1839,65 @@ test('샹크스 검기·패기, 짱구 방어별, 도라에몽 출구의 반사�
   const cannon=cat.shots.find(b=>b.art==='cannon');
   assert.equal(cannon.x,cat.player.x+18);
   assert.equal(cannon.y,cat.player.y-25);
+});
+
+test('미국 보스 직접 타격 보급은 중간 1회, 주력 2회까지만 지급하며 최대 화력은 SP만 준다',ctx=>{
+  baseDamage(ctx);
+  for(const id of ['usa_apache','usa_abrams']) for(const power of [1,6]) {
+    const s=fresh('kizaru',1), b=boss(s,id), core=b.parts[3];
+    s.power=power;
+    const fire=n=>{for(let i=0;i<n;i++) T.strike(s,core,core.max*.003);};
+    fire(70);assert.equal(s.items.length,0);
+    fire(60);assert.equal(s.items.length,1);
+    fire(180);assert.equal(s.items.length,b.mid?1:2);
+    if(power===6) assert.ok(s.items.every(item=>item.id==='SP'));
+    else if(!b.mid) assert.deepEqual(s.items.map(item=>item.id).sort(),['P','SP']);
+  }
+});
+
+test('미국 12회 출격은 병과별로 장소 세 곳과 날씨 네 종류를 모두 조합한다',()=>{
+  for (let i=0;i<4;i++) {
+    const seen=new Set();
+    for(let sortie=0;sortie<12;sortie++){
+      const s=C.start(P.load({selectedStage:1,sortie}),{review:true,encounter:i});
+      seen.add(s.chart+s.weather);
+      const before=s.chart;
+      C.jump(s,i*4+1);
+      assert.equal(s.chart,before);
+    }
+    assert.equal(seen.size,12);
+  }
+});
+
+test('아파치는 실제 로터가 양쪽 구조물을 차례로 스칠 때 파괴음을 한 번씩 낸다',ctx=>{
+  const log=[];
+  ctx.mock.method(IronGame.Audio,'lightSound',kind=>log.push(kind));
+  const s=C.start(P.load({selectedStage:1}),{review:true,part:1,pace:1});
+  const {width:w,height:h,top}=C.geometry('longbow');
+  const [right,left]=s.arrival.towers;
+  assert.ok(right.at<left.at);
+  for (const tower of [right,left]) {
+    const p=C.longbowPose(tower.at,w,h,top+Math.sin(1.15*1.6)*8);
+    assert.ok(Math.hypot(tower.x-p.x,tower.head-p.y)<w*.91*p.scale);
+  }
+  C.advance(s,3.18);
+  assert.equal(log.filter(v=>v==='mast').length,2);
+});
+
+test('키자루 Q·W·E는 발사와 명중을 구별하고 허공에서는 명중음을 내지 않는다',ctx=>{
+  const log=[];
+  ctx.mock.method(IronGame.Audio,'lightSound',kind=>log.push(kind));
+  for(const contact of [false,true]){
+    log.length=0;
+    const s=fresh('kizaru',1);
+    s.sp=70;
+    if(contact) boss(s,'usa_abrams');
+    for (const index of [0,1,2]) {
+      assert.ok(A.use(s,index));
+      for(let i=0;i<(index===2?400:125);i++) { A.update(s,1/120); G.fly(s,1/120); }
+    }
+    for(const cue of ['fire','cut','salvo']) assert.ok(log.includes(cue),cue);
+    for(const cue of ['scorch','cleave','shatter']) assert.equal(log.includes(cue),contact,cue);
+    assert.equal(s.sp,0);
+  }
 });

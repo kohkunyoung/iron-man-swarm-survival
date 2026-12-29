@@ -8,7 +8,7 @@ window.IronGame.Data = (function () {
       id: 'kizaru', name: 'Kizaru', call: 'KIZARU', origin:'One Piece', trait:'Light', color: '#ffdf45',
       shot:'Parallel Lasers', maxPower:SEEKER,
       skills:['Finger Laser', 'Ama no Murakumo', 'Yasakani no Magatama'],
-      sound: 'playKizaruLaser', interval: .125, damage: 46
+      sound: 'playKizaruLaser', interval: .125, damage: 60
     },
     gojo: {
       id: 'gojo', name: 'Satoru Gojo', call: 'SATORU GOJO', origin:'Jujutsu Kaisen', trait:'Infinity', color: '#bf96ff',
@@ -78,7 +78,7 @@ window.IronGame.Data = (function () {
       const y=Math.max(r+40,Math.min(this.HEIGHT-r-12,a.v*this.HEIGHT));
       return {x,y,r};
     },
-    META: {title: 'ROSTER RIFT', version: '9.4.0'}, CONFIG: {saveKey:'ironman_swarm_save_v1'},
+    META: {title: 'ROSTER RIFT', version: '9.5.0'}, CONFIG: {saveKey:'ironman_swarm_save_v1'},
     AUDIO: {master: .80, music: .84, sfx: .82},
     BASE_WIDTH: 420, BASE_HEIGHT: 740, WIDTH: 420, HEIGHT: 740, CORE: 5.5, GRAZE: 24, TRACKING: 1.15,
     PWR:[1.3,2.45,3.85,5.4,6.5], SEEKER, actions, INFINITY_RADIUS:116, INFINITY_SLOW:.4, REVIVE_SP:80, PURPLE_CHARGE:2, PURPLE_DAMAGE:22000, VOID_STUN:3, SUITS, ITEMS, SKILLS, THREAT:'#ff1460', CHAPTERS, BOSSES,

@@ -150,13 +150,26 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
     }
   }
 
+  const circuits=[
+    ['Arizona Canyon','Pearl Harbor','Colorado Rockies','Polar Orbit'],
+    ['Alaska Airfield','Puget Sound','Manhattan','Lunar Gateway']
+  ];
+  function usRoute(sortie,index,sector) {
+    const route=sortie%3;
+    const chart=route?'usa_zone'+(route-1)+index:sector.art;
+    const location=route?circuits[route-1][index]:sector.name;
+    const weather=['Day','Rain','Snow','Night'][(sortie+index)%4];
+    const forecast=index===3 && route?({Rain:'Meteor shower',Snow:'Ice crystals'})[weather]:null;
+    return {chart,location,weather,forecast:forecast||weather};
+  }
   function wave(s) {
     s.phase='wave'; s.clock=0; s.next=0;s.stasis=0;s.strike=null;
     s.boss=null; s.hazards=[]; s.arrival=null;
     s.waveSeed=s.map.bosses[s.encounter];
     s.index=D.BOSSES[s.waveSeed].index;
     s.sector=s.map.sectors[s.encounter];
-    window.IronGame.Stages?.prepare(s.map,s.sector,s.suit.id);
+    if (s.map.code==='USA') Object.assign(s,usRoute(s.sortie,s.encounter,s.sector));
+    window.IronGame.Stages?.prepare(s.map,s.sector,s.suit.id,s.chart);
     s.midDefeated=false;s.ray=null;
     s.waveLength=s.sector.duration;s.issued=new Set();
     // Roll one possible extra of each kind before any kills. Threat stars
@@ -193,6 +206,7 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
     const id=save.selectedSuit;
     const chapter=Number.isInteger(save.selectedStage) && D.CHAPTERS[save.selectedStage] ? save.selectedStage : D.DEFAULT_STAGE;
     const s={
+      sortie:Math.abs(Math.trunc(save.sortie||0))%12,
       mode:'playing',suit:D.SUITS[id],difficulty:D.DIFFICULTIES[save.difficulty],
       review,pace:review?(D.REVIEW_SPEEDS.includes(pace)?pace:4):(D.SPEEDS.includes(save.pace)?save.pace:1),cutIns:review || save.cutIns,reduced:save.reducedEffects,opacity:save.opacity/100,
       player:{x:D.WIDTH/2,y:D.HEIGHT-118,safe:1.5,entry:0,precision:false},
@@ -673,6 +687,29 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
     pincer:    [492,.268,.38,-.044,.18,-.021,.065],
     sentinel: [570,.50,.33,.005,.10,-.16,.027]
   };
+  // The two towers are scenery, never hazards. Compute the first pass of a
+  // blade over each crossbar once, using the flight and rotor clocks together.
+  function longbowPose(t,w,h,y) {
+    const ease=u=>{u=T.clamp(u,0,1);return u*u*(3-2*u);};
+    const approach=ease((t-.88)/1.56),bank=1-ease((t-1.65)/1.35);
+    const drift=(1-approach)*bank;
+    return {approach,bank,scale:1+.30*bank,angle:-.18*drift+.09*approach*bank,
+      x:D.WIDTH*(.5+.18*drift),y:y-(y+h*.74)*(1-approach)+bank*54};
+  }
+  function runwayTowers(start) {
+    const {width:w,height:h,top}=geometry('longbow');
+    const y=top+Math.sin(1.15*1.6)*8;
+    return [1,-1].map(side=>{
+      const x=D.WIDTH/2+side*w*.78, head=y+(side===1?-14:68);
+      for (let t=1.15;t<2.85;t+=.003) {
+        const p=longbowPose(t,w,h,y),dx=x-p.x,dy=head-p.y;
+        const a=Math.atan2(dy,dx)-13*(start+t)-p.angle+.025;
+        if (Math.hypot(dx,dy)<w*.91*p.scale && Math.abs(Math.sin(a*2))<.14)
+          return {side,x,head,at:t};
+      }
+      return {side,x,head,at:2.85};
+    });
+  }
   function geometry(pattern) {
     const [maxW,aspect]=mounts[pattern];
     const width=Math.min(maxW,D.WIDTH*.92), height=width*aspect;
@@ -1319,6 +1356,7 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
         if (s.cutIns) {
           s.phase='approach';s.clock=0;s.waveSeed=s.sector.midboss;
           s.arrival={duration:s.sector.midIntro};
+          if (s.waveSeed==='usa_apache') s.arrival.towers=runwayTowers(s.time);
           s.player.safe=s.arrival.duration+.85;
           s.player.entry=0;s.ray=null;s.effects=[];
           A.approach(s.waveSeed,0,s.pace);
@@ -1440,6 +1478,8 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
       s.clock+=dt;
       s.scroll+=s.map.speed*dt*.45;
       const a=s.arrival;
+      if (a.towers) for (const tower of a.towers)
+        if (s.clock-dt<tower.at && s.clock>=tower.at) A.lightSound('mast');
       if (s.waveSeed==='usa_raider' && s.clock>=2 && a.sheltered===null) {
         const cover=D.cover(a);
         a.sheltered=T.distance(p,cover)+D.CORE<=cover.r+1e-7;
@@ -1493,5 +1533,5 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
       update(s,stepTime,input);
     }
   }
-  return {geometry,patterns,program,tankGun,section,jump,seekAttack,start,continueRun,advance,spawnBoss,locate,spawn,fire,salvo,launchHazard};
+  return {geometry,longbowPose,usRoute,patterns,program,tankGun,section,jump,seekAttack,start,continueRun,advance,spawnBoss,locate,spawn,fire,salvo,launchHazard};
 })(window.IronGame);

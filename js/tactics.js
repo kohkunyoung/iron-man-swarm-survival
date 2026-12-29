@@ -180,7 +180,19 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A}) {
     s.critSeed=(Math.imul(s.critSeed,1664525)+1013904223)>>>0;
     const focus=s.suit.id==='shanks' && s.skills.some(c=>c.id==='haki' && c.elapsed>=.24);
     const critical=s.critSeed<(focus?.36:D.CRIT_CHANCE)*4294967296;
+    const before=t.hp;
     hit(s,t,critical?damage*D.CRIT_MULTIPLIER:damage,port,point,critical);
+    // Direct hits only. Budget by damage so a 250-shot burst cannot farm drops.
+    const b=s.boss;
+    if (!t.part || !b || b.dead || s.map.code!=='USA' || t.hp>=before) return;
+    b.supplyDamage=(b.supplyDamage||0)+(before-Math.max(0,t.hp))/b.parts[3].max;
+    b.nextSupply??=.24+Math.random()*.12;
+    if (b.supplyDamage<b.nextSupply) return;
+    const at=point||port||t;
+    const power=s.power<s.suit.maxPower && (b.firstSupply===undefined?Math.random()<.48:!b.firstSupply);
+    drop(s,power?'P':'SP',at.x,at.y);
+    b.nextSupply=b.mid || b.firstSupply!==undefined?Infinity:.70+Math.random()*.15;
+    b.firstSupply=power;
   }
   function hit(s,t,damage,port,point,critical=false) {
     if (damage<=0 || !t || t.dead || t.cloak || (t.part && (!s.boss || s.boss.dead || s.boss.cloak))) return;

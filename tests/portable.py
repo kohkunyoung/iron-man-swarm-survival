@@ -40,7 +40,6 @@ def verify(browser,html):
     page.wait_for_timeout(700)
     assert 'js/data.js' in requests and not page.frames[1:],(requests,errors)
     page.tap('#btn-pilot-confirm')
-    page.tap('#stage-next')
     page.tap('#btn-start-game')
     bad=False
     requests.clear()
@@ -55,7 +54,8 @@ def verify(browser,html):
         page.wait_for_function("""v=>{const f=document.querySelector('iframe');
           return f?.style.visibility==='visible' && f.contentWindow.IronGame?.Data.META.version===v}""",arg=v)
         new=page.frames[-1]
-        assert new.evaluate("IronGame.Game.getState().mode==='lobby' && !!IronGame.Stages.hull('title') && document.querySelector('.sky img').src.startsWith('blob:')")
+        new.wait_for_function("document.querySelector('.sky img.visible')?.naturalWidth>0")
+        assert new.evaluate("IronGame.Game.getState().mode==='lobby' && !!IronGame.Stages.hull('title') && IronGame.Stages.hull('title').src.startsWith('blob:')")
         assert new.evaluate("JSON.parse(localStorage.getItem('ironman_swarm_save_v1')).selectedStage===1")
         return new
     new=check('98.0.1')

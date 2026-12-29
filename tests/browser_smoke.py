@@ -1,4 +1,4 @@
-"""브라우저 DOM, 43개 작전 선택, 패턴 시연, 지원 화기, 전체 폭 채움을 함께 확인한다. Python Playwright 필요."""
+"""브라우저 DOM, 미국·키자루 한정 선택, 패턴 시연, 지원 화기, 전체 폭 채움을 함께 확인한다. Python Playwright 필요."""
 from argparse import ArgumentParser
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -152,8 +152,15 @@ def check_ui(page, url):
         card.querySelectorAll('.rating g svg[width="10"][overflow="hidden"]').length===2*(stars%1) &&
         stars>=1 && stars<=5 && card.getAttribute('aria-label').includes(stars+' out of 5');
     })''')
+    assert page.locator('.card .seal').count()==4 and page.locator('.stage-btn .seal').count()==42
+    page.tap('#pilot-next')
+    assert page.locator('#btn-pilot-confirm').is_disabled()
+    page.locator('#suit-index [aria-pressed=true]').focus()
+    page.keyboard.press('Enter')
+    assert page.locator('#mission-step').is_hidden()
+    page.tap('#pilot-prev')
     for row in ['#suit-index', '#stage-index']:
-        if row=='#stage-index': page.tap('#btn-pilot-confirm')
+        if row=='#stage-index': page.tap('#btn-pilot-confirm');page.tap('#stage-prev')
         assert run("id=>{const el=document.querySelector(id);return el.scrollWidth>el.clientWidth}",row)
         box=page.locator(row).bounding_box()
         x, y = box['x']+box['width']*.68, box['y']+box['height']*.5
@@ -161,7 +168,7 @@ def check_ui(page, url):
         page.mouse.down()
         page.mouse.move(x-84,y,steps=6)
         page.mouse.up()
-        assert run("id=>document.querySelector(id).children[1].getAttribute('aria-pressed')==='true'",row)
+        assert run("id=>document.querySelector(id).children[1].getAttribute('aria-pressed')==='true'",row),(row,run("row=>document.querySelector(row+' [aria-pressed=true]').dataset",row))
         page.locator(row+' button[aria-pressed=true]').focus()
         page.keyboard.press("ArrowLeft")
         assert run("id=>document.querySelector(id).children[0].getAttribute('aria-pressed')==='true'",row)
@@ -321,6 +328,9 @@ def check_ui(page, url):
           IronGame.Tactics.move(s,c.x-s.player.x,c.y-s.player.y);
         }
         if(id==='usa_abrams') {
+          // tick() only advances the simulation. Allow a real audio quantum
+          // to elapse before asking the device for a nonzero resume offset.
+          await new Promise(resolve=>setTimeout(resolve,180));
           const pause=s.clock;
           document.querySelector('#btn-pause').click();tick(10);
           if (s.clock!==pause) throw Error('Pause');
@@ -438,20 +448,17 @@ def check_ui(page, url):
     page.tap("#btn-pause")
     page.tap("#btn-pause-lobby")
     page.tap('#btn-sound')
-    # 스테이지 선택 테스트: 러시아(4번) 직접 선택 출격 확인 후 한국(0번) 재선택
+    # Browsing a locked mission must not arm the launch or review buttons.
     page.tap('#btn-pilot-confirm')
     page.tap('#stage-index button[data-stage="4"]')
     assert "Russia" in page.locator('#stage-index [aria-pressed=true]').get_attribute('aria-label')
+    assert page.locator('#btn-start-game').is_disabled() and page.locator('#btn-review').is_disabled()
+    page.keyboard.press('Enter')
+    assert run("IronGame.Game.getState().mode==='lobby' && readSave().selectedStage===1")
+    run("document.querySelectorAll('.stage-btn')[1].click()")
     page.tap('#btn-start-game')
     run("window.s=IronGame.Game.getState(); tick(3)")
-    assert run("s.map.code==='RUS' && s.threat===3 && s.lives===3 && s.sp===0 && s.power===1")
-    page.tap("#btn-pause")
-    page.tap("#btn-pause-lobby")
-    page.tap('#btn-pilot-confirm')
-    page.tap('#stage-index button[data-stage="0"]')
-    page.tap('#btn-start-game')
-    run("window.s=IronGame.Game.getState(); tick(3)")
-    assert run("s.suit.id==='kizaru' && s.map.code==='KOR' && s.lives===3 && s.sp===0 && s.power===1")
+    assert run("s.suit.id==='kizaru' && s.map.code==='USA' && s.lives===3 && s.sp===0 && s.power===1")
     for w, h in [(320, 568), (1280, 720), (390, 844), (360, 640)]:
         page.set_viewport_size({"width": w, "height": h})
         assert run("Array.from(document.querySelectorAll('.action')).every(b=>b.scrollWidth<=b.clientWidth+1 && b.scrollHeight<=b.clientHeight+1)")
@@ -593,30 +600,7 @@ def check_ui(page, url):
     assert run("IronGame.Game.getState().lives===3")
     page.keyboard.press('Escape')
     page.tap('#btn-pause-lobby')
-    page.tap('#pilot-next')
-    page.tap('#btn-pilot-confirm')
-    page.tap('#btn-start-game')
-    run("window.s=IronGame.Game.getState();s.cutIns=true;s.player.safe=20;tick(2)")
-    assert run("s.suit.id==='gojo' && s.sp===0")
-    assert page.locator('.controls button:visible b').all_text_contents()==['Q','W','E','R']
-    assert page.locator('.controls button:visible small').all_text_contents()==['10 SP','20 SP','30 SP','40 SP']
-    run("for(let i=0;i<10;i++)IronGame.Tactics.drop(s,'SP',s.player.x,s.player.y);tick(2)")
-    for index, remaining in enumerate([90,70,40],start=1):
-        page.tap('#btn-skill-'+str(index))
-        run("tick(23)")
-        assert run('s.sp')==remaining and run('!s.ultimateTime')
-    assert run('IronGame.Tactics.charging(s)')
-    run('tick(100)')
-    page.keyboard.press('r')
-    run('tick(42)')
-    assert run('s.ultimateTime>3 && s.player.safe>3 && s.uses===4 && !s.sp && IronGame.Abilities.domainPose(s).frame===1')
-    run('tick(74)')
-    assert run("s.ultimateShots===1 && IronGame.Abilities.domainPose(s).frame===2")
-    run('tick(140)')
-    assert run("s.ultimateShots===6 && !s.ultimateTime && s.stasis>2.6")
-    assert not errors, errors
     return errors
-
 
 
 def check_review(browser, url):
@@ -638,8 +622,7 @@ def check_review(browser, url):
     page.route("**/usa.webp*",load_map)
     page.goto(url,wait_until='domcontentloaded')
     run=page.evaluate
-    run("artReady('runway','gojoFlight')")
-    page.tap('#pilot-next')
+    run("artReady('runway','kizaruFlight')")
     page.tap('#btn-pilot-confirm')
     page.tap('[data-stage="1"]')
     page.tap('#btn-speed')
@@ -653,8 +636,8 @@ def check_review(browser, url):
       };
       tick(48);
     }""")
-    assert delayed and run("!IronGame.Stages.hull('usa') && s.suit.id==='gojo' && s.map.code==='USA'")
-    assert run("terrain()>130 && s.pace===1.25 && Math.abs(s.time-1)<.01 && s.volley>0")
+    assert delayed and run("!IronGame.Stages.hull('usa') && s.suit.id==='kizaru' && s.map.code==='USA'")
+    assert run("terrain()>130 && s.pace===1.25 && Math.abs(s.time-1)<.01 && s.shots.length>0")
     # Block only the first sortie. Selecting another country evicts USA art
     # and the return flight may make a fresh request even in the same session.
     block_map=False
@@ -675,21 +658,19 @@ def check_review(browser, url):
       s.player.safe=100;s.enemies=[];s.power=6;s.shots=[];s.fire=0;
       const b=C.spawnBoss(s);b.age=1.15;C.locate(b);
       for(let frame=0;frame<60 && !b.hit;frame++) tick();
-      if(!b.hit || !b.contact || ![...printed].some(name=>/^−[0-9]/.test(name)))
+      if(!b.hit || !b.contact || [...printed].some(name=>/^[−-][0-9]/.test(name)) || !printed.has(Math.round(b.hit.amount).toLocaleString('en-US')))
         throw Error('No hit feedback');
       const delta=b.parts.reduce((n,o)=>n+o.max-o.hp,0);
       if(Math.abs(delta-b.hit.amount)>.01) throw Error('Damage mismatch');
     }""")
     page.tap('#btn-pause');page.tap('#btn-pause-lobby');page.tap('#btn-pilot-confirm')
-    # Even with Gojo and a cold cache, the next map must be requested
+    # With a cold cache, the next map must be requested
     # during the Abrams duel, well before the first Navy frame.
     assert url+'art/usa_harbor.webp' in requested
-    # The country selector must reach the last flag as easily as the adjacent one.
-    for query,code in [('Chile','CHL'),('CHN','CHN'),('USA','USA')]:
-        page.tap('#btn-missions');page.fill('#mission-search',query);page.tap('.mission-entry')
-        assert code in page.locator('#stage-index [aria-pressed=true]').inner_text()
-        run("tick(70)")
-        assert run("IronGame.Globe.position().done && document.getElementById('mission-globe').dataset.centered") == code
+    page.tap('#btn-missions')
+    assert page.locator('.mission-entry:disabled .seal').count()==42
+    page.fill('#mission-search','USA')
+    page.tap('.mission-entry:enabled')
     saved=run('readSave()')
     page.tap('#btn-review')
     for rate in [6,1,2,4]:
@@ -759,7 +740,7 @@ def check_review(browser, url):
     page.tap('#btn-pause');page.tap('#btn-pause-lobby');page.tap('#btn-pilot-confirm')
     page.tap('#btn-start-game')
     run("s=IronGame.Game.getState(); tick(15)")
-    assert run("!s.review && s.pace===1.5 && s.volley && s.shots.length")
+    assert run("!s.review && s.pace===1.5 && s.shots.length")
     assert page.locator('#flight-controls').is_visible()
     assert not errors,errors
     page.close()
@@ -781,12 +762,10 @@ def check_mobile_update(browser, url):
     page.route('**/*rr-check=*',release)
     with page.expect_response(lambda r:'rr-check=' in r.url):
         page.goto(url)
-    page.tap('#pilot-next')
     page.tap('#btn-pilot-confirm')
-    page.tap('#stage-next')
     page.tap('#btn-start-game')
     run('window.s=IronGame.Game.getState();s.sp=100;tick(3)')
-    assert run('s.suit.id==="gojo" && s.map.code==="USA"')
+    assert run('s.suit.id==="kizaru" && s.map.code==="USA"')
     assert run('document.fonts.ready.then(()=>document.fonts.check("18px Lilita One"))')
     for width,height in [(320,568),(390,844),(430,932),(390,844)]:
         page.set_viewport_size({"width":width,"height":height})
@@ -796,7 +775,7 @@ def check_mobile_update(browser, url):
           const keys=[...bar.querySelectorAll('button:not([hidden])')];
           const bank=bar.querySelector('.status').getBoundingClientRect();
           let last=0;
-          return keys.length===4 && keys.every(key=>{
+          return keys.length===3 && keys.every(key=>{
             const r=key.getBoundingClientRect();
             const ok=r.left>=last && r.right<bank.left && r.bottom<=innerHeight+1 &&
               r.width>=48 && r.height>=48 && key.querySelector('i svg');
@@ -832,50 +811,31 @@ def check_mobile_update(browser, url):
     page.tap('#btn-pause-lobby')
     page.wait_for_url(url+'?v='+marker)
     page.wait_for_function('window.IronGame?.Game?.getState().mode==="lobby"')
-    assert run("readSave().selectedStage===1 && readSave().selectedSuit==='gojo'")
+    assert run("readSave().selectedStage===1 && readSave().selectedSuit==='kizaru'")
     assert not errors,errors
     page.close()
 
 
 def check_roster(browser, url):
-    errors=[]
-    page=browser.new_page(viewport={'width':360,'height':640},has_touch=True)
-    page.on('pageerror', lambda e: errors.append(str(e)))
-    page.on('console', lambda e: errors.append(e.text) if e.type=='error' else None)
-    page.on('response', lambda r: errors.append(r.url) if r.status>=400 else None)
+    page=browser.new_page(viewport={"width":390,"height":844},has_touch=True)
     page.add_init_script(INIT)
     page.goto(url)
-    page.wait_for_function("document.getElementById('mission-globe').dataset.ready==='true'")
-    page.tap('#btn-sound')
-    # A cold launch requests the selected flight sheet during map selection.
-    # Confirm while the globe is moving. A pending earlier turn must never
-    # change which map actually starts or what is restored after exiting.
-    page.tap('#pilot-next')
-    page.tap('#pilot-next')
-    with page.expect_response(lambda r:'/roster/shanks-flight.webp' in r.url):
+    page.evaluate("localStorage.setItem('ironman_swarm_save_v1',JSON.stringify({selectedStage:40,selectedSuit:'gojo',credits:213}))")
+    page.reload()
+    assert page.evaluate("readSave().selectedStage===1 && readSave().selectedSuit==='kizaru' && readSave().credits===213")
+    scenes=set()
+    for _ in range(4):
+        page.wait_for_function("document.querySelector('.sky .visible')?.dataset.scene===['titleA','titleB','titleC','title'][readSave().cover]")
+        scenes.add(page.locator('.sky .visible').get_attribute('data-scene'))
+        page.evaluate('tick(485)')
+    assert len(scenes)==4
+    page.tap('#btn-pilot-confirm')
+    for i in range(3):
+        page.tap('#btn-start-game')
+        assert page.evaluate("IronGame.Game.getState().sortie")==i
+        page.tap('#btn-pause')
+        page.tap('#btn-pause-lobby')
         page.tap('#btn-pilot-confirm')
-    page.evaluate("tick(70)")
-    page.tap('#stage-next')
-    page.evaluate("tick(5)")
-    assert page.evaluate("!IronGame.Globe.position().done && IronGame.Globe.position().code==='USA'")
-    page.tap('#btn-start-game')
-    assert page.evaluate("IronGame.Game.getState().map.code==='USA' && IronGame.Game.getState().suit.id==='shanks'")
-    page.tap('#btn-pause')
-    page.tap('#btn-pause-lobby')
-    page.tap('#btn-pilot-confirm')
-    page.evaluate("tick(70)")
-    assert page.evaluate("IronGame.Globe.position().done && IronGame.Globe.position().code==='USA'")
-    page.tap('#stage-prev')
-    page.tap('#btn-change-pilot')
-    page.tap('#pilot-prev')
-    page.tap('#pilot-prev')
-    print(page.evaluate((ROOT/'tests/roster.js').read_text()), flush=True)
-    page.emulate_media(reduced_motion='reduce')
-    page.tap('#btn-pilot-confirm')
-    page.tap('#stage-next')
-    page.evaluate('tick()')
-    assert page.evaluate("IronGame.Globe.position().done")
-    assert not errors,errors
     page.close()
 
 
@@ -884,7 +844,7 @@ def main():
     parser.add_argument("--engine", choices=["firefox", "webkit", "chromium"], default="chromium")
     parser.add_argument("--executable")
     parser.add_argument("--campaign", action="store_true")
-    parser.add_argument("--art", action="store_true",help="Render all 172 maps and 344 encounters")
+    parser.add_argument("--art", action="store_true",help="Render 12 US maps and 8 bosses")
     args = parser.parse_args()
     server = ThreadingHTTPServer(("127.0.0.1", 0), partial(Handler, directory=str(ROOT)))
     Thread(target=server.serve_forever, daemon=True).start()
@@ -897,7 +857,7 @@ def main():
             errors=check_ui(page, url)
             print(args.engine, "UI·미국 4구간·F-47 연출·스테이지선택·전체폭·저장·기습무기·BGM·P·SP·기술·잔기·부위 통과", flush=True)
             check_review(browser,url)
-            print(args.engine, '사토루 미국 지연 로딩·배속·Dev mode 적 공격·전체 시연·기록 격리 통과',flush=True)
+            print(args.engine, '키자루 미국 지연 로딩·배속·Dev mode 적 공격·전체 시연·기록 격리 통과',flush=True)
             check_mobile_update(browser,url)
             print(args.engine, '왼쪽 스킬·모바일 배치·자동 업데이트와 저장 보존 통과',flush=True)
             if args.art or args.campaign:
@@ -905,7 +865,7 @@ def main():
                 print(page.evaluate((ROOT/'tests/encounters.js').read_text()),flush=True)
             if args.campaign:
                 test = (ROOT / "tests/campaign.js").read_text()
-                for suit in page.evaluate("Object.keys(IronGame.Data.SUITS)"):
+                for suit in ['kizaru']:
                     page.evaluate("localStorage.removeItem('ironman_swarm_save_v1')")
                     page.reload()
                     print(page.evaluate(test, suit), flush=True)

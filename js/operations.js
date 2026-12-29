@@ -98,7 +98,7 @@ window.IronGame.Operations=(function ({Data:D,Tactics:T,Audio:A,Arsenal,Atlas}) 
     if (mountCache.has(def.hull)) return mountCache.get(def.hull);
     const {kind,medium}=def, air=medium==='air', sea=medium==='sea', sub=kind==='sub';
     if (def.hull==='usa_raptor') return [[-.244,-.025],[.244,-.025],[-.058,-.366],[0,.398]];
-    const mask=Arsenal.hullMask(def.hull);
+    const mask=Arsenal.hullMask(def.id==='usa_fury'?def.id:def.hull);
     const paint=(x,y)=>!!(mask[y] & (1<<x));
     function pair(u,v,min,max) {
       const col=Math.floor(16+u*32), row=Math.floor(16+v*32);

@@ -8,15 +8,16 @@ async () => {
   const check=(ok,msg)=>{if(!ok)throw Error(msg);};
   const terrain=document.createElement('canvas');
   const t=terrain.getContext('2d',{willReadFrequently:true});
-  for(const [index,map] of D.CHAPTERS.entries()) {
-    const s=C.start(P.load({selectedStage:index,selectedSuit:'gojo'}),{review:true,pace:1});
+  const index=1,map=D.CHAPTERS[index];
+  for(let sortie=0;sortie<3;sortie++) {
+    const s=C.start(P.load({selectedStage:index,selectedSuit:'kizaru',sortie}),{review:true,pace:1});
     for(const [branch,sector] of map.sectors.entries()) {
       C.jump(s,branch*4);
-      await artReady(sector.art,...sector.escorts,sector.midboss,sector.boss,'blast','foam','wreck','combat','elements','badges');
+      await artReady(s.chart,sector.art,...sector.escorts,sector.midboss,sector.boss,'blast','foam','wreck','combat','elements','badges');
       if([sector.midboss,sector.boss].some(id=>D.BOSSES[id].kind==='carrier')) await artReady('flights');
-      if(map.code==='USA' && branch===3) await artReady('gojoReaction');
+      if(map.code==='USA' && branch===3) await artReady('kizaruReaction');
       if (sector.art==='usa_harbor') await artReady('usa_ocean','outlet');
-      const chart=Stages.hull(sector.art);
+      const chart=Stages.hull(s.chart);
       check(chart.width>=300 && chart.height>=500,sector.art+' chart size '+chart.width+'×'+chart.height);
       // Check coverage at several wrap offsets, including fractional canvas ratios.
       for (const w of [420,960]) {
@@ -60,6 +61,6 @@ async () => {
       }
     }
   }
-  check(charts.size===172 && seen.size===344,'Missing encounters');
+  check(charts.size===12 && seen.size===8,'Missing encounters');
   return charts.size+' CHARTS / '+seen.size+' ENCOUNTERS OK';
 }

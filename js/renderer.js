@@ -747,7 +747,7 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
         const sw=sheet.width/2,sh=sheet.height/2;
         g.drawImage(sheet,col*sw,row*sh,sw,sh,-w*.5,-h*.5,w,h);
       }
-      const main='−'+round(f.amount).toLocaleString('en-US');
+      const main=round(f.amount).toLocaleString('en-US');
       const tint=g.createLinearGradient(0,-size*.43,0,size*.43);
       tint.addColorStop(0,'#fff');tint.addColorStop(.45,crit?'#fffcb4':'#fff');
       tint.addColorStop(1,crit?'#ffb20b':big?'#ffda61':'#8bf7ff');

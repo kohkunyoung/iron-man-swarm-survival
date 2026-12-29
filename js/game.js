@@ -3,6 +3,26 @@
 window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Globe, Renderer, Campaign, Abilities, Tactics:T, Audio:A}) {
   const dom={}, keys=new Set(), pilots=Object.keys(D.SUITS);
   let s={mode:'lobby'}, save, blocked=false, last=null, drag=null;
+  const usa=D.CHAPTERS.findIndex(ch=>ch.code==='USA');
+  const titles=['titleA','titleB','titleC','title'];
+  const seal='<span class="seal"><i aria-hidden="true"></i>SOON</span>';
+  let titleAt=0, front=1, pilot='kizaru', country=usa;
+  function background(mission,rotate=false) {
+    const layers=[document.querySelector('.sky img'),document.querySelector('.sky .alternate')];
+    if (rotate) { save.cover=(save.cover+1)%titles.length; write(); }
+    const scene=mission?'orbit':titles[save.cover];
+    layers[front^1].onload=null;
+    if (layers[front].dataset.scene===scene) return;
+    const next=layers[front^1];
+    next.dataset.scene=scene;
+    next.onload=()=>{
+      if (next.dataset.scene!==scene) return;
+      layers[front].classList.remove('visible');
+      next.classList.add('visible');
+      front^=1;
+    };
+    next.src=Stages.paths[scene];
+  }
   let savedStage=0, pilotPicker, stagePicker, reviewStage=0, reviewSpeed=4;
   function cacheDomElements() {
     const ids = {
@@ -103,6 +123,10 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
       if (!raw || typeof raw!=='object' || Array.isArray(raw)) blocked=true;
     } catch { blocked=true; }
     save=P.load(raw);
+    save.selectedSuit='kizaru';
+    save.selectedStage=usa;
+    save.cover=Number.isInteger(save.cover)?(Math.abs(save.cover)+1)%titles.length:0;
+    save.sortie=Number.isInteger(save.sortie)?Math.abs(save.sortie)%12:0;
     applyOptions();
     write();
   }
@@ -129,23 +153,21 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
     return seconds?D.clock(seconds):'--:--';
   }
   function showStep(mission,focus=true) {
+    if (mission && pilot!=='kizaru') return;
     dom.pilotStep.hidden=mission;
     dom.missionStep.hidden=dom.globe.hidden=!mission;
     dom.lobby.classList.toggle('map-open',mission);
-    const sky=document.querySelector('.sky img'),scene=mission?'orbit':'title';
-    if (sky.dataset.scene!==scene) {
-      sky.dataset.scene=scene;
-      sky.src=Stages.paths[scene];
-    }
-    const map=D.CHAPTERS[save.selectedStage];
-    Stages.prepare(map,null,save.selectedSuit);
+    titleAt=0;
+    background(mission);
+    const map=D.CHAPTERS[country];
+    if (country===usa) Stages.prepare(map,null,save.selectedSuit);
     if (mission) {
       Globe.select(map.code,focus);
       stagePicker.align(false);
-      if (focus) dom.stageIndex.children[save.selectedStage].focus({preventScroll:true});
+      if (focus) dom.stageIndex.children[country].focus({preventScroll:true});
     } else {
       pilotPicker.align(false);
-      if (focus) dom.suitIndex.children[pilots.indexOf(save.selectedSuit)].focus({preventScroll:true});
+      if (focus) dom.suitIndex.children[pilots.indexOf(pilot)].focus({preventScroll:true});
     }
   }
   function showLobby(keep=false) {
@@ -168,32 +190,36 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
   }
   function refreshPilot(animate=false) {
     dom.bestClear.textContent=bestTime();
-    const suit=D.SUITS[save.selectedSuit];
+    const suit=D.SUITS[pilot];
+    dom.btnPilotConfirm.disabled=pilot!=='kizaru';
+    dom.btnPilotConfirm.innerHTML=dom.btnPilotConfirm.disabled?seal:'Select pilot <span aria-hidden="true">❯</span>';
     pilotPicker.show(pilots.indexOf(suit.id),animate);
     dom.pilotPages.innerHTML=pilots.map(id=>'<i class="'+(id===suit.id?'selected':'')+'"></i>').join('');
     dom.btnChangePilot.innerHTML='<span aria-hidden="true">❮</span><img alt="" src="'+Stages.paths[suit.id+'Portrait']+'"><strong>'+suit.call+'</strong><small>Change</small>';
   }
   function refreshStage(animate=false) {
     dom.bestClear.textContent=bestTime();
-    stagePicker.show(save.selectedStage,animate);
-    const m=D.CHAPTERS[save.selectedStage];
+    stagePicker.show(country,animate);
+    const m=D.CHAPTERS[country];
+    dom.btnStartGame.disabled=dom.btnReview.disabled=country!==usa;
+    dom.btnStartGame.innerHTML=country===usa?'<span>▶</span> START':seal;
     dom.missionName.innerHTML='<strong>'+m.country+'</strong><small>'+m.region+' &nbsp; / &nbsp; '+m.stars+' ★</small>';
     if (animate) {
       Globe.select(m.code);
-      Stages.prepare(m,null,save.selectedSuit);
+      if (country===usa) Stages.prepare(m,null,save.selectedSuit);
     }
   }
   function select(i) {
     if (s.mode!=='lobby') return;
-    if (save.selectedSuit!==pilots[i]) A.scroll();
-    save.selectedSuit=pilots[i];
-    write(); refreshPilot(true);
+    if (pilot!==pilots[i]) A.scroll();
+    pilot=pilots[i];
+    refreshPilot(true);
   }
   function selectStage(i) {
     if (s.mode!=='lobby') return;
-    if (save.selectedStage!==i) A.scroll();
-    save.selectedStage=i;
-    write(); refreshStage(true);
+    if (country!==i) A.scroll();
+    country=i;
+    refreshStage(true);
   }
   function setupRoster() {
     // Large, self-contained HTML builds can exceed CSS variable token limits.
@@ -208,6 +234,10 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
       b.innerHTML=Selection.card(suit,Stages.paths[id+'Portrait'],D);
       b.setAttribute('aria-label',suit.name+' · '+suit.origin+' · '+suit.trait+' · '+
         Math.round(suit.damage*D.PWR[0])+' damage, '+(1/suit.interval).toFixed(1)+' per second, '+D.CRIT_CHANCE*100+'% critical');
+      if (id!=='kizaru') {
+        b.innerHTML+=seal;
+        b.setAttribute('aria-label',suit.name+' · Locked · Soon');
+      }
       b.addEventListener('click',()=>select(i));
       dom.suitIndex.appendChild(b);
     });
@@ -219,6 +249,10 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
       b.title=ch.country+' · '+ch.stars+' out of 5 stars';
       b.setAttribute('aria-label',b.title);
       b.innerHTML=Selection.flag(ch.code)+'<strong>'+ch.code+'</strong>'+Selection.rating(ch.stars);
+      if (i!==usa) {
+        b.innerHTML+=seal;
+        b.setAttribute('aria-label',b.title+' · Locked · Soon');
+      }
       b.addEventListener('click',()=>selectStage(i));
       dom.stageIndex.appendChild(b);
     });
@@ -227,6 +261,7 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
   }
   function clearInput() { keys.clear(); drag=null; last=null; }
   function start(review=false,checkpoint=0) {
+    if (pilot!=='kizaru' || country!==usa || save.selectedSuit!==pilot || save.selectedStage!==country) return;
     dom.lobby.inert=false;
     dom.reviewModal.hidden=true;
     dom.flightControls.hidden=review;
@@ -240,6 +275,7 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
     dom.battle.hidden=false;
     Renderer.resize(dom.gameCanvas);
     s=Campaign.start(save,{review,encounter:Math.floor(checkpoint/4),part:checkpoint%4,pace:reviewSpeed});
+    if (!review) { save.sortie=(save.sortie+1)%12;write(); }
     savedStage=0;
     A.startBgm();
     if (review) resumeCue();
@@ -350,10 +386,11 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
     reviewStage=index;
     const map=D.CHAPTERS[save.selectedStage], sector=map.sectors[index];
     // Start decoding this branch while the player chooses a checkpoint.
-    Stages.prepare(map,sector,save.selectedSuit);
+    const route=Campaign.usRoute(save.sortie,index,sector);
+    Stages.prepare(map,sector,save.selectedSuit,route.chart);
     [...dom.reviewBranch.children].forEach((b,i)=>b.setAttribute('aria-pressed',String(i===index)));
     const stops=[
-      ['Wave 1',sector.name],['Midboss',D.BOSSES[sector.midboss].name],
+      ['Wave 1',route.location],['Midboss',D.BOSSES[sector.midboss].name],
       ['Wave 2','Reinforcements'],['Boss',D.BOSSES[sector.boss].name]
     ];
     [...dom.reviewParts.children].forEach((b,i)=>{
@@ -361,6 +398,7 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
     });
   }
   function openReview() {
+    if (country!==usa || pilot!=='kizaru') return;
     const m=D.CHAPTERS[save.selectedStage];
     dom.reviewMission.textContent=m.country+' · '+D.SUITS[save.selectedSuit].name;
     dom.btnReviewPace.textContent=reviewSpeed+'×';
@@ -423,9 +461,9 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
       .filter(({ch})=>[ch.country,ch.code,ch.region].some(k=>normalize(k).includes(query)))
       .sort((a,b)=>a.ch.country.localeCompare(b.ch.country,'en-US'));
     dom.countryOptions.innerHTML=entries.map(({ch,i})=>
-      '<button class="mission-entry" data-mission="'+i+'" aria-pressed="'+(i===save.selectedStage)+'">'+
+      '<button class="mission-entry" '+(i===usa?'':'disabled ')+'data-mission="'+i+'" aria-pressed="'+(i===country)+'">'+
         Selection.flag(ch.code)+'<strong>'+ch.country+'<small>'+ch.code+' · '+ch.region+'</small></strong>'+
-        '<span class="badge" data-stars="'+ch.stars+'">'+ch.stars+' / 5</span></button>'
+        (i===usa?'<span class="badge" data-stars="'+ch.stars+'">'+ch.stars+' / 5</span>':seal)+'</button>'
     ).join('') || '<p>No matches. Try another country or region.</p>';
     dom.countryOptions.scrollTop=0;
   }
@@ -486,7 +524,7 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
     },{passive:true});
     dom.countryOptions.addEventListener('click',e=>{
       const row=e.target.closest('[data-mission]');
-      if (row) {selectStage(Number(row.dataset.mission));closeCountries();}
+      if (row && !row.disabled) {selectStage(Number(row.dataset.mission));closeCountries();}
     });
     for(const button of [dom.btnSpeed,dom.btnPauseSpeed,dom.btnReviewSpeed]) button.addEventListener('click',changeSpeed);
     dom.btnReview.addEventListener('click',openReview);
@@ -622,6 +660,10 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
   function mainLoop(now) {
     if (suspended) return;
     if (s.mode==='lobby' && !dom.globe.hidden) Globe.tick(now);
+    if (s.mode==='lobby' && !dom.pilotStep.hidden && !document.hidden && !save.reducedEffects) {
+      if (!titleAt) titleAt=now;
+      if (now-titleAt>=8000) { background(false,true); titleAt=now; }
+    }
     if (s.mode==='playing') {
       const dt=last===null ? 1/60 : T.clamp((now-last)/1000,0,.1);
       last=now;

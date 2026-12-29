@@ -369,7 +369,7 @@ window.IronGame.WorldArt=(function({Data:D, Arsenal, Stages, Campaign, Entrance,
     g.save();g.translate(x,y);wake(g,w,h,s.time,true,s.reduced);g.restore();
   }
   function approach(g,s,shadow) {
-    const def=D.BOSSES[s.waveSeed], ship=Stages.hull(def.hull);
+    const def=D.BOSSES[s.waveSeed], ship=Stages.hull(def.id);
     const b={def,age:1.15,travel:0,parts:[]};
     Campaign.locate(b);
     const u=sat(s.clock/s.arrival.duration);

@@ -337,7 +337,7 @@ function draw(g,s) {
   ctx = g;
   W = D.WIDTH * H / D.HEIGHT;
   const t = s.clock;
-  const boss = Stages.hull('usa_f47'), sky = Stages.hull('usa_sky');
+  const boss = Stages.hull('usa_f47'), sky = Stages.hull(s.chart || 'usa_sky');
   const pilot = Stages.hull(s.suit.id + 'Flight');
   const portrait = s.map.code==='USA' && s.waveSeed==='usa_f47' && Stages.hull(s.suit.id+'Reaction');
   if (!boss || !sky || !pilot) { Stages.draw(ctx,s); return; }

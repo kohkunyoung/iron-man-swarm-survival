@@ -15,7 +15,7 @@ window.IronGame.Abilities = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, R
     s.ray=null;
     T.clear(s);
     T.effect(s,'wave',s.player.x,s.player.y,s.suit.color,span*.92,.62);
-    if (s.suit.id==='kizaru') G.area(s,s.player,span,275);
+    if (s.suit.id==='kizaru') G.area(s,s.player,span,360);
     else {
       s.ultimateTick=1.82;
       // A domain covers the battlefield, including submerged and cloaked targets.
@@ -90,15 +90,15 @@ window.IronGame.Abilities = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, R
       const targets=T.live(s).flatMap(e=>e.ports || [e]).filter(p=>p.y<lights[0].y-32);
       if (wave===0 || wave===49) {
         T.effect(s,'wave',D.WIDTH/2,lights[0].y,'#fff5a4',210,.35);
-        A.playKizaruWarp();
-      } else if (wave%4===0) A.playKizaruLaser();
+        A.lightSound('salvo');
+      } else if (wave%5===0) A.lightSound('salvo');
       for (let i=0;i<5;i++) {
         const p=lights[s.ultimateShots%2];
         const target=targets.length && i%2 ? targets[(wave+(i-1)/2)%targets.length] : null;
         const tx=target ? target.x : D.WIDTH*(.5+(i-2)*.21+.14*Math.sin(wave*.51+i));
         const ty=target ? target.y : 0;
         const speed=(1050+((i+wave)%5)*65)/Math.hypot(tx-p.x,ty-p.y);
-        G.shot(s,'star',p.x,p.y,(tx-p.x)*speed,(ty-p.y)*speed,'#ffd13b',15,5);
+        G.shot(s,'star',p.x,p.y,(tx-p.x)*speed,(ty-p.y)*speed,'#ffd13b',20,5);
         s.ultimateShots++;
       }
     }
@@ -208,13 +208,13 @@ window.IronGame.Abilities = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, R
       const aim=front.sort((a,b)=>Math.abs(a.x-x)-Math.abs(b.x-x) || b.y-a.y)[0];
       c.impact=aim ? {x:aim.x,y:aim.y} : {x,y:Math.max(0,y-355)};
       c.radius=Math.min(202,D.WIDTH*.39);
-      G.beam(s,c.origin,c.impact,'#ffce32',12,335,0);
+      c.contact=G.beam(s,c.origin,c.impact,'#ffce32',12,440,0);
       A.lightSound('fire');
     }
     if (c.elapsed>=.34 && !c.blast) {
       c.blast=true;
-      G.area(s,c.impact,c.radius,850,.2);
-      A.playExplosion(true); A.signature('solar');
+      if (G.area(s,c.impact,c.radius,1100,.2) || c.contact) A.lightSound('scorch');
+      else A.playExplosion(false);
     }
   }
   // Sweep from the right horizon to the left. Each enemy or part can be cut once.
@@ -233,7 +233,8 @@ window.IronGame.Abilities = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, R
       });
       if (!port) continue;
       c.hit.add(t);
-      if (t.part) T.strike(s,t,t.part==='core'?1750:520,port);
+      A.lightSound('cleave');
+      if (t.part) T.strike(s,t,t.part==='core'?2300:680,port);
       else T.hit(s,t,t.hp);
       T.effect(s,'cut',port.x,port.y,'#ffe76e',42,.29);
     }

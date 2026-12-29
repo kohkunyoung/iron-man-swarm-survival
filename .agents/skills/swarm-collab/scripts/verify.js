@@ -308,29 +308,35 @@ if (failures.length === 0) {
       const src = assets[key];
       assert(src && src.startsWith('art/') && fs.existsSync(path.join(ROOT,src)), 'Missing local art ' + key);
     }
-    // Smoke-run lobby + Stage Select + 15 frames of combat per suit
+    // Verify locked selections and the live US sortie, including scripted clicks.
     try {
       nowMs += 16;
       if (rafCb) rafCb(nowMs);
       const suitKeys = Object.keys(D.SUITS);
       for (const [i, sid] of suitKeys.entries()) {
+        if (sid==='kizaru') continue;
         elements['suit-index'].children[i].click();
-        assert(elements['mission-step'].hidden && !elements['pilot-step'].hidden,'Expected pilot selection');
         elements['btn-pilot-confirm'].click();
-        assert(!elements['mission-step'].hidden && elements['pilot-step'].hidden,'Expected mission selection');
-        const stage=i*3 % D.CHAPTERS.length;
-        elements['stage-index'].children[stage].click();
-        elements['btn-start-game'].click();
-        const state = IG.Game.getState();
-        assert(state.mode === 'playing' && state.suit.id === sid && state.chapter === stage, 'Could not launch suit/stage: ' + sid);
-        for (let f = 0; f < 15; f++) {
-          nowMs += 33;
-          rafCb(nowMs);
-        }
-        assert(state.time > 0 && state.shots.length > 0 && state.lives === 3 && state.sp === 0 && state.power === 1 && state.shots.every(b=>b.vx===0), 'Combat smoke failed for ' + sid);
-        elements['btn-pause'].click();
-        elements['btn-pause-lobby'].click();
+        assert(elements['mission-step'].hidden && elements['btn-pilot-confirm'].disabled,'Locked pilot '+sid);
       }
+      elements['suit-index'].children[0].click();
+      elements['btn-pilot-confirm'].click();
+      for (const [i,map] of D.CHAPTERS.entries()) {
+        if (map.code==='USA') continue;
+        elements['stage-index'].children[i].click();
+        elements['btn-start-game'].click();
+        elements['btn-review-all'].click();
+        assert(elements['btn-start-game'].disabled && elements['btn-review'].disabled && IG.Game.getState().mode==='lobby','Locked mission '+map.code);
+      }
+      elements['stage-index'].children[1].click();
+      elements['btn-start-game'].click();
+      const state=IG.Game.getState();
+      assert(state.mode==='playing' && state.suit.id==='kizaru' && state.map.code==='USA','US launch');
+      for (let f=0;f<15;f++) {nowMs+=33;rafCb(nowMs);}
+      assert(state.time>0 && state.shots.length && state.lives===3 && state.sp===0 && state.power===1 && state.shots.every(b=>b.vx===0),'Combat smoke');
+      elements['btn-pause'].click();
+      elements['btn-pause-lobby'].click();
+      elements['btn-pilot-confirm'].click();
       elements['stage-index'].children[1].click();
       elements['btn-review-all'].click();
       const demo=IG.Game.getState();

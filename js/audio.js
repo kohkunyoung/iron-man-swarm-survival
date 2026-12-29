@@ -862,7 +862,39 @@ window.IronGame = window.IronGame || {};
 
   // Short cues triggered on combat ticks, without a second playback clock.
   function lightSound(kind) {
-    if (!canPlay('light-'+kind,70)) return;
+    if (!canPlay('light-'+kind,kind==='shatter'?105:70)) return;
+    if (kind==='scorch') {
+      // Hard flash, then the expanding low-frequency pressure front.
+      playNoise(.085,.28,'highpass',7200,1250,0);
+      playTone('sine',235,36,.46,.40,.017);
+      playNoise(.53,.30,'lowpass',3400,114,.025);
+      foley('depth',.38,1.58,.045);
+      return;
+    }
+    if (kind==='cleave') {
+      playNoise(.12,.23,'bandpass',7300,850,0);
+      playTone('triangle',418,66,.13,.21,.01);
+      for (const freq of [1260,1988,3090]) playTone('sine',freq,freq*.91,.27,.057,.016);
+      return;
+    }
+    if (kind==='salvo') {
+      for (let i=0;i<3;i++) playTone('sine',1710+420*i,422+i*90,.107,.096,i*.032);
+      playNoise(.13,.12,'highpass',2500,730,0);
+      return;
+    }
+    if (kind==='shatter') {
+      playTone('sine',310,55,.165,.185,0);
+      playNoise(.16,.16,'bandpass',4100,240,0);
+      playTone('triangle',2910,1180,.078,.055,.024);
+      return;
+    }
+    if (kind==='mast') {
+      foley('gravel',.55,1.22);
+      playNoise(.34,.26,'bandpass',5600,215,0);
+      playTone('triangle',721,95,.21,.21,0);
+      playTone('sine',135,42,.31,.24,.03);
+      return;
+    }
     if (kind==='reactor') {
       playTone('sawtooth',58,215,.88,.08,0);
       playTone('sine',420,1680,.95,.13,0);
@@ -871,10 +903,13 @@ window.IronGame = window.IronGame || {};
       playTone('sawtooth',228,43,.89,.14,0);
       playTone('sine',95,41,.78,.32,0);
     } else if (kind==='cut') {
+      foley('gust',.32,1.81);
       playNoise(.49,.28,'bandpass',560,8400,0);
       playTone('triangle',2050,210,.44,.18,0);
       playTone('sine',121,47,.25,.27,.17);
     } else if (kind==='fire') {
+      foley('beam',.38,1.92);
+      playTone('sine',3420,810,.11,.125,0);
       playTone('triangle',2270,90,.23,.3,0);
       playNoise(.24,.22,'highpass',4000,1500,0);
     } else {

@@ -4,6 +4,12 @@ window.IronGame.Stages = (function () {
   'use strict';
 
   var paths = {
+    usa_fury:'art/usa_fury.webp',
+    usa_zone00:'art/usa_zone00.webp', usa_zone01:'art/usa_zone01.webp',
+    usa_zone02:'art/usa_zone02.webp', usa_zone03:'art/usa_zone03.webp',
+    usa_zone10:'art/usa_zone10.webp', usa_zone11:'art/usa_zone11.webp',
+    usa_zone12:'art/usa_zone12.webp', usa_zone13:'art/usa_zone13.webp',
+    titleA:'art/title-a.webp', titleB:'art/title-b.webp', titleC:'art/title-c.webp',
     shanksPortrait: 'art/roster/shanks-portrait.webp',
     shanksFlight: 'art/roster/shanks-flight.webp',
     shanksAction: 'art/roster/shanks-action.webp',
@@ -149,21 +155,21 @@ window.IronGame.Stages = (function () {
     ['usa_units','usa_raptor','usa_valkyrie']
   ];
   function fileFor(id) {
-    const key=D.BOSSES[id]?.hull || id;
+    const key=id==='usa_fury'?id:D.BOSSES[id]?.hull || id;
     const entry=window.IronGame.Atlas?.[key];
     return charts.get(key)?.sheet || (entry?'sheet_'+entry.sheet:key);
   }
   function branchNeedsGun(map,sector) {
     return sector===map.sectors[0] || [sector.midboss,sector.boss].some(id=>D.BOSSES[id].medium==='land');
   }
-  function prepare(map,sector,suit) {
+  function prepare(map,sector,suit,chart) {
     if (!map) return;
     // Request the selected pilot while choosing a country. Swiping through
     // flags retains this flight sheet without loading weapons or cut-ins.
     const retain=new Set(common);
     if (D.SUITS[suit]) retain.add(suit+'Flight');
     const us=map.code==='USA';
-    if (us) retain.add('usa');
+    if (us) {retain.add('usa'); if (chart) retain.add(chart);}
     else retain.add('chart_'+map.art);
     const add=key=>retain.add(fileFor(key));
     if (sector) {
@@ -192,7 +198,7 @@ window.IronGame.Stages = (function () {
     for (const key of sprites.keys()) if (!retain.has(fileFor(key))) sprites.delete(key);
     for (const key of surfaces.keys()) if (!retain.has(fileFor(key))) surfaces.delete(key);
     // Send the map request first, ahead of the larger visual effects.
-    load(us?sector?.art||'usa':'chart_'+map.art);
+    load(us?chart||sector?.art||'usa':'chart_'+map.art);
     for (const key of retain) load(key);
   }
   load('runway'); load('title');
@@ -236,7 +242,7 @@ window.IronGame.Stages = (function () {
   }
 
   function hull(id) {
-    const key=D.BOSSES[id]?.hull || id;
+    const key=id==='usa_fury'?id:D.BOSSES[id]?.hull || id;
     if (sprites.has(key)) return sprites.get(key);
     const chart=charts.get(key);
     if (chart) {
@@ -296,12 +302,22 @@ window.IronGame.Stages = (function () {
   // together with the same scroll offset, including during the Ford approach.
   let route;
   function channel(harbor,exit,w,h) {
-    if (route && route.width===w && route.height===h*3) return route;
+    if (route && route.harbor===harbor && route.width===w && route.height===h*3) return route;
     const tile=document.createElement('canvas');
     tile.width=w; tile.height=h*3;
+    tile.harbor=harbor;
     const c=tile.getContext('2d');
     c.imageSmoothingEnabled=false;
     const mouth=Math.round(h*1.47);
+    if (harbor!==images.usa_harbor) {
+      // Extend the open end of each port into the underlying ocean tile.
+      c.drawImage(harbor,0,Math.round(h*.42),w,Math.ceil(h*2.36));
+      const mouthFade=c.createLinearGradient(0,h*.42,0,h*1.06);
+      mouthFade.addColorStop(0,'#000');mouthFade.addColorStop(1,'#0000');
+      c.globalCompositeOperation='destination-out';
+      c.fillStyle=mouthFade;c.fillRect(0,0,w,h*1.06);
+      return route=tile;
+    }
     c.drawImage(harbor,0,mouth*.845,w,mouth);
     // Only crossfade the channel. Overlap the quay behind the radar mast
     // and the deck, keeping the buildings opaque through the entire scroll.
@@ -334,6 +350,29 @@ window.IronGame.Stages = (function () {
     else route=null;
   }
 
+  // Draw weather behind all firing lanes and targeting marks.
+  function weather(g,state,w,h) {
+    const type=state.weather, t=state.time;
+    const night=type==='Night',rain=type==='Rain',snow=type==='Snow';
+    const sky=g.createLinearGradient(0,0,w*.45,h);
+    sky.addColorStop(0,night?'#031340a8':snow?'#b1d9ff50':rain?'#051d436c':'#ffcf6b39');
+    sky.addColorStop(1,night?'#20094251':snow?'#67bce424':rain?'#0841664b':'#ffd35c04');
+    g.fillStyle=sky;g.fillRect(0,0,w,h);
+    if (state.reduced || !(night||rain||snow)) return;
+    const orbit=state.encounter===3 && state.chart!=='usa_sky';
+    g.save();g.lineWidth=1.1;g.beginPath();
+    for (let i=0;i<(night?42:96);i++) {
+      const layer=(i%7)/7;
+      const speed=night?39:rain?584:94;
+      const y=(i*331.41+t*speed*(1+layer))%(h+56)-28;
+      const x=(i*137.42+20*Math.sin(t*1.4+i)+w*2-(rain?y*.23:0))%w;
+      if (rain) {g.moveTo(x,y);g.lineTo(x-(orbit?0:4),y+11+layer*12);}
+      else {g.moveTo(x,y);g.arc(x,y,(night?.75:1)+layer,0,Math.PI*2);}
+    }
+    if (rain) {g.strokeStyle=orbit?'#ffca8688':'#c6edff66';g.stroke();}
+    else {g.fillStyle=night?'#ffeabf91':'#eafeffb8';g.fill();}
+    g.restore();
+  }
   function draw(g,state) {
     const D=window.IronGame.Data;
     const w=g.canvas?.width || D.WIDTH, h=g.canvas?.height || D.HEIGHT;
@@ -342,14 +381,15 @@ window.IronGame.Stages = (function () {
     if (state.map.code==='USA' && state.boss?.mid===false) {
       const next=state.map.sectors[state.encounter+1];
       if (next) {
-        load(next.art);
+        load(window.IronGame.Campaign.usRoute(state.sortie,state.encounter+1,next).chart);
         if (next.art==='usa_harbor') {load('outlet');load('usa_ocean');}
       }
     }
     const key=state.sector?.art || state.map.art;
-    const sky=key==='usa_sky' && hull(key);
+    const chart=state.chart && hull(state.chart)?state.chart:key;
+    const sky=key==='usa_sky' && hull(chart);
     const still=charts.has(key) && (state.encounter===2 || state.encounter===3);
-    const image=sky ? null : key==='usa_harbor'||still ? hull(key) : surface(key);
+    const image=sky ? null : key==='usa_harbor'||still ? hull(chart) : surface(chart);
     g.globalAlpha=1;g.globalCompositeOperation='source-over';
     g.fillStyle='#080e24';
     g.fillRect(0,0,w,h);
@@ -401,6 +441,7 @@ window.IronGame.Stages = (function () {
     }
     g.fillStyle=key==='usa_harbor' ? (combat?'#00234929':'#0039630a') : (combat?'#03051a72':'#04051c3c');
     g.fillRect(0,0,w,h);
+    if (state.map.code==='USA') {weather(g,state,w,h);return;}
     if (state.reduced || key==='usa_harbor') return;
     const stars=Math.max(36,Math.round(36*w/420));
     for (let i=0;i<stars;i++) {
