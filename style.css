@@ -138,14 +138,7 @@ h1 {
 .card[aria-pressed=true] span {color:#311024; background:#ffd938; text-shadow:none}
 .card strong {position:absolute; bottom:6%; width:100%; left:0; font:bold clamp(16px,2.7vh,26px)/1.24 system-ui,sans-serif; letter-spacing:-.04em}
 .card small {display:block; font:bold clamp(10px,1.4vh,14px)/1.4 monospace; margin-top:3px; color:var(--tone); letter-spacing:.12em}
-.brief {
-  display:flex; align-items:center; justify-content:center; width:100%; gap:5%; padding:1.6% 2%;
-  margin:1.6% auto 1.4%; background:#070725df; border-block:1px solid #525699;
-  font-size:clamp(12px,1.7vh,16px); text-shadow:1px 2px #040312;
-}
-.brief b {margin-right:8px; color:var(--light); letter-spacing:1px}
-.brief span:last-child b {color:#ff7a54}
-.theater-label {margin:0 0 .45%; font-size:clamp(13px,1.9vh,18px)}
+.theater-label {margin:clamp(10px,2.3vh,24px) 0 .65%; font-size:clamp(13px,1.9vh,18px)}
 #stage-index {gap:7px}
 .stage-btn {
   flex-basis:calc((100% - 28px) / 5); padding:7px 4px 5px;
@@ -161,23 +154,20 @@ h1 {
 .rating {display:block; width:min(76%,72px); min-width:48px; aspect-ratio:5}
 .stage-btn[aria-pressed=true] {
   --hi:#285777; --mid:#12375a; --shade:#081934; --rim:#ffe36e; --edge:#de7e1a;
-  color:#ffe574; transform:translateY(-2px); box-shadow:inset 0 0 0 2px #ffd13a,0 3px 0 #140d30;
+  transform:translateY(-2px); box-shadow:inset 0 0 0 2px #ffd13a,0 3px 0 #140d30;
 }
-#stage-brief {
-  width:100%; min-height:34px; padding:6px 5px; margin:0 0 1.6%;
-  color:#bdd3e6; border-block:1px solid #405780; background:#061025ed;
-  display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:2px 12px;
-  font-size:clamp(11px,1.5vh,14px);
-}
-#stage-brief b {font-family:system-ui,sans-serif; color:#89ebff}
-#stage-brief span+span {padding-left:12px; border-left:1px solid #6474a9}
-#stage-brief strong {color:#ffe598}
-.menu {width:100%; display:grid; align-items:center; gap:2.4%; grid-template-columns:1fr 1.86fr 1fr}
+/* Keep the rating itself legible for players who do not distinguish the hues. */
+:is(.stage-btn,.badge)[data-stars="1"], #btn-difficulty[data-mode="standard"] {color:#86ffc2}
+:is(.stage-btn,.badge)[data-stars="2"] {color:#72eaff}
+:is(.stage-btn,.badge)[data-stars="3"], #btn-difficulty[data-mode="overload"] {color:#ffe071}
+:is(.stage-btn,.badge)[data-stars="4"] {color:#ffa357}
+:is(.stage-btn,.badge)[data-stars="5"], #btn-difficulty[data-mode="apocalypse"] {color:#ff8091}
+.menu {margin-top:clamp(10px,2.3vh,24px); width:100%; display:grid; align-items:center; gap:2.4%; grid-template-columns:1fr 1.86fr 1fr}
 .menu button {font-size:clamp(13px,1.9vh,18px); padding:0; height:clamp(39px,5.6vh,54px)}
 .menu #btn-start-game {height:clamp(46px,7vh,68px); font-size:clamp(19px,3.1vh,30px)}
 #btn-start-game span {font-size:.72em}
 
-#btn-difficulty {font-size:clamp(11px,1.65vh,15px); color:#99efff}
+#btn-difficulty {font-size:clamp(11px,1.65vh,15px)}
 /* 전투 화면: 좌우 여백 없이 화면 전체 폭을 꽉 채운다. */
 #battle {
   position:fixed; inset:0; display:flex; flex-direction:column;
@@ -220,7 +210,7 @@ h1 {
   font-size:clamp(10px,2.9vw,13px); color:var(--tone); border-color:var(--tone);
   border-bottom-color:var(--edge); letter-spacing:0;
 }
-.action b {display:block; font-size:clamp(11px,3.3vw,17px); line-height:1.6; text-shadow:0 2px 1px #08091a}
+.action b {display:block; text-transform:none; font-size:clamp(17px,5.1vw,21px); line-height:1.28; text-shadow:0 2px 1px #08091a}
 .action small {font-size:inherit; font-weight:bold; color:white}
 #btn-ultimate {--hi:#bf4e39; --mid:#8c2724; --shade:#571a22}
 .action:disabled {opacity:.68; filter:saturate(.35)}
@@ -267,21 +257,16 @@ input[type=checkbox] {width:21px; height:21px}
   .selection {width:min(95vw,520px)}
   h1 {width:100%; margin-bottom:2%}
   .choose {margin-bottom:2.2%; font-size:clamp(13px,3.6vw,18px)}
-  .card {height:clamp(154px,47vw,238px)}
+  .card {height:clamp(165px,53vw,255px)}
   .card strong {font-size:clamp(13px,3.8vw,20px)}
   .card small {font-size:clamp(9px,2.4vw,12px); letter-spacing:0}
   .card span {font-size:11px; padding:1px 6px}
-  .brief {font-size:clamp(11px,3.1vw,14px); padding:6px 0; margin:2% 0; gap:4%}
-  .brief b {display:block; font-size:11px; margin:0 0 2px}
-  .brief span {flex:1}
   .picker {gap:5px; --arrow:clamp(26px,7vw,34px)}
   #stage-index {gap:5px}
   .stage-btn {flex-basis:calc((100% - 10px) / 3); padding:6px 3px 4px; gap:3px; font-size:11px}
   .flag {width:clamp(46px,15.6vw,68px)}
   .rating {width:min(82%,62px)}
   .theater-label {font-size:13px; margin-bottom:0}
-  #stage-brief {font-size:11px; padding:4px 5px; gap:2px 7px; margin-bottom:2%}
-  #stage-brief span+span {padding-left:7px}
   .actions button,#guide-nav button {font-size:11px}
   #btn-start-game span {display:none}
   #btn-difficulty {font-size:clamp(9px,2.6vw,13px); letter-spacing:0}
@@ -298,10 +283,8 @@ input[type=checkbox] {width:21px; height:21px}
   .stage-btn {padding:4px 2px; gap:2px}
   .rating {width:50px}
   .track {padding:4px 0}
-  #stage-brief {font-size:10px; margin-bottom:1%}
   h1 {margin-bottom:1%}
   .choose {margin-bottom:.5%}
-  .brief {margin:1.5% 0; padding:5px 0}
   .hud {height:50px; padding-top:2px; padding-bottom:1px; gap:0 4px; grid-template-columns:1fr 1fr auto 30px}
   #btn-pause {height:28px}
   .ribbon {height:16px; font-size:11px}
@@ -324,14 +307,11 @@ input[type=checkbox] {width:21px; height:21px}
 @media (max-height:480px) and (min-width:540px) {
   #lobby {padding-block:4px}
   .selection {width:min(97vw,805px); display:grid; grid-template-columns:46% 53%; gap:3px 1%}
-  h1,.choose,.pilots,.brief {grid-column:1}
+  h1,.choose,.pilots {grid-column:1}
   .choose {font-size:12px}
-  .theater-label,.missions,#stage-brief,.menu {grid-column:2; width:98%; margin:0 0 0 auto}
+  .theater-label,.missions,.menu {grid-column:2; width:98%; margin:0 0 0 auto}
   .theater-label {grid-row:1}
-  .missions {grid-row:2/4; align-self:start}
-  .brief {grid-row:4; font-size:10px; margin:0}
-  .brief b {font-size:9px}
-  #stage-brief {grid-row:3; align-self:end; margin-bottom:6px}
+  .missions {grid-row:2/4; align-self:center}
   .menu {grid-row:4; grid-template-columns:1fr 1.25fr 1fr; gap:4px}
   .menu #btn-start-game,.menu button {height:36px; font-size:10px}
   .menu #btn-start-game {font-size:16px}
@@ -342,7 +322,5 @@ input[type=checkbox] {width:21px; height:21px}
 }
 
 @media (max-width:395px) {
-  .brief span:first-child {flex:.8}
-  #stage-brief span:first-of-type {display:none}
   #hud-boss {letter-spacing:-.35px}
 }

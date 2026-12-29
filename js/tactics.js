@@ -101,10 +101,11 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A}) {
     return s.enemies.concat(s.boss.parts).filter(e => !e.dead && e.y>0);
   }
 
-  function hit(s, t, damage) {
-    if (!t || t.dead || (t.part && (!s.boss || s.boss.dead))) return;
+  function hit(s, t, damage, port) {
+    if (damage<=0 || !t || t.dead || (t.part && (!s.boss || s.boss.dead))) return;
     t.hp -= damage;
-    t.flash = .055;
+    t.flash = D.HIT_TIME;
+    if (t.part) t.hitPort=port;
     if (t.part === 'core' && !s.boss.exposed && t.hp <= t.max*.43) {
       s.boss.exposed = true;
       s.boss.shed = .62;

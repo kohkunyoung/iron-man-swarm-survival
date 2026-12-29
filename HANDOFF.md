@@ -2,9 +2,18 @@
 
 ## 현재 최신 상태
 
-**v7.7.0** · 직전 기준은 `ef3f58a`다. 7개국과 파일럿 2명, 보스 16종, WebP 40개와 타이틀 PNG 1개를 사용한다. [README.md](README.md)에 실행법, [GDD.md](GDD.md)에 패턴과 수치, [TODO.md](TODO.md)에 검증 절차를 기록했다.
+**v7.8.0** · 직전 기준은 `49bce36`이다. 7개국과 파일럿 2명, 보스 16종, WebP 40개와 타이틀 PNG 1개를 사용한다. [README.md](README.md)에 실행법, [GDD.md](GDD.md)에 패턴과 수치, [TODO.md](TODO.md)에 검증 절차를 기록했다.
 
 **사용자 작업 우선순위**는 키자루와 미국 전장이다. 다음 변경도 이 조합을 먼저 구현하고 확인한다. 다른 파일럿과 국가로의 확장은 별도 요청에 맞춘다. 기존 저장의 캐릭터와 첫 출격 국가 선택은 보존한다.
+
+## [Codex] v7.8.0 교차 발사, 원형 엄폐, 피격과 격파 연출
+
+- `shot-name`, `ultimate-name`, `stage-brief`를 제거했다. DOM은 49개, 스크립트는 16개다. 자세한 무장과 보스 목록은 Field Guide에 남아 있다. `data-stars`와 `data-mode`에 따라 글자색이 달라진다.
+- `Data.SKILLS[i].label`은 Q·W·Ult, `.key`는 Q·W·E다. 기존 `suit.labels`, `suit.keys`, `Data.skillKey`를 대체한다. Space도 Ult다. 저장 형식과 사격 수치는 그대로다.
+- `Abilities.cinema`와 `Light.cinematic`은 제공된 00→01→03→02 네 컷으로 여섯 단계를 표현한다. 02의 교차 자세를 충전부터 발사 종료까지 유지한다. 손끝 좌표는 1536×1024 원본 기준 (1158,179), (1410,167)이다. `dome`은 광탄의 시각 효과이며 추가 피해를 주지 않는다.
+- `Data.cover(s.arrival)`이 `u,v` 비율과 `Data.PILOT_SIZE`로 반경 49.5px의 원을 계산한다. 종전 `widthOfLane`과 `arrival.lane`을 제거했다. 2초에 코어 반경까지 검사하며 기존 무적과 1,000점 보너스를 유지한다.
+- `Tactics.hit(s,t,damage,port)`의 마지막 인자는 선택 사항이다. `Data.HIT_TIME`은 0.105초다. 렌더러는 유닛별 불투명 영역을 WeakMap에 저장한다. `USScenes.remains`는 미국 격파 시계와 타 국가의 기존 회수 시간을 사용한다. `s.salvageBoss`는 렌더링에만 사용하고 회수 종료 때 해제한다.
+- 규칙 25개 및 Chromium·Firefox·WebKit 두 파일럿의 7개 임무를 확인했다. 실제 휴대폰에서 발열, 터치와 화면 밝기 검토가 남았다.
 
 ## [Codex] v7.7.0 키자루 세 기술과 포드 원자로 레이저, 패배 후 재개
 

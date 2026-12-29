@@ -28,9 +28,8 @@ window.IronGame.Arsenal = (function ({Data:D, Audio:A, Tactics:T}) {
   function beam(s, a, b, color, width, damage, life=.16) {
     T.effect(s,'beam',a.x,a.y,color,width,life,{end:{x:b.x,y:b.y}});
     for (const t of T.live(s)) {
-      if (ports(t).some(p=>separation(a,b,p)<=t.r+width/2)) {
-        T.hit(s,t,damage);
-      }
+      const port=ports(t).find(p=>separation(a,b,p)<=t.r+width/2);
+      if (port) T.hit(s,t,damage,port);
     }
   }
   function shot(s, kind, x, y, vx, vy, color, amount, r, extra) {
@@ -70,11 +69,13 @@ window.IronGame.Arsenal = (function ({Data:D, Audio:A, Tactics:T}) {
       b.x+=b.vx*dt; b.y+=b.vy*dt;
       if (b.kind==='purple') T.clear(s,b,b.r+6);
       for (const t of targets) {
-        if (t.dead || b.hit.has(t) || !ports(t).some(p=>separation(last,b,p)<=t.r+b.r)) continue;
+        if (t.dead || b.hit.has(t)) continue;
+        const port=ports(t).find(p=>separation(last,b,p)<=t.r+b.r);
+        if (!port) continue;
         b.hit.add(t);
-        T.hit(s,t,b.amount);
+        T.hit(s,t,b.amount,port);
         if (b.kind==='star') {
-          if (!s.reduced) T.effect(s,'burst',b.x,b.y,'#ff9721',20,.16);
+          T.effect(s,'dome',b.x,b.y,'#ffac22',s.reduced?16:23,s.reduced?.16:.26);
         } else if (b.burst) {
           if (b.kind==='blue') pull(s,b,88,14,dt);
           area(s,b,b.burst,b.amount*.2);

@@ -120,6 +120,40 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Li
   }
 
   const unitWidth={stryker:38,bradley:42,burke:26,raptor:51,hornet:50,valkyrie:56,cargo:83};
+  // Cache alpha silhouettes, never read back pixels or filter the full screen.
+  const masks=new WeakMap();
+  function unitSprite(e,art,x,y,w,h) {
+    g.drawImage(art,x,y,w,h);
+    if (!e.flash) return;
+    let mask=masks.get(art);
+    if (!mask) {
+      mask=document.createElement('canvas');
+      mask.width=art.width; mask.height=art.height;
+      const c=mask.getContext('2d');
+      c.drawImage(art,0,0);
+      c.globalCompositeOperation='source-in';
+      c.fillStyle='#fff5cd'; c.fillRect(0,0,mask.width,mask.height);
+      masks.set(art,mask);
+    }
+    g.globalAlpha=.78*e.flash/D.HIT_TIME;
+    g.drawImage(mask,x,y,w,h);
+  }
+  function impact(t,o) {
+    if (!t.flash || (t.hitPort && t.hitPort!==o)) return;
+    const u=1-t.flash/D.HIT_TIME, r=Math.min(t.r,24);
+    g.save();
+    g.globalAlpha=1-u*u;
+    const {x,y}=o;
+    const radius=r*(.55+.85*u);
+    disc(x,y,radius,'#ff9d355c');
+    ring(x,y,radius,'#fff1b0',2);
+    for (let j=0;j<7;j++) {
+      const a=j*tau/7+.3, d=radius+(1-u)*(j%2?13:7);
+      line(x+radius*.76*cos(a),y+radius*.76*sin(a),x+d*cos(a),y+d*sin(a),2,'#ffb246');
+    }
+    star(x,y,Math.max(2,r*(1-u)),'#fffef0');
+    g.restore();
+  }
   function drawUnit(e,art) {
     const w=unitWidth[e.model]*(e.kind==='heavy'?1.56:1), h=w*art.height/art.width;
     g.save();
@@ -130,7 +164,7 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Li
     } else if (!e.ground && e.kind!=='supply') {
       for (const side of [-1,1]) rect(side*w*.1-2,-h*.39-5,4,12,'#ffb247');
     }
-    g.drawImage(art,round(-w/2),round(-h/2),round(w),round(h));
+    unitSprite(e,art,round(-w/2),round(-h/2),round(w),round(h));
     g.restore();
     if (e.kind==='supply') text(e.cargo,e.x,e.y+21,16,'#ffe764');
     else if (e.fire<.28 && e.fire>0) star(e.x,e.y+h*.39,7,'#ff395f');
@@ -166,11 +200,11 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Li
         rect(dx-2,-size*.46,5,11,'#ff5138');
         rect(dx-1,-size*.53,2,10+sin(s.time*33)*3,'#ffe96b');
       }
-      g.drawImage(sprite,round(-size/2),round(-size*.35),size,round(size*.7));
+      unitSprite(e,sprite,round(-size/2),round(-size*.35),size,round(size*.7));
       g.restore();
       if (e.kind==='supply' && e.cargo) text(e.cargo,x,y-4,15,'#ffed86');
     }
-    if (e.flash>0) star(x,y,11,'#ff8454');
+    impact(e,e);
     if (e.stun>0) ring(x,y,e.r+4,'#8bf6ff');
   }
   function drawHazards(s) {
@@ -258,7 +292,8 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Li
       } else {
         disc(o.x,o.y,5,'#200b30'); disc(o.x,o.y,3,color); rect(o.x-1,o.y-2,2,3,'white');
       }
-      if (t.flash>0 || b.timer<.2 && !core) star(o.x,o.y,10,color);
+      if (b.timer<.2 && !core) star(o.x,o.y,10,color);
+      impact(t,o);
     }
   }
   function boss(b,time) {
@@ -314,7 +349,8 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Li
         }
       }
       if (b.timer<.28 && !engine) star(px,py,r+3,color);
-      if (t.flash>0 || core && b.exposed && Math.sin(time*13)>.7) star(px,py,r+5,'#ffd863');
+      if (core && b.exposed && Math.sin(time*13)>.7) star(px,py,r+5,'#ffd863');
+      impact(t,o);
     }
   }
 
@@ -334,7 +370,7 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Li
     }
     if (p.safe && Math.floor(s.time*11)%2) g.globalAlpha=.62;
     const attack=s.ultimateTime>0 || s.skills.length>0 || s.boss || s.enemies.some(e=>e.y>0 && e.y<p.y);
-    pilot(s,p.x,p.y,66,attack && !p.entry);
+    pilot(s,p.x,p.y,D.PILOT_SIZE,attack && !p.entry);
     g.globalAlpha=1;
     if (p.safe>0) ring(p.x,p.y,30+sin(s.time*13)*2,'#88edffcd',1.5);
   }
@@ -377,8 +413,26 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Li
     rect(x-w+4,y+9,w*2-8,2,color);
     text(item.id,x,y+1,w===17 ? 15 : 20,color);
   }
+  function dome(x,y,r,t) {
+    const radius=r*(1-.8*(1-t)**4);
+    const fire=g.createRadialGradient(x,y,0,x,y,radius);
+    fire.addColorStop(0,'#fffde3');
+    fire.addColorStop(.55,'#ffed7299');
+    fire.addColorStop(.87,'#ff861cd9');
+    fire.addColorStop(1,'#ffe973');
+    g.beginPath();g.arc(x,y,radius,Math.PI,tau);g.closePath();
+    g.fillStyle=fire;g.fill();
+    g.strokeStyle='#fff7ab';g.lineWidth=1.6;g.stroke();
+    g.beginPath();g.ellipse(x,y,radius*(1+.38*t),radius*.17,0,0,tau);
+    g.strokeStyle='#fffde7';g.stroke();
+    for(let j=0;j<5;j++) {
+      const a=(j+.5)*Math.PI/5, d=radius*(1.1+t*.55);
+      line(x+cos(a)*d,y-sin(a)*d,x+cos(a)*(d+3),y-sin(a)*(d+3),1.6,'#ffd450');
+    }
+  }
   function effect(f) {
     const {x,y,size:r,color:c}=f, t=1-f.life/f.duration;
+    if (f.kind==='dome') { dome(x,y,r,t); return; }
     if (f.kind==='label') { text(f.text,x,y-29*t,13,c); return; }
     if (f.kind==='beam') {
       line(x,y,f.end.x,f.end.y,r*1.9,c+'66');
@@ -557,6 +611,9 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Li
     }
     for (const e of s.enemies) if (e.ground) enemy(e,s);
     for (const e of s.enemies) if (!e.ground) enemy(e,s);
+    if (!s.sector && (s.salvageBoss || s.boss?.dead)) {
+      US.remains(g,s.salvageBoss || s.boss,s.salvageBoss?s.clock/1.08:0,s.reduced);
+    }
     boss(s.boss,s.time);
     drawHazards(s);
     const film=s.suit.id==='kizaru' && s.ultimateTime>0 && s.cutIns && Stages.hull('yasakani');
@@ -574,7 +631,8 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Li
     g.globalAlpha=1;
     if (s.wreck) US.explode(g,s);
     if (!charging) for (const item of s.items) capsule(item);
-    if (!film) player(s);
+    if (s.phase==='clear' && s.clock>=2.5) US.depart(g,s,pilot,s.clock-2.5);
+    else if (!film) player(s);
     for (const h of s.hazards) if (h.kind==='carrier') Light.reactor(g,s,h);
     for (const f of s.effects) if (f.kind==='label') effect(f);
     overlay(s);

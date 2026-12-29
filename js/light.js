@@ -174,22 +174,23 @@ window.IronGame.Light=(function({Data:D,Stages,Abilities:Skills,USScenes:US}) {
     g.restore();
   }
 
-  // Draw only the artwork from the six supplied panels. Cache the feathered sky
+  // Draw the four selected poses from the supplied storyboard. Cache the feathered sky
   // once per pose, leaving the boss and the rest of the playfield above it live.
   const frames=[];
   function frame(sheet,p) {
-    if (frames[p.i]) return frames[p.i];
+    const index=Math.min(p.i,3); // Charge and fire share the same cropped image.
+    if (frames[index]) return frames[index];
     const img=document.createElement('canvas');
     img.width=p.sw;img.height=p.sh;
     const c=img.getContext('2d');
     c.drawImage(sheet,p.sx,p.sy,p.sw,p.sh,0,0,p.sw,p.sh);
-    const mask=c.createLinearGradient(0,0,0,p.i===5?194:86);
+    const mask=c.createLinearGradient(0,0,0,86);
     mask.addColorStop(0,'transparent');
-    mask.addColorStop(.46,p.i===5?'#0002':'#0009');
+    mask.addColorStop(.46,'#0009');
     mask.addColorStop(1,'#000');
     c.globalCompositeOperation='destination-in';
     c.fillStyle=mask;c.fillRect(0,0,p.sw,p.sh);
-    frames[p.i]=img;
+    frames[index]=img;
     return img;
   }
 
@@ -246,7 +247,7 @@ window.IronGame.Light=(function({Data:D,Stages,Abilities:Skills,USScenes:US}) {
     for (const o of lights) {
       const pulse=s.reduced?0:Math.sin(t*(i===5?42:20))*5;
       glint(g,o.x,o.y,(i===5?31:22)+pulse,t*2.5);
-      if (i===5 && !s.reduced) {
+      if (i===5 && t<2.62 && !s.reduced) {
         for (let j=0;j<6;j++) {
           const a=-Math.PI/2+.24*Math.sin(t*24+j*2.4);
           const len=39+31*Math.sin(t*25+j*2.4);

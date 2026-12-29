@@ -75,7 +75,7 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
 
   function wave(s) {
     s.phase='wave'; s.clock=0; s.next=0;
-    s.boss=null; s.hazards=[];
+    s.boss=null; s.salvageBoss=null; s.hazards=[];
     s.waveSeed=s.map.bosses[s.encounter];
     s.index=D.BOSSES[s.waveSeed].index;
     s.sector=s.map.sectors?.[s.encounter];
@@ -534,10 +534,10 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
         if (s.phase==='flyby') A.flyby(0);
         else {
           s.player.safe=s.sector.intro+.85;
-          // Keep the lane reachable even in precision mode, and stable on resize.
-          const x=s.player.x+(s.player.x<D.WIDTH/2?84:-84);
-          const margin=D.widthOfLane()/2+18;
-          s.arrival={lane:T.clamp(x,margin,D.WIDTH-margin)/D.WIDTH,sheltered:null};
+          // A short diagonal dodge remains reachable at precision speed.
+          const {x,y}=s.player;
+          s.arrival={u:(x+(x<D.WIDTH/2?84:-84))/D.WIDTH,
+            v:(y+(y<D.HEIGHT/2?72:-72))/D.HEIGHT,sheltered:null};
           A.approach(s.waveSeed,0);
         }
       } else if (s.clock>=s.waveLength) {
@@ -547,9 +547,13 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
       }
     } else if (s.phase==='warning' && s.clock>=2.2) spawnBoss(s);
     else if (s.phase==='boss' && s.boss.dead) {
+      // Non-US stages keep their original timing. Hold only the artwork
+      // and last pose, outside the list of live targets.
+      if (!s.sector) s.salvageBoss=s.boss;
       s.phase='salvage'; s.clock=0; s.boss=null;
       if (s.sector) { s.enemies=[]; T.clear(s); }
     } else if (s.phase==='salvage' && s.clock>=1.08 && s.ultimateTime<=0) {
+      s.salvageBoss=null;
       if (s.encounter===s.map.bosses.length-1) settle(s);
       else if (s.sector) {
         s.phase='depart'; s.clock=0;
@@ -612,7 +616,8 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
       s.scroll+=s.map.speed*dt*.45;
       const a=s.arrival;
       if (s.waveSeed==='usa_raider' && s.clock>=2 && a.sheltered===null) {
-        a.sheltered=Math.abs(p.x-a.lane*D.WIDTH)<=D.widthOfLane()/2-D.CORE;
+        const cover=D.cover(a);
+        a.sheltered=T.distance(p,cover)+D.CORE<=cover.r+1e-7;
         if (a.sheltered) T.points(s,1000);
       }
       if (s.clock>=s.sector.intro) {

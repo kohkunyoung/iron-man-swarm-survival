@@ -47,12 +47,13 @@ window.IronGame.Abilities = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G}) 
   }
   // Bounds in the supplied 1536x1024 board omit the captions and dividers.
   // Finger anchors are in atlas coordinates. Use this transform for both drawing and fire.
+  // Turn into the crossed-arm close-up, then keep both index fingers locked
+  // to that same drawing for charge, release, sustained fire and recovery.
+  const crossed=[1034,41,496,424,1158,179,1410,167];
   const frames=[
     [0,6,41,494,424], [.2,512,41,509,424],
-    [.39,1034,41,496,424,1158,179,1410,167],
-    [.67,6,513,494,465,169,616,413,638],
-    [.85,512,513,509,465,715,591,818,591],
-    [1.04,1034,513,496,465,1182,696,1374,696]
+    [.39,6,513,494,465,169,616,413,638],
+    [.67,...crossed], [.85,...crossed], [1.04,...crossed]
   ];
   function cinema(s,t=3-s.ultimateTime) {
     let i=0;
@@ -60,7 +61,8 @@ window.IronGame.Abilities = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G}) 
     const [at,sx,sy,sw,sh,lx,ly,rx,ry]=frames[i];
     const u=ramp((t-at)/((frames[i+1]?.[0]||2.62)-at));
     const recovery=ramp((t-2.62)/.38);
-    const zoom=s.reduced?1:1+[.16,.13,.12,.14,.08,.04][i]*u;
+    const recoil=i===5 ? Math.exp(-((t-at)%.155)*23) : 0;
+    const zoom=s.reduced?1:[1+.16*u,1+.13*u,1+.1*u,1+.06*u,1.06+.09*u,1.12-.08*u-.016*recoil][i];
     const k=Math.min(D.WIDTH,540,D.HEIGHT*.63)*zoom/sw;
     const x=(D.WIDTH-sw*k)/2;
     const lift=i===0?(1-u)*65:0;
@@ -98,10 +100,10 @@ window.IronGame.Abilities = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G}) 
   }
   function use(s,index) {
     if (!ready(s,index)) return false;
-    const {id,cost,color}=D.SKILLS[index];
+    const {id,cost,color,label}=D.SKILLS[index];
     s.sp-=cost;
     s.uses++;
-    T.notice(s,s.suit.skills[index],color);
+    T.notice(s,label,color);
     if (id==='ultimate') return ultimate(s);
     const support=id==='support';
     if (s.suit.id==='kizaru') {

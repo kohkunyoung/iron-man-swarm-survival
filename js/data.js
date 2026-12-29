@@ -1,24 +1,24 @@
-/* ROSTER RIFT 7.7 · 7개국 실존·개발 무기 전장 및 스테이지 선택 데이터. */
+/* ROSTER RIFT 7.8 · 7개국 실존·개발 무기 전장 및 스테이지 선택 데이터. */
 window.IronGame = window.IronGame || {};
 window.IronGame.Data = (function () {
   'use strict';
   const SUITS = {
     kizaru: {
       id: 'kizaru', name: 'Kizaru', call: 'KIZARU', trait:'Light', color: '#ffdf45',
-      shot:'Parallel Lasers', maxPower:5, keys:['Q','W','E'],
-      skills:['Finger Laser', 'Ama no Murakumo', 'Yasakani no Magatama'], labels:['LASER','SWORD','ULT'],
+      shot:'Parallel Lasers', maxPower:5,
+      skills:['Finger Laser', 'Ama no Murakumo', 'Yasakani no Magatama'],
       sound: 'playKizaruLaser', interval: .125, damage: 46
     },
     gojo: {
       id: 'gojo', name: 'Satoru Gojo', call: 'SATORU GOJO', trait:'Infinity', color: '#bf96ff',
-      shot: 'Blue & Red', maxPower:4, skills: ['Hollow Purple', 'Infinity · Blue & Red', 'Unlimited Void'], labels: ['PURPLE','INFINITY','ULT'],
+      shot: 'Blue & Red', maxPower:4, skills: ['Hollow Purple', 'Infinity · Blue & Red', 'Unlimited Void'],
       sound: 'playGojoBlue', interval: .165, damage: 61
     }
   };
   const SKILLS = [
-    {id:'strike', key:'E', cost:10, color:'#74ecff'},
-    {id:'support', key:'R', cost:20, color:'#c9acff'},
-    {id:'ultimate', key:'Q', cost:40, color:'#ffdc64'}
+    {id:'strike', key:'Q', label:'Q', cost:10, color:'#74ecff'},
+    {id:'support', key:'W', label:'W', cost:20, color:'#c9acff'},
+    {id:'ultimate', key:'E', label:'Ult', cost:40, color:'#ffdc64'}
   ];
   const ITEMS = {
     P: {name:'Power Up', color:'#ffbc3b', info:'Upgrade your main gun. Kizaru adds a laser up to five. Gojo fires wider shots. Worth 5,000 points at max power.'},
@@ -75,11 +75,17 @@ window.IronGame.Data = (function () {
   ];
   return {
     FLYBY_DURATION:7.2,
-    widthOfLane() { return Math.min(98,this.WIDTH*.19); },
-    META: {title: 'ROSTER RIFT', version: '7.7.0'}, CONFIG: {saveKey:'ironman_swarm_save_v1'},
+    PILOT_SIZE:66, HIT_TIME:.105,
+    cover(a) {
+      const r=.75*this.PILOT_SIZE;
+      // Normalized anchors track the pilot on resize. Leave space for the marker.
+      const x=Math.max(r+12,Math.min(this.WIDTH-r-12,a.u*this.WIDTH));
+      const y=Math.max(r+40,Math.min(this.HEIGHT-r-12,a.v*this.HEIGHT));
+      return {x,y,r};
+    },
+    META: {title: 'ROSTER RIFT', version: '7.8.0'}, CONFIG: {saveKey:'ironman_swarm_save_v1'},
     AUDIO: {master: .80, music: .84, sfx: .82},
     BASE_WIDTH: 420, BASE_HEIGHT: 740, WIDTH: 420, HEIGHT: 740, CORE: 5.5, GRAZE: 24, TRACKING: 1.15,
-    skillKey: (suit,i)=>suit.keys?.[i] || SKILLS[i].key,
     SUITS, ITEMS, SKILLS, THREAT:'#ff1460', CHAPTERS, BOSSES,
     DEFAULT_SUIT: 'kizaru', DEFAULT_STAGE: 0, DEFAULT_DIFFICULTY: 'standard',
     DIFFICULTIES: {

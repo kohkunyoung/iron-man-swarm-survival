@@ -172,7 +172,15 @@ def check_ui(page, url):
     page.tap('#btn-close-guide')
     # 미국 첫 출격에서 실제 네 구간을 순회해 컷인과 사운드의 일시정지/재개를 확인한다.
     page.tap('#stage-index button[data-stage="1"]')
-    assert 'F-47' in page.locator('#stage-brief').inner_text()
+    assert 'United States' in page.locator('#stage-index [aria-pressed=true]').get_attribute('aria-label')
+    lobby=page.locator('#lobby').inner_text().upper()
+    assert all(text not in lobby for text in ['SHOT','ULTIMATE','BOSSES','FINAL','F-47'])
+    assert run("new Set([...document.querySelectorAll('.stage-btn strong')].map(e=>getComputedStyle(e).color)).size===5")
+    colors=set()
+    for _ in range(3):
+        colors.add(run("getComputedStyle(document.querySelector('#btn-difficulty')).color"))
+        page.tap('#btn-difficulty')
+    assert len(colors)==3 and run("readSave().difficulty==='standard'")
     assert run("titleStarts===0")
     page.tap('#btn-sound')
     page.locator('#title-volume').fill('44')
@@ -196,6 +204,11 @@ def check_ui(page, url):
         C.advance(s,s.waveLength-s.clock+.06);
         if(s.phase!=='approach' || s.boss || s.shots.length) throw Error('No entry '+id);
         C.advance(s,.77);tick();
+        if(id==='usa_raider') {
+          const c=D.cover(s.arrival);
+          if (c.r*2!==99 || !printed.has('SAFE')) throw Error('Cover marker');
+          IronGame.Tactics.move(s,c.x-s.player.x,c.y-s.player.y);
+        }
         if(id==='usa_abrams') {
           const pause=s.clock;
           document.querySelector('#btn-pause').click();tick(10);
@@ -206,6 +219,7 @@ def check_ui(page, url):
           if(seconds>=s.sector.intro) break;
           C.advance(s,seconds-s.clock);draw();
         }
+        if(id==='usa_raider' && (!s.arrival.sheltered || !printed.has('COVER  +1,000'))) throw Error('Cover');
         if (s.clock<s.sector.intro-.4) { C.advance(s,s.sector.intro-s.clock-.4);draw(); }
         C.advance(s,s.sector.intro-s.clock+.06);
         if (s.boss?.def.id!==id) throw Error(id);
@@ -221,7 +235,7 @@ def check_ui(page, url):
         const c=s.boss.parts[3];
         IronGame.Tactics.hit(s,c,c.max);
         IronGame.Tactics.hit(s,c,c.max);
-        for (const t of [.05,.76,.82,1.42]) { C.advance(s,t);tick(); }
+        for (const t of [.05,.76,.82,.36,1.06]) { C.advance(s,t);tick(); }
         if (s.phase!=='depart') throw Error('Missing departure');
         C.advance(s,1.17-s.clock);draw();
         if(!dark()) throw Error('Fade out');
@@ -282,7 +296,7 @@ def check_ui(page, url):
     page.tap('#btn-sound')
     # 스테이지 선택 테스트: 러시아(4번) 직접 선택 출격 확인 후 한국(0번) 재선택
     page.tap('#stage-index button[data-stage="4"]')
-    assert "Russia" in page.locator('#stage-brief').inner_text()
+    assert "Russia" in page.locator('#stage-index [aria-pressed=true]').get_attribute('aria-label')
     page.tap('#btn-start-game')
     run("window.s=IronGame.Game.getState(); tick(3)")
     assert run("s.map.code==='RUS' && s.threat===2 && s.lives===3 && s.sp===0 && s.power===1")
@@ -336,7 +350,7 @@ def check_ui(page, url):
       }
       s.bullets=[];
     }""")
-    # Collect the six source panels used in the live mobile cut-in.
+    # Collect the six animation phases, including the sustained crossed-arm pose.
     run('''() => {
       window.poses=new Set();
       const draw=IronGame.Abilities.cinema;
@@ -348,7 +362,8 @@ def check_ui(page, url):
     page.tap("#btn-skill-2")
     run("tick(22)")
     assert run("s.uses===2 && s.skills.length===2 && s.skills[0].blast && s.skills[1].angle>0")
-    assert run("[...document.querySelectorAll('.controls button small')].map(e=>e.textContent[0]).join('')==='QWE'")
+    assert page.locator('.controls button b').all_text_contents()==['Q','W','Ult']
+    assert page.locator('.controls button small').all_text_contents()==['10 SP','20 SP','40 SP']
     run("s.bullets.push({x:70,y:10,vx:0,vy:10,r:4})")
     page.tap("#btn-ultimate")
     assert run("!s.bullets.length && s.sp===40 && s.player.safe>=3")

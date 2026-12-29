@@ -263,6 +263,10 @@ test('황금빛 발사점이 하단에서 한 바퀴 돌고 전방으로 50회 5
     assert.ok(s.shots.every(b=>b.vy<0 && b.kind==='star'));
     for (const [j,b] of s.shots.entries()) {
       const pose=(cutIns?A.cinema:A.lightPose)(s,1.04+.031*Math.floor(j/5));
+      if (cutIns) {
+        assert.deepEqual([pose.sx,pose.sy],[1034,41]);
+        assert.ok(Math.abs((b.x-pose.x)/pose.k-(j%2?376:124))<1e-6);
+      }
       assert.equal(b.x,pose.lights[j%2].x);
       assert.equal(b.y,pose.lights[j%2].y);
     }
@@ -399,7 +403,11 @@ test('미국 보스 진입 3종 무적, 이동, 점수, 일시 정지와 전투 
     const time=s.clock,score=s.score;
     s.mode='paused';C.advance(s,3);assert.equal(s.clock,time);
     s.mode='playing';
-    if(i===2) T.move(s,s.arrival.lane*D.WIDTH-s.player.x,0);
+    if (i===2) {
+      const {x,y,r}=D.cover(s.arrival);
+      assert.equal(r*2,D.PILOT_SIZE*1.5);
+      T.move(s,x-s.player.x,y-s.player.y);
+    }
     C.advance(s,s.sector.intro-s.clock-.04);
     assert.equal(s.score,score+(i===2?1000:0));
     assert.ok(!s.shots.length && !s.boss && !s.bullets.length);
@@ -410,6 +418,9 @@ test('미국 보스 진입 3종 무적, 이동, 점수, 일시 정지와 전투 
   const s=usaEncounter(2);
   s.player.safe=30;
   C.advance(s,12); const score=s.score;
+  const {x,y,r}=D.cover(s.arrival);
+  // Same column, but a protruding hit core is outside the disc.
+  T.move(s,x-s.player.x,y+r-D.CORE+1-s.player.y);
   C.advance(s,2.2);
   assert.ok(!s.arrival.sheltered && s.score===score && s.lives===3);
 });
@@ -448,7 +459,10 @@ test('Non-US boss kills retain the original salvage window and next wave',()=>{
     const b=boss(s,s.waveSeed);
     T.hit(s,b.parts[3],1e8); T.hit(s,b.parts[3],1e8);
     C.advance(s,.2);assert.equal(s.phase,'salvage');assert.ok(!s.wreck);
+    assert.equal(s.salvageBoss,b);
+    assert.ok(!s.boss && !T.live(s).some(o=>o.part));
     C.advance(s,.92);assert.equal(s.phase,'wave');assert.equal(s.encounter,1);
+    assert.equal(s.salvageBoss,null);
     assert.equal(s.waveLength,19);assert.equal(s.speed,1);
   }
 });
@@ -481,7 +495,7 @@ test('US English runtime strings and four distinct stereo defeat buffers',()=>{
 
 test('Q 검지 광선이 전방에서 폭발하고 W 검은 오른쪽부터 일반 적을 일격으로 벤다',()=>{
   const s=fresh(); s.sp=30;
-  assert.equal(D.SKILLS.map((_,i)=>D.skillKey(s.suit,i)).join(''),'QWE');
+  assert.equal(D.SKILLS.map(skill=>skill.key).join(''),'QWE');
   const x=s.player.x+13;
   const center=target(s,x,200),near=target(s,x-124,201),other=target(s,300,570);
   assert.ok(A.use(s,0)); A.update(s,.26);
@@ -540,4 +554,39 @@ test('게임오버 재개는 같은 보스와 SP·진행도를 보존하고 잔�
     assert.equal(save.records.kizaru.total,s.kills);
   }
   s.victory=true; s.mode='result';assert.equal(C.continueRun(s),false);
+});
+
+test('B-21 원형 엄폐는 코어 바깥 테두리까지 포함하며 한 번만 점수를 준다',()=>{
+  for (const offset of [0,1]) {
+    const s=usaEncounter(2);
+    s.player.safe=60;
+    C.advance(s,12.1);
+    const {x,y,r}=D.cover(s.arrival);
+    const d=r-D.CORE+offset, score=s.score;
+    T.move(s,x+.6*d-s.player.x,y+.8*d-s.player.y);
+    C.advance(s,2.4);
+    assert.equal(s.arrival.sheltered,!offset);
+    assert.equal(s.score,score+(offset?0:1000));
+    assert.equal(s.lives,3);
+  }
+});
+
+test('피격은 적과 실제 명중한 포트에서 점멸하고 광탄은 작은 반구만 남긴다',()=>{
+  for (const reduced of [false,true]) {
+    const s=fresh();s.reduced=reduced;
+    const e=target(s), adjacent=target(s,e.x+56,e.y);
+    G.shot(s,'star',e.x,e.y+34,0,-1100,'#ffd13b',15,5);
+    G.fly(s,.016);
+    assert.equal(e.flash,D.HIT_TIME);
+    assert.equal(e.hp,99985);assert.equal(adjacent.hp,100000);
+    assert.ok(s.effects.some(f=>f.kind==='dome' && f.size<=24 && f.x===e.x));
+    C.advance(s,.32);
+    assert.equal(e.flash,0);assert.ok(!s.effects.some(f=>f.kind==='dome'));
+    const us=fresh('kizaru',1), engine=boss(us,'usa_raider').parts[2];
+    const port=engine.ports[1];
+    G.shot(us,'ray',port.x,port.y+25,0,-1120,'#fff',20,4);
+    G.fly(us,.016);
+    assert.equal(engine.flash,D.HIT_TIME);
+    assert.equal(engine.hitPort,port);
+  }
 });

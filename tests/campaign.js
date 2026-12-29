@@ -16,7 +16,7 @@ id => {
     document.dispatchEvent(new KeyboardEvent(down?'keydown':'keyup',{code,bubbles:true}));
     if (down) held.add(code); else held.delete(code);
   }
-  function tap(index) { const code='Key'+D.skillKey(s.suit,index); key(code,true);key(code,false); }
+  function tap(index) { const code='Key'+D.SKILLS[index].key; key(code,true);key(code,false); }
   // Pick a keyboard direction by projecting nearby threats over the next 0.24 s.
   // Use only observations available on the current frame. Never modify the ship.
   function steer(x,y) {
@@ -52,6 +52,7 @@ id => {
     click('#stage-index button[data-stage="'+chapter+'"]');
     click('#btn-start-game');
     s=Game.getState(); p=s.player;
+    check(Array.from(document.querySelectorAll('.action b'),el=>el.textContent).join('/')==='Q/W/Ult','공통 기술명');
     check(s.suit.id===id && !s.sp && s.power===1 && s.lives===3 && s.map===map,'초기 자원');
     for(let i=0;i<60*300 && s.mode==='playing';i++){
       check(s.chapter===chapter && s.map===map,'국가 자동 전환');

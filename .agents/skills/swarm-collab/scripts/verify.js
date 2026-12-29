@@ -225,8 +225,9 @@ if (failures.length === 0) {
     assert(!('SHOP_UPGRADES' in D), 'SHOP_UPGRADES must be removed in pure-skill mode');
     assert(D.SUITS.kizaru && D.SUITS.gojo, 'Missing core pilots');
     for (const suit of Object.values(D.SUITS)) {
-      assert(suit.shot && suit.maxPower>=4 && suit.skills.length===3 && suit.labels.length===3 && IG.Audio[suit.sound], 'Invalid weapon set ' + suit.id);
+      assert(suit.shot && suit.maxPower>=4 && suit.skills.length===3 && IG.Audio[suit.sound], 'Invalid weapon set ' + suit.id);
     }
+    assert(D.SKILLS.map(k=>k.label).join('/')==='Q/W/Ult', 'Expected Q/W/Ult actions');
     assert(Object.keys(D.ITEMS).join(',')==='P,SP', 'Only P and SP may drop');
     assert(D.SKILLS.map(x=>x.id).join(',')==='strike,support,ultimate', 'Expected three techniques');
     for (const id of ['P','SP']) {
