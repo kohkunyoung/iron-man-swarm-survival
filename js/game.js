@@ -33,6 +33,7 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Ren
       hudSp: 'hud-sp',
       btnSkill1: 'btn-skill-1',
       btnSkill2: 'btn-skill-2',
+      btnSkill3: 'btn-skill-3',
       btnUltimate: 'btn-ultimate',
       guideModal: 'guide-modal',
       btnCloseGuide: 'btn-close-guide',
@@ -178,8 +179,10 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Ren
     set(dom.hudGraze,'GRAZE '+s.grazes);
     set(dom.hudPower,s.power===D.SEEKER?'HOMING':'PWR '+s.power+'/'+(D.SEEKER-1));
     set(dom.hudSp,s.sp+' SP');
-    [dom.btnSkill1,dom.btnSkill2,dom.btnUltimate].forEach((b,i)=>{
-      const skill=D.SKILLS[i];
+    const actions=D.actions(s.suit);
+    dom.btnSkill3.hidden=actions.length===3;
+    actions.forEach((skill,i)=>{
+      const b=skill.id==='ultimate'?dom.btnUltimate:[dom.btnSkill1,dom.btnSkill2,dom.btnSkill3][i];
       b.disabled=!Abilities.ready(s,i);
       if (b.dataset.pilot!==s.suit.id) {
         b.dataset.pilot=s.suit.id;
@@ -196,7 +199,7 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Ren
     if (s.mode!=='playing') return;
     s.mode='paused'; clearInput(); A.stopBgm();
     dom.pauseLoadout.textContent=s.suit.name+' · '+s.map.name+' · '+s.difficulty.name+' / '+(s.power===D.SEEKER?'HOMING':'POWER '+s.power)+' · '+s.sp+' SP / '+
-      D.SKILLS.map(({cost,label},i)=>label+' '+s.suit.skills[i]+' ('+cost+')').join(' · ');
+      D.actions(s.suit).map(({cost,label},i)=>label+' '+s.suit.skills[i]+' ('+cost+')').join(' · ');
     dom.pauseModal.hidden=false;
     dom.btnResume.focus();
   }
@@ -204,7 +207,7 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Ren
     if (s.mode!=='paused') return;
     dom.pauseModal.hidden=true;
     s.mode='playing'; clearInput(); A.unlock(); A.startBgm();
-    if (s.boss?.mid && !s.boss.dead) A.rotor(true);
+    if (s.boss?.def.id==='usa_apache' && !s.boss.dead) A.rotor(true);
     if (s.phase==='approach') A.approach(s.waveSeed,s.clock);
     if (s.phase==='flyby') A.flyby(s.clock);
     if (s.callout) A.speak(s.callout.key,s.time-s.callout.time);
@@ -251,10 +254,10 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Ren
       dom.guideContent.innerHTML='<h3>'+suit.name+' · '+suit.shot+'</h3><p>Drag to move. Fire is automatic. Tap a skill when you have enough SP. Continue after a defeat to resume the current mission.</p>'+
         '<p>Only the center of your pilot takes a hit. Graze bullets for 100 points each. A hit with no spare lives ends the run.</p>'+
         Object.entries(D.ITEMS).map(([id,v])=>row(id,v.name,v.info)).join('')+
-        D.SKILLS.map(({cost,color,label},i)=>'<div class="row"><span class="badge" style="--tone:'+color+'">'+label+'</span><div>'+
-          suit.skills[i]+'<small>'+cost+' SP'+(i===2?' · E or Space':'')+'</small></div></div>').join('')+
-        (suit.id==='kizaru'?'<p>Stack up to five parallel beams. Q detonates ahead. W sweeps right to left, destroying regular enemies and damaging bosses. Ult fires 250 shots.</p>':'<p>Infinity slows bullets near Gojo by up to 25%. Keep moving to dodge beams and blasts.</p>')+
-        '<p>Dodge the Ford’s marked laser sweep. Avoid red lines and impact circles. Slip through the gaps in the F-47’s pulse rings. Reach the cyan circle for 1,000 points. When the B-21 vanishes in combat, dodge the bombs until its outline flickers back.</p>'+
+        D.actions(suit).map(({cost,color,label,id,key},i)=>'<div class="row"><span class="badge" style="--tone:'+color+'">'+label+'</span><div>'+
+          suit.skills[i]+'<small>'+cost+' SP'+(id==='ultimate'?' · '+key+' or Space':'')+'</small></div></div>').join('')+
+        (suit.id==='kizaru'?'<p>Build five parallel beams, then upgrade to a single guided beam. Q detonates ahead. W sweeps right to left, destroying regular enemies and damaging bosses. Ult fires 250 shots.</p>':'<p>Infinity slows nearby bullets by up to 25%. Q knocks enemies back. W pulls them into a damaging vortex. E pierces a wide lane. R slows the entire field and hits all enemies. At full power, five lasers track separate targets.</p>')+
+        '<p>Destroy artillery or missile launchers before they fire. Dodge torpedoes and the Ford’s marked laser sweep. Avoid red lines and impact circles. Slip through the gaps in the F-47’s pulse rings. Reach the cyan circle for 1,000 points. When the B-21 vanishes in combat, dodge the bombs until its outline flickers back.</p>'+
         '<p>Line up your shots with boss parts to disable attacks. Destroy all three for 7,500 points.</p>';
     }
   }
@@ -303,7 +306,7 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Ren
       if (!Campaign.continueRun(s)) return;
       dom.resultModal.hidden=true;
       clearInput(); A.unlock(); A.startBgm(); A.playEvolution();
-      if (s.boss?.mid && !s.boss.dead) A.rotor(true);
+      if (s.boss?.def.id==='usa_apache' && !s.boss.dead) A.rotor(true);
       hud(); Renderer.renderGame(s);
     });
     dom.btnResultLobby.addEventListener('click',showLobby);
@@ -352,7 +355,8 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Ren
   }
   function action(code) {
     if (s.mode!=='playing') return;
-    const index=code==='Space' ? 2 : D.SKILLS.findIndex(skill=>'Key'+skill.key===code);
+    const actions=D.actions(s.suit);
+    const index=code==='Space' ? actions.length-1 : actions.findIndex(skill=>'Key'+skill.key===code);
     if (index>=0) activate(index);
   }
   function controls() {
@@ -382,12 +386,13 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Ren
       if (!e.repeat) action(code);
     });
     window.addEventListener('keyup',e=>keys.delete(e.code));
-    for (const [i,b] of [dom.btnSkill1,dom.btnSkill2,dom.btnUltimate].entries()) {
+    for (const [i,b] of [dom.btnSkill1,dom.btnSkill2,dom.btnSkill3,dom.btnUltimate].entries()) {
+      const trigger=()=>activate(b===dom.btnUltimate?D.actions(s.suit).length-1:i);
       b.addEventListener('pointerdown',e=>{
         if (e.button!==0 || b.disabled) return;
-        e.preventDefault(); A.playUiClick(); activate(i);
+        e.preventDefault(); A.playUiClick(); trigger();
       });
-      b.addEventListener('click',e=>{ if (!e.detail) activate(i); });
+      b.addEventListener('click',e=>{ if (!e.detail && !b.hidden) trigger(); });
     }
     const area=dom.battle;
     area.addEventListener('pointerdown',e=>{

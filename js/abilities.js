@@ -2,7 +2,7 @@
 /* Only player-triggered techniques consume SP. Timers run on the simulation clock. */
 window.IronGame.Abilities = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G}) {
   function ready(s,index) {
-    const skill=D.SKILLS[index];
+    const skill=D.actions(s.suit)[index];
     return !!skill && s.mode==='playing' && ['wave','warning','boss'].includes(s.phase) &&
       !s.wreck && !s.boss?.dead && s.sp>=skill.cost && !s.ultimateTime &&
       !s.skills.some(c=>c.id===skill.id);
@@ -16,11 +16,16 @@ window.IronGame.Abilities = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G}) 
     s.ultimateTime=s.suit.id==='gojo' ? 4 : 3;
     s.player.safe=Math.max(s.player.safe,s.ultimateTime+.35);
     s.ultimateShots=0; s.ultimateTick=0;
-    s.cutin=s.cutIns && s.suit.id==='gojo' ? .7 : 0;
+    s.ray=null;
     T.clear(s);
     T.effect(s,'wave',s.player.x,s.player.y,s.suit.color,span*.92,.62);
-    G.area(s,s.player,span,275);
-    if (s.suit.id==='kizaru') call(s,'yasakani');
+    if (s.suit.id==='kizaru') {
+      G.area(s,s.player,span,275);
+      call(s,'yasakani');
+    } else {
+      call(s,'domain');
+      s.ultimateTick=1.38;
+    }
     A.power();
     A[s.suit.id==='gojo' ? 'playDomainExpansion' : 'playKizaruWarp']();
     return true;
@@ -56,7 +61,7 @@ window.IronGame.Abilities = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G}) 
   const frames=[
     [0,78,0,468,575], [.2,618,0,520,578],
     [.39,16,578,478,676,246,639,453,648],
-    [.67,...crossed], [.85,...crossed], [1.04,1200,82,546,805,1378,119,1569,119]
+    [.67,...crossed], [.85,...crossed], [1.04,768,0,768,1024,1030,34,1255,34]
   ];
   function cinema(s,t=3-s.ultimateTime) {
     let i=0;
@@ -74,7 +79,7 @@ window.IronGame.Abilities = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G}) 
     const base=s.player.y+D.PILOT_SIZE/2;
     const y=base+(D.HEIGHT*.953+hover-base)*dock-sh*k;
     const lights=lx?[{x:x+(lx-sx)*k,y:y+(ly-sy)*k},{x:x+(rx-sx)*k,y:y+(ry-sy)*k}]:[];
-    return {i,t,at,sx,sy,sw,sh,x,y,k,lights,recovery,sheet:i===5?'techniques':'yasakani'};
+    return {i,t,at,sx,sy,sw,sh,x,y,k,lights,recovery,sheet:i===5?'sunburst':'yasakani'};
   }
   function barrage(s) {
     const t=3-s.ultimateTime;
@@ -100,13 +105,61 @@ window.IronGame.Abilities = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G}) 
     if (!s.ultimateTime) T.clear(s);
   }
 
-  function purple(s, power) {
-    G.shot(s,'purple',s.player.x,s.player.y-28,0,-345,'#bb58ff',power,58,{pierce:true});
-    A.playHollowPurple();
+  // Domain timing is shared by the hand sign, damage pulses and the screen-space iris.
+  function domainPose(s) {
+    const t=4-s.ultimateTime, out=ramp((t-3.36)/.64);
+    const zoom=ramp(t/.72)*(1-out);
+    const height=D.PILOT_SIZE+zoom*(Math.min(D.WIDTH*1.46,D.HEIGHT*.88)-D.PILOT_SIZE);
+    const x=s.player.x+(D.WIDTH/2-s.player.x)*zoom;
+    const y=s.player.y+(D.HEIGHT*.43-s.player.y)*zoom;
+    return {t,frame:t<.45?0:t<1.21?1:2,x,y,height,out};
+  }
+  function technique(s,c) {
+    if (c.id==='repel') {
+      if (!c.released && c.elapsed>=.16) {
+        c.released=true;
+        G.shot(s,'repel',s.player.x,s.player.y-30,0,-720,'#ff153e',940,32,{pierce:true});
+        A.playGojoRed();
+      }
+    } else if (c.id==='vortex') {
+      // Start pulling during the charge so lighter units move before the first hit.
+      const dt=c.elapsed-c.previous;
+      // Pull the units themselves. Heavy machinery moves less and bosses keep their mounts.
+      for (const e of s.enemies) {
+        if (e.dead || e.y<0 || T.distance(e,c)>c.radius) continue;
+        const u=1-Math.exp(-dt*(e.ground?3:6));
+        e.x+=(c.x-e.x)*u;
+        e.y+=(c.y-e.y)*u;
+        e.stun=Math.max(e.stun,.075);
+      }
+      while (c.pulses<12 && c.elapsed>=.23+c.pulses*.2) {
+        G.area(s,c,c.radius,135);
+        if (c.pulses%4===0) A.playHollowPurple();
+        c.pulses++;
+      }
+    } else if (!c.released && c.elapsed>=.32) {
+      c.released=true;
+      c.x=s.player.x;c.y=s.player.y-20;
+      G.beam(s,c,{x:c.x,y:-50},'#7befff',c.width,2560,.22);
+      T.effect(s,'wave',c.x,c.y,'#8bfaff',94,.34);
+      A.playGojoBlue();A.signature('azure');
+    }
+  }
+  function domain(s,dt) {
+    s.ultimateTick-=dt;
+    while (s.ultimateTick<=0 && s.ultimateShots<6) {
+      const first=s.ultimateShots===0;
+      for (const unit of T.live(s)) T.hit(s,unit,first?1620:480);
+      s.ultimateShots++;
+      s.ultimateTick+=.45;
+      T.effect(s,'wave',D.WIDTH*.5,D.HEIGHT*.41,'#a1e9ff',D.HEIGHT*.68,.6);
+      if (first) { A.signature('domain');T.clear(s); }
+    }
+    if (!s.ultimateTime) T.clear(s);
   }
   function use(s,index) {
     if (!ready(s,index)) return false;
-    const {id,cost,color,label}=D.SKILLS[index];
+    const {id,cost,color,label}=D.actions(s.suit)[index];
     s.sp-=cost;
     s.uses++;
     T.notice(s,label,color);
@@ -120,33 +173,26 @@ window.IronGame.Abilities = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G}) 
       call(s,support?'blade':'finger');
       A.lightSound(support?'draw':'charge');
     } else {
-      s.skills.push({id,remaining:support?8:1.86,delay:0});
-      if (support) A.playEvolution();
-      else purple(s,1680);
+      const duration=id==='repel'?.68:id==='vortex'?2.72:.93;
+      const y=T.clamp(s.player.y-236,65,D.HEIGHT*.58);
+      s.skills.push({id,remaining:duration,duration,elapsed:0,previous:0,pulses:0,
+        x:s.player.x,y:id==='vortex'?y:s.player.y-20,
+        radius:Math.min(D.WIDTH*.47,206),width:Math.min(D.WIDTH*.29,132)});
+      call(s,['red','violet','azure'][index]);
     }
     return true;
-  }
-  function formation(s) {
-    return [0,1].map(i=>{
-      const a=i*Math.PI+s.time*2.7;
-      return {x:s.player.x+Math.cos(a)*85,y:s.player.y+Math.sin(a)*85,i};
-    });
-  }
-  function wingmen(s,skill) {
-    skill.delay+=.62;
-    for (const c of formation(s)) {
-      const color=c.i ? '#ff7e39' : '#59afff';
-      const center=G.near(s,c) || c;
-      G.beam(s,c,center,color,5,37);
-      G.area(s,center,90,137,.33);
-      T.effect(s,'burst',center.x,center.y,color,95,.42);
-      if (c.i) A.playGojoRed(); else A.playGojoBlue();
-    }
   }
 
   // The glowing fingertip and the actual ray share their anchor. Lock on release.
   function fingertip(s,c) {
+    if (c.id==='strike') {
+      const k=fingerScale(s,c);
+      return {x:T.clamp(s.player.x-82*k,5,D.WIDTH-5),y:Math.max(5,s.player.y-473*k)};
+    }
     return c.origin || {x:Math.min(s.player.x+13,D.WIDTH-3),y:Math.max(4,s.player.y-29)};
+  }
+  function fingerScale(s,c) {
+    return (D.PILOT_SIZE+(s.reduced?15:76*ramp(c.elapsed/.23)*(1-ramp((c.elapsed-.52)/.35))))/1024;
   }
   function laser(s,c) {
     if (!c.origin && c.elapsed>=.27) {
@@ -162,7 +208,7 @@ window.IronGame.Abilities = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G}) 
     if (c.elapsed>=.34 && !c.blast) {
       c.blast=true;
       G.area(s,c.impact,c.radius,850,.2);
-      A.playExplosion(true);
+      A.playExplosion(true); A.signature('solar');
     }
   }
   // Sweep from the right horizon to the left. Each enemy or part can be cut once.
@@ -186,32 +232,20 @@ window.IronGame.Abilities = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G}) 
     }
   }
   function update(s,dt) {
-    const span=Math.max(900,Math.hypot(D.WIDTH,D.HEIGHT));
-    s.cutin=Math.max(0,s.cutin-dt);
     if (s.ultimateTime>0) {
       s.ultimateTime=Math.max(0,s.ultimateTime-dt);
-      s.ultimateTick-=dt;
-      if (s.suit.id==='kizaru') {
-        barrage(s);
-      } else if (s.ultimateTick<=0) {
-        s.ultimateTick+=.4;
-        G.area(s,s.player,span,154,.48);
-        T.effect(s,'wave',s.player.x,s.player.y,'#9973ff',span*.62,.62);
-      }
-      if (!s.ultimateTime && s.suit.id==='gojo') purple(s,755);
+      if (s.suit.id==='kizaru') barrage(s);
+      else domain(s,dt);
     }
     s.skills=s.skills.filter(c=>{
+      c.previous=c.elapsed;
       c.remaining-=dt;
-      if (s.suit.id==='kizaru') {
-        c.elapsed=c.duration-c.remaining;
-        if (c.id==='strike') laser(s,c); else sword(s,c);
-      } else if (c.id==='support') {
-        T.clear(s,s.player,85);
-        c.delay-=dt;
-        if (c.delay<=0) wingmen(s,c);
-      }
+      c.elapsed=c.duration-c.remaining;
+      if (s.suit.id==='gojo') technique(s,c);
+      else if (c.id==='strike') laser(s,c);
+      else sword(s,c);
       return c.remaining>0;
     });
   }
-  return {ready,use,update,formation,lightPose,fingertip,cinema};
+  return {ready,use,update,domainPose,lightPose,fingertip,fingerScale,cinema};
 })(window.IronGame);

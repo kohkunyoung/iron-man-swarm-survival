@@ -16,7 +16,7 @@ id => {
     document.dispatchEvent(new KeyboardEvent(down?'keydown':'keyup',{code,bubbles:true}));
     if (down) held.add(code); else held.delete(code);
   }
-  function tap(index) { const code='Key'+D.SKILLS[index].key; key(code,true);key(code,false); }
+  function tap(index) { const code='Key'+D.actions(s.suit)[index].key; key(code,true);key(code,false); }
   // Pick a keyboard direction by projecting nearby threats over the next 0.24 s.
   // Use only observations available on the current frame. Never modify the ship.
   function steer(x,y) {
@@ -41,7 +41,7 @@ id => {
       const cost=danger+Math.hypot(p.x+dx*speed/60-x,p.y+dy*speed/60-y);
       if (cost<best) { best=cost;move=[dx,dy];risk=danger; }
     }
-    if(risk>500) tap(2);
+    if(risk>500) tap(D.actions(s.suit).length-1);
     key('ArrowLeft',move[0]<0);key('ArrowRight',move[0]>0);
     key('ArrowUp',move[1]<0);key('ArrowDown',move[1]>0);
   }
@@ -57,7 +57,7 @@ id => {
       click('#stage-index button[data-stage="'+chapter+'"]');
       click('#btn-start-game');
       s=Game.getState(); p=s.player;
-      check(Array.from(document.querySelectorAll('.action b'),el=>el.textContent).join('/')==='Q/W/Ult','공통 기술명');
+      check(Array.from(document.querySelectorAll('.action:not([hidden]) b'),el=>el.textContent).join('/')===(id==='gojo'?'Q/W/E/R':'Q/W/Ult'),'공통 기술명');
       check(s.suit.id===id && !s.sp && s.power===1 && s.lives===3 && s.map===map,'초기 자원');
       for(let i=0;i<60*300 && s.mode==='playing';i++){
         check(s.chapter===chapter && s.map===map,'국가 자동 전환');
@@ -75,7 +75,7 @@ id => {
         const x=loot?.x??s.boss?.x??mark?.x??(D.WIDTH/2+115*Math.sin(s.time*1.3));
         const y=loot?.y??(D.HEIGHT-165);
         if(s.boss?.age>1.1) {
-          if(s.sp>=40 && !s.ultimateTime) tap(2);
+          if(s.sp>=40 && !s.ultimateTime) tap(D.actions(s.suit).length-1);
           else if(s.sp>=20 && !s.skills.length) tap(1);
           else if(s.sp>=10 && !s.skills.some(c=>c.id==='strike')) tap(0);
         }
@@ -97,7 +97,7 @@ id => {
     Renderer.renderGame=render;
     Math.random=random;
   }
-  check(mids.size===1 && mids.has('usa_apache'),'아파치 누락');
+  check(mids.size===2 && mids.has('usa_apache') && mids.has('usa_sub'),'미군 중간보스 누락');
   check(visited.size===7 && summaries.size===7 && warnings.size===16,'7개국·16기함 누락');
   check(hazards>=28,'국가별 기습 무기 누락 '+hazards);
   check(['turret','train','gunboat','heavy'].every(k=>ground.has(k)) && formations && parts && uses,'공격 및 보급 누락');

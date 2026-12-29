@@ -55,18 +55,40 @@ window.IronGame.Arsenal = (function ({Data:D, Audio:A, Tactics:T}) {
     if (b.trail.length>16) b.trail.shift();
   }
   function homing(s) {
-    const p=s.player, x=T.clamp(p.x,28,D.WIDTH-28);
-    const gold=s.suit.id==='kizaru';
-    // Gojo trades splash for piercing. Keep the 20% impact bonus on direct hits.
-    const amount=s.suit.damage*1.5*(gold?1:1.2);
+    const p=s.player,x=T.clamp(p.x,28,D.WIDTH-28);
+    // The original 20% burst bonus carries over to Gojo's direct hits.
     for (let i=-2;i<=2;i++) {
       const dx=i*12;
-      const color=gold?s.suit.color:i===0?'#c493ff':i%2?'#65caff':'#ff8157';
-      const y=p.y-37+Math.abs(dx);
-      shot(s,'seeker',x+dx,y,0,-990,color,amount,4,
+      const color=i===0?'#c493ff':i%2?'#65caff':'#ff8157';
+      shot(s,'seeker',x+dx,p.y-37+Math.abs(dx),0,-990,color,s.suit.damage*1.8,4,
         {pierce:true,heading:0,lane:D.WIDTH*(.5+i*.198),trail:[]});
     }
     A[s.suit.sound]();
+  }
+  // One curved light column. Damage samples the displayed centerline each firing tick.
+  function guided(s,fire) {
+    const x=s.player.x,y=s.player.y-23, targets=T.live(s);
+    let best=Infinity, lock=null, port=null;
+    for (const t of targets) for (const o of ports(t)) {
+      if (o.y>=y-15 || o.y<0 || o.x<0 || o.x>D.WIDTH) continue;
+      const price=Math.hypot(o.x-x,(y-o.y)*.62)-(t===s.ray?.lock?67:0);
+      if (price<best) {best=price;lock=t;port=o;}
+    }
+    const tx=port?.x??x,ty=port?.y??-15,points=[{x,y}];
+    for(let i=1;i<=18;i++) {
+      const u=i/18;
+      points.push({x:x+(tx-x)*u*u*(3-2*u),y:y+(ty-y)*u});
+    }
+    if (lock) points.push({x:tx,y:-15});
+    s.ray={points,lock,port,width:19};
+    if (!fire) return;
+    for (const t of targets) {
+      const hit=ports(t).find(o=>points.some((p,i)=>i>0 && separation(points[i-1],p,o)<=t.r+s.ray.width/2));
+      if (!hit) continue;
+      T.hit(s,t,s.suit.damage*7.5,hit);
+      if (!s.reduced) T.effect(s,'spark',hit.x,hit.y,'#fff295',19,.13);
+    }
+    A.playKizaruLaser();
   }
   function main(s) {
     const {player:p,suit,power}=s;
@@ -107,20 +129,36 @@ window.IronGame.Arsenal = (function ({Data:D, Audio:A, Tactics:T}) {
       if (b.kind==='seeker') seek(b,targets,dt);
       const last={x:b.x,y:b.y};
       b.x+=b.vx*dt; b.y+=b.vy*dt;
-      if (b.kind==='purple') T.clear(s,b,b.r+6);
+
       for (const t of targets) {
         if (t.dead || b.hit.has(t)) continue;
         const port=ports(t).find(p=>separation(last,b,p)<=t.r+b.r);
         if (!port) continue;
         b.hit.add(t);
         T.hit(s,t,b.amount,port);
-        if (b.kind==='star') {
+        if (b.kind==='repel') {
+          if (!t.part) {
+            const push={x:T.clamp((t.x-b.x)*7,-280,280),y:t.ground?-440:-770};
+            if (t.dead) {
+              // Keep the impulse visible on light fighters killed by the first hit.
+              // The tumbling wreck has no collision or scoring state.
+              if (!s.reduced) T.effect(s,'recoil',t.x,t.y,b.color,t.r,.33,{
+                push,body:{kind:t.kind,model:t.model,ground:t.ground,r:t.r,x:0,y:0,fire:1}
+              });
+            } else {
+              t.push=push;
+              t.stun=Math.max(t.stun,.29);
+            }
+          }
+          T.effect(s,'wave',port.x,port.y,'#ff336c',86,.32);
+          A.signature('repel');
+        } else if (b.kind==='star') {
           T.effect(s,'dome',b.x,b.y,'#ffac22',s.reduced?16:23,s.reduced?.16:.26);
         } else if (b.burst) {
           if (b.kind==='blue') pull(s,b,88,14,dt);
           area(s,b,b.burst,b.amount*.2);
           T.effect(s,'burst',b.x,b.y,b.color,b.burst*.76,.23);
-        } else if (!s.reduced || b.kind==='purple') T.effect(s,'spark',b.x,b.y,b.color,12,.13);
+        } else if (!s.reduced) T.effect(s,'spark',b.x,b.y,b.color,12,.13);
         if (!b.pierce) return false;
       }
       return b.x>-55 && b.x<W+55 && b.y>-64 && b.y<H+60 && b.age<3.6;
@@ -128,9 +166,14 @@ window.IronGame.Arsenal = (function ({Data:D, Audio:A, Tactics:T}) {
   }
   function update(s,dt) {
     s.fire-=dt;
-    if (s.fire<=0) {
-      s.fire+=s.suit.interval;
-      main(s);
+    const fire=s.fire<=0;
+    if (fire) s.fire+=s.suit.interval;
+    if (s.suit.id==='kizaru' && s.power===D.SEEKER) {
+      if (!s.ultimateTime && !s.skills.some(c=>c.id==='strike' && c.elapsed<.52)) guided(s,fire);
+      else s.ray=null;
+    } else {
+      s.ray=null;
+      if (fire) main(s);
     }
     fly(s,dt);
   }

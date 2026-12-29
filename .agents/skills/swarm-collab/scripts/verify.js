@@ -225,15 +225,16 @@ if (failures.length === 0) {
     assert(!('SHOP_UPGRADES' in D), 'SHOP_UPGRADES must be removed in pure-skill mode');
     assert(D.SUITS.kizaru && D.SUITS.gojo, 'Missing core pilots');
     for (const suit of Object.values(D.SUITS)) {
-      assert(suit.shot && suit.maxPower===D.SEEKER && D.SEEKER===6 && suit.skills.length===3 && IG.Audio[suit.sound], 'Invalid weapon set ' + suit.id);
+      assert(suit.shot && suit.maxPower===D.SEEKER && D.SEEKER===6 && suit.skills.length===D.actions(suit).length && IG.Audio[suit.sound], 'Invalid weapon set ' + suit.id);
     }
     assert(D.SKILLS.map(k=>k.label).join('/')==='Q/W/Ult', 'Expected Q/W/Ult actions');
     assert(Object.keys(D.ITEMS).join(',')==='P,SP', 'Only P and SP may drop');
-    assert(D.SKILLS.map(x=>x.id).join(',')==='strike,support,ultimate', 'Expected three techniques');
+    assert(D.SKILLS.map(x=>x.id).join(',')==='strike,support,ultimate', 'Expected three light techniques');
     for (const id of ['P','SP']) {
       const item = D.ITEMS[id];
       assert(item && item.color && item.name, 'Missing capsule ' + id);
     }
+    assert(D.actions(D.SUITS.gojo).map(k=>k.key+k.cost).join('/')==='Q10/W20/E30/R40', 'Expected four Gojo techniques');
     const route = D.CHAPTERS.flatMap(ch => ch.bosses);
     assert(D.CHAPTERS.length === 7 && route.length === 16 && new Set(route).size === 16, '7-country 16-boss campaign incomplete');
     assert(D.CHAPTERS.map(c => c.code).join(',') === 'KOR,USA,JPN,CHN,RUS,EUR,ISR', 'Expected 7 country codes KOR..ISR');
@@ -247,7 +248,10 @@ if (failures.length === 0) {
       Object.keys(D.SUITS).flatMap(id => [id + 'Flight',id + 'Portrait']));
     const mid = D.CHAPTERS.find(c=>c.code==='USA').sectors[0].midboss;
     assert(mid==='usa_apache' && D.BOSSES[mid]?.pattern==='longbow' && !route.includes(mid), 'Missing separate Army midboss');
-    art.push(mid,'techniques','usa_sub','usa_deck','usa_bomb','usa_impact');
+    const sub=D.CHAPTERS.find(c=>c.code==='USA').sectors[1].midboss;
+    assert(sub==='usa_sub' && D.BOSSES[sub]?.pattern==='virginia' && !route.includes(sub), 'Missing separate Navy midboss');
+    art.push('battery','infinity','flare','sunburst',mid,'techniques','usa_sub','usa_deck','usa_bomb','usa_impact');
+    for (const key of ['red','violet','azure','domain']) assert(IG.Samples[key]?.length>4000, 'Missing voice '+key);
     for (const key of ['finger','blade','crisis']) assert(IG.Samples[key]?.length>10000, 'Missing clip '+key);
     art.push('interceptors','outlet','kizaruReaction','yasakani','usa_ocean','usa_harbor','usa_air','usa_sky','usa_stryker','usa_bradley',
       'usa_hornet','usa_burke','usa_raptor','usa_valkyrie','usa_cargo');

@@ -52,7 +52,10 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A}) {
     } else {
       s.power++;
       message=s.power===D.SEEKER ? 'HOMING LASER!' : 'POWER UP  ×'+s.power;
-      if (s.power===D.SEEKER) A.playEvolution();
+      if (s.power===D.SEEKER) {
+        if (s.suit.id==='kizaru') s.shots=s.shots.filter(b=>b.kind!=='ray');
+        A.playEvolution();
+      }
     }
     label(s,message,x,y-18,def.color);
     effect(s,'wave',x,y,def.color,54);
@@ -94,6 +97,7 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A}) {
     A.playPlayerHit();
     effect(s,'burst',p.x,p.y,'#ff6b28',68,.47);
     clear(s,p,186);
+    s.ray=null;
     s.power = Math.max(1, s.power-1);
     s.stage.misses++; s.misses++;
     if (!s.lives) { s.mode='result'; s.victory=false; return; }
@@ -128,7 +132,7 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A}) {
       const boss = s.boss;
       if (!cinematic) A.playLayerBreak();
       if (t.part === 'core') {
-        boss.dead = true;
+        boss.dead = true; s.ray=null;
         s.kills++; s.stage.kills++;
         if (boss.mid) {
           clear(s);
@@ -136,7 +140,8 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A}) {
           s.player.safe=Math.max(s.player.safe,1.6);
           points(s,4500);
           drop(s,'P',x-25,y);drop(s,'SP',x+25,y);
-          A.rotor(false);
+          if (boss.def.pattern==='longbow') A.rotor(false);
+          else A.signature('depth');
           A.playChainExplosion();
           return;
         }

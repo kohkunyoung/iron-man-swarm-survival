@@ -15,7 +15,7 @@ body {
 }
 body:before,.sky {content:""; position:fixed; inset:0; pointer-events:none; z-index:-2}
 body:before {
-  background:linear-gradient(#06072a00 65%,#050628aa),var(--title) center bottom/max(100%,256vh) 144% no-repeat;
+  background:linear-gradient(#060923cc,#070929cf 64%,#03071d94),var(--title) center bottom/max(100%,475vh) 290% no-repeat;
   image-rendering:pixelated;
 }
 .sky {
@@ -78,12 +78,11 @@ img, canvas {image-rendering:pixelated}
   display:flex; flex-direction:column; align-items:center;
 }
 h1 {
-  background:var(--title) center 11% / 134% auto no-repeat;
-  width:108%; aspect-ratio:6.2; image-rendering:pixelated;
-  mask-image:linear-gradient(transparent,black 18% 79%,transparent),
-    linear-gradient(90deg,transparent,black 5% 95%,transparent);
-  mask-composite:intersect;
-  margin-top:-1.4%; margin-bottom:.8%;
+  background:var(--title) center 48% / 100% auto no-repeat;
+  width:100%; height:min(34vh,360px,52vw); image-rendering:pixelated;
+  mask-image:linear-gradient(transparent,black 9% 89%,transparent);
+  margin:0 0 1.5%;
+
 }
 .choose {
   display:flex; gap:14px; justify-content:center; align-items:center;
@@ -212,6 +211,8 @@ h1 {
 }
 .action b {display:block; text-transform:none; font-size:clamp(17px,5.1vw,21px); line-height:1.28; text-shadow:0 2px 1px #08091a}
 .action small {font-size:inherit; font-weight:bold; color:white}
+.controls:has(#btn-skill-3:not([hidden])) .action {width:min(17.7%,110px)}
+.controls:has(#btn-skill-3:not([hidden])) .status {font-size:clamp(9px,2.7vw,13px)}
 #btn-ultimate {--hi:#bf4e39; --mid:#8c2724; --shade:#571a22}
 .action:disabled {opacity:.68; filter:saturate(.35)}
 .badge {display:inline-grid; place-items:center; flex-shrink:0; min-width:30px; height:28px; padding:0 5px; border:2px solid; color:var(--tone); background:#0e122f; box-shadow:inset 0 -4px #292b48; font-size:15px; line-height:1}
@@ -283,7 +284,7 @@ input[type=checkbox] {width:21px; height:21px}
   .stage-btn {padding:4px 2px; gap:2px}
   .rating {width:50px}
   .track {padding:4px 0}
-  h1 {margin-bottom:1%}
+  h1 {height:min(26vh,47vw);margin-bottom:1%}
   .choose {margin-bottom:.5%}
   .hud {height:50px; padding-top:2px; padding-bottom:1px; gap:0 4px; grid-template-columns:1fr 1fr auto 30px}
   #btn-pause {height:28px}
@@ -323,4 +324,8 @@ input[type=checkbox] {width:21px; height:21px}
 
 @media (max-width:395px) {
   #hud-boss {letter-spacing:-.35px}
+}
+
+@media (min-width:721px) and (max-height:720px) {
+  h1 {height:min(24vh,230px);max-width:calc(var(--height)*.83)}
 }

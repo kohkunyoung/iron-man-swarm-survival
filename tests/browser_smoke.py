@@ -31,7 +31,7 @@ if (window.AudioBufferSourceNode) {
   const voices=new WeakMap(), audioProto=BaseAudioContext.prototype, decode=audioProto.decodeAudioData;
   audioProto.decodeAudioData=function(bytes,success,failure) {
     const samples=window.IronGame?.Samples;
-    const key=['finger','blade','yasakani'].find(k=>{
+    const key=['finger','blade','yasakani','red','violet','azure','domain'].find(k=>{
       if(!samples?.[k] || Math.abs(samples[k].length*.75-bytes.byteLength)>2) return false;
       const expected=atob(samples[k]);
       return new Uint8Array(bytes).every((n,i)=>n===expected.charCodeAt(i));
@@ -60,7 +60,7 @@ if (window.AudioBufferSourceNode) {
       if (name==='start' && voices.has(this.buffer)) {
         const key=voices.get(this.buffer);
         if (key==='yasakani') calls.push(args[1]||0);
-        else skillsHeard.push(key==='finger'?'Q':'W');
+        else skillsHeard.push(({finger:'Q',blade:'W'})[key]||key);
       }
       if (name==='start' && this.buffer?.duration===2.24) crashes.push(this.buffer);
       return original.apply(this,args);
@@ -226,8 +226,17 @@ def check_ui(page, url):
         if (id==='usa_ford') {
           C.advance(s,8.8);draw();
           C.advance(s,2.22);draw();
-          C.advance(s,2.05);draw();
-          if(!s.enemies.some(e=>e.model==='sub')) throw Error('Sub missing');
+          C.advance(s,s.sector.midAt-s.clock+1.15);draw();
+          tick();
+          if (!s.boss?.mid || s.boss.def.id!=='usa_sub' || !printed.has(s.boss.def.name)) throw Error('Sub missing');
+          s.boss.deck=['tubes'];
+          C.advance(s,1.66);draw();
+          if (!s.hazards.some(h=>h.kind==='torpedo' && h.launched)) throw Error('Torpedo missing');
+          const c=s.boss.parts[3];
+          IronGame.Tactics.hit(s,c,c.max);IronGame.Tactics.hit(s,c,c.max);
+          C.advance(s,.64);draw();
+          if (s.phase!=='down' || s.falling?.def.id!=='usa_sub') throw Error('Sub sinking');
+          C.advance(s,1);draw();
           C.advance(s,2.7);draw();
           if(!s.enemies.some(e=>e.model==='deck')) throw Error('Flight missing');
         }
@@ -274,13 +283,13 @@ def check_ui(page, url):
           throw Error('Missing boss name '+id);
         if (id==='usa_ford') {
           C.advance(s,1.55);tick();
-          if (!printed.has('REACTOR LASER')) throw Error('Laser warning');
+          if (!s.hazards.some(h=>h.kind==='carrier' && !h.fired)) throw Error('Laser warning');
           C.advance(s,1.15);tick();
           if (!s.hazards.some(h=>h.kind==='carrier' && h.fired)) throw Error('Missing reactor beam');
         }
         if (id!=='usa_ford') {
           C.advance(s,id==='usa_abrams'?3.6:3.84);draw();
-          if (!printed.has(id==='usa_abrams'?'FAULT LINE':'DEEP STRIKE')) throw Error('No signature '+id);
+          if (!s.hazards.some(h=>h.signature && !h.fired)) throw Error('No signature '+id);
           C.advance(s,1);draw();
           if (!s.hazards.some(h=>h.signature && h.fired)) throw Error('No active hazard '+id);
           if(id==='usa_raider') {
@@ -311,8 +320,8 @@ def check_ui(page, url):
     if page.evaluate("!!window.AudioBufferSourceNode"):
         assert run("intros.map(a=>a[0]).join()==='3.2,3.2,4,5.5' && intros[1][1]>.75"), run("intros")
         assert run("rotors===1"),run("rotors")
-        assert run("crisis===4"),run("crisis")
-        assert run("music.length===4 && music.every((d,i)=>Math.abs(d-[960/106,720/88,960/143,960/158][i])<.001)"), run("music")
+        assert run("crisis===5"),run("crisis")
+        assert run("music.length===5 && music.every((d,i)=>Math.abs(d-[960/106,720/88,720/88,960/143,960/158][i])<.001)"), run("music")
         page.wait_for_function("() => { tick(); return jetStarts.length>0; }", timeout=5000)
     page.tap("#btn-pause")
     t = run("s.clock")
@@ -334,11 +343,15 @@ def check_ui(page, url):
     run('''() => {
       s.player.safe=30;s.fire=15;
       s.boss.deck=['split','pulse','meteor','escort','barrage'];
+      const seen=new Set();
       for (let j=0;j<44;j++) {
         IronGame.Campaign.advance(s,.25);
+        for (const h of s.hazards) if (h.signature) seen.add(h.kind);
         IronGame.Renderer.renderGame(s);
       }
-      if (!['SPLIT SKY','EVENT HORIZON','NIGHTFALL'].every(t=>printed.has(t))) throw Error('F-47 signatures');
+      if (!['split','pulse','meteor'].every(t=>seen.has(t))) throw Error('F-47 signatures');
+      if (['FAULT LINE','DEEP STRIKE','REACTOR LASER','SPLIT SKY','EVENT HORIZON','NIGHTFALL'].some(t=>printed.has(t)))
+        throw Error('Attack slogan found');
       const c=s.boss.parts[3];
       IronGame.Tactics.hit(s,c,c.max);IronGame.Tactics.hit(s,c,c.max);
       IronGame.Campaign.advance(s,.78);tick();
@@ -414,7 +427,7 @@ def check_ui(page, url):
       tick(2);
     }""")
     assert run("s.power===5 && s.sp===110 && document.querySelector('#hud-sp').textContent==='110 SP'")
-    assert page.locator(".controls button").count()==3
+    assert page.locator(".controls button:visible").count()==3
     run("""() => {
       const {Renderer,Data:D}=IronGame;
       const g=document.querySelector('canvas').getContext('2d');
@@ -440,8 +453,8 @@ def check_ui(page, url):
     page.tap("#btn-skill-2")
     run("tick(22)")
     assert run("s.uses===2 && s.skills.length===2 && s.skills[0].blast && s.skills[1].angle>0")
-    assert page.locator('.controls button b').all_text_contents()==['Q','W','Ult']
-    assert page.locator('.controls button small').all_text_contents()==['10 SP','20 SP','40 SP']
+    assert page.locator('.controls button:visible b').all_text_contents()==['Q','W','Ult']
+    assert page.locator('.controls button:visible small').all_text_contents()==['10 SP','20 SP','40 SP']
     run("s.bullets.push({x:70,y:10,vx:0,vy:10,r:4})")
     page.tap("#btn-ultimate")
     assert run("!s.bullets.length && s.sp===40 && s.player.safe>=3")
@@ -471,7 +484,7 @@ def check_ui(page, url):
       tick(221);
       IronGame.Tactics.drop(s,'P',s.player.x,s.player.y);
       tick(2);
-      if (s.power!==6 || document.querySelector('#hud-power').textContent!=='HOMING') throw Error('Homing HUD');
+      if (s.power!==6 || !s.ray || s.shots.some(b=>b.kind==='seeker') || document.querySelector('#hud-power').textContent!=='HOMING') throw Error('Homing HUD');
       s.player.safe=0;
       s.bullets=[{x:s.player.x+20,y:s.player.y,vx:0,vy:0,r:4}];
       const grazes=s.grazes; tick(2);
@@ -510,6 +523,28 @@ def check_ui(page, url):
     run("s.lives=0;s.player.safe=0;s.bullets=[{x:s.player.x,y:s.player.y,vx:0,vy:0,r:4}];tick()")
     page.tap("#btn-retry")
     assert run("IronGame.Game.getState().lives===3")
+    page.keyboard.press('Escape')
+    page.tap('#btn-pause-lobby')
+    page.locator('#suit-index button').nth(1).tap()
+    page.tap('#btn-start-game')
+    run("window.s=IronGame.Game.getState();s.cutIns=true;tick(2)")
+    assert run("s.suit.id==='gojo' && s.sp===0")
+    assert page.locator('.controls button:visible b').all_text_contents()==['Q','W','E','R']
+    assert page.locator('.controls button:visible small').all_text_contents()==['10 SP','20 SP','30 SP','40 SP']
+    run("for(let i=0;i<10;i++)IronGame.Tactics.drop(s,'SP',s.player.x,s.player.y);tick(2)")
+    for index, remaining in enumerate([90,70,40],start=1):
+        page.tap('#btn-skill-'+str(index))
+        run("tick(23)")
+        assert run('s.sp')==remaining and run('!s.ultimateTime')
+    page.keyboard.press('r')
+    run('tick(42)')
+    assert run('s.ultimateTime>3 && s.player.safe>3 && s.uses===4 && !s.sp && IronGame.Abilities.domainPose(s).frame===1')
+    run('tick(64)')
+    assert run("s.ultimateShots===1 && IronGame.Abilities.domainPose(s).frame===2")
+    run('tick(140)')
+    assert run("s.ultimateShots===6 && !s.ultimateTime")
+    if run('!!window.AudioBufferSourceNode'):
+        assert run("['red','violet','azure','domain'].every(k=>skillsHeard.includes(k))"),run('skillsHeard')
     assert not errors, errors
     return errors
 

@@ -1,8 +1,10 @@
-/* 7개국 실존 지형과 기함 16종 및 아파치 원화. 화면 폭이 넓어도 좌우 빈틈 없이 타일을 확장한다. */
+/* 7개국 실존 지형과 기함 16종 및 중간보스 2종 원화. 화면 폭이 넓어도 좌우 빈틈 없이 타일을 확장한다. */
 window.IronGame.Stages = (function () {
   'use strict';
 
   var paths = {
+    battery:'art/battery.webp',
+    sunburst:'art/sunburst.webp', infinity:'art/infinity.webp', flare:'art/flare.webp',
     techniques:'art/techniques.webp', usa_bomb:'art/usa_bomb.webp', usa_impact:'art/usa_impact.webp',
     usa_sub:'art/usa_sub.webp', usa_deck:'art/usa_deck.webp',
     interceptors:'art/interceptors.webp', outlet:'art/usa_outlet.webp',

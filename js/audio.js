@@ -520,6 +520,37 @@ window.IronGame = window.IronGame || {};
           playTone('triangle',174,62,.068,.14,.054*i);
         }
         break;
+      case 'ping':
+        for (const delay of [0,.38]) {
+          playTone('sine',1040,975,.42,.14,delay);
+          playTone('sine',500,477,.56,.063,delay+.08);
+        }
+        break;
+      case 'depth':
+      case 'torpedo':
+        playNoise(.74,.3,'bandpass',kind==='depth'?650:1870,86,0);
+        playTone('sine',kind==='depth'?106:203,32,.64,.21,.035);
+        for (let i=0;i<6;i++) playTone('sine',160+i*32,540,.08,.04,.065*i);
+        break;
+      case 'repel':
+        playTone('sine',216,40,.28,.31,0);
+        playNoise(.19,.2,'lowpass',4800,140,.014);
+        break;
+      case 'solar':
+        playTone('triangle',1350,81,.32,.13,0);
+        playNoise(.68,.34,'lowpass',6400,88,.045);
+        playTone('sine',81,29,.52,.31,.084);
+        break;
+      case 'azure':
+        playTone('sine',1930,204,.29,.16,.016);
+        playNoise(.42,.22,'bandpass',7800,440,0);
+        break;
+      case 'domain':
+        for (const f of [76,113,155]) playTone('sine',f,f*.49,1.88,.18,0);
+        playNoise(1.48,.15,'bandpass',4200,420,.15);
+        break;
+      case 'cruise':
+      case 'intercept':
       case 'rocket':
       case 'catapult':
       case 'escort':
@@ -564,6 +595,7 @@ window.IronGame = window.IronGame || {};
         playTone('triangle',680,34,.27,.15,0);
         playNoise(.44,.37,'lowpass',8400,110,.04);
         break;
+      case 'shell':
       case 'shrapnel':
       case 'cannon':
       case 'fault':
