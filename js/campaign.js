@@ -117,10 +117,20 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
       score:0,counted:0,kills:0,misses:0,parts:0,grazes:0,hazardCount:0,
       dropIndex:0,formations:0,ultimateTime:0,ultimateTick:0,cutin:0,ultimateShots:0,
       uses:0,skills:[],hazards:[],
-      fire:0,volley:0,defeated:[],settlements:0
+      fire:0,volley:0,defeated:[],settlements:0,continues:0
     };
     stage(s,chapter);
     return s;
+  }
+  // A development continue resumes the same simulation and recorded kill count.
+  function continueRun(s) {
+    if (s.mode!=='result' || s.victory) return false;
+    T.clear(s);
+    s.lives=3; s.continues++; s.lag=0;
+    Object.assign(s.player,{x:D.WIDTH/2,y:D.HEIGHT-52,safe:3,entry:.48});
+    s.mode='playing';
+    T.notice(s,'CONTINUE  ×'+s.continues,'#70fff1');
+    return true;
   }
   function spawn(s,kind,x,y,extra) {
     const ground=['turret','train','gunboat'].includes(kind);
@@ -172,6 +182,19 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
     const step=s.threat;
     s.hazards=s.hazards.filter(h=>{
       if (h.mount?.dead) return false;
+      if (h.kind==='carrier') {
+        if (s.boss?.dead || !s.boss) return false;
+        if (!h.fired) {
+          h.warn-=dt;
+          if (h.warn>0) return true;
+          h.fired=true;
+          A.lightSound('sweep');
+        }
+        h.life-=dt;
+        const u=T.clamp(1-h.life/h.duration,0,1);
+        h.x1=h.start+(h.end-h.start)*u*u*(3-2*u);
+        return h.life>0;
+      }
       if (!h.fired) {
         h.warn-=dt;
         if (h.warn>0) return true;
@@ -363,9 +386,20 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
     } else if (b.def.pattern==='carrier') {
       if (!hard || n%2) sortie(s,sign<0?left:right,sign,'hornet');
       else { sortie(s,left,-1,'hornet'); sortie(s,right,1,'hornet'); }
-      if (!engine.dead) for (const o of engine.ports) fire(s,o,aim(s,o),v+34);
-      fan(s,core,hard?7:5,v*.84,.23,Math.PI/2+sign*.18,'cross');
-      b.timer=hard?1.06:1.42;
+      if (n%(hard?2:3)===0) {
+        // A locked, telegraphed sector leaves at least one wide escape lane.
+        const center=T.clamp(s.player.x,W*.27,W*.73);
+        const reach=W*(hard?.29:.225), duration=.92;
+        const start=center+sign*reach, end=center-sign*reach;
+        signal(s,'carrier',core,start,H,1.06,'REACTOR LASER',
+          {start,end,duration,life:duration,radius:hard?15:12,mount:core});
+        A.lightSound('reactor');
+        b.timer=2.27;
+      } else {
+        if (!engine.dead) for (const o of engine.ports) fire(s,o,aim(s,o),v+34);
+        fan(s,core,hard?7:5,v*.84,.23,Math.PI/2+sign*.18,'cross');
+        b.timer=hard?1.06:1.42;
+      }
     } else if (b.def.pattern==='pincer') {
       for (const p of [left,right]) if (!p.dead) {
         signal(s,'pincer',p,b.x-(p.x-b.x)*.68,H,.79,'',{mount:p});
@@ -458,6 +492,12 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
     }
     s.bullets=s.bullets.filter(b=>b.x>-15 && b.x<W+15 && b.y>-15 && b.y<H+15);
     if (p.safe<=0 && s.mode==='playing') {
+      for (const h of s.hazards) {
+        if (h.kind==='carrier' && h.fired && G.separation({x:h.x0,y:h.y0},{x:h.x1,y:h.y1},p)<=h.radius+D.CORE) {
+          T.damagePlayer(s);
+          return;
+        }
+      }
       for (const e of s.enemies) {
         if (!e.dead && !e.ground && T.distance(e,p)<e.r*.77+D.CORE) { T.damagePlayer(s); break; }
       }
@@ -607,5 +647,5 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
       update(s,stepTime,input);
     }
   }
-  return {geometry,start,advance,spawnBoss,locate,spawn,fire,salvo,launchHazard};
+  return {geometry,start,continueRun,advance,spawnBoss,locate,spawn,fire,salvo,launchHazard};
 })(window.IronGame);

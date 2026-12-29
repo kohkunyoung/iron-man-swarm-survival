@@ -492,7 +492,31 @@ window.IronGame = window.IronGame || {};
     return muted;
   }
 
+  // Short cues triggered on combat ticks, without a second playback clock.
+  function lightSound(kind) {
+    if (!canPlay('light-'+kind,70)) return;
+    if (kind==='reactor') {
+      playTone('sawtooth',58,215,.88,.08,0);
+      playTone('sine',420,1680,.95,.13,0);
+    } else if (kind==='sweep') {
+      playNoise(.87,.26,'bandpass',3500,360,0);
+      playTone('sawtooth',228,43,.89,.14,0);
+      playTone('sine',95,41,.78,.32,0);
+    } else if (kind==='cut') {
+      playNoise(.49,.28,'bandpass',560,8400,0);
+      playTone('triangle',2050,210,.44,.18,0);
+      playTone('sine',121,47,.25,.27,.17);
+    } else if (kind==='fire') {
+      playTone('triangle',2270,90,.23,.3,0);
+      playNoise(.24,.22,'highpass',4000,1500,0);
+    } else {
+      playTone('sine',kind==='draw'?120:450,2180,.27,.16,0);
+      playNoise(.23,.15,'bandpass',440,4900,0);
+    }
+  }
+
   window.IronGame.Audio = {
+    lightSound: lightSound,
     setSector: setSector, approach: approach,
     flyby: flyby, stopFlyby: stopFlyby,
     levels: levels, graze: graze,

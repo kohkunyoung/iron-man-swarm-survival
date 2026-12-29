@@ -16,7 +16,7 @@ id => {
     document.dispatchEvent(new KeyboardEvent(down?'keydown':'keyup',{code,bubbles:true}));
     if (down) held.add(code); else held.delete(code);
   }
-  function tap(code) { key(code,true);key(code,false); }
+  function tap(index) { const code='Key'+D.skillKey(s.suit,index); key(code,true);key(code,false); }
   // Pick a keyboard direction by projecting nearby threats over the next 0.24 s.
   // Use only observations available on the current frame. Never modify the ship.
   function steer(x,y) {
@@ -41,7 +41,7 @@ id => {
       const cost=danger+Math.hypot(p.x+dx*speed/60-x,p.y+dy*speed/60-y);
       if (cost<best) { best=cost;move=[dx,dy];risk=danger; }
     }
-    if(risk>500) tap('KeyQ');
+    if(risk>500) tap(2);
     key('ArrowLeft',move[0]<0);key('ArrowRight',move[0]>0);
     key('ArrowUp',move[1]<0);key('ArrowDown',move[1]>0);
   }
@@ -63,14 +63,14 @@ id => {
       }
       for (const e of s.enemies) if (e.ground) ground.add(e.kind);
       for (const o of s.items) ammo.add(o.id);
-      const loot=s.items.find(o=>o.y>320 && (o.id==='SP' || s.power<4));
+      const loot=s.items.find(o=>o.y>320 && (o.id==='SP' || s.power<s.suit.maxPower));
       const mark=s.enemies.find(e=>e.cargo && e.y>0 && e.y<p.y);
       const x=loot?.x??s.boss?.x??mark?.x??(D.WIDTH/2+115*Math.sin(s.time*1.3));
       const y=loot?.y??(D.HEIGHT-165);
       if(s.boss?.age>1.1) {
-        if(s.sp>=40 && !s.ultimateTime) tap('KeyQ');
-        else if(s.sp>=20 && !s.skills.length) tap('KeyR');
-        else if(s.sp>=10 && !s.skills.some(c=>c.id==='strike')) tap('KeyE');
+        if(s.sp>=40 && !s.ultimateTime) tap(2);
+        else if(s.sp>=20 && !s.skills.length) tap(1);
+        else if(s.sp>=10 && !s.skills.some(c=>c.id==='strike')) tap(0);
       }
       steer(x,y);
       tick();

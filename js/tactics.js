@@ -43,12 +43,12 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A}) {
     if (id==='SP') {
       s.sp+=def.amount;
       message='+'+def.amount+' SP';
-    } else if (s.power===4) {
+    } else if (s.power>=s.suit.maxPower) {
       points(s,5000);
       message='MAX BONUS +5,000';
     } else {
       s.power++;
-      message=s.power===4 ? 'MAX POWER!' : 'POWER UP  ×'+s.power;
+      message=s.power>=s.suit.maxPower ? 'MAX POWER!' : 'POWER UP  ×'+s.power;
     }
     label(s,message,x,y-18,def.color);
     effect(s,'wave',x,y,def.color,54);

@@ -48,7 +48,7 @@ button:enabled:active {
   box-shadow:inset 0 4px 9px #030814a6,inset 0 -2px var(--accent);
 }
 button:disabled {cursor:default; filter:saturate(.4); color:#a7b7c8}
-button.primary,#btn-retry {
+button.primary {
   --hi:#fff197; --mid:#ffbb31; --shade:#ff9411; --edge:#843a0a;
   --glint:#fff8bf; --rim:#ffd661; --accent:#fff9d9;
   color:#251609; text-shadow:0 1px #fff39d;
@@ -240,6 +240,11 @@ input[type=checkbox] {width:21px; height:21px}
 #pause-loadout {color:#ade6ff; margin:14px 0; font-size:14px; line-height:1.7}
 .actions {display:flex; gap:12px; margin-top:20px}
 .actions button {flex:1; padding:12px 4px}
+#btn-continue {display:block; width:100%; margin-top:14px; min-height:50px; font-size:17px}
+#btn-continue:not([hidden])+.actions {margin-top:10px}
+@media (max-height:680px) {
+  #result-stats .stat {margin:8px 0}
+}
 #result-score {display:block; font-size:32px; color:var(--light); margin:10px}
 .shop {width:min(600px,100%); text-align:left; padding:0}
 .shop header {display:flex; justify-content:space-between; gap:14px; padding:14px; align-items:center; background:#263b50}

@@ -239,7 +239,7 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
     const bonus=s.arrival.sheltered && t>=2 && t<3.08;
     if (!warning && !bonus) {
       const start=tank?1.1:sea?2.28:3.1;
-      const open=smooth((t-start)/.3)*smooth((s.sector.intro-t)/.2);
+      const open=smooth((t-start)/.3);
       Entrance.nameplate(g,s,W,Math.min(H*.69,Math.max(H*.56,y+h/2+63)),open);
       return;
     }
@@ -353,5 +353,5 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
     g.fillStyle='#80ffff';g.font='bold 16px monospace';g.textAlign='center';
     g.fillText('SAFE',lane,H*.63+5);g.globalAlpha=1;
   }
-  return {title,explode,shake,depart,fade,approach};
+  return {title,explode,shake,depart,fade,approach,fireball};
 })(window.IronGame);

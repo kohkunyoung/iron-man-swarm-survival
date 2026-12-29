@@ -3,7 +3,7 @@ window.IronGame.Stages = (function () {
   'use strict';
 
   var paths = {
-    title: 'art/title.png',
+    title: 'art/title.png', yasakani:'art/yasakani.webp', usa_ocean:'art/usa_ocean.webp',
     kor: 'art/kor.webp', usa: 'art/usa.webp', jpn: 'art/jpn.webp',
     chn: 'art/chn.webp', rus: 'art/rus.webp', eur: 'art/eur.webp', isr: 'art/isr.webp',
     kor_aegis: 'art/kor_aegis.webp', kor_arsenal: 'art/kor_arsenal.webp',
@@ -70,6 +70,77 @@ window.IronGame.Stages = (function () {
     else image.addEventListener('load', function () { useImage(image); }, { once: true });
   }
 
+  function tileMap(g,image,w,h,scroll) {
+    const colW=w<=560 ? w : Math.round(Math.min(540,Math.max(420,h*.62)));
+    const colH=Math.round(colW*image.height/image.width);
+    const offset=Math.floor(scroll%colH);
+    const centerX=Math.round((w-colW)/2);
+    const firstK=-Math.ceil(centerX/colW), lastK=Math.ceil((w-centerX)/colW)-1;
+    for (let k=firstK;k<=lastK;k++) {
+      const x=centerX+k*colW, flip=Math.abs(k)%2===1;
+      g.save();
+      g.translate(x+(flip?colW:0),0);
+      if (flip) g.scale(-1,1);
+      for (let y=offset-colH;y<h;y+=colH) g.drawImage(image,0,y,colW,colH);
+      g.restore();
+    }
+  }
+  // Cache a feathered end tile per viewport. Only water blends into water.
+  // The harbor walls end cleanly at the two striped breakwaters.
+  let outlet;
+  function harborExit(harbor,w,h,offset) {
+    if (outlet && outlet.width===w && outlet.height===h+145 && outlet.offset===offset) return outlet;
+    const tile=document.createElement('canvas');
+    tile.width=w;tile.height=h+145;tile.offset=offset;
+    const c=tile.getContext('2d');
+    c.imageSmoothingEnabled=false;
+    tileMap(c,harbor,w,h+145,offset);
+    c.globalCompositeOperation='destination-out';
+    const fade=c.createLinearGradient(0,0,0,144);
+    fade.addColorStop(0,'black');fade.addColorStop(1,'transparent');
+    c.fillStyle=fade;
+    c.fillRect(w*.22,0,w*.56,145);
+    outlet=tile;
+    return tile;
+  }
+
+  // The mouth of the channel passes down the screen. Hold open water through
+  // the approach, battle, sinking and departure, including skipped cinematics.
+  function navalRoute(g,state,harbor,w,h) {
+    const t=state.phase==='wave' ? Math.min(1,Math.max(0,(state.clock-state.waveLength+4.6)/4)) : 1;
+    const ocean=surface('usa_ocean');
+    if (!t || !ocean) { tileMap(g,harbor,w,h,state.scroll);return; }
+    tileMap(g,ocean,w,h,state.scroll);
+    if (t>=1) return;
+    const y=(h+230)*t-145;
+    const offset=Math.round(state.scroll-4*state.map.speed*t+145);
+    g.drawImage(harborExit(harbor,w,h,offset),0,Math.round(y));
+    // Taper both breakwaters at the exit, with navigation lights and spray.
+    for (const side of [0,1]) {
+      g.save();g.translate(side*w,y);if (side) g.scale(-1,1);
+      const pier=w*.22;
+      for (const [dy,height,color] of [[-9,22,'#072747'],[-9,14,'#8caabc'],[-9,3,'#efffff'],[2,4,'#465575']]) {
+        g.fillStyle=color;g.fillRect(0,dy,pier,height);
+      }
+      for (let x=2;x<pier-5;x+=13) {
+        g.fillStyle='#222842';g.fillRect(x,-3,11,5);
+        g.fillStyle='#ffb532';g.fillRect(x,-3,5,5);
+      }
+      g.fillStyle='#0c1935';g.fillRect(pier-18,-41,11,36);
+      for (let i=0;i<3;i++) {
+        g.fillStyle=i===1?'#ff5432':'#fffddd';g.fillRect(pier-16,-32+i*9,7,7);
+      }
+      g.fillStyle=side?'#ff2744':'#35ff96';g.fillRect(pier-20,-46,15,8);
+      g.fillStyle='#fff';g.fillRect(pier-16,-45,7,4);
+      for (let i=1;i<=32;i++) {
+        const x=(i*17)%pier;
+        g.fillStyle=i%3?'#73d4ff':'#ffffff';
+        g.fillRect(x,-16-i%7+Math.sin(state.time*7+i)*4,3+i%6,2);
+      }
+      g.restore();
+    }
+  }
+
   function draw(g,state) {
     const D=window.IronGame.Data;
     const w=g.canvas?.width || D.WIDTH, h=g.canvas?.height || D.HEIGHT;
@@ -84,24 +155,8 @@ window.IronGame.Stages = (function () {
       const dw=Math.ceil(sky.width*scale), dh=Math.ceil(sky.height*scale);
       g.drawImage(sky,Math.floor((w-dw)/2),Math.floor((h-dh)*.58+24*Math.sin(state.scroll*.002)),dw,dh);
     } else if (image) {
-      const colW=w<=560 ? w : Math.round(Math.min(540,Math.max(420,h*.62)));
-      const colH=Math.round(colW*image.height/image.width);
-      const offset=Math.floor(state.scroll%colH);
-      const centerX=Math.round((w-colW)/2);
-      const firstK=-Math.ceil(centerX/colW), lastK=Math.ceil((w-centerX)/colW)-1;
-      for (let k=firstK;k<=lastK;k++) {
-        const x=centerX+k*colW, flip=Math.abs(k)%2===1;
-        for (let y=offset-colH;y<h;y+=colH) {
-          if (!flip) g.drawImage(image,x,y,colW,colH);
-          else {
-            g.save();
-            g.translate(x+colW,0);
-            g.scale(-1,1);
-            g.drawImage(image,0,y,colW,colH);
-            g.restore();
-          }
-        }
-      }
+      if (key==='usa_harbor') navalRoute(g,state,image,w,h);
+      else tileMap(g,image,w,h,state.scroll);
     }
     const combat=state.boss || state.phase==='approach';
     g.fillStyle=key==='usa_harbor' ? (combat?'#00234929':'#0039630a') : (combat?'#03051a72':'#04051c3c');

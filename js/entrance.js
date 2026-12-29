@@ -213,6 +213,68 @@ function reaction(portrait, t, W) {
   ctx.restore();
 }
 
+// A moving front clips the plate behind the passing tracks, surf or jets.
+function wipe(g,s,x,u) {
+  const sector=s.sector?.title || (s.waveSeed==='isr_ironbeam'?'ARMY':s.waveSeed==='eur_fcas'?'AIR FORCE':'NAVY');
+  const tank=sector==='ARMY', sea=sector==='NAVY', fin=sector==='FINAL';
+  g.save();g.translate(x,0);
+  g.globalAlpha=clamp((1-u)*6);
+  const box=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(pos(x),pos(y),w,h);};
+  const shape=(points,c)=>{
+    g.fillStyle=c;g.beginPath();
+    for (const [x,y] of points) g.lineTo(x,y);
+    g.closePath();g.fill();
+  };
+  if (tank) {
+    for (const side of [-1,1]) {
+      for (let i=0;i<12;i++) {
+        g.globalAlpha=(1-i/12)*clamp((1-u)*6);
+        const left=-34-i*12;
+        box(left,side*28-10,8,20,'#392331');
+        box(left,side*28-6,6,12,'#cd9857');
+      }
+    }
+    g.globalAlpha=clamp((1-u)*6);
+    for(let i=0;i<35;i++) {
+      const d=hash(i+6+Math.floor(9*u));
+      box(-28-d*96,(hash(i)-.5)*90,3+i%8,2+i%7,i%2?'#ffa11e':'#ffe5a2');
+    }
+    for(const j of [-1,1]) {
+      box(-40,j*25-9,77,18,'#221933');
+      for(let k=0;k<9;k++) box(-38+k*8,j*25-7,6,14,'#716151');
+    }
+    box(-38,-20,74,40,'#f1b967');box(-36,-16,65,32,'#99603a');
+    shape([[-26,-15],[8,-15],[23,-6],[23,6],[8,15],[-26,15]],'#ffdd96');
+    box(5,-4,63,8,'#593331');box(5,-4,61,4,'#fff2b3');
+    box(-21,-9,16,17,'#a86538');box(-19,-8,10,8,'#543542');
+  } else if (sea) {
+    for (let j=0;j<3;j++) {
+      const a=12*j;
+      shape([[-118,-14],[-57,-39],[-26,-38],[22-a,0],[-29,45],[-63,34],[-102,15]],
+        ['#0c51a5','#1596d0','#7beaff'][j]);
+    }
+    for (let i=0;i<94;i++) {
+      const z=hash(i),k=(i*.618+u*2)%1;
+      const y=(z-.5)*110;
+      box(23-Math.abs(y)*.8-k*k*113,y+Math.sin(k*6+i)*6,3+i%9,2+i%5,i%3?'#f5ffff':'#3ecaff');
+    }
+    shape([[-43,-12],[19,-12],[48,0],[19,12],[-43,12]],'#16365a');
+    shape([[-42,-10],[18,-10],[42,0],[18,10],[-42,10]],'#bfeaff');
+    box(-34,-6,47,12,'#617b9a');box(-9,-9,10,14,'#fff');
+  } else {
+    for (const j of (fin?[0]:[-1,1,0])) {
+      g.save();g.translate(-50*Math.abs(j),j*34);g.scale(fin?1.5:j?.6:1,fin?1.5:j?.6:1);
+      box(-142,-3,131,6,fin?'#d178ff':'#4cbaff');box(-82,-1,65,3,'#fff');
+      shape([[52,0],[-36,-31],[-23,-6],[-40,0],[-23,6],[-36,31]],'#172747');
+      shape([[48,0],[-34,-28],[-19,-5],[-36,0],[-19,5],[-34,28]],'#d5f3ff');
+      shape([[36,0],[-28,-21],[-8,0],[-28,21]],'#7995bf');
+      box(1,-2,19,4,'#082142');box(-36,-2,15,4,'white');
+      g.restore();
+    }
+  }
+  g.restore();
+}
+
 // The same plate is drawn in the 640-unit flyby and in live field coordinates.
 function nameplate(g,s,width,y,open) {
   if (open<=0) return;
@@ -227,6 +289,13 @@ function nameplate(g,s,width,y,open) {
   const plate=Math.min(width-16,Math.max(270,g.measureText(name).width+68),620);
   const size=Math.min(44,44*(plate-46)/g.measureText(name).width);
   const edge=plate*open/2;
+  const end=s.phase==='flyby'?D.FLYBY_DURATION:s.phase==='warning'?2.2:s.sector.intro;
+  const u=clamp((s.clock-end+.74)/.7);
+  const front=(u-.5)*(plate+220);
+  g.save();
+  if (u>0) {
+    g.beginPath();g.rect(front,-50,Math.max(0,edge-front+1),100);g.clip();
+  }
   g.fillStyle='#050b20eb'; g.fillRect(-edge,-44,edge*2,88);
   for (const side of [-1,1]) {
     g.fillStyle='#d48535';
@@ -246,6 +315,8 @@ function nameplate(g,s,width,y,open) {
   for (const [u,c] of [[0,'#ffffff'],[.43,'#b4e6ff'],[.5,'#728ccc'],[.56,'#ffffff'],[1,'#bfc9ff']]) chrome.addColorStop(u,c);
   g.fillStyle=chrome;
   g.fillText(name,0,12,plate-22);
+  g.restore();
+  if (u>0 && u<1 && !s.reduced) wipe(g,s,front,u);
   g.restore();
 }
 

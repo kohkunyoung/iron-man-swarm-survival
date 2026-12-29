@@ -57,6 +57,7 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Ren
       resultStats: 'result-stats',
       btnResultLobby: 'btn-result-lobby',
       btnRetry: 'btn-retry',
+      btnContinue: 'btn-continue',
     };
     for (var k in ids) dom[k]=document.getElementById(ids[k]);
   }
@@ -180,18 +181,19 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Ren
     set(dom.hudBest,digits(Math.max(s.score,save.bestScore)));
     set(dom.hudLives,'✈ × '+s.lives);
     set(dom.hudGraze,'GRAZE '+s.grazes);
-    set(dom.hudPower,'PWR '+(s.power===4?'MAX':s.power+'/4'));
+    set(dom.hudPower,'PWR '+(s.power>=s.suit.maxPower?'MAX':s.power+'/'+s.suit.maxPower));
     set(dom.hudSp,s.sp+' SP');
     [dom.btnSkill1,dom.btnSkill2,dom.btnUltimate].forEach((b,i)=>{
       const skill=D.SKILLS[i];
       b.disabled=!Abilities.ready(s,i);
       if (b.dataset.pilot!==s.suit.id) {
         b.dataset.pilot=s.suit.id;
+        const key=D.skillKey(s.suit,i);
         b.style.setProperty('--tone',skill.color);
-        b.title=s.suit.skills[i]+' ('+skill.key+', '+skill.cost+' SP)';
+        b.title=s.suit.skills[i]+' ('+key+', '+skill.cost+' SP)';
         b.setAttribute('aria-label',b.title);
         set(b.firstElementChild,s.suit.labels[i]);
-        set(b.lastElementChild,skill.key+' · '+skill.cost+' SP');
+        set(b.lastElementChild,key+' · '+skill.cost+' SP');
       }
     });
   }
@@ -200,7 +202,7 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Ren
     if (s.mode!=='playing') return;
     s.mode='paused'; clearInput(); A.stopBgm();
     dom.pauseLoadout.textContent=s.suit.name+' · '+s.map.name+' · '+s.difficulty.name+' / POWER '+s.power+' · '+s.sp+' SP / '+
-      D.SKILLS.map(({key,cost},i)=>key+' '+s.suit.skills[i]+' ('+cost+')').join(' · ');
+      D.SKILLS.map(({cost},i)=>D.skillKey(s.suit,i)+' '+s.suit.skills[i]+' ('+cost+')').join(' · ');
     dom.pauseModal.hidden=false;
     dom.btnResume.focus();
   }
@@ -218,10 +220,11 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Ren
     dom.resultScore.textContent=digits(s.score);
     dom.resultStats.innerHTML=[
       ['Mission',s.map.country],['Bosses',s.defeated.length+' / '+s.map.bosses.length],['Kills',s.kills],['Parts destroyed',s.parts],
-      ['Grazes',s.grazes],['Skills used',s.uses],['Flight time',Math.floor(s.time)+'s']
+      ['Grazes',s.grazes],['Skills used',s.uses],['Continues',s.continues],['Flight time',Math.floor(s.time)+'s']
     ].map(([label,n])=>'<div class="stat"><span>'+label+'</span><strong>'+n+'</strong></div>').join('');
     dom.resultModal.hidden=false;
-    (s.victory?dom.btnResultLobby:dom.btnRetry).focus();
+    dom.btnContinue.hidden=s.victory;
+    (s.victory?dom.btnResultLobby:dom.btnContinue).focus();
   }
   function paintGuide() {
     const suit=D.SUITS[save.selectedSuit];
@@ -246,12 +249,13 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Ren
         }).join('')+
         '<p>Every sortie starts with three spare lives, 0 SP and power level one.</p>';
     } else {
-      dom.guideContent.innerHTML='<h3>'+suit.name+' · '+suit.shot+'</h3><p>Auto-fire is on. Drag or use WASD / arrow keys to move. Hold Shift for precision. Press Esc to pause.</p>'+
+      dom.guideContent.innerHTML='<h3>'+suit.name+' · '+suit.shot+'</h3><p>Drag to move. Fire is automatic. Tap a skill when you have enough SP. Continue after a defeat to resume the current mission.</p>'+
         '<p>Protect the cyan dot. Graze bullets for 100 points each. A hit with no spare lives ends the run.</p>'+
         Object.entries(D.ITEMS).map(([id,v])=>row(id,v.name,v.info)).join('')+
-        D.SKILLS.map(({key,cost,color},i)=>'<div class="row"><span class="badge" style="--tone:'+color+'">'+key+'</span><div>'+
+        D.SKILLS.map(({cost,color},i)=>'<div class="row"><span class="badge" style="--tone:'+color+'">'+D.skillKey(suit,i)+'</span><div>'+
           suit.skills[i]+'<small>'+cost+' SP'+(i===2?' · Ultimate · Space also works':'')+'</small></div></div>').join('')+
-        '<p>Move away from warning lines before impact. Enter the cyan lane before the B-21 strike for 1,000 points.</p>'+
+        (suit.id==='kizaru'?'<p>Stack up to five parallel beams. Laser detonates ahead. Sword sweeps right to left, destroying regular enemies and damaging bosses. ULT fires 250 shots.</p>':'')+
+        '<p>Dodge the Ford’s marked laser sweep. Move away from warning lines before impact. Enter the cyan lane before the B-21 strike for 1,000 points.</p>'+
         '<p>Line up your shots with boss parts to disable attacks. Destroy all three for 7,500 points.</p>';
     }
   }
@@ -296,6 +300,12 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Ren
     },true);
     dom.btnStartGame.addEventListener('click',()=>start());
     dom.btnRetry.addEventListener('click',()=>start());
+    dom.btnContinue.addEventListener('click',()=>{
+      if (!Campaign.continueRun(s)) return;
+      dom.resultModal.hidden=true;
+      clearInput(); A.unlock(); A.startBgm(); A.playEvolution();
+      hud(); Renderer.renderGame(s);
+    });
     dom.btnResultLobby.addEventListener('click',showLobby);
     dom.btnPauseLobby.addEventListener('click',showLobby);
     dom.btnPause.addEventListener('click',pause);
@@ -328,18 +338,22 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Ren
   }
   function direction() {
     const down=(a,b)=>Number(keys.has(a)||keys.has(b));
+    const up=keys.has('ArrowUp') || (keys.has('KeyW') && !s.suit.keys?.includes('W'));
     return {
       x:down('KeyD','ArrowRight')-down('KeyA','ArrowLeft'),
-      y:down('KeyS','ArrowDown')-down('KeyW','ArrowUp'),
+      y:down('KeyS','ArrowDown')-Number(up),
       precision:!!down('ShiftLeft','ShiftRight')
     };
   }
+  function activate(i) {
+    if (s.mode!=='playing') return;
+    Abilities.use(s,i);
+    hud();
+  }
   function action(code) {
     if (s.mode!=='playing') return;
-    const index=code==='Space' ? 2 : D.SKILLS.findIndex(skill=>'Key'+skill.key===code);
-    if (index<0) return;
-    Abilities.use(s,index);
-    hud();
+    const index=code==='Space' ? 2 : D.SKILLS.findIndex((_,i)=>'Key'+D.skillKey(s.suit,i)===code);
+    if (index>=0) activate(index);
   }
   function controls() {
     window.addEventListener('keydown',e=>{
@@ -369,12 +383,11 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Ren
     });
     window.addEventListener('keyup',e=>keys.delete(e.code));
     for (const [i,b] of [dom.btnSkill1,dom.btnSkill2,dom.btnUltimate].entries()) {
-      const code='Key'+D.SKILLS[i].key;
       b.addEventListener('pointerdown',e=>{
         if (e.button!==0 || b.disabled) return;
-        e.preventDefault(); A.playUiClick(); action(code);
+        e.preventDefault(); A.playUiClick(); activate(i);
       });
-      b.addEventListener('click',e=>{ if (!e.detail) action(code); });
+      b.addEventListener('click',e=>{ if (!e.detail) activate(i); });
     }
     const area=dom.battle;
     area.addEventListener('pointerdown',e=>{

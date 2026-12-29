@@ -1,16 +1,17 @@
-/* ROSTER RIFT 7.6 · 7개국 실존·개발 무기 전장 및 스테이지 선택 데이터. */
+/* ROSTER RIFT 7.7 · 7개국 실존·개발 무기 전장 및 스테이지 선택 데이터. */
 window.IronGame = window.IronGame || {};
 window.IronGame.Data = (function () {
   'use strict';
   const SUITS = {
     kizaru: {
       id: 'kizaru', name: 'Kizaru', call: 'KIZARU', trait:'Light', color: '#ffdf45',
-      shot: 'Piercing Laser', skills: ['Prism Slash', 'Light Clones', 'Yasakani no Magatama'], labels: ['PRISM','CLONES','ULT'],
+      shot:'Parallel Lasers', maxPower:5, keys:['Q','W','E'],
+      skills:['Finger Laser', 'Ama no Murakumo', 'Yasakani no Magatama'], labels:['LASER','SWORD','ULT'],
       sound: 'playKizaruLaser', interval: .125, damage: 46
     },
     gojo: {
       id: 'gojo', name: 'Satoru Gojo', call: 'SATORU GOJO', trait:'Infinity', color: '#bf96ff',
-      shot: 'Blue & Red', skills: ['Hollow Purple', 'Infinity · Blue & Red', 'Unlimited Void'], labels: ['PURPLE','INFINITY','ULT'],
+      shot: 'Blue & Red', maxPower:4, skills: ['Hollow Purple', 'Infinity · Blue & Red', 'Unlimited Void'], labels: ['PURPLE','INFINITY','ULT'],
       sound: 'playGojoBlue', interval: .165, damage: 61
     }
   };
@@ -20,7 +21,7 @@ window.IronGame.Data = (function () {
     {id:'ultimate', key:'Q', cost:40, color:'#ffdc64'}
   ];
   const ITEMS = {
-    P: {name:'Power Up', color:'#ffbc3b', info:'Fire a wider, stronger shot straight ahead. Worth 5,000 points at max power.'},
+    P: {name:'Power Up', color:'#ffbc3b', info:'Upgrade your main gun. Kizaru adds a laser up to five. Gojo fires wider shots. Worth 5,000 points at max power.'},
     SP: {name:'Skill Points', color:'#40f3ff', amount:10, info:'Bank 10 SP. Tap a skill below or press its key to spend points.'}
   };
   // 국가별 중간보스(현용 주력 기함/폭격기) · 최종보스(전략 플랫폼/차세대 개발 병기) 16종
@@ -28,7 +29,7 @@ window.IronGame.Data = (function () {
     ['kor_aegis', 'ROKS Jeongjo the Great', 6200, 'fan', 'KVLS · CIWS'],
     ['kor_arsenal', 'Arsenal Ship', 13800, 'salvo', 'Hyunmoo-V VLS · Cheongwang Laser'],
     ['usa_abrams', 'M1A2 Abrams SEPv3', 8000, 'cannon', 'Break the tracks. Dodge the cannon.'],
-    ['usa_ford', 'USS Gerald R. Ford', 11000, 'carrier', 'Disable the catapults to stop launches.'],
+    ['usa_ford', 'USS Gerald R. Ford', 11000, 'carrier', 'Dodge the reactor beam. Destroy the catapults.'],
     ['jpn_izumo', 'JS Izumo', 6200, 'fan', 'F-35B Flight Deck · Phalanx'],
     ['jpn_asev', 'Aegis System Equipped Vessel', 13800, 'salvo', 'Twin Railguns · HVGP'],
     ['chn_sichuan', 'Type 076 Sichuan', 6200, 'cross', 'EMALS · GJ-21 Squadron'],
@@ -75,9 +76,10 @@ window.IronGame.Data = (function () {
   return {
     FLYBY_DURATION:7.2,
     widthOfLane() { return Math.min(98,this.WIDTH*.19); },
-    META: {title: 'ROSTER RIFT', version: '7.6.0'}, CONFIG: {saveKey:'ironman_swarm_save_v1'},
+    META: {title: 'ROSTER RIFT', version: '7.7.0'}, CONFIG: {saveKey:'ironman_swarm_save_v1'},
     AUDIO: {master: .80, music: .84, sfx: .82},
     BASE_WIDTH: 420, BASE_HEIGHT: 740, WIDTH: 420, HEIGHT: 740, CORE: 5.5, GRAZE: 24, TRACKING: 1.15,
+    skillKey: (suit,i)=>suit.keys?.[i] || SKILLS[i].key,
     SUITS, ITEMS, SKILLS, THREAT:'#ff1460', CHAPTERS, BOSSES,
     DEFAULT_SUIT: 'kizaru', DEFAULT_STAGE: 0, DEFAULT_DIFFICULTY: 'standard',
     DIFFICULTIES: {

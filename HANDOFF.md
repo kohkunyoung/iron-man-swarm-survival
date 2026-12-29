@@ -2,9 +2,17 @@
 
 ## 현재 최신 상태
 
-**v7.6.0** · 직전 기준은 `27e867e`다. 7개국과 파일럿 2명, 보스 16종, WebP 38개와 타이틀 PNG 1개를 사용한다. [README.md](README.md)에 실행법, [GDD.md](GDD.md)에 패턴과 수치, [TODO.md](TODO.md)에 검증 절차를 기록했다.
+**v7.7.0** · 직전 기준은 `ef3f58a`다. 7개국과 파일럿 2명, 보스 16종, WebP 40개와 타이틀 PNG 1개를 사용한다. [README.md](README.md)에 실행법, [GDD.md](GDD.md)에 패턴과 수치, [TODO.md](TODO.md)에 검증 절차를 기록했다.
 
 **사용자 작업 우선순위**는 키자루와 미국 전장이다. 다음 변경도 이 조합을 먼저 구현하고 확인한다. 다른 파일럿과 국가로의 확장은 별도 요청에 맞춘다. 기존 저장의 캐릭터와 첫 출격 국가 선택은 보존한다.
+
+## [Codex] v7.7.0 키자루 세 기술과 포드 원자로 레이저, 패배 후 재개
+
+- 사용자 제공 6컷과 일치하는 원본을 `art/yasakani.webp`로 저장했다. 가로 1536px, 세로 1024px 기준으로 `Abilities.cinema(s,t)`가 6개 프레임과 손끝 좌표를 계산한다. 이미지 크기나 배치를 바꾸면 이 좌표를 함께 수정한다. 모바일의 기본 모드는 Cinematics 켜짐이다.
+- `js/light.js`를 us-scenes 뒤, renderer 앞에 로드한다. `Light.skill`은 Q와 W, `Light.cinematic`은 E, `Light.reactor`는 포드의 발사 예고와 광선을 그린다. 조작과 표시는 `Data.skillKey(suit,index)`로 통일한다. `suit.maxPower`는 키자루 5, 고죠 4다.
+- `art/usa_ocean.webp`와 `Stages.navalRoute`로 양쪽 구조물이 사라진 뒤 외해를 유지한다. 레이저는 `s.hazards`의 carrier 항목에 들어 있다. `Entrance.nameplate`가 보스별 이름과 병과별 통과 효과를 그린다.
+- 스크립트 16개, DOM 52개다. 게임 오버에만 `btn-continue`가 표시된다. `Campaign.continueRun(s)`는 같은 런을 재개하며 `s.continues`를 늘린다. 중복 집계 방지를 위해 `s.counted`를 초기화하지 않는다. 저장 키와 저장 형식은 유지했다.
+- 규칙 23개, 브라우저 3종, 파일럿별 국가 7개 완주와 게임 오버 후 재개를 확인했다.
 
 ## [Codex] v7.6.0 독립 임무와 선택 화면, 포드 정면 등장, 황금빛 난사
 
@@ -12,7 +20,7 @@
 - 스크립트 15개와 DOM 51개다. `pilot-prev`, `pilot-next`, `stage-prev`, `stage-next`, `hud-boss`를 추가했고 `btn-loop`는 제거했다. `Entrance.nameplate`가 보스 16종의 이름을 그린다.
 - `selectedStage`는 한 임무를 뜻한다. `Data.CHAPTERS[].stars`는 1~5, `s.threat`는 0~4다. `BOSSES[].hp`에 단독 출격 기준 내구도를 저장한다. `stepOf`, `nextLoop`, `STEP_HP`, `STAGE_SCALES`를 삭제했다. 마지막 보스 후 `clear`에서 승리를 확정하고 3.85초 후 결과 화면으로 간다. `Progression.bank`는 승리를 한 번만 더하고 이전 `records[id].loop` 값은 보존한다.
 - `usa_ford.webp`는 정면 이미지다. `Campaign.geometry`와 `mounts.carrier`는 폭 508px 상한과 세로 비율 1008/1561을 쓴다. 밝은 `usa_harbor.webp`는 별 입자와 기존 어두운 필터를 덜어 냈다.
-- `Abilities.lightPose(s,t)`가 황금빛 발사점 두 개의 궤적과 발사 좌표를 함께 제공한다. 40 SP, 3초, 1.04초부터 50회 × 5발을 위로 쏜다. 키자루 본체는 기존 비행 시트다. 본체의 새 회전 동작에는 사용자 제공 원화가 필요하다.
+- `Abilities.lightPose(s,t)`가 황금빛 발사점 두 개의 궤적과 발사 좌표를 함께 제공한다. 40 SP, 3초, 1.04초부터 50회 × 5발을 위로 쏜다. 키자루 본체는 기존 비행 시트다. 이후 전달받은 원화를 v7.7.0에 적용했다.
 - 검증은 `COLLAB_VERIFY_OK`, 규칙 20개, Chromium·Firefox·WebKit에서 파일럿별 국가 7곳을 따로 완주하는 방식이다.
 
 ## [Codex] v7.5.0 미국 보스 진입과 SP 전투

@@ -99,20 +99,30 @@ test('정밀 이동은 범위를 지키며 정지 중 시간이 흐르지 않는
   s.sp=60; assert.ok(!A.use(s,2));
 });
 
-test('주포는 강화 단계마다 중심축을 유지하고 굵어지며 최대 단계는 5천점 보너스',()=>{
-  for(const suit of Object.keys(D.SUITS)){
-    const s=fresh(suit);
+test('P는 키자루 평행 1~5줄, 고죠 단발 4단계. 최대 화력에서 5000점',()=>{
+  for (const suit of Object.keys(D.SUITS)) {
+    const s=fresh(suit), laser=suit==='kizaru';
     let width=0,damage=0;
-    for(let level=1;level<=4;level++){
+    for (let level=1;level<=(laser?5:4);level++){
       s.shots=[];s.fire=0;
       G.update(s,.01);
-      assert.equal(s.power,level); assert.equal(s.shots.length,1);
+      assert.equal(s.power,level);
       const [b]=s.shots;
-      assert.ok(b.x===s.player.x && b.vx===0 && b.r>width && b.amount>damage);
-      width=b.r;damage=b.amount;
+      assert.equal(s.shots.length,laser?level:1);
+      assert.ok(s.shots.every(o=>o.vx===0 && o.vy<0));
+      assert.equal((b.x+s.shots.at(-1).x)/2,s.player.x);
+      if (laser) {
+        assert.ok(s.shots.every((o,i)=>o.r===4 && o.x===b.x+12*i && o.pierce));
+      } else assert.ok(b.r>width);
+      assert.ok(b.amount*s.shots.length>damage);
+      width=b.r;damage=b.amount*s.shots.length;
       get(s,'P');
     }
     assert.equal(s.score,5000);
+    for (const x of [12,D.WIDTH-12]) {
+      s.player.x=x;s.shots=[];s.fire=0;G.update(s,.01);
+      assert.ok(s.shots.every(o=>o.x>0 && o.x<D.WIDTH));
+    }
   }
 });
 
@@ -141,9 +151,9 @@ test('일반기 2종과 궁극기 1종 비용, 중복 차단, 각 파일럿 고�
     assert.ok(A.use(s,0) && !A.use(s,0) && s.sp===100);
     assert.ok(A.use(s,1) && !A.use(s,1) && s.sp===80);
     target(s,210,250);
-    A.update(s,.02);
+    A.update(s,.45);
     assert.ok(s.effects.some(f=>f.kind==='beam'));
-    assert.ok(id==='gojo'?s.shots.some(b=>b.kind==='purple'):s.effects.some(f=>f.kind==='slash'));
+    assert.ok(id==='gojo'?s.shots.some(b=>b.kind==='purple'):s.effects.some(f=>f.kind==='cut'));
     bullet(s,150);bullet(s,1);
     assert.ok(A.use(s,2) && !A.use(s,2) && s.sp===40);
     assert.ok(!s.bullets.length && s.player.safe>=3);
@@ -234,8 +244,8 @@ test('7개국 단독 임무, 16기함과 별 난이도, 최종 정산 후 다른
 });
 
 test('황금빛 발사점이 하단에서 한 바퀴 돌고 전방으로 50회 5발씩 발사한다',()=>{
-  for (const dt of [1/120,1/60,.037]) {
-    const s=fresh();
+  for (const cutIns of [true,false]) for (const dt of [1/120,1/60,.037]) {
+    const s=fresh(); s.cutIns=cutIns;
     s.sp=40; s.player.x=31; s.player.y=128;
     target(s,99,175); target(s,240,688);
     assert.ok(A.use(s,2));
@@ -250,8 +260,13 @@ test('황금빛 발사점이 하단에서 한 바퀴 돌고 전방으로 50회 5
     assert.ok(at.lights[0].x<at.x && at.lights[1].x>at.x);
     while (s.ultimateTime>.38) A.update(s,dt);
     assert.equal(s.shots.length,250);
-    assert.ok(s.shots.every(b=>b.vy<0 && b.kind==='star' && b.y===at.lights[0].y));
-    for (const o of at.lights) assert.equal(s.shots.filter(b=>b.x===o.x).length,125);
+    assert.ok(s.shots.every(b=>b.vy<0 && b.kind==='star'));
+    for (const [j,b] of s.shots.entries()) {
+      const pose=(cutIns?A.cinema:A.lightPose)(s,1.04+.031*Math.floor(j/5));
+      assert.equal(b.x,pose.lights[j%2].x);
+      assert.equal(b.y,pose.lights[j%2].y);
+    }
+    assert.deepEqual([.1,.3,.5,.7,.9,1.2].map(t=>A.cinema(s,t).i),[0,1,2,3,4,5]);
     bullet(s,5); A.update(s,.4);
     assert.equal(s.bullets.length,0);
     assert.equal(A.lightPose(s).scale,1);
@@ -462,4 +477,67 @@ test('US English runtime strings and four distinct stereo defeat buffers',()=>{
     if (buffers.includes(clip)) assert.equal(clip.duration,2.24);
   }
   assert.equal(new Set(buffers.map(b=>rms(b.getChannelData(0)))).size,4);
+});
+
+test('Q 검지 광선이 전방에서 폭발하고 W 검은 오른쪽부터 일반 적을 일격으로 벤다',()=>{
+  const s=fresh(); s.sp=30;
+  assert.equal(D.SKILLS.map((_,i)=>D.skillKey(s.suit,i)).join(''),'QWE');
+  const x=s.player.x+13;
+  const center=target(s,x,200),near=target(s,x-124,201),other=target(s,300,570);
+  assert.ok(A.use(s,0)); A.update(s,.26);
+  assert.equal(center.hp,100000);
+  A.update(s,.02);
+  assert.equal(center.hp,100000-335);
+  A.update(s,.08);
+  assert.equal(near.hp,100000-850);assert.equal(other.hp,100000);
+  const right=target(s,386,537),left=target(s,34,535);
+  assert.ok(A.use(s,1)); A.update(s,.37);
+  assert.ok(right.dead && !left.dead);
+  A.update(s,.31);
+  assert.ok(left.dead && center.dead && other.dead);
+  const b=fresh();b.sp=20;
+  const core=boss(b).parts[3];
+  A.use(b,1);A.update(b,.68);
+  assert.ok(!core.dead && core.hp<core.max);
+  const hp=core.hp; A.update(b,.27);assert.equal(core.hp,hp);
+});
+
+test('포드 원자로 레이저 예고·정지·횡단 판정과 궁극기 소거',()=>{
+  const s=usaEncounter(1), b=boss(s,s.waveSeed);
+  C.salvo(s,b);
+  const h=s.hazards.find(o=>o.kind==='carrier');
+  s.player.safe=0; s.player.x=h.start; s.player.y=D.HEIGHT-26;
+  C.advance(s,1);
+  assert.ok(!h.fired && h.end>h.start && s.lives===3);
+  s.mode='paused';const warn=h.warn;C.advance(s,1);assert.equal(h.warn,warn);
+  s.mode='playing';C.advance(s,.08);
+  assert.ok(h.fired && s.lives===2);
+  const start=h.x1;C.advance(s,.47);assert.ok(h.x1>start+60);
+  s.sp=40;A.use(s,2);assert.equal(s.hazards.length,0);
+  const dodge=usaEncounter(1), ford=boss(dodge,dodge.waveSeed);
+  // Keep the first Hornet from adding an aimed shot to the beam-only dodge.
+  T.hit(dodge,ford.parts[0],1e6);
+  C.salvo(dodge,ford); dodge.player.x=D.WIDTH-15;dodge.player.safe=0;
+  C.advance(dodge,2.03);
+  assert.equal(dodge.lives,3);assert.equal(dodge.hazards.length,0);
+});
+
+test('게임오버 재개는 같은 보스와 SP·진행도를 보존하고 잔기와 무적을 회복한다',()=>{
+  const s=usaEncounter(1), b=boss(s,s.waveSeed);
+  const save=P.load({selectedStage:1});
+  T.hit(s,b.parts[3],100);
+  s.sp=33;s.power=5;
+  assert.ok(!C.continueRun(s));
+  for(let i=0;i<2;i++) {
+    s.lives=0;s.player.safe=0;
+    C.salvo(s,b);
+    T.damagePlayer(s);P.bank(s,save);
+    assert.ok(C.continueRun(s) && !C.continueRun(s));
+    assert.equal(s.boss,b);
+    assert.deepEqual([s.sp,s.power,s.encounter,s.lives,s.continues],[33,4-i,1,3,i+1]);
+    assert.equal(b.parts[3].hp,b.parts[3].max-100);
+    assert.ok(s.player.safe===3 && !s.hazards.length && !s.bullets.length);
+    assert.equal(save.records.kizaru.total,s.kills);
+  }
+  s.victory=true; s.mode='result';assert.equal(C.continueRun(s),false);
 });

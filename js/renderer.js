@@ -1,6 +1,6 @@
 /* 화면 비율에 맞춘 정수 픽셀 버퍼. 국가별 실존 전투기·무인기 도트와 기습 무기 예고선을 렌더링한다. */
 'use strict';
-window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Tactics:T, Abilities:Skills}) {
+window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Light, Tactics:T, Abilities:Skills}) {
   const tau=Math.PI*2;
   const round=Math.round, sin=Math.sin, cos=Math.cos;
   let g;
@@ -176,6 +176,7 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Ta
   function drawHazards(s) {
     if (!s.hazards || !s.hazards.length) return;
     for (const h of s.hazards) {
+      if (h.kind==='carrier') continue;
       if (!h.fired) {
         const pulse=Math.floor(s.time*16)%2;
         const ratio=1-h.warn/h.maxWarn;
@@ -387,15 +388,15 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Ta
     } else if (f.kind==='wave') {
       ring(x,y,r*t,c,1+4*(1-t));
       ring(x,y,r*t*.91,'#ffffff75',1);
-    } else if (f.kind==='slash') {
-      g.save(); g.translate(x,y); g.rotate(-f.side*.8);
-      for (let i=0;i<30;i++) {
-        const a=(i-15)*.068;
-        const xx=sin(a)*r, yy=(1-cos(a))*r-18+r*t*.42;
-        rect(xx,yy,9,(15-Math.abs(i-15))*1.5,c);
-        rect(xx,yy+1,8,15-Math.abs(i-15),'#fff');
-      }
-      g.restore();
+    } else if (f.kind==='cut') {
+      const d=r*t;
+      line(x-d,y+d*.52,x+d,y-d*.52,9*(1-t)+1,'#ff9225');
+      line(x-d,y+d*.52,x+d,y-d*.52,4*(1-t)+1,'#fffce1');
+      star(x,y,r*(1-t)*.7,c);
+    } else if (f.kind==='burst' && r>=60) {
+      g.drawImage(US.fireball(Math.floor(t*20)),x-r,y-r,2*r,2*r);
+      ring(x,y,r*(.15+t),c,2);
+      if (t<.4) star(x,y,r*(.8-t), '#ffeda3');
     } else if (f.kind==='burst') {
       for (let j=0;j<11;j++) {
         const a=j*2.39;
@@ -478,15 +479,12 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Ta
     g.restore();
   }
   function specials(s) {
-    if (s.ultimateTime>0 && s.suit.id==='kizaru') lightWheel(s);
-    for (const skill of s.skills) {
-      if (skill.id==='support') {
-        if (s.suit.id==='gojo') ring(s.player.x,s.player.y,85,'#77ccff');
-        for (const o of Skills.formation(s,skill)) {
-          if (s.suit.id==='gojo') disc(o.x,o.y,11,o.i?'#ff2857':'#39aaff');
-          else pilot(s,o.x,o.y,52,true);
-        }
-      }
+    if (s.suit.id==='kizaru') {
+      for (const skill of s.skills) Light.skill(g,s,skill);
+      if (s.ultimateTime>0 && !(s.cutIns && Light.cinematic(g,s))) lightWheel(s);
+    } else if (s.skills.some(c=>c.id==='support')) {
+      ring(s.player.x,s.player.y,85,'#77ccff');
+      for (const o of Skills.formation(s)) disc(o.x,o.y,11,o.i?'#ff2857':'#39aaff');
     }
   }
   function overlay(s) {
@@ -523,7 +521,7 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Ta
       panel(54,98,s.suit.color);
       if (art) g.drawImage(art,0,36,art.width,166,left,57,156,92);
       text(s.suit.skills[2],left+288,107,17,s.suit.color);
-    } else if (s.notice && s.phase!=='clear') text(s.notice.text,cx,H-21,15,s.notice.color);
+    } else if (s.notice && s.phase!=='clear' && !(s.ultimateTime && s.cutIns && s.suit.id==='kizaru')) text(s.notice.text,cx,H-21,15,s.notice.color);
   }
   function drawEnemyDangerForeground(s) {
     for (const b of s.bullets) {
@@ -561,9 +559,13 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Ta
     for (const e of s.enemies) if (!e.ground) enemy(e,s);
     boss(s.boss,s.time);
     drawHazards(s);
+    const film=s.suit.id==='kizaru' && s.ultimateTime>0 && s.cutIns && Stages.hull('yasakani');
+    const charging=film && s.ultimateTime>1.96;
+    if (charging) for (const item of s.items) capsule(item);
     g.globalAlpha=s.opacity;
+    for (const b of s.shots) if (b.kind!=='star') projectile(b);
     specials(s);
-    for (const b of s.shots) projectile(b);
+    for (const b of s.shots) if (b.kind==='star') projectile(b);
     for (const f of s.effects) {
       if (f.kind==='label' || s.reduced && ['spark','wave'].includes(f.kind)) continue;
       g.globalAlpha=s.opacity*Math.min(1,2*f.life/f.duration)*(s.reduced ? .55 : 1);
@@ -571,8 +573,9 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Ta
     }
     g.globalAlpha=1;
     if (s.wreck) US.explode(g,s);
-    for (const item of s.items) capsule(item);
-    player(s);
+    if (!charging) for (const item of s.items) capsule(item);
+    if (!film) player(s);
+    for (const h of s.hazards) if (h.kind==='carrier') Light.reactor(g,s,h);
     for (const f of s.effects) if (f.kind==='label') effect(f);
     overlay(s);
     drawEnemyDangerForeground(s);

@@ -189,6 +189,10 @@ def check_ui(page, url):
       for (const id of ['usa_abrams','usa_ford','usa_raider']) {
         s.player.safe=120;
         C.advance(s,.6); tick();
+        if (id==='usa_ford') {
+          C.advance(s,8.8);draw();
+          C.advance(s,2.22);draw();
+        }
         C.advance(s,s.waveLength-s.clock+.06);
         if(s.phase!=='approach' || s.boss || s.shots.length) throw Error('No entry '+id);
         C.advance(s,.77);tick();
@@ -202,11 +206,18 @@ def check_ui(page, url):
           if(seconds>=s.sector.intro) break;
           C.advance(s,seconds-s.clock);draw();
         }
+        if (s.clock<s.sector.intro-.4) { C.advance(s,s.sector.intro-s.clock-.4);draw(); }
         C.advance(s,s.sector.intro-s.clock+.06);
         if (s.boss?.def.id!==id) throw Error(id);
         tick();
         if (!printed.has(s.boss.def.name) || document.querySelector('#hud-boss').textContent!==s.boss.def.name)
           throw Error('Missing boss name '+id);
+        if (id==='usa_ford') {
+          C.advance(s,1.55);tick();
+          if (!printed.has('REACTOR LASER')) throw Error('Laser warning');
+          C.advance(s,1.15);tick();
+          if (!s.hazards.some(h=>h.kind==='carrier' && h.fired)) throw Error('Missing reactor beam');
+        }
         const c=s.boss.parts[3];
         IronGame.Tactics.hit(s,c,c.max);
         IronGame.Tactics.hit(s,c,c.max);
@@ -262,6 +273,7 @@ def check_ui(page, url):
     run("IronGame.Campaign.advance(s,3.3);tick(45)")
     assert run("s.mode==='result' && s.victory && s.map.code==='USA' && readSave().records.kizaru.wins===1")
     assert page.locator('#result-title').inner_text()=='USA MISSION CLEAR'
+    assert page.locator('#btn-continue').is_hidden()
     assert page.locator('#btn-loop').count()==0
     page.tap('#btn-retry')
     assert run("IronGame.Game.getState().waveSeed==='usa_abrams'")
@@ -306,16 +318,16 @@ def check_ui(page, url):
     page.keyboard.up("Shift")
     assert abs(end[0]-run("s.player.x")-24.6) < .01
     run("""() => {
-      for (const id of ['P','P','P',...Array(11).fill('SP')]) IronGame.Tactics.drop(s,id,s.player.x,s.player.y);
+      for (const id of ['P','P','P','P',...Array(11).fill('SP')]) IronGame.Tactics.drop(s,id,s.player.x,s.player.y);
       tick(2);
     }""")
-    assert run("s.power===4 && s.sp===110 && document.querySelector('#hud-sp').textContent==='110 SP'")
+    assert run("s.power===5 && s.sp===110 && document.querySelector('#hud-sp').textContent==='110 SP'")
     assert page.locator(".controls button").count()==3
     run("""() => {
       const {Renderer,Data:D}=IronGame;
       const g=document.querySelector('canvas').getContext('2d');
       s.shots=[];s.fire=0;tick();
-      if (s.shots.length!==1 || s.shots[0].vx || s.shots[0].r!==14) throw Error('Main gun');
+      if (s.shots.length!==5 || !s.shots.every((b,i)=>b.vx===0 && b.r===4 && b.x===s.player.x+(i-2)*12)) throw Error('Main gun');
       s.bullets=['aim','cross','fan'].map((kind,i)=>({kind,x:45+i*50,y:180,r:4}));
       Renderer.renderGame(s);
       const rgb=x=>Array.from(g.getImageData(x,180,1,1).data).slice(0,3).join();
@@ -324,10 +336,19 @@ def check_ui(page, url):
       }
       s.bullets=[];
     }""")
+    # Collect the six source panels used in the live mobile cut-in.
+    run('''() => {
+      window.poses=new Set();
+      const draw=IronGame.Abilities.cinema;
+      IronGame.Abilities.cinema=(...args)=>{
+        const frame=draw(...args); poses.add(frame.i); return frame;
+      };
+    }''')
     page.tap("#btn-skill-1")
-    page.keyboard.press("r")
-    run("tick(3)")
-    assert run("s.uses===2 && s.skills.length===2 && s.effects.some(f=>f.kind==='slash')")
+    page.tap("#btn-skill-2")
+    run("tick(22)")
+    assert run("s.uses===2 && s.skills.length===2 && s.skills[0].blast && s.skills[1].angle>0")
+    assert run("[...document.querySelectorAll('.controls button small')].map(e=>e.textContent[0]).join('')==='QWE'")
     run("s.bullets.push({x:70,y:10,vx:0,vy:10,r:4})")
     page.tap("#btn-ultimate")
     assert run("!s.bullets.length && s.sp===40 && s.player.safe>=3")
@@ -338,13 +359,16 @@ def check_ui(page, url):
     assert run("s.time") == delta and run("s.mode==='paused'")
     page.locator('#fx-opacity').fill('55')
     page.locator('#sfx-level').fill('73')
-    page.uncheck("#cinema-enabled")
     page.tap("#btn-resume")
     assert run("!s.ultimateShots && s.ultimateTime>2 && !s.cutin")
     run("tick(64)")
+    assert run("printed.has('YASAKANI NO MAGATAMA') && poses.size===6 && IronGame.Abilities.cinema(s).i===5")
     assert run("s.ultimateShots>0 && s.ultimateShots<250 && s.shots.some(b=>b.kind==='star') && s.shots.every(b=>b.vy<0)")
     run("tick(116)")
     assert run("s.ultimateShots===250 && !s.ultimateTime")
+    page.tap('#btn-pause')
+    page.uncheck("#cinema-enabled")
+    page.tap('#btn-resume')
     page.keyboard.press("Space")
     assert run("s.uses===4 && s.ultimateTime>0 && !s.cutin")
     run("""() => {
@@ -356,7 +380,7 @@ def check_ui(page, url):
       s.bullets.push({x:s.player.x,y:s.player.y,vx:0,vy:0,r:4});
       tick();
     }""")
-    assert run("s.lives===2 && s.power===3 && s.player.safe>2")
+    assert run("s.lives===2 && s.power===4 && s.player.safe>2")
     run("""() => {
       const b=IronGame.Campaign.spawnBoss(s);
       b.age=1.2; IronGame.Campaign.locate(b);
@@ -382,6 +406,9 @@ def check_ui(page, url):
       }
     }""")
     assert page.locator("#result-title").inner_text() == "GAME OVER"
+    page.tap("#btn-continue")
+    assert run("s===IronGame.Game.getState() && s.mode==='playing' && s.continues===1 && s.lives===3 && s.player.safe>2")
+    run("s.lives=0;s.player.safe=0;s.bullets=[{x:s.player.x,y:s.player.y,vx:0,vy:0,r:4}];tick()")
     page.tap("#btn-retry")
     assert run("IronGame.Game.getState().lives===3")
     assert not errors, errors

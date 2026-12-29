@@ -12,7 +12,7 @@ const vm = require('vm');
 const ROOT = path.resolve(__dirname, '../../../..');
 const SCRIPTS = [
   'js/data.js', 'js/progression.js', 'js/samples.js', 'js/synthesis.js', 'js/audio.js', 'js/tactics.js',
-  'js/arsenal.js', 'js/abilities.js', 'js/campaign.js', 'js/stages.js', 'js/entrance.js', 'js/us-scenes.js', 'js/renderer.js', 'js/selection.js', 'js/game.js'
+  'js/arsenal.js', 'js/abilities.js', 'js/campaign.js', 'js/stages.js', 'js/entrance.js', 'js/us-scenes.js', 'js/light.js', 'js/renderer.js', 'js/selection.js', 'js/game.js'
 ];
 const failures = [];
 
@@ -225,7 +225,7 @@ if (failures.length === 0) {
     assert(!('SHOP_UPGRADES' in D), 'SHOP_UPGRADES must be removed in pure-skill mode');
     assert(D.SUITS.kizaru && D.SUITS.gojo, 'Missing core pilots');
     for (const suit of Object.values(D.SUITS)) {
-      assert(suit.shot && suit.skills.length===3 && suit.labels.length===3 && IG.Audio[suit.sound], 'Invalid weapon set ' + suit.id);
+      assert(suit.shot && suit.maxPower>=4 && suit.skills.length===3 && suit.labels.length===3 && IG.Audio[suit.sound], 'Invalid weapon set ' + suit.id);
     }
     assert(Object.keys(D.ITEMS).join(',')==='P,SP', 'Only P and SP may drop');
     assert(D.SKILLS.map(x=>x.id).join(',')==='strike,support,ultimate', 'Expected three techniques');
@@ -244,7 +244,7 @@ if (failures.length === 0) {
     const assets = IG.Stages.paths;
     const art = route.concat(D.CHAPTERS.map(c => c.art),
       Object.keys(D.SUITS).flatMap(id => [id + 'Flight',id + 'Portrait']));
-    art.push('kizaruReaction','usa_harbor','usa_air','usa_sky','usa_stryker','usa_bradley',
+    art.push('kizaruReaction','yasakani','usa_ocean','usa_harbor','usa_air','usa_sky','usa_stryker','usa_bradley',
       'usa_hornet','usa_burke','usa_raptor','usa_valkyrie','usa_cargo');
     assert(IG.Samples.flyby?.length>10000, 'Missing local flyby sound');
     assert(new Set(art.map(id => assets[id])).size === art.length, 'Expected unique WebP assets');

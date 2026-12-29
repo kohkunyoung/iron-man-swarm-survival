@@ -36,17 +36,23 @@ window.IronGame.Arsenal = (function ({Data:D, Audio:A, Tactics:T}) {
   function shot(s, kind, x, y, vx, vy, color, amount, r, extra) {
     s.shots.push({kind,x,y,vx,vy,color,amount,r,age:0,hit:new Set(),...extra});
   }
-  // One centered projectile. The renderer and swept collision share its radius.
   function main(s) {
     const {player:p,suit,power}=s;
-    const laser=suit.id==='kizaru';
-    const red=!laser && ++s.volley%3===0;
+    if (suit.id==='kizaru') {
+      // Keep every muzzle on the field, including at the edges on touch screens.
+      const span=12*(power-1), x=T.clamp(p.x,span/2+4,D.WIDTH-span/2-4);
+      const damage=suit.damage*[1.3,2.45,3.85,5.4,6.5][power-1]/power;
+      for (let i=0;i<power;i++) {
+        shot(s,'ray',x-span/2+i*12,p.y-18,0,-1120,suit.color,damage,4,{pierce:true});
+      }
+      A.playKizaruLaser();
+      return;
+    }
+    const red=++s.volley%3===0;
     const amount=suit.damage*[1.3,2.45,3.85,5.4][power-1];
-    const radius=[4,7,10,14][power-1]+(laser?0:3);
-    shot(s,laser?'ray':red?'red':'blue',p.x,p.y-18,0,laser?-1120:-770,
-      laser?suit.color:red?'#ff7e39':'#4197ff',amount,radius,
-      {pierce:laser,burst:laser?0:red?44:30});
-    A[red ? 'playGojoRed' : suit.sound]();
+    shot(s,red?'red':'blue',p.x,p.y-18,0,-770,red?'#ff7e39':'#4197ff',amount,
+      [7,10,13,17][power-1],{burst:red?44:30});
+    A[red?'playGojoRed':suit.sound]();
   }
   function pull(s,c,r,strength,dt) {
     for (const e of s.enemies) {

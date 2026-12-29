@@ -45,12 +45,35 @@ window.IronGame.Abilities = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G}) 
     });
     return {t,x,y,turn,scale,lights,recover,cross};
   }
+  // Bounds in the supplied 1536x1024 board omit the captions and dividers.
+  // Finger anchors are in atlas coordinates. Use this transform for both drawing and fire.
+  const frames=[
+    [0,6,41,494,424], [.2,512,41,509,424],
+    [.39,1034,41,496,424,1158,179,1410,167],
+    [.67,6,513,494,465,169,616,413,638],
+    [.85,512,513,509,465,715,591,818,591],
+    [1.04,1034,513,496,465,1182,696,1374,696]
+  ];
+  function cinema(s,t=3-s.ultimateTime) {
+    let i=0;
+    while (i<5 && t>=frames[i+1][0]) i++;
+    const [at,sx,sy,sw,sh,lx,ly,rx,ry]=frames[i];
+    const u=ramp((t-at)/((frames[i+1]?.[0]||2.62)-at));
+    const recovery=ramp((t-2.62)/.38);
+    const zoom=s.reduced?1:1+[.16,.13,.12,.14,.08,.04][i]*u;
+    const k=Math.min(D.WIDTH,540,D.HEIGHT*.63)*zoom/sw;
+    const x=(D.WIDTH-sw*k)/2;
+    const lift=i===0?(1-u)*65:0;
+    const y=D.HEIGHT-k*sh+lift+recovery*sh*k;
+    const lights=lx?[{x:x+(lx-sx)*k,y:y+(ly-sy)*k},{x:x+(rx-sx)*k,y:y+(ry-sy)*k}]:[];
+    return {i,t,at,u,sx,sy,sw,sh,x,y,k,lights,recovery};
+  }
   function barrage(s) {
     const t=3-s.ultimateTime;
     // 50 salvos of five. Use the elapsed time rather than a frame counter.
     while (s.ultimateShots<250 && t>=1.04+s.ultimateShots/5*.031) {
       const wave=s.ultimateShots/5;
-      const {lights}=lightPose(s,1.04+wave*.031);
+      const {lights}=(s.cutIns?cinema:lightPose)(s,1.04+wave*.031);
       const targets=T.live(s).flatMap(e=>e.ports || [e]).filter(p=>p.y<lights[0].y-32);
       if (wave===0 || wave===49) {
         T.effect(s,'wave',D.WIDTH/2,lights[0].y,'#fff5a4',210,.35);
@@ -81,55 +104,77 @@ window.IronGame.Abilities = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G}) 
     T.notice(s,s.suit.skills[index],color);
     if (id==='ultimate') return ultimate(s);
     const support=id==='support';
-    const skill={id,remaining:support?8:1.86,delay:0,step:0};
-    s.skills.push(skill);
-    if (support) A.playEvolution();
-    else if (s.suit.id==='gojo') purple(s,1680);
-    else A.playKizaruWarp();
+    if (s.suit.id==='kizaru') {
+      const duration=support?1.03:1.08;
+      const c={id,duration,remaining:duration,elapsed:0};
+      if (support) { c.hit=new Set(); c.angle=0; c.origin=fingertip(s,c); }
+      s.skills.push(c);
+      A.lightSound(support?'draw':'charge');
+    } else {
+      s.skills.push({id,remaining:support?8:1.86,delay:0});
+      if (support) A.playEvolution();
+      else purple(s,1680);
+    }
     return true;
   }
-
   function formation(s) {
-    const p=s.player, light=s.suit.id==='kizaru';
-    const points=[];
-    for (let i=0;i<2;i++) {
+    return [0,1].map(i=>{
       const a=i*Math.PI+s.time*2.7;
-      const x=p.x+(light ? (i ? 64 : -64) : Math.cos(a)*85);
-      const y=p.y+(light ? 14 : Math.sin(a)*85);
-      points.push({x,y,i});
-    }
-    return points;
+      return {x:s.player.x+Math.cos(a)*85,y:s.player.y+Math.sin(a)*85,i};
+    });
   }
   function wingmen(s,skill) {
-    const gojo=s.suit.id==='gojo';
-    skill.delay+=gojo ? .62 : .23;
-    for (const c of formation(s,skill)) {
-      const aim=G.near(s,c);
-      if (gojo) {
-        const color=c.i ? '#ff7e39' : '#59afff';
-        const center=aim || c;
-        G.beam(s,c,center,color,5,37);
-        G.area(s,center,90,137,.33);
-        T.effect(s,'burst',center.x,center.y,color,95,.42);
-        if (c.i) A.playGojoRed(); else A.playGojoBlue();
-      } else {
-        G.beam(s,c,aim || {x:c.x,y:0},s.suit.color,6,52);
-      }
+    skill.delay+=.62;
+    for (const c of formation(s)) {
+      const color=c.i ? '#ff7e39' : '#59afff';
+      const center=G.near(s,c) || c;
+      G.beam(s,c,center,color,5,37);
+      G.area(s,center,90,137,.33);
+      T.effect(s,'burst',center.x,center.y,color,95,.42);
+      if (c.i) A.playGojoRed(); else A.playGojoBlue();
     }
   }
-  function overcharge(s,c) {
-    const W=D.WIDTH, p=s.player;
-    c.delay+=.25;
-    const side=c.step%2 ? 1 : -1;
-    const aim=G.near(s,{x:p.x,y:156}) || {x:p.x,y:p.y-192};
-    T.effect(s,'slash',aim.x,aim.y,'#ffdc39',138,.3,{side});
-    G.area(s,aim,137,136);
-    // 양쪽 벽과 표적을 잇는 광로의 모든 구간에 관통 판정을 둔다.
-    const left={x:side===1?0:W,y:p.y*.74};
-    const right={x:W-left.x,y:aim.y*.54};
-    const path=[p,left,aim,right,{x:p.x,y:0}];
-    for (let i=1;i<path.length;i++) G.beam(s,path[i-1],path[i],'#ffdc39',9,46,.21);
-    A.playKizaruLaser();
+
+  // The glowing fingertip and the actual ray share their anchor. Lock on release.
+  function fingertip(s,c) {
+    return c.origin || {x:Math.min(s.player.x+13,D.WIDTH-3),y:Math.max(4,s.player.y-29)};
+  }
+  function laser(s,c) {
+    if (!c.origin && c.elapsed>=.27) {
+      c.origin=fingertip(s,c);
+      const {x,y}=c.origin;
+      const front=T.live(s).flatMap(e=>e.ports || [e]).filter(p=>p.y<y-8 && Math.abs(x-p.x)<(y-p.y)*.62);
+      const aim=front.sort((a,b)=>Math.abs(a.x-x)-Math.abs(b.x-x) || b.y-a.y)[0];
+      c.impact=aim ? {x:aim.x,y:aim.y} : {x,y:Math.max(0,y-355)};
+      c.radius=Math.min(202,D.WIDTH*.39);
+      G.beam(s,c.origin,c.impact,'#ffce32',12,335,.19);
+      A.lightSound('fire');
+    }
+    if (c.elapsed>=.34 && !c.blast) {
+      c.blast=true;
+      G.area(s,c.impact,c.radius,850,.2);
+      A.playExplosion(true);
+    }
+  }
+  // Sweep from the right horizon to the left. Each enemy or part can be cut once.
+  function sword(s,c) {
+    if (c.elapsed<.18 || c.angle>=Math.PI) return;
+    if (!c.angle) A.lightSound('cut');
+    const prev=c.angle;
+    c.angle=Math.PI*ramp((c.elapsed-.18)/.46);
+    const {x,y}=c.origin;
+    for (const t of T.live(s)) {
+      if (c.hit.has(t)) continue;
+      const port=(t.ports || [t]).find(p=>{
+        if (p.x<0 || p.x>D.WIDTH || p.y<0 || p.y>D.HEIGHT) return false;
+        const a=Math.atan2(Math.max(0,y-p.y),p.x-x);
+        return a>=prev && a<=c.angle;
+      });
+      if (!port) continue;
+      c.hit.add(t);
+      T.hit(s,t,t.part ? (t.part==='core'?1750:520) : t.hp);
+      T.effect(s,'cut',port.x,port.y,'#ffe76e',42,.29);
+    }
   }
   function update(s,dt) {
     const span=Math.max(900,Math.hypot(D.WIDTH,D.HEIGHT));
@@ -147,15 +192,17 @@ window.IronGame.Abilities = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G}) 
       if (!s.ultimateTime && s.suit.id==='gojo') purple(s,755);
     }
     s.skills=s.skills.filter(c=>{
-      c.remaining-=dt; c.delay-=dt;
-      if (c.id==='support' && s.suit.id==='gojo') T.clear(s,s.player,85);
-      if (c.delay<=0 && (c.id==='support' || s.suit.id==='kizaru')) {
-        if (c.id==='support') wingmen(s,c);
-        else overcharge(s,c);
-        c.step++;
+      c.remaining-=dt;
+      if (s.suit.id==='kizaru') {
+        c.elapsed=c.duration-c.remaining;
+        if (c.id==='strike') laser(s,c); else sword(s,c);
+      } else if (c.id==='support') {
+        T.clear(s,s.player,85);
+        c.delay-=dt;
+        if (c.delay<=0) wingmen(s,c);
       }
       return c.remaining>0;
     });
   }
-  return {ready,use,update,formation,lightPose};
+  return {ready,use,update,formation,lightPose,fingertip,cinema};
 })(window.IronGame);
