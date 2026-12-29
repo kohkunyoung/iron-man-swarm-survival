@@ -395,7 +395,13 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Li
       }
       return;
     }
-    const tail=y-b.vy*.056;
+    const tail=Math.min(b.originY??Infinity,y-b.vy*.056);
+    if (b.shoulder && b.age<.062) {
+      const strength=1-b.age/.062;
+      const sx=x-b.shoulder*8;
+      line(sx,b.originY,x,b.originY-3,3,'#fff594');
+      star(sx,b.originY,4+7*strength,c);
+    }
     line(x,y,x,tail,r*2,c+'60');
     line(x,y,x,tail,r*1.42,c);
     line(x,y,x,tail,r*.52,'#fffde2');

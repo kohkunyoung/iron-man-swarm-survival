@@ -234,9 +234,9 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
     const ship=Stages.hull(b.def.id);
     if (!ship || t>=1) return;
     const w=b.width||(b.exposed?252:296), h=b.height||(b.exposed?178:210);
-    const air=['usa_raider','usa_f47','eur_fcas'].includes(b.def.id);
+    const branch=D.branch(b.def.id);
     g.save();g.translate(b.x,b.y);
-    if (air || ['usa_abrams','isr_ironbeam'].includes(b.def.id)) fracture(g,ship,w,h,t,air,reduced);
+    if (branch!==1) fracture(g,ship,w,h,t,branch>=2,reduced);
     else sink(g,ship,w,h,t,reduced);
     g.restore();
   }
@@ -326,7 +326,7 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
     const warning=!tank && !sea && t<2;
     const bonus=s.arrival.sheltered && t>=2 && t<3.08;
     if (!warning && !bonus) {
-      const start=tank?1.1:sea?2.28:3.1;
+      const start=tank?.94:sea?2.02:3.1;
       const open=smooth((t-start)/.3);
       Entrance.nameplate(g,s,W,Math.min(H*.69,Math.max(H*.56,y+h/2+63)),open);
       return;

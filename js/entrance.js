@@ -214,109 +214,160 @@ function reaction(portrait, t, W) {
 }
 
 // A moving front clips the plate behind the passing tracks, surf or jets.
-function wipe(g,s,x,u) {
-  const sector=s.sector?.title || (s.waveSeed==='isr_ironbeam'?'ARMY':s.waveSeed==='eur_fcas'?'AIR FORCE':'NAVY');
-  const tank=sector==='ARMY', sea=sector==='NAVY', fin=sector==='FINAL';
-  g.save();g.translate(x,0);
-  g.globalAlpha=clamp((1-u)*6);
-  const box=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(pos(x),pos(y),w,h);};
-  const shape=(points,c)=>{
-    g.fillStyle=c;g.beginPath();
-    for (const [x,y] of points) g.lineTo(x,y);
-    g.closePath();g.fill();
-  };
-  if (tank) {
-    for (const side of [-1,1]) {
-      for (let i=0;i<12;i++) {
-        g.globalAlpha=(1-i/12)*clamp((1-u)*6);
-        const left=-34-i*12;
-        box(left,side*28-10,8,20,'#392331');
-        box(left,side*28-6,6,12,'#cd9857');
-      }
-    }
-    g.globalAlpha=clamp((1-u)*6);
-    for(let i=0;i<35;i++) {
-      const d=hash(i+6+Math.floor(9*u));
-      box(-28-d*96,(hash(i)-.5)*90,3+i%8,2+i%7,i%2?'#ffa11e':'#ffe5a2');
-    }
-    for(const j of [-1,1]) {
-      box(-40,j*25-9,77,18,'#221933');
-      for(let k=0;k<9;k++) box(-38+k*8,j*25-7,6,14,'#716151');
-    }
-    box(-38,-20,74,40,'#f1b967');box(-36,-16,65,32,'#99603a');
-    shape([[-26,-15],[8,-15],[23,-6],[23,6],[8,15],[-26,15]],'#ffdd96');
-    box(5,-4,63,8,'#593331');box(5,-4,61,4,'#fff2b3');
-    box(-21,-9,16,17,'#a86538');box(-19,-8,10,8,'#543542');
-  } else if (sea) {
-    for (let j=0;j<3;j++) {
-      const a=12*j;
-      shape([[-118,-14],[-57,-39],[-26,-38],[22-a,0],[-29,45],[-63,34],[-102,15]],
-        ['#0c51a5','#1596d0','#7beaff'][j]);
-    }
-    for (let i=0;i<94;i++) {
-      const z=hash(i),k=(i*.618+u*2)%1;
-      const y=(z-.5)*110;
-      box(23-Math.abs(y)*.8-k*k*113,y+Math.sin(k*6+i)*6,3+i%9,2+i%5,i%3?'#f5ffff':'#3ecaff');
-    }
-    shape([[-43,-12],[19,-12],[48,0],[19,12],[-43,12]],'#16365a');
-    shape([[-42,-10],[18,-10],[42,0],[18,10],[-42,10]],'#bfeaff');
-    box(-34,-6,47,12,'#617b9a');box(-9,-9,10,14,'#fff');
-  } else {
-    for (const j of (fin?[0]:[-1,1,0])) {
-      g.save();g.translate(-50*Math.abs(j),j*34);g.scale(fin?1.5:j?.6:1,fin?1.5:j?.6:1);
-      box(-142,-3,131,6,fin?'#d178ff':'#4cbaff');box(-82,-1,65,3,'#fff');
-      shape([[52,0],[-36,-31],[-23,-6],[-40,0],[-23,6],[-36,31]],'#172747');
-      shape([[48,0],[-34,-28],[-19,-5],[-36,0],[-19,5],[-34,28]],'#d5f3ff');
-      shape([[36,0],[-28,-21],[-8,0],[-28,21]],'#7995bf');
-      box(1,-2,19,4,'#082142');box(-36,-2,15,4,'white');
-      g.restore();
-    }
+// Side profiles cut from the Break Contact artwork. All effects follow the
+// simulation clock, including fragments of the actual lettering and armor.
+const profiles=[
+  [115,0,1075,309,'#ffb02d'], [24,311,1204,305,'#42eaff'],
+  [160,617,927,327,'#7bd3ff'], [138,945,1012,309,'#d28bff']
+];
+function plate(g,edge,name,label,tone,open) {
+  const bevel=g.createLinearGradient(0,-44,0,44);
+  for (const [stop,color] of [[0,'#f9fbff'],[.13,'#536483'],[.51,'#141e35'],[.82,'#445471'],[1,'#a7bed9']])
+    bevel.addColorStop(stop,color);
+  function armor(inset,paint) {
+    const w=edge-inset,h=44-inset;
+    g.beginPath();
+    for(const [x,y] of [[-w,-h+22],[-w+20,-h],[w-8,-h],[w,-h+9],[w,h-22],[w-20,h],[-w+8,h],[-w,h-9]]) g.lineTo(x,y);
+    g.closePath();g.fillStyle=paint;g.fill();
+    g.strokeStyle='#000719';g.lineWidth=2;g.stroke();
   }
+  g.save();
+  g.scale(.82+.18*open,open);
+  armor(0,bevel);armor(6,'#08152ef5');
+  for(let i=-35;i<36;i+=4) {g.fillStyle='#94bcff0d';g.fillRect(-edge+20,i,2*edge-40,1);}
+  for(const side of [-1,1]) {
+    g.save();
+    if(side<0)g.rotate(Math.PI);
+    g.fillStyle=tone;
+    g.fillRect(0,40,edge-71,2);
+    g.transform(1,0,-.6,1,0,0);
+    for(let i=0;i<4;i++)g.fillRect(edge-45+i*9,30,5,11);
+    g.restore();
+  }
+  g.textAlign='center';g.textBaseline='middle';
+  g.fillStyle=tone;g.font='bold 14px monospace';
+  g.fillText(label,0,-23);
+  g.font='italic 1000 35px "DejaVu Sans",sans-serif';
+  g.lineWidth=5;g.strokeStyle='#02091f';
+  g.strokeText(name,0,10,edge*2-39);
+  g.fillText(name,0,12,edge*2-39);
+  const chrome=g.createLinearGradient(0,-5,0,24);
+  for (const [a,c] of [[0,'#fff'],[.44,'#c0dbff'],[.46,'#8197c7'],[.55,'#fff'],[1,'#cedcff']])chrome.addColorStop(a,c);
+  g.fillStyle=chrome;g.fillText(name,0,10,edge*2-39);
   g.restore();
 }
 
-// The same plate is drawn in the 640-unit flyby and in live field coordinates.
+function breach(g,kind,x,u,span) {
+  const sheet=Stages.hull('interceptors');
+  if (!sheet) return;
+  const [sx,sy,sw,sh,tone]=profiles[kind], h=span*sh/sw;
+  const tank=kind===0, sea=kind===1, fin=kind===3;
+  const fade=clamp((1-u)*7);
+  g.save();g.translate(x,0);
+  g.globalAlpha=fade;
+  if (kind>=2) {
+    // Split contrails and the final fighter's expanding Mach rings.
+    for (const sign of [-1,1]) {
+      const y=sign*(fin?5:13);
+      const jet=g.createLinearGradient(-span-190,0,-span+55,0);
+      jet.addColorStop(0,tone+'00');jet.addColorStop(.76,tone);jet.addColorStop(1,'white');
+      g.fillStyle=jet;g.fillRect(-span-190,y-5,244,10);
+      g.fillStyle='#fff';g.fillRect(-span-58,y-1,104,2);
+    }
+    if (fin) for(let i=0;i<7;i++) {
+      const a=(u*2.7+i/7)%1;
+      g.globalAlpha=fade*(1-a);
+      g.beginPath();g.ellipse(-150*a,0,5+30*a,14+105*a,0,0,TAU);
+      g.strokeStyle=tone;g.lineWidth=7;g.stroke();
+      g.strokeStyle='#fff';g.lineWidth=2;g.stroke();
+    }
+  }
+  g.globalAlpha=fade;
+  g.imageSmoothingEnabled=true;
+  g.drawImage(sheet,sx,sy,sw,sh,-span,-h/2+(tank?Math.sin(u*83):0),span,h);
+  if (sea) {
+    // A curling bow wave sweeps across the lower hull in three layers.
+    for (let j=0;j<3;j++) {
+      g.fillStyle=['#075ebcd6','#0ec2dbee','#efffff'][j];
+      g.beginPath();
+      for (let i=0;i<=110;i++) {
+        const a=i/110, surf=h*.46-22*Math.exp(-((a-.13)**2)/.003);
+        const y=surf+Math.sin(28*a+u*27)*4+hash(i+Math.floor(17*u))*7;
+        g.lineTo(-span*a,y-6+j*2);
+      }
+      for (let i=55;i>=0;i--) {
+        const a=i/55;
+        g.lineTo(-span*a,h*.53+(1-a)*6+Math.sin(a*23-u*37)*4+hash(i)*7-j*5);
+      }
+      g.fill();
+    }
+  }
+  if (tank || sea) {
+    for(let j=0;j<100;j++) {
+      const a=(hash(j)+u*2)%1;
+      const xx=-span*(a*1.24+(tank?.26:.08)), yy=h*.46+hash(j+5)*13;
+      g.globalAlpha=fade*(1-a)*.9;
+      g.fillStyle=sea?['#026ab3','#45dfff','#efffff'][j%3]:['#804327','#d8904a','#ffda90'][j%3];
+      g.beginPath();
+      if (sea) g.fillRect(xx,yy-18*hash(j+41),2+hash(j+16)*6,2);
+      else {
+        const y=yy-a*a*hash(j+41)*38;
+        const r=3+hash(j+16)*13;
+        g.globalAlpha*=.6;
+        for (let n=0;n<7;n++) {
+          const d=hash(j*7+n);
+          g.fillRect(xx+(d-.5)*2*r,y+(n-3)*r*.28,r*(1.2-d),1+r*.34);
+        }
+      }
+    }
+  }
+  // Each shard travels away from the contact point along its own arc.
+  for(let i=0;i<68;i++) {
+    const a=(hash(i)+u*2.4)%1, d=hash(i+91), sign=i%2?1:-1;
+    const xx=-(14+130*d)*a+(sea?0:9);
+    const yy=sea?19-4*a*(1-a)*(16+61*d)+18*a:sign*(4+d*65)*(kind===2?1:Math.sin(a*2.2));
+    g.save();g.translate(xx,yy);
+    g.globalAlpha=fade*(1-a*a);
+    g.rotate(kind===2?0:sign*(.3+3*a));
+    if (i%5===0 && !sea) {
+      g.fillStyle='#51658c';g.fillRect(-9,-3,17,7);
+      g.fillStyle='#c5daff';g.fillRect(-9,-3,17,2);
+    } else {
+      g.fillStyle=i%3?tone:'#fff';
+      g.fillRect(0,0,(kind===2?58:15)*d+2,1+i%3);
+    }
+    g.restore();
+  }
+  g.globalAlpha=fade;
+  g.globalCompositeOperation='lighter';
+  const glow=g.createRadialGradient(0,0,1,0,0,44);
+  glow.addColorStop(0,'white');glow.addColorStop(.21,tone);glow.addColorStop(1,tone+'00');
+  g.fillStyle=glow;g.fillRect(-44,-44,88,88);
+  g.fillStyle='#fff';g.fillRect(-24,-1,58,2);
+  g.restore();
+}
+
 function nameplate(g,s,width,y,open) {
   if (open<=0) return;
+  const kind=D.branch(s.waveSeed);
   const name=D.BOSSES[s.waveSeed].name;
-  const final=s.encounter===s.map.bosses.length-1;
-  const label=final?'FINAL BOSS':'BOSS  0'+(s.encounter+1);
-  const font='px "DejaVu Sans", sans-serif';
+  const label=s.encounter===s.map.bosses.length-1?'FINAL BOSS':'BOSS  0'+(s.encounter+1);
+  const u=clamp((s.clock-D.plateStart(s))/D.BREAK_TIME);
+  if (u===1) return;
+  g.save();g.translate(width/2,y);
+  const edge=Math.min(width/2-10,302), span=Math.min(edge*1.32,264);
+  const x=-edge-40+(edge*2+span+110)*u;
   g.save();
-  g.translate(width/2,y);
-  g.globalAlpha*=open;
-  g.font='900 44'+font;
-  const plate=Math.min(width-16,Math.max(270,g.measureText(name).width+68),620);
-  const size=Math.min(44,44*(plate-46)/g.measureText(name).width);
-  const edge=plate*open/2;
-  const end=s.phase==='flyby'?D.FLYBY_DURATION:s.phase==='warning'?2.2:s.sector.intro;
-  const u=clamp((s.clock-end+.74)/.7);
-  const front=(u-.5)*(plate+220);
-  g.save();
-  if (u>0) {
-    g.beginPath();g.rect(front,-50,Math.max(0,edge-front+1),100);g.clip();
+  g.globalAlpha=open*(s.reduced?1-smooth(u):1);
+  if(u>0 && !s.reduced) {
+    // Rip the metal along a ragged front, leaving the name legible until impact.
+    g.beginPath();g.moveTo(edge+5,-52);
+    for(let i=0;i<=26;i++)g.lineTo(x-19+hash(i)*25+Math.sin(31*u+i)*6,-52+i*4);
+    g.lineTo(edge+5,52);g.clip();
   }
-  g.fillStyle='#050b20eb'; g.fillRect(-edge,-44,edge*2,88);
-  for (const side of [-1,1]) {
-    g.fillStyle='#d48535';
-    g.fillRect(-edge,side*43-1,edge*2,2);
-    g.fillStyle='#ffdd79';
-    for (let i=0;i<4;i++) g.fillRect(side*(edge-6-i*4),-32,side*2,10);
-  }
-  g.textAlign='center';
-  g.textBaseline='middle';
-  g.font='bold 16px monospace';
-  g.fillText(label,0,-25);
-  g.font='900 '+size+font;
-  g.lineWidth=4;
-  g.strokeStyle='#171236';
-  g.strokeText(name,1,14,plate-22);
-  const chrome=g.createLinearGradient(0,12-size*.38,0,12+size*.38);
-  for (const [u,c] of [[0,'#ffffff'],[.43,'#b4e6ff'],[.5,'#728ccc'],[.56,'#ffffff'],[1,'#bfc9ff']]) chrome.addColorStop(u,c);
-  g.fillStyle=chrome;
-  g.fillText(name,0,12,plate-22);
+  if(x<edge+36 || s.reduced) plate(g,edge,name,label,profiles[kind][4],open);
   g.restore();
-  if (u>0 && u<1 && !s.reduced) wipe(g,s,front,u);
+  if (u>0 && !s.reduced) breach(g,kind,x,u,span);
   g.restore();
 }
 

@@ -16,7 +16,7 @@ class Handler(SimpleHTTPRequestHandler):
 
 INIT = """
 window.jetStarts=[];window.jetStops=0;
-window.titleStarts=0;window.titleStops=0;window.crashes=[];
+window.calls=[];window.titleStarts=0;window.titleStops=0;window.crashes=[];
 window.printed=new Set();window.music=[];window.intros=[];
 const proto2d=CanvasRenderingContext2D.prototype;
 const fill=proto2d.fillText;
@@ -42,6 +42,8 @@ if (window.AudioBufferSourceNode) {
         if (name==='start') titleStarts++;
         else titleStops++;
       }
+      if (name==='start' && this.buffer?.numberOfChannels===1 && Math.abs(this.buffer.duration-1.96)<.09)
+        calls.push(args[1]||0);
       if (name==='start' && this.buffer?.duration===2.24) crashes.push(this.buffer);
       return original.apply(this,args);
     };
@@ -98,6 +100,12 @@ def check_ui(page, url):
             if (new Set(new Uint32Array(row.buffer)).size<8) throw Error('전장 공백 '+map.art+' '+width);
           }
         }
+      }
+      for (const art of ['yasakani','interceptors']) {
+        const sheet=Stages.hull(art);
+        const c=document.createElement('canvas');c.width=c.height=1254;
+        const g=c.getContext('2d');g.drawImage(sheet,0,0);
+        if (g.getImageData(2,2,1,1).data[3]>3 || sheet.width!==1254) throw Error('Sprite transparency '+art);
       }
       for (const id of Object.keys(Data.SUITS)) {
         const sheet=Stages.hull(id+'Flight');
@@ -215,7 +223,7 @@ def check_ui(page, url):
           if (s.clock!==pause) throw Error('Pause');
           document.querySelector('#btn-resume').click();tick();
         }
-        for (const seconds of [1.54,2.16,2.74,3.8,4.68]) {
+        for (const seconds of [1.54,2.16,2.74,3.32,3.8,4.68,4.92]) {
           if(seconds>=s.sector.intro) break;
           C.advance(s,seconds-s.clock);draw();
         }
@@ -377,10 +385,12 @@ def check_ui(page, url):
     page.tap("#btn-resume")
     assert run("!s.ultimateShots && s.ultimateTime>2 && !s.cutin")
     run("tick(64)")
-    assert run("printed.has('YASAKANI NO MAGATAMA') && poses.size===6 && IronGame.Abilities.cinema(s).i===5")
+    assert run("!printed.has('YASAKANI NO MAGATAMA') && poses.size===6 && IronGame.Abilities.cinema(s).i===5")
     assert run("s.ultimateShots>0 && s.ultimateShots<250 && s.shots.some(b=>b.kind==='star') && s.shots.every(b=>b.vy<0)")
     run("tick(116)")
     assert run("s.ultimateShots===250 && !s.ultimateTime")
+    if run("!!window.AudioBufferSourceNode"):
+        assert run("calls[0]===0 && calls[1]>.25 && calls[1]<.5"),run("calls")
     page.tap('#btn-pause')
     page.uncheck("#cinema-enabled")
     page.tap('#btn-resume')

@@ -206,6 +206,7 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Ren
     s.mode='playing'; clearInput(); A.unlock(); A.startBgm();
     if (s.phase==='approach') A.approach(s.waveSeed,s.clock);
     if (s.phase==='flyby') A.flyby(s.clock);
+    if (s.ultimateTime && s.suit.id==='kizaru') A.yasakani(3-s.ultimateTime);
     if (s.wreck) A.defeat(s.wreck.boss.def.id,s.wreck.age);
   }
   function result() {

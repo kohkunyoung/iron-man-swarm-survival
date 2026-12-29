@@ -2,9 +2,19 @@
 
 ## 현재 최신 상태
 
-**v7.8.0** · 직전 기준은 `49bce36`이다. 7개국과 파일럿 2명, 보스 16종, WebP 40개와 타이틀 PNG 1개를 사용한다. [README.md](README.md)에 실행법, [GDD.md](GDD.md)에 패턴과 수치, [TODO.md](TODO.md)에 검증 절차를 기록했다.
+**v7.9.0** · 직전 기준은 `f58d67f`다. 7개국과 파일럿 2명, 보스 16종, 게임용 WebP 42개와 타이틀 PNG 1개를 사용한다. [README.md](README.md)에 실행법, [GDD.md](GDD.md)에 패턴과 수치, [TODO.md](TODO.md)에 검증 절차를 기록했다.
 
 **사용자 작업 우선순위**는 키자루와 미국 전장이다. 다음 변경도 이 조합을 먼저 구현하고 확인한다. 다른 파일럿과 국가로의 확장은 별도 요청에 맞춘다. 기존 저장의 캐릭터와 첫 출격 국가 선택은 보존한다.
+
+**연출 작업 방식**은 사용자 요청에 따라 주요 연출마다 별도의 콘셉트 아트를 먼저 그린 뒤 게임에 적용한다. 이번 [보스 명판 시안](docs/break-contact.webp)을 참고한다.
+
+## [Codex] v7.9.0 보스 명판 퇴장, 해군 항로, 어깨 사격과 일본어 기술명
+
+- `Data.branch(id)`는 육·해·공·최종을 0~3으로 구분한다. `Data.plateStart(s)`와 `BREAK_TIME`이 1.02초 명판 분해와 `Audio.breach`를 동기화한다. `art/interceptors.webp` 네 행을 `Entrance`에서 그린다. 축소 설정에서는 페이드로 대체한다.
+- `Stages.paths.outlet`은 부두와 등대를 포함한 `art/usa_outlet.webp`다. `s.harborStart`부터 스크롤한 거리로 연결 지점을 계산한다. 해군 항로 캔버스는 크기별로 한 장만 유지하고 외해에서 해제한다.
+- 키자루 광선의 `originY`와 `shoulder`가 4·5단계 발사점과 섬광을 맞춘다. 간격 12px, 자동 발사 주기와 탄당 피해는 유지했다.
+- `art/yasakani.webp`는 1254×1254 투명 전신 시트다. `Abilities.cinema`의 교차 손끝은 (839,632), (1026,625)이고 `Light.cinematic`은 별도 배경이나 제목 없이 그린다. `Samples.yasakani`에 독창적인 일본어 합성 음성을 내장했다. `Audio.yasakani(offset)`은 일시정지 후 남은 구간부터 재생한다.
+- 스크립트 16개, DOM 49개와 저장 형식은 유지했다. 규칙 26개, Chromium·Firefox·WebKit에서 두 파일럿의 7개 임무를 검증했다.
 
 ## [Codex] v7.8.0 교차 발사, 원형 엄폐, 피격과 격파 연출
 

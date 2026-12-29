@@ -465,7 +465,33 @@ window.IronGame = window.IronGame || {};
     syncBgm();
   }
 
+  // The line is part of the SFX mix. Resume from the skill clock after a pause.
+  var callout=null;
+  function stopCallout() {
+    if (!callout) return;
+    callout.onended=null;
+    callout.stop();callout.disconnect();callout=null;
+    mix(sfxGain,cfg.sfx*effectsLevel,.06);
+  }
+  function yasakani(offset=0) {
+    stopCallout();
+    const voice=banks.yasakani;
+    if (!voice || offset>=voice.duration || !bgmActive || !unlocked) return;
+    const node=callout=ctx.createBufferSource();
+    node.buffer=voice;
+    const gain=ctx.createGain();
+    gain.gain.value=2.3;
+    node.connect(gain);gain.connect(sfxGain);
+    mix(sfxGain,cfg.sfx*effectsLevel*.54,.012);
+    node.onended=()=>{
+      if (node!==callout) return;
+      callout=null;
+      mix(sfxGain,cfg.sfx*effectsLevel,.09);
+    };
+    node.start(0,offset);
+  }
   function stopBgm() {
+    stopCallout();
     bgmActive = false;
     stopApproach();
     stopDefeat();
@@ -515,7 +541,23 @@ window.IronGame = window.IronGame || {};
     }
   }
 
+  function breach(branch) {
+    if (!canPlay('breach',300)) return;
+    playNoise(.67,.23,'bandpass',branch===1?320:780,branch===1?4900:3200,0);
+    if (branch===0) {
+      for (let i=0;i<6;i++) playNoise(.085,.25,'highpass',2400,450,.08*i);
+      playTone('triangle',134,39,.52,.38,.07);
+    } else if (branch===1) {
+      playNoise(.74,.31,'lowpass',3300,210,.13);
+    } else {
+      playTone('triangle',branch===3?1520:850,130,.51,.13,.06);
+      playNoise(.48,.27,'lowpass',5800,320,.24);
+      if (branch===3) playTone('sine',152,42,.55,.33,.21);
+    }
+  }
+
   window.IronGame.Audio = {
+    breach,
     lightSound: lightSound,
     setSector: setSector, approach: approach,
     flyby: flyby, stopFlyby: stopFlyby,
@@ -530,6 +572,7 @@ window.IronGame = window.IronGame || {};
     playDeparture: playDeparture,
     playKizaruLaser: playKizaruLaser,
     playKizaruWarp: playKizaruWarp,
+    yasakani,
     playGojoBlue: playGojoBlue,
     playGojoRed: playGojoRed,
     playHollowPurple: playHollowPurple,

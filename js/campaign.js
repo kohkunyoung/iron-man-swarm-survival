@@ -80,6 +80,7 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
     s.index=D.BOSSES[s.waveSeed].index;
     s.sector=s.map.sectors?.[s.encounter];
     s.waveLength=s.sector?.duration || 19;
+    if (s.sector?.art==='usa_harbor') s.harborStart=s.scroll;
     if (s.sector) {
       s.mission=1.65;
       s.enemies=[];
@@ -568,6 +569,10 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
     }
   }
   function update(s,dt,input) {
+    if (s.phase==='flyby' || s.phase==='approach' || s.phase==='warning') {
+      const trigger=D.plateStart(s)+.06;
+      if (s.clock<trigger && s.clock+dt>=trigger) A.breach(D.branch(s.waveSeed));
+    }
     // Only the US death sequence has a second clock. The salvage window,
     // drops and skills continue to consume the same amount of game time.
     if (s.wreck) {

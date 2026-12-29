@@ -16,6 +16,7 @@ window.IronGame.Abilities = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G}) 
     T.clear(s);
     T.effect(s,'wave',s.player.x,s.player.y,s.suit.color,span*.92,.62);
     G.area(s,s.player,span,275);
+    if (s.suit.id==='kizaru') A.yasakani();
     A.power();
     A[s.suit.id==='gojo' ? 'playDomainExpansion' : 'playKizaruWarp']();
     return true;
@@ -45,30 +46,31 @@ window.IronGame.Abilities = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G}) 
     });
     return {t,x,y,turn,scale,lights,recover,cross};
   }
-  // Bounds in the supplied 1536x1024 board omit the captions and dividers.
-  // Finger anchors are in atlas coordinates. Use this transform for both drawing and fire.
-  // Turn into the crossed-arm close-up, then keep both index fingers locked
-  // to that same drawing for charge, release, sustained fire and recovery.
-  const crossed=[1034,41,496,424,1158,179,1410,167];
+  // Each rectangle contains only the floating pilot, including his trailing coat.
+  // Use the same finger anchors and recoil transform for graphics and projectiles.
+  const crossed=[640,578,600,676,839,632,1026,625];
   const frames=[
-    [0,6,41,494,424], [.2,512,41,509,424],
-    [.39,6,513,494,465,169,616,413,638],
+    [0,78,0,468,575], [.2,618,0,520,578],
+    [.39,16,578,478,676,246,639,453,648],
     [.67,...crossed], [.85,...crossed], [1.04,...crossed]
   ];
   function cinema(s,t=3-s.ultimateTime) {
     let i=0;
     while (i<5 && t>=frames[i+1][0]) i++;
     const [at,sx,sy,sw,sh,lx,ly,rx,ry]=frames[i];
-    const u=ramp((t-at)/((frames[i+1]?.[0]||2.62)-at));
     const recovery=ramp((t-2.62)/.38);
-    const recoil=i===5 ? Math.exp(-((t-at)%.155)*23) : 0;
-    const zoom=s.reduced?1:[1+.16*u,1+.13*u,1+.1*u,1+.06*u,1.06+.09*u,1.12-.08*u-.016*recoil][i];
-    const k=Math.min(D.WIDTH,540,D.HEIGHT*.63)*zoom/sw;
-    const x=(D.WIDTH-sw*k)/2;
-    const lift=i===0?(1-u)*65:0;
-    const y=D.HEIGHT-k*sh+lift+recovery*sh*k;
+    const dock=ramp(t/.36)*(1-recovery);
+    const pulse=i===5?Math.exp(-((t-at)%.155)*20):0;
+    const peak=Math.min(D.WIDTH*.83,D.HEIGHT*.46,395);
+    const growth=s.reduced?1:ramp(t/.97);
+    const height=(D.PILOT_SIZE+(peak-D.PILOT_SIZE)*growth)*(1-recovery)+recovery*D.PILOT_SIZE;
+    const k=height/sh*(s.reduced?1:1-.024*pulse);
+    const hover=s.reduced?0:Math.sin(6*t)*7;
+    const x=s.player.x+(D.WIDTH/2-s.player.x)*dock-sw*k/2;
+    const base=s.player.y+D.PILOT_SIZE/2;
+    const y=base+(D.HEIGHT*.953+hover-base)*dock-sh*k;
     const lights=lx?[{x:x+(lx-sx)*k,y:y+(ly-sy)*k},{x:x+(rx-sx)*k,y:y+(ry-sy)*k}]:[];
-    return {i,t,at,u,sx,sy,sw,sh,x,y,k,lights,recovery};
+    return {i,t,at,sx,sy,sw,sh,x,y,k,lights,recovery};
   }
   function barrage(s) {
     const t=3-s.ultimateTime;

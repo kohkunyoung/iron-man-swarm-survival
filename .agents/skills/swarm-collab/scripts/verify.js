@@ -245,8 +245,9 @@ if (failures.length === 0) {
     const assets = IG.Stages.paths;
     const art = route.concat(D.CHAPTERS.map(c => c.art),
       Object.keys(D.SUITS).flatMap(id => [id + 'Flight',id + 'Portrait']));
-    art.push('kizaruReaction','yasakani','usa_ocean','usa_harbor','usa_air','usa_sky','usa_stryker','usa_bradley',
+    art.push('interceptors','outlet','kizaruReaction','yasakani','usa_ocean','usa_harbor','usa_air','usa_sky','usa_stryker','usa_bradley',
       'usa_hornet','usa_burke','usa_raptor','usa_valkyrie','usa_cargo');
+    assert(IG.Samples.yasakani?.length>10000, 'Missing Japanese callout');
     assert(IG.Samples.flyby?.length>10000, 'Missing local flyby sound');
     assert(new Set(art.map(id => assets[id])).size === art.length, 'Expected unique WebP assets');
     for (const key of [...art, 'title']) {

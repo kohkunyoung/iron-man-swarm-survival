@@ -42,7 +42,12 @@ window.IronGame.Arsenal = (function ({Data:D, Audio:A, Tactics:T}) {
       const span=12*(power-1), x=T.clamp(p.x,span/2+4,D.WIDTH-span/2-4);
       const damage=suit.damage*[1.3,2.45,3.85,5.4,6.5][power-1]/power;
       for (let i=0;i<power;i++) {
-        shot(s,'ray',x-span/2+i*12,p.y-18,0,-1120,suit.color,damage,4,{pierce:true});
+        const dx=i*12-span/2;
+        // Stagger the muzzle line into a chevron, retaining parallel trajectories.
+        const lift=power<4 ? 18 : 13+span/2-Math.abs(dx);
+        const shoulder=power>=4 && Math.abs(dx)===span/2;
+        shot(s,'ray',x+dx,p.y-lift,0,-1120,suit.color,damage,4,
+          {pierce:true,originY:p.y-lift,shoulder:shoulder?Math.sign(dx):0});
       }
       A.playKizaruLaser();
       return;

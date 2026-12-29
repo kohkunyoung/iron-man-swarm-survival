@@ -1,4 +1,4 @@
-/* ROSTER RIFT 7.8 · 7개국 실존·개발 무기 전장 및 스테이지 선택 데이터. */
+/* ROSTER RIFT 7.9 · 7개국 실존·개발 무기 전장 및 스테이지 선택 데이터. */
 window.IronGame = window.IronGame || {};
 window.IronGame.Data = (function () {
   'use strict';
@@ -74,7 +74,16 @@ window.IronGame.Data = (function () {
     {art:'usa_sky', name:'Stratosphere', title:'FINAL', duration:9}
   ];
   return {
-    FLYBY_DURATION:7.2,
+    FLYBY_DURATION:7.2, BREAK_TIME:1.02,
+    branch(id) {
+      if (id==='usa_f47') return 3;
+      if (id==='usa_raider' || id==='eur_fcas') return 2;
+      return id==='usa_abrams' || id==='isr_ironbeam' ? 0 : 1;
+    },
+    plateStart(s) {
+      const end=s.phase==='flyby'?this.FLYBY_DURATION:s.phase==='warning'?2.2:s.sector.intro;
+      return end-this.BREAK_TIME-.04;
+    },
     PILOT_SIZE:66, HIT_TIME:.105,
     cover(a) {
       const r=.75*this.PILOT_SIZE;
@@ -83,7 +92,7 @@ window.IronGame.Data = (function () {
       const y=Math.max(r+40,Math.min(this.HEIGHT-r-12,a.v*this.HEIGHT));
       return {x,y,r};
     },
-    META: {title: 'ROSTER RIFT', version: '7.8.0'}, CONFIG: {saveKey:'ironman_swarm_save_v1'},
+    META: {title: 'ROSTER RIFT', version: '7.9.0'}, CONFIG: {saveKey:'ironman_swarm_save_v1'},
     AUDIO: {master: .80, music: .84, sfx: .82},
     BASE_WIDTH: 420, BASE_HEIGHT: 740, WIDTH: 420, HEIGHT: 740, CORE: 5.5, GRAZE: 24, TRACKING: 1.15,
     SUITS, ITEMS, SKILLS, THREAT:'#ff1460', CHAPTERS, BOSSES,

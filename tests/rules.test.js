@@ -112,6 +112,11 @@ test('P는 키자루 평행 1~5줄, 고죠 단발 4단계. 최대 화력에서 5
       assert.ok(s.shots.every(o=>o.vx===0 && o.vy<0));
       assert.equal((b.x+s.shots.at(-1).x)/2,s.player.x);
       if (laser) {
+        if (level>=4) {
+          const lift=s.shots.map(o=>s.player.y-o.originY);
+          assert.deepEqual(lift,level===4?[13,25,25,13]:[13,25,37,25,13]);
+          assert.deepEqual(s.shots.filter(o=>o.shoulder).map(o=>o.shoulder),[-1,1]);
+        }
         assert.ok(s.shots.every((o,i)=>o.r===4 && o.x===b.x+12*i && o.pierce));
       } else assert.ok(b.r>width);
       assert.ok(b.amount*s.shots.length>damage);
@@ -264,8 +269,8 @@ test('황금빛 발사점이 하단에서 한 바퀴 돌고 전방으로 50회 5
     for (const [j,b] of s.shots.entries()) {
       const pose=(cutIns?A.cinema:A.lightPose)(s,1.04+.031*Math.floor(j/5));
       if (cutIns) {
-        assert.deepEqual([pose.sx,pose.sy],[1034,41]);
-        assert.ok(Math.abs((b.x-pose.x)/pose.k-(j%2?376:124))<1e-6);
+        assert.deepEqual([pose.sx,pose.sy],[640,578]);
+        assert.ok(Math.abs((b.x-pose.x)/pose.k-(j%2?386:199))<1e-6);
       }
       assert.equal(b.x,pose.lights[j%2].x);
       assert.equal(b.y,pose.lights[j%2].y);
@@ -589,4 +594,25 @@ test('피격은 적과 실제 명중한 포트에서 점멸하고 광탄은 작�
     assert.equal(engine.flash,D.HIT_TIME);
     assert.equal(engine.hitPort,port);
   }
+});
+
+test('보스 명판의 4가지 퇴장 시각과 효과음은 일시정지 후에도 한 번만 발동한다',()=>{
+  const old=IronGame.Audio.breach,calls=[];
+  IronGame.Audio.breach=kind=>calls.push(kind);
+  try {
+    const s=fresh('kizaru',1);
+    for(const i of [0,1,2,3]) {
+      s.player.safe=300;
+      C.advance(s,s.waveLength-s.clock+.05);
+      C.advance(s,D.plateStart(s)-s.clock);
+      assert.equal(calls.length,i);
+      s.mode='paused';C.advance(s,.6);s.mode='playing';
+      assert.equal(calls.length,i);
+      C.advance(s,D.BREAK_TIME+.16);
+      assert.equal(calls[i],i);
+      const c=s.boss.parts[3];T.hit(s,c,1e8);T.hit(s,c,1e8);
+      C.advance(s,3.75);
+    }
+    assert.deepEqual(calls,[0,1,2,3]);
+  } finally { IronGame.Audio.breach=old; }
 });

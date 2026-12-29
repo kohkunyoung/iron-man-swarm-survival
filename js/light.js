@@ -174,37 +174,18 @@ window.IronGame.Light=(function({Data:D,Stages,Abilities:Skills,USScenes:US}) {
     g.restore();
   }
 
-  // Draw the four selected poses from the supplied storyboard. Cache the feathered sky
-  // once per pose, leaving the boss and the rest of the playfield above it live.
-  const frames=[];
-  function frame(sheet,p) {
-    const index=Math.min(p.i,3); // Charge and fire share the same cropped image.
-    if (frames[index]) return frames[index];
-    const img=document.createElement('canvas');
-    img.width=p.sw;img.height=p.sh;
-    const c=img.getContext('2d');
-    c.drawImage(sheet,p.sx,p.sy,p.sw,p.sh,0,0,p.sw,p.sh);
-    const mask=c.createLinearGradient(0,0,0,86);
-    mask.addColorStop(0,'transparent');
-    mask.addColorStop(.46,'#0009');
-    mask.addColorStop(1,'#000');
-    c.globalCompositeOperation='destination-in';
-    c.fillStyle=mask;c.fillRect(0,0,p.sw,p.sh);
-    frames[index]=img;
-    return img;
-  }
-
   function cinematic(g,s) {
     const sheet=Stages.hull('yasakani');
     if (!sheet) return false;
     const p=Skills.cinema(s);
-    const {i,t,at,x,y,k,sw,sh,recovery,lights}=p;
-    const cx=D.WIDTH/2, h=D.HEIGHT;
+    const {i,t,at,x,y,k,sw,sh,sx,sy,recovery,lights}=p;
+    const cx=x+sw*k/2, h=y+sh*k;
     const fade=sat(t/.07)*(1-recovery);
     const alpha=s.opacity*fade;
     g.save();
     g.globalAlpha=fade;
-    g.drawImage(frame(sheet,p),x,y,sw*k,sh*k);
+    g.imageSmoothingEnabled=true;
+    g.drawImage(sheet,sx,sy,sw,sh,x,y,sw*k,sh*k);
     if (!s.reduced) {
       g.globalCompositeOperation='lighter';
       // A spinning, foreshortened pair of trails bridges the changes of pose.
@@ -234,8 +215,8 @@ window.IronGame.Light=(function({Data:D,Stages,Abilities:Skills,USScenes:US}) {
       } else {
         const flash=sat(1-(t-at)/.075);
         g.globalAlpha=alpha*flash*(i===5?.86:.4);
-        stroke(g,0,y+sh*k*.8,D.WIDTH,y+sh*k*.25,26,'#ffbd41');
-        stroke(g,0,y+sh*k*.8,D.WIDTH,y+sh*k*.25,6,'white');
+        stroke(g,x,y+sh*k*.8,x+sw*k,y+sh*k*.25,12,'#ffbd41');
+        stroke(g,x,y+sh*k*.8,x+sw*k,y+sh*k*.25,2,'white');
       }
       if (i===5 && t<1.42) {
         g.globalAlpha=alpha*(1-(t-at)/.38);
@@ -254,15 +235,6 @@ window.IronGame.Light=(function({Data:D,Stages,Abilities:Skills,USScenes:US}) {
           stroke(g,o.x,o.y,o.x+len*Math.cos(a),o.y+len*Math.sin(a),3,'#fff49aab');
         }
       }
-    }
-    if (i<5) {
-      const ty=y+Math.min(21,sh*k*.08);
-      g.globalAlpha=fade;
-      g.fillStyle='#080e26db';g.fillRect(cx-146,ty-15,292,30);
-      g.fillStyle='#ffcd49';g.fillRect(cx-146,ty+14,292*sat(t/1.04),2);
-      g.textAlign='center';g.textBaseline='middle';
-      g.font='bold italic 17px monospace';
-      g.fillStyle='#fff6be';g.fillText('YASAKANI NO MAGATAMA',cx,ty);
     }
     g.restore();
     return true;

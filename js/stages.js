@@ -3,6 +3,7 @@ window.IronGame.Stages = (function () {
   'use strict';
 
   var paths = {
+    interceptors:'art/interceptors.webp', outlet:'art/usa_outlet.webp',
     title: 'art/title.png', yasakani:'art/yasakani.webp', usa_ocean:'art/usa_ocean.webp',
     kor: 'art/kor.webp', usa: 'art/usa.webp', jpn: 'art/jpn.webp',
     chn: 'art/chn.webp', rus: 'art/rus.webp', eur: 'art/eur.webp', isr: 'art/isr.webp',
@@ -85,60 +86,46 @@ window.IronGame.Stages = (function () {
       g.restore();
     }
   }
-  // Cache a feathered end tile per viewport. Only water blends into water.
-  // The harbor walls end cleanly at the two striped breakwaters.
-  let outlet;
-  function harborExit(harbor,w,h,offset) {
-    if (outlet && outlet.width===w && outlet.height===h+145 && outlet.offset===offset) return outlet;
+  // Paint the route once. The beacons, shoals and deep swells now travel
+  // together with the same scroll offset, including during the Ford approach.
+  let route;
+  function channel(harbor,exit,w,h) {
+    if (route && route.width===w && route.height===h*3) return route;
     const tile=document.createElement('canvas');
-    tile.width=w;tile.height=h+145;tile.offset=offset;
+    tile.width=w; tile.height=h*3;
     const c=tile.getContext('2d');
     c.imageSmoothingEnabled=false;
-    tileMap(c,harbor,w,h+145,offset);
+    const mouth=Math.round(h*1.47);
+    c.drawImage(harbor,0,mouth*.845,w,mouth);
+    // Only crossfade the channel. Overlap the quay behind the radar mast
+    // and the deck, keeping the buildings opaque through the entire scroll.
     c.globalCompositeOperation='destination-out';
-    const fade=c.createLinearGradient(0,0,0,144);
-    fade.addColorStop(0,'black');fade.addColorStop(1,'transparent');
-    c.fillStyle=fade;
-    c.fillRect(w*.22,0,w*.56,145);
-    outlet=tile;
-    return tile;
+    c.save();
+    c.scale(w/420,mouth/840);
+    c.beginPath();
+    for(const [x,y] of [[0,0],[420,0],[420,838],[338,754],[325,761],[307,807],
+      [289,807],[103,807],[74,833],[42,822],[34,798],[0,798]]) c.lineTo(x,y);
+    c.closePath();c.fill();
+    const channelBlend=c.createLinearGradient(0,807,0,840);
+    channelBlend.addColorStop(0,'black');channelBlend.addColorStop(1,'transparent');
+    c.fillStyle=channelBlend;c.fillRect(95,807,205,33);
+    c.restore();
+    c.globalCompositeOperation='destination-over';
+    c.drawImage(exit,0,0,w,mouth);
+    const foam=c.createLinearGradient(0,h*.39,0,h*.69);
+    foam.addColorStop(0,'#000');foam.addColorStop(1,'#0000');
+    c.globalCompositeOperation='destination-out';
+    c.fillStyle=foam;c.fillRect(0,0,w,mouth);
+    return route=tile;
   }
-
-  // The mouth of the channel passes down the screen. Hold open water through
-  // the approach, battle, sinking and departure, including skipped cinematics.
   function navalRoute(g,state,harbor,w,h) {
-    const t=state.phase==='wave' ? Math.min(1,Math.max(0,(state.clock-state.waveLength+4.6)/4)) : 1;
-    const ocean=surface('usa_ocean');
-    if (!t || !ocean) { tileMap(g,harbor,w,h,state.scroll);return; }
-    tileMap(g,ocean,w,h,state.scroll);
-    if (t>=1) return;
-    const y=(h+230)*t-145;
-    const offset=Math.round(state.scroll-4*state.map.speed*t+145);
-    g.drawImage(harborExit(harbor,w,h,offset),0,Math.round(y));
-    // Taper both breakwaters at the exit, with navigation lights and spray.
-    for (const side of [0,1]) {
-      g.save();g.translate(side*w,y);if (side) g.scale(-1,1);
-      const pier=w*.22;
-      for (const [dy,height,color] of [[-9,22,'#072747'],[-9,14,'#8caabc'],[-9,3,'#efffff'],[2,4,'#465575']]) {
-        g.fillStyle=color;g.fillRect(0,dy,pier,height);
-      }
-      for (let x=2;x<pier-5;x+=13) {
-        g.fillStyle='#222842';g.fillRect(x,-3,11,5);
-        g.fillStyle='#ffb532';g.fillRect(x,-3,5,5);
-      }
-      g.fillStyle='#0c1935';g.fillRect(pier-18,-41,11,36);
-      for (let i=0;i<3;i++) {
-        g.fillStyle=i===1?'#ff5432':'#fffddd';g.fillRect(pier-16,-32+i*9,7,7);
-      }
-      g.fillStyle=side?'#ff2744':'#35ff96';g.fillRect(pier-20,-46,15,8);
-      g.fillStyle='#fff';g.fillRect(pier-16,-45,7,4);
-      for (let i=1;i<=32;i++) {
-        const x=(i*17)%pier;
-        g.fillStyle=i%3?'#73d4ff':'#ffffff';
-        g.fillRect(x,-16-i%7+Math.sin(state.time*7+i)*4,3+i%6,2);
-      }
-      g.restore();
-    }
+    const ocean=surface('usa_ocean'), exit=hull('outlet');
+    if (!ocean || !exit) { tileMap(g,harbor,w,h,state.scroll);return; }
+    const elapsed=(state.scroll-state.harborStart)/state.map.speed;
+    const y=Math.round(h*(-1.65+elapsed*.165));
+    tileMap(g,ocean,w,h,y);
+    if (y<h*.62) g.drawImage(channel(harbor,exit,w,h),0,y);
+    else route=null;
   }
 
   function draw(g,state) {
@@ -146,7 +133,7 @@ window.IronGame.Stages = (function () {
     const w=g.canvas?.width || D.WIDTH, h=g.canvas?.height || D.HEIGHT;
     const key=state.sector?.art || state.map.art;
     const sky=key==='usa_sky' && hull(key);
-    const image=sky ? null : surface(key);
+    const image=sky ? null : key==='usa_harbor' ? hull(key) : surface(key);
     g.fillStyle='#080e24';
     g.fillRect(0,0,w,h);
     if (sky) {
