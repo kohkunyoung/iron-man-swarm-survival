@@ -1,5 +1,5 @@
 // browser_smoke.py --campaign. 출격과 이동은 실제 입력으로 하고 그림만 간헐적으로 갱신한다.
-id => {
+async id => {
   const {Game,Data:D,Renderer,Tactics:T}=IronGame;
   const click=sel=>document.querySelector(sel).click();
   document.querySelectorAll('#suit-index button')[Object.keys(D.SUITS).indexOf(id)].click();
@@ -9,7 +9,7 @@ id => {
   };
   const render=Renderer.renderGame;
   let frames=0;
-  Renderer.renderGame=state=>{ if (++frames%600===0) render(state); };
+  Renderer.renderGame=state=>{ if (++frames%2400===0) render(state); };
   const held=new Set();
   function key(code,down) {
     if (held.has(code)===down) return;
@@ -83,7 +83,7 @@ id => {
       s=Game.getState(); p=s.player;
       check(Array.from(document.querySelectorAll('.action:not([hidden]) b'),el=>el.textContent).join('/')===(id==='gojo'?'Q/W/E/R':'Q/W/Ult'),'공통 기술명');
       check(s.suit.id===id && !s.sp && s.power===1 && s.lives===3 && s.map===map,'초기 자원');
-      for(let i=0;i<60*300 && s.mode==='playing';i++){
+      for(let i=0;i<60*1800 && s.mode==='playing';i++){
         check(s.chapter===chapter && s.map===map,'국가 자동 전환');
         visited.add(s.map.code);
         if (s.boss?.mid) mids.add(s.boss.def.id);
@@ -118,15 +118,19 @@ id => {
       const save=readSave();
       check(save.records[id].total===kills && save.records[id].wins===chapter+1 && save.bestScore===score,'저장');
       click('#btn-result-lobby');
+      // Return control between simulated missions so the browser can finish
+      // image requests and discard resources from the previous operation.
+      await new Promise(resolve=>requestAnimationFrame(resolve));
     }
   } finally {
     Renderer.renderGame=render;
     Math.random=random;
   }
-  check(mids.size===2 && mids.has('usa_apache') && mids.has('usa_sub'),'미군 중간보스 누락');
-  check(visited.size===7 && summaries.size===7 && warnings.size===17 && warnings.has('usa_apache'),'7개국·16기함·아파치 소개 누락');
-  check(hazards>=28,'국가별 기습 무기 누락 '+hazards);
-  check(['turret','train','gunboat','heavy'].every(k=>ground.has(k)) && formations && parts && uses,'공격 및 보급 누락');
+  check(mids.size===172 && mids.has('usa_apache') && mids.has('usa_sub'),'중간보스 누락');
+  check(visited.size===43 && summaries.size===43 && warnings.size===344 &&
+    Object.keys(D.BOSSES).every(id=>warnings.has(id)),'43개 작전의 보스·중간보스 소개 누락');
+  check(hazards===42*8+7,'국가별 기습 무기 누락 '+hazards);
+  check(['turret','gunboat','heavy'].every(k=>ground.has(k)) && formations && parts && uses,'공격 및 보급 누락');
   check(ammo.size===2 && Object.keys(D.ITEMS).every(k=>ammo.has(k)),'캡슐 누락 '+Array.from(ammo));
-  return [id,Math.round(totalTime)+'s',kills+' kills',parts+' parts',hazards+' hazards',misses+' misses','7 MISSIONS OK'].join(' ');
+  return [id,Math.round(totalTime)+'s',kills+' kills',parts+' parts',hazards+' hazards',misses+' misses','43 MISSIONS OK'].join(' ');
 }

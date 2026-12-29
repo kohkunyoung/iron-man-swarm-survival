@@ -260,6 +260,12 @@ window.IronGame = window.IronGame || {};
     }
   }
 
+  function impact(armor) {
+    if (!canPlay('armor-contact', 145)) return;
+    playNoise(.046,.044,'bandpass',3100,850,0);
+    playTone('triangle',armor?1210:712,armor?470:178,.059,.040,.003);
+    playTone('sine',186,81,.083,.056,0);
+  }
   function playPlayerHit() {
     if (!canPlay('phit', 120)) return;
     playNoise(0.16, 0.22, 'bandpass', 580, 140, 0);
@@ -335,16 +341,17 @@ window.IronGame = window.IronGame || {};
     flying=false;
     syncBgm();
   }
-  function flyby(offset) {
+  function flyby(offset,pace=1) {
     if (!ctx || !unlocked || !bgmActive) return;
     if (!flying) { flying=true; syncBgm(); }
     if (!banks.flyby || offset>=banks.flyby.duration) return;
-    if (jet && Math.abs(ctx.currentTime-jetStart-offset)<.16) return;
+    if (jet && jet.playbackRate.value===pace && Math.abs((ctx.currentTime-jetStart)*pace-offset)<.16*pace) return;
     if (jet) { jet.stop(); jet.disconnect(); }
     jet=ctx.createBufferSource();
     jet.buffer=banks.flyby;
     jet.connect(sfxGain);
-    jetStart=ctx.currentTime-offset;
+    jet.playbackRate.value=pace;
+    jetStart=ctx.currentTime-offset/pace;
     jet.start(0,offset);
   }
 
@@ -381,7 +388,7 @@ window.IronGame = window.IronGame || {};
   function stopApproach() {
     if (arrivalSound) { arrivalSound.stop(); arrivalSound.disconnect(); arrivalSound=null; }
   }
-  function approach(id,offset) {
+  function approach(id,offset,pace=1) {
     if (!ctx || !unlocked || !bgmActive) return;
     if (id==='usa_apache') {
       // The loop continues into combat. Pause/resume restores the approach pitch.
@@ -389,20 +396,23 @@ window.IronGame = window.IronGame || {};
       if (blades && offset<1.52) {
         const ramp=.65+.35*offset/1.52;
         blades.playbackRate.setValueAtTime(ramp,ctx.currentTime);
-        blades.playbackRate.linearRampToValueAtTime(1,ctx.currentTime+1.52-offset);
+        blades.playbackRate.linearRampToValueAtTime(1,ctx.currentTime+(1.52-offset)/pace);
         playNoise(.56,.22,'lowpass',350,2000,0);
-        playTone('triangle',79*ramp,79,1.52-offset,.14,0);
+        playTone('triangle',79*ramp,79,(1.52-offset)/pace,.14,0);
       }
       return;
     }
-    const key='entry_'+id;
-    const map=window.IronGame.Data.CHAPTERS.find(ch=>ch.sectors);
-    const span=map.sectors[map.bosses.indexOf(id)]?.intro;
+    const def=window.IronGame.Data.BOSSES[id],span=def?.intro;
     if (!span || offset>=span) return;
+    // Cache reusable hull profiles rather than hundreds of stereo buffers.
+    const family=id==='usa_raider'?id:def.kind==='sub'?'sub':
+      def.medium==='sea'?'usa_ford':def.medium==='land'?'usa_abrams':def.kind==='rotor'?'rotor':'jet';
+    const key='entry_'+family+'_'+span;
     stopApproach();
-    banks[key]=banks[key] || window.IronGame.Synthesis.approach(ctx,id,span);
+    banks[key]=banks[key] || window.IronGame.Synthesis.approach(ctx,family,span);
     arrivalSound=ctx.createBufferSource();
     arrivalSound.buffer=banks[key];
+    arrivalSound.playbackRate.value=pace;
     arrivalSound.connect(sfxGain);
     arrivalSound.start(0,offset);
   }
@@ -434,12 +444,15 @@ window.IronGame = window.IronGame || {};
   function stopDefeat() {
     if (crash) { crash.stop(); crash.disconnect(); crash=null; }
   }
-  function defeat(id,offset) {
+  function defeat(id,offset,pace=1) {
     if (!ctx || !unlocked || !bgmActive || offset>=2.24) return;
     stopDefeat();
-    banks[id]=banks[id] || window.IronGame.Synthesis.defeat(ctx,id);
+    const def=window.IronGame.Data.BOSSES[id];
+    const profile=def.branch===3?'usa_f47':def.medium==='air'?'usa_raider':def.medium==='sea'?'usa_ford':'usa_abrams';
+    banks[profile]=banks[profile] || window.IronGame.Synthesis.defeat(ctx,profile);
     crash=ctx.createBufferSource();
-    crash.buffer=banks[id];
+    crash.buffer=banks[profile];
+    crash.playbackRate.value=pace;
     crash.connect(sfxGain);
     crash.start(0,offset);
   }
@@ -700,7 +713,7 @@ window.IronGame = window.IronGame || {};
     playPickup: playPickup,
     playEvolution: playEvolution,
     playWarning: playWarning,
-    playPlayerHit: playPlayerHit,
+    impact, playPlayerHit: playPlayerHit,
     title: title, defeat: defeat,
     hover: function () {
       if (canPlay('hover',55)) playTone('sine',710,908,.036,.06,0);

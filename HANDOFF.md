@@ -2,11 +2,27 @@
 
 ## 현재 최신 상태
 
-**v8.3.0** · 기준 커밋은 `ba2c005`다. 7개국과 파일럿 2명, 구간 보스 16종과 미국 중간보스 2종, 게임용 WebP 54개를 사용한다. [README.md](README.md)에 실행법, [GDD.md](GDD.md)에 패턴과 수치, [TODO.md](TODO.md)에 검증 절차를 기록했다.
+**v9.0.0** · 기준 커밋 `79c497c`에서 확장했다. 기존 파일럿 2명, 국가·연합 임무 43개, 배경 172개, 중간보스 172기, 구간 보스 172기다. 각 임무는 ARMY → NAVY → AIR FORCE → FINAL로 완결된다. [README.md](README.md)에 실행법, [GDD.md](GDD.md)에 수치와 규칙, [TODO.md](TODO.md)에 검증 절차를 기록했다.
 
 **사용자 작업 우선순위**는 키자루와 미국 전장이다. 다음 변경도 이 조합을 먼저 구현하고 확인한다. 다른 국가의 후속 작업에도 미국 전장의 제작 수준을 적용한다. 국가별 병기 실루엣, 전장 연결, 중간 교전, 보스 등장·무작위 공격·격파, 발사 위치와 조준 예고, 전용 사운드 및 세로 화면 검증을 함께 챙긴다. 기존 저장의 캐릭터와 첫 출격 국가 선택은 보존한다.
 
 **연출 작업 방식**은 사용자 요청에 따라 주요 연출마다 별도의 콘셉트 아트를 먼저 그린 뒤 게임에 적용한다. 파일럿 기술은 애니메이션 장면에서 시선·손동작·발사 방향을 참고하고 사용자 제공 원화를 바탕으로 그린다. [보스 필살기 시안](docs/signatures.webp)과 [명판 시안](docs/break-contact.webp)을 참고한다.
+
+## [Codex] v9.0.0 전장 확장, 개발자 모드와 보스 내구도
+
+- 파일럿은 키자루와 고죠만 유지한다. 기존 7개 선택 인덱스를 고정하고 확장 대상 36개를 붙였다. 보스 344개의 `id`와 `hull`을 각각 고유하게 할당했다. 국가별 FINAL 중간보스와 보스의 근거는 [공개 사업 출처](docs/PROJECTS.md)에 있다. 도입, 공동 개발, 개량, 시제기 보도와 공식 명칭을 구분한다.
+- `index.html`에서 순차 스크립트 20개를 읽는다. `data.js` 뒤 `missions.js`가 `CHAPTERS`, `BOSSES`, `HULLS`, `PATTERNS`, `medium`과 `attackName`을 채우고 `atlas.js`가 `IronGame.Atlas`에 잘라낼 좌표와 32×32 피격 마스크를 제공한다. `operations.js`는 `campaign.js` 앞, `world-art.js`는 `renderer.js` 앞에 로드한다.
+- `Data.BOSS_SCALE`은 10이며 `BOSSES[id].hp`에는 이미 반영했다. `Campaign.spawnBoss`가 전투 모드 계수를 한 번 더 적용한다. `Tactics.hit(s,t,damage,port,point)`의 마지막 두 인자는 선택 사항이다. `point`는 첫 접촉 좌표이고, `boss.hit`은 장갑과 초과 피해를 반영한 실제 감소량, `boss.contact`는 착탄 불꽃이다. `WorldArt.detonation`이 일반 적의 다중 폭발과 해상 포말을 그린다.
+- `Data.SPEEDS`와 저장 필드 `pace`는 일반 출격 전용이다. `ironman_swarm_save_v1`과 이전 크레딧·기록·설정 및 업그레이드 필드를 유지한다. `Data.REVIEW_SPEEDS`는 시연 전용이다. `Campaign.start(save,{review:true,encounter,part,pace})`, `section(s)`, `jump(s,index)`는 0~15 지점을 쓴다. 4 × 전장 인덱스 + 세부 구간이며 각각 0부터 센다. 교전 중 일시정지한 경우에만 `seekAttack(s,index)`가 이전 위협을 비우고 공격 순서를 바꾼다.
+- 시연은 플레이어의 사격·기술·피해·보급·점수만 차단하고 적은 실전과 동일하게 발사한다. 중간보스와 보스는 `Campaign.patterns(def)` 순서로 모두 공격한 뒤 자동 퇴장한다. `s.reviewed`는 재생 이력이며 저장하지 않는다. `Game`과 `Progression.bank` 모두 시연 기록 집계를 건너뛴다.
+- `Stages.prepare(map,sector,suit)`는 필요한 배경과 현 구간의 시트를 남기고 이전 스프라이트와 지형 타일 캐시를 비운다. 미국 육군의 원본이 늦게 들어오면 예비 활주로를 먼저 그린다. 미국의 구간 보스와 교전할 때는 다음 전장의 지형을 미리 읽는다. `Stages.hull(id)`에는 보스 ID 또는 그림 키를 전달할 수 있다. `file://`에서 화소를 읽지 않는다. 병기 시트 변경 시 `Atlas` 좌표와 마스크를 함께 변경한다. `Arsenal.hullMask(key)`는 충돌·발사점·비행운 계산에 쓰인다. `Operations`에서 양쪽 날개에 공통으로 들어가는 장착 위치를 한 번 계산하고 `WorldArt`에서 같은 포트에 표시한다. 버지니아급의 3.65초 소개는 `WorldArt.approach`와 `Audio.approach`의 잠수함 음향을 사용한다.
+- DOM ID는 총 72개다. `btn-help`, `guide-modal`, `btn-close-guide`, `guide-nav`, `guide-content`와 별도 도감 페이지를 삭제했다. 빠른 국가 선택 전용 ID는 `btn-missions`, `country-modal`, `btn-close-country`, `mission-search`, `country-options`다. 일반 배속은 `btn-speed`, `btn-pause-speed`다.
+- 시연 설정에 `btn-review`, `review-modal`, `btn-close-review`, `review-mission`, `btn-review-pace`, `btn-review-all`, `review-branch`, `review-parts`를 쓴다. 전투·일시정지에는 `hud-score-label`, `hud-best-label`, `flight-controls`, `review-controls`, `review-index`, `review-action`, `btn-review-replay`, `btn-review-next`, `btn-review-speed`, `pattern-picker`를 추가했다.
+- 검증기는 `COLLAB_VERIFY_OK`다. 규칙 테스트 57개와 실사격 시연, 43개 임무 별점 비교, 모바일 뷰포트에서의 로딩·입력, 세 브라우저의 배경 172개와 보스 344기 등장·교전·파괴를 검사한다. 실제 휴대폰 환경의 성능, 조작감과 속도별 난이도는 별도 확인이 필요하다.
+
+## 이전 버전 기록
+
+아래 항목은 해당 시점의 구현과 기획 이력이다. 현재 동작은 위 버전과 GDD를 기준으로 한다.
 
 ## [Codex] v8.3.0 지구 타이틀과 항모별 공략, 보스 윤곽 판정
 
@@ -18,17 +34,14 @@
 - 고죠의 기술 ID는 그대로다. W는 아오 흡인, E는 무라사키 전방 관통이다. 음성 7종, `speak`와 `callout`을 삭제했다. 효과음과 음악은 유지한다.
 - 규칙 48개, 공유 검증기, 3개 브라우저의 표준 난이도 7개국 양쪽 파일럿 자동 완주와 Firefox 로컬 단일 HTML 실행을 확인했다. 모바일 실기기에서 장갑 체감과 시인성을 추가 점검한다.
 
-## [Codex] 전장 설계 노트 02
+## [Codex] 전장 확장 기획 이력
 
-- [중국 3구간](docs/mission-plans.html#chn)은 J-20 웨이룽, 4구간은 003형 푸젠으로 기획했다. `docs/j20.webp`는 기획서용 원화다.
-- `docs/expansion.js`에 상세 6개국과 후속 후보 30개국을 추가했다. 상세안은 기존 6개와 합쳐 12개 임무다. 기획서 안에서만 `#variants`로 중국 보스를 고르고 `#q`와 `#region`으로 후속 후보를 검색한다. 게임 DOM, Data, 함수, 저장 키, 전투 수치 변경은 없다.
-- 먼저 구현할 때는 기획용 도식과 실제 발사 지점을 대조하고, 도입·공동 개발 장비와 시제기 표기를 다시 확인한다. 추가 후보 별점은 미실측이다.
+- v8.3.0 당시 중국의 J-20 등 상세안 12개와 추가 후보 30개를 검토했다. v9.0.0에서 미국과 합쳐 43개 임무로 구현했다. 초기 도식과 별도의 검색·재생 페이지는 제거했다.
 
 ## [Codex] v8.2.1 별점 조정 및 6개국 확장 기획
 
 - `Data.CHAPTERS[].stars`는 기존 순서대로 4, 5, 4, 5, 4, 4.5, 3.5다. `Selection.rating`은 소수점이 있는 칸에서 별의 왼쪽 절반을 겹쳐 그린다. 검증기는 1~5 사이 0.5 단위를 허용한다. DOM, 저장 키, 임무 순서와 기존 전투 공식은 유지했다.
 - `s.threat`의 소수 부분은 탄속과 공격 간격에 그대로 사용한다. 발수 등 정수 조건만 구분한다. `node tests/ratings.js`로 미국 외 전장의 최초 19초 관측 탄수와 첫 보스의 평상시 사격 간격을 비교한다. 미국은 12초부터 아파치가 등장하므로 별도 비교한다.
-- [전장 설계 노트](docs/mission-plans.html)는 6개국 24구간, 국가별 보스 패턴 시연, 별점 실측과 확장 후보를 담은 독립 문서다. 게임 런타임에는 신규 경로나 병기를 추가하지 않았다.
 - `COLLAB_VERIFY_OK`, 규칙 41개, Chromium·Firefox·WebKit에서 양쪽 파일럿의 7개국 표준 난이도 완주를 확인했다. 자동 플레이를 사람의 체감 난이도나 국가별 전력 통계로 해석하지 않는다.
 
 ## [Codex] v8.2.0 미국 지원 화기와 잠수함, 키자루와 고죠 전투 개편
@@ -68,7 +81,7 @@
 
 ## [Codex] v7.8.0 교차 발사, 원형 엄폐, 피격과 격파 연출
 
-- `shot-name`, `ultimate-name`, `stage-brief`를 제거했다. DOM은 49개, 스크립트는 16개다. 자세한 무장과 보스 목록은 Field Guide에 남아 있다. `data-stars`와 `data-mode`에 따라 글자색이 달라진다.
+- `shot-name`, `ultimate-name`, `stage-brief`를 제거했다. DOM은 49개, 스크립트는 16개다. `data-stars`와 `data-mode`에 따라 글자색이 달라진다.
 - `Data.SKILLS[i].label`은 Q·W·Ult, `.key`는 Q·W·E다. 기존 `suit.labels`, `suit.keys`, `Data.skillKey`를 대체한다. Space도 Ult다. 저장 형식과 사격 수치는 그대로다.
 - `Abilities.cinema`와 `Light.cinematic`은 제공된 00→01→03→02 네 컷으로 여섯 단계를 표현한다. 02의 교차 자세를 충전부터 발사 종료까지 유지한다. 손끝 좌표는 1536×1024 원본 기준 (1158,179), (1410,167)이다. `dome`은 광탄의 시각 효과이며 추가 피해를 주지 않는다.
 - `Data.cover(s.arrival)`이 `u,v` 비율과 `Data.PILOT_SIZE`로 반경 49.5px의 원을 계산한다. 종전 `widthOfLane`과 `arrival.lane`을 제거했다. 2초에 코어 반경까지 검사하며 기존 무적과 1,000점 보너스를 유지한다.

@@ -1,0 +1,61 @@
+// Browser-only rendering audit. One sector at a time, with the same map
+// cache used by the game. Read pixels only in the local HTTP test harness.
+async () => {
+  const {Renderer:R,Data:D,Stages,Campaign:C,Progression:P,Tactics:T}=IronGame;
+  const charts=new Set(), seen=new Set();
+  const canvas=document.querySelector('#game-canvas');
+  const g=canvas.getContext('2d');
+  const check=(ok,msg)=>{if(!ok)throw Error(msg);};
+  const terrain=document.createElement('canvas');
+  const t=terrain.getContext('2d',{willReadFrequently:true});
+  for(const [index,map] of D.CHAPTERS.entries()) {
+    const s=C.start(P.load({selectedStage:index,selectedSuit:'gojo'}),{review:true,pace:1});
+    for(const [branch,sector] of map.sectors.entries()) {
+      C.jump(s,branch*4);
+      await artReady(sector.art,...sector.escorts,sector.midboss,sector.boss,'blast','foam');
+      if (sector.art==='usa_harbor') await artReady('usa_ocean','outlet');
+      const chart=Stages.hull(sector.art);
+      check(chart.width>=300 && chart.height>=500,sector.art+' chart size '+chart.width+'×'+chart.height);
+      // Check coverage at several wrap offsets, including fractional canvas ratios.
+      for (const w of [420,960]) {
+        terrain.width=w;terrain.height=740;
+        for (const scroll of [0,455,1077]) {
+          Stages.draw(t,{...s,scroll,reduced:true});
+          for(let y=0;y<740;y+=92) {
+            const row=t.getImageData(0,y,w,1).data;
+            check(new Set(new Uint32Array(row.buffer)).size>=8,'Map row '+sector.art+' w='+w+' y='+y);
+          }
+        }
+      }
+      // Fingerprint each map on a reduced grid to catch duplicated source regions.
+      terrain.width=16;terrain.height=24;
+      t.drawImage(chart,0,0,16,24);
+      const hash=t.getImageData(0,0,16,24).data.reduce((v,n)=>Math.imul(v,31)+n|0,0);
+      check(!charts.has(hash),'Repeated map '+sector.art);
+      charts.add(hash);
+      for(const [k,id] of [sector.midboss,sector.boss].entries()) {
+        C.jump(s,branch*4+1+k*2);
+        const def=D.BOSSES[id], intro=def.intro||D.FLYBY_DURATION;
+        const ship=Stages.hull(id);
+        check(!!ship && ship.width>=42 && ship.height>=45,'Missing ship '+id);
+        printed.clear();
+        C.advance(s,D.plateStart(s)-.12); R.renderGame(s);
+        check(printed.has(def.name),'Missing introduction '+id);
+        C.advance(s,intro-s.clock+.88); R.renderGame(s);
+        check(s.boss?.def===def && s.boss.attack,'No combat '+id);
+        for(let j=0;j<45 && s.boss.cloak;j++) C.advance(s,.1);
+        const b=s.boss;
+        check(!b.cloak,'Cloaked '+id);
+        for (let n=0;n<2;n++) T.hit(s,b.parts[3],b.parts[3].max);
+        R.renderGame(s);
+        check(s.phase==='boss' && !!b.dead,'Exit '+id);
+        C.advance(s,.68);R.renderGame(s);
+        check(k?s.wreck?.boss===b:s.falling===b,'Missing destruction '+id);
+        check(g.globalAlpha===1 && g.globalCompositeOperation==='source-over','Canvas state '+id);
+        seen.add(id);
+      }
+    }
+  }
+  check(charts.size===172 && seen.size===344,'Missing encounters');
+  return charts.size+' CHARTS / '+seen.size+' ENCOUNTERS OK';
+}

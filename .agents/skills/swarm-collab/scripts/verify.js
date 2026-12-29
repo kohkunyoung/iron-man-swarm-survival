@@ -11,8 +11,8 @@ const vm = require('vm');
 
 const ROOT = path.resolve(__dirname, '../../../..');
 const SCRIPTS = [
-  'js/data.js', 'js/progression.js', 'js/samples.js', 'js/synthesis.js', 'js/audio.js', 'js/tactics.js',
-  'js/arsenal.js', 'js/abilities.js', 'js/campaign.js', 'js/stages.js', 'js/entrance.js', 'js/us-scenes.js', 'js/light.js', 'js/renderer.js', 'js/selection.js', 'js/game.js'
+  'js/data.js', 'js/missions.js', 'js/atlas.js', 'js/progression.js', 'js/samples.js', 'js/synthesis.js', 'js/audio.js', 'js/tactics.js',
+  'js/arsenal.js', 'js/abilities.js', 'js/operations.js', 'js/campaign.js', 'js/stages.js', 'js/entrance.js', 'js/us-scenes.js', 'js/light.js', 'js/world-art.js', 'js/renderer.js', 'js/selection.js', 'js/game.js'
 ];
 const failures = [];
 
@@ -208,7 +208,7 @@ if (failures.length === 0) {
       if (rel === 'js/game.js') {
         const data = sandbox.IronGame.Data;
         storage[data.CONFIG.saveKey] = JSON.stringify({ unlockedSuits: Object.keys(data.SUITS) });
-        elements['guide-modal'].hidden = true;
+        elements['country-modal'].hidden = elements['review-modal'].hidden = true;
       }
       vm.runInContext(sources[rel], sandbox, { filename: rel });
     }
@@ -235,17 +235,40 @@ if (failures.length === 0) {
       assert(item && item.color && item.name, 'Missing capsule ' + id);
     }
     assert(D.actions(D.SUITS.gojo).map(k=>k.key+k.cost).join('/')==='Q10/W20/E30/R40', 'Expected four Gojo techniques');
-    const route = D.CHAPTERS.flatMap(ch => ch.bosses);
-    assert(D.CHAPTERS.length === 7 && route.length === 16 && new Set(route).size === 16, '7-country 16-boss campaign incomplete');
-    assert(D.CHAPTERS.map(c => c.code).join(',') === 'KOR,USA,JPN,CHN,RUS,EUR,ISR', 'Expected 7 country codes KOR..ISR');
+    const route = D.CHAPTERS.flatMap(ch=>ch.bosses);
+    const all = D.CHAPTERS.flatMap(ch=>ch.sectors.flatMap(sec=>[sec.midboss,sec.boss]));
+    const assets=IG.Stages.paths;
+    const codes='KOR USA JPN CHN RUS EUR ISR IND GBR TUR AUS SWE BRA FRA DEU ITA ESP NLD NOR FIN POL UKR CZE SRB CHE AUT ROU SVK BEL DNK GRC PAK TWN IRN SGP IDN ARE PRK ZAF EGY CAN ARG CHL';
+    assert(D.CHAPTERS.map(ch=>ch.code).join(' ')===codes,'Mission order changed, check saved indices');
+    assert(D.CHAPTERS.length===43 && all.length===344 && new Set(all).size===344 && Object.keys(D.BOSSES).length===344,'Incomplete campaign');
+    assert(new Set(all.map(id=>D.BOSSES[id].hull)).size===all.length,'Each encounter requires dedicated hull art');
+    assert(D.BOSS_SCALE>=10 && D.SPEEDS.includes(2) && D.REVIEW_SPEEDS.includes(4),'Missing pace or durability settings');
+    const art=['runway','flags','blast','foam',...Object.keys(D.SUITS).flatMap(id=>[id+'Flight',id+'Portrait'])];
+    const charts=new Set();
     for (const ch of D.CHAPTERS) {
       assert(Number.isInteger(ch.stars*2) && ch.stars>=1 && ch.stars<=5, 'Invalid star rating '+ch.code);
-      assert(ch.country && ch.hazard && ch.hazardName && ch.bosses.length === (ch.code==='USA'?4:2), 'Incomplete chapter metadata ' + ch.code);
+      assert(ch.country && ch.region && ch.units && ch.bosses.length===4, 'Incomplete chapter metadata '+ch.code);
+      assert(ch.sectors.map(v=>v.title).join('/')==='ARMY/NAVY/AIR FORCE/FINAL','Sector order '+ch.code);
+      if (ch.code!=='USA') art.push('chart_'+ch.art);
+      for (const [i,sec] of ch.sectors.entries()) {
+        assert(sec.name && sec.boss===ch.bosses[i] && sec.midAt<sec.duration && sec.midIntro>2,'Sector '+ch.code+' '+i);
+        assert(sec.escorts.length>=3 && sec.escorts.every(h=>IG.Atlas[h]),'Invalid escort '+ch.code+' '+i);
+        assert([sec.before,sec.after].every(arr=>arr.some(k=>D.medium(D.HULLS[k])==='air')),'Missing flight formation '+sec.art);
+        assert(!charts.has(sec.art) && (assets[sec.art] || sec.art===ch.art+'_'+i),'Missing or repeated stage '+sec.art);
+        charts.add(sec.art);
+        for (const id of [sec.midboss,sec.boss]) {
+          const b=D.BOSSES[id];
+          assert(b?.name && b.hp>=58000 && b.country===ch.code && b.branch===i && b.mid===(id===sec.midboss),'Invalid boss '+id);
+          assert(b.arms && D.HULLS[b.hull] && (IG.Atlas[b.hull] || assets[b.hull]),'Missing hull or profile '+id);
+          const moves=IG.Campaign.patterns(b);
+          assert(moves.length>=3 && moves.every(key=>key && D.attackName(b,key)) && new Set(moves).size===moves.length,'Incomplete attack deck '+id);
+        }
+      }
     }
-    for (const id of route) assert(D.BOSSES[id]?.hp > 0 && D.BOSSES[id].pattern, 'Invalid boss ' + id);
-    const assets = IG.Stages.paths;
-    const art = route.concat(D.CHAPTERS.map(c => c.art),
-      Object.keys(D.SUITS).flatMap(id => [id + 'Flight',id + 'Portrait']));
+    for(const [key,entry] of Object.entries(IG.Atlas)) {
+      assert(assets['sheet_'+entry.sheet] && entry.rect.length===4 && entry.rect[2]>0 && entry.rect[3]>0,'Invalid atlas entry '+key);
+      assert(entry.mask.length===32 && entry.mask.some(Boolean),'Invalid hit mask '+key);
+    }
     const mid = D.CHAPTERS.find(c=>c.code==='USA').sectors[0].midboss;
     assert(mid==='usa_apache' && D.BOSSES[mid]?.pattern==='longbow' && !route.includes(mid), 'Missing separate Army midboss');
     const sub=D.CHAPTERS.find(c=>c.code==='USA').sectors[1].midboss;
@@ -257,8 +280,9 @@ if (failures.length === 0) {
       'usa_hornet','usa_burke','usa_raptor','usa_valkyrie','usa_cargo');
     assert(assets.usa_units && fs.existsSync(path.join(ROOT,assets.usa_units)), 'Missing US unit atlas');
     assert(IG.Samples.flyby?.length>10000, 'Missing local flyby sound');
-    assert(new Set(art.map(id => assets[id])).size === art.length, 'Expected unique WebP assets');
-    for (const key of [...art, 'title']) {
+    assert(art.concat('title','usa').every(id=>assets[id]),'Missing required WebP entry');
+    assert(new Set(Object.values(assets)).size===Object.keys(assets).length,'Expected unique WebP assets');
+    for (const key of Object.keys(assets)) {
       const src = assets[key];
       assert(src && src.startsWith('art/') && fs.existsSync(path.join(ROOT,src)), 'Missing local art ' + key);
     }
@@ -282,6 +306,19 @@ if (failures.length === 0) {
         elements['btn-pause'].click();
         elements['btn-pause-lobby'].click();
       }
+      elements['stage-index'].children[1].click();
+      elements['btn-review-all'].click();
+      const demo=IG.Game.getState();
+      IG.Campaign.jump(demo,5);
+      IG.Campaign.advance(demo,1.18);
+      assert(demo.review && demo.boss?.def.id==='usa_sub' && !demo.shots.length && demo.hazards.length>0,'Virginia review must show torpedoes');
+      demo.mode='paused';
+      assert(IG.Campaign.seekAttack(demo,1),'Cannot seek review attack');
+      demo.mode='playing';
+      IG.Campaign.advance(demo,.45);
+      assert(demo.boss?.attack==='silos' && demo.hazards.some(h=>h.launched && h.kind==='cruise'),'Review jumped to wrong attack');
+      IG.Campaign.advance(demo,60);
+      assert(demo.mode==='result' && !demo.score && demo.lives===3,'Review did not end safely');
     } catch (err) {
       failures.push('Headless gameplay smoke test error: ' + err.stack);
     }

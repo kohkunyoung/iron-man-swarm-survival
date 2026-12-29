@@ -3,7 +3,7 @@
 window.IronGame.Abilities = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G}) {
   function ready(s,index) {
     const skill=D.actions(s.suit)[index];
-    return !!skill && s.mode==='playing' && ['wave','warning','boss'].includes(s.phase) &&
+    return !s.review && !!skill && s.mode==='playing' && ['wave','warning','boss'].includes(s.phase) &&
       !s.wreck && !s.boss?.dead && s.sp>=skill.cost && !s.ultimateTime &&
       !s.skills.some(c=>c.id===skill.id);
   }

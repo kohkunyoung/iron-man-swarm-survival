@@ -2,8 +2,8 @@
 'use strict';
 window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Renderer, Campaign, Abilities, Tactics:T, Audio:A}) {
   const dom={}, keys=new Set(), pilots=Object.keys(D.SUITS);
-  let s={mode:'lobby'}, save, blocked=false, last=null, drag=null, tab='guide', focusBeforeGuide;
-  let savedStage=0, pilotPicker, stagePicker;
+  let s={mode:'lobby'}, save, blocked=false, last=null, drag=null;
+  let savedStage=0, pilotPicker, stagePicker, reviewStage=0, reviewSpeed=4;
   function cacheDomElements() {
     const ids = {
       saveNotice: 'save-notice',
@@ -21,7 +21,28 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Ren
       stageNext: 'stage-next',
       btnDifficulty: 'btn-difficulty',
       btnStartGame: 'btn-start-game',
-      btnHelp: 'btn-help',
+      btnMissions: 'btn-missions',
+      btnSpeed: 'btn-speed',
+      btnReview: 'btn-review',
+      reviewModal: 'review-modal',
+      btnCloseReview: 'btn-close-review',
+      reviewMission: 'review-mission',
+      btnReviewPace: 'btn-review-pace',
+      patternPicker: 'pattern-picker',
+      btnReviewAll: 'btn-review-all',
+      reviewBranch: 'review-branch',
+      reviewParts: 'review-parts',
+      hudScoreLabel: 'hud-score-label',
+      hudBestLabel: 'hud-best-label',
+      flightControls: 'flight-controls',
+      reviewControls: 'review-controls',
+      reviewIndex: 'review-index',
+      reviewAction: 'review-action',
+      btnReviewReplay: 'btn-review-replay',
+      btnReviewNext: 'btn-review-next',
+      btnReviewSpeed: 'btn-review-speed',
+      missionSearch: 'mission-search',
+      btnPauseSpeed: 'btn-pause-speed',
       battle: 'battle',
       hudScore: 'hud-score',
       hudBest: 'hud-best',
@@ -37,10 +58,9 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Ren
       btnSkill2: 'btn-skill-2',
       btnSkill3: 'btn-skill-3',
       btnUltimate: 'btn-ultimate',
-      guideModal: 'guide-modal',
-      btnCloseGuide: 'btn-close-guide',
-      guideNav: 'guide-nav',
-      guideContent: 'guide-content',
+      countryModal: 'country-modal',
+      btnCloseCountry: 'btn-close-country',
+      countryOptions: 'country-options',
       pauseModal: 'pause-modal',
       pauseLoadout: 'pause-loadout',
       musicLevel: 'music-level',
@@ -86,19 +106,17 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Ren
     dom.btnSound.setAttribute('aria-pressed',String(!save.muted));
     if (s.player) {
       s.reduced=save.reducedEffects;
-      s.cutIns=save.cutIns;
+      s.cutIns=s.review || save.cutIns;
       s.opacity=save.opacity/100;
     }
   }
   function bank() {
-    P.bank(s,save);
     savedStage=s.settlements;
+    if (s.review) return;
+    P.bank(s,save);
     write();
   }
   function digits(n) { return String(n).padStart(8,'0'); }
-  function badge(id) {
-    return '<span class="badge" style="--tone:'+D.ITEMS[id].color+'">'+id+'</span>';
-  }
   function showLobby() {
     if (s.mode==='paused') bank();
     s={mode:'lobby'};
@@ -106,6 +124,9 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Ren
     dom.lobby.hidden=false;
     dom.battle.hidden=dom.pauseModal.hidden=dom.resultModal.hidden=true;
     dom.bestScore.textContent=digits(save.bestScore);
+    dom.reviewModal.hidden=true;
+    dom.lobby.inert=false;
+    dom.btnSpeed.textContent='Speed '+save.pace+'×';
     dom.btnDifficulty.dataset.mode=save.difficulty;
     const mode=D.DIFFICULTIES[save.difficulty].name;
     dom.btnDifficulty.textContent=mode+' ›';
@@ -122,6 +143,7 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Ren
   }
   function refreshStage(animate=false) {
     stagePicker.show(save.selectedStage,animate);
+    Stages.prepare(D.CHAPTERS[save.selectedStage]);
   }
   function select(i) {
     if (s.mode!=='lobby') return;
@@ -136,6 +158,7 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Ren
   function setupRoster() {
     // Large, self-contained HTML builds can exceed CSS variable token limits.
     document.querySelector('.sky img').src=Stages.paths.title;
+    document.body.style.setProperty('--flags','url("'+Stages.paths.flags+'")');
     pilots.forEach((id,i)=>{
       const suit=D.SUITS[id];
       const b=document.createElement('button');
@@ -160,22 +183,50 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Ren
     stagePicker=Selection.picker(dom.stageIndex,dom.stagePrev,dom.stageNext,selectStage);
   }
   function clearInput() { keys.clear(); drag=null; last=null; }
-  function start() {
+  function start(review=false,checkpoint=0) {
+    dom.lobby.inert=false;
+    dom.reviewModal.hidden=true;
+    dom.flightControls.hidden=review;
+    dom.reviewControls.hidden=!review;
+    dom.hudScoreLabel.textContent=review?'MODE':'SCORE';
+    dom.hudBestLabel.textContent=review?'ATTACKS':'HI-SCORE';
+    dom.cinemaEnabled.disabled=review;
+    dom.cinemaEnabled.checked=review || save.cutIns;
     A.title(false); A.unlock(); A.playUiClick(); clearInput();
     dom.lobby.hidden=dom.resultModal.hidden=dom.pauseModal.hidden=true;
     dom.battle.hidden=false;
     Renderer.resize(dom.gameCanvas);
-    s=Campaign.start(save);
+    s=Campaign.start(save,{review,encounter:Math.floor(checkpoint/4),part:checkpoint%4,pace:reviewSpeed});
     savedStage=0;
     A.startBgm();
+    if (review) resumeCue();
     hud();
     Renderer.renderGame(s);
   }
   function hud() {
     function set(el,value) { if (el.textContent!==value) el.textContent=value; }
-    set(dom.hudStage,s.map.code+' '+(s.encounter+1)+'/'+s.map.bosses.length);
+    const speed=s.pace!==1 && !s.review?' · '+s.pace+'×':'';
+    set(dom.hudStage,s.map.code+' '+(s.encounter+1)+'/'+s.map.bosses.length+speed);
     const showBoss=['approach','warning','flyby','boss'].includes(s.phase) || s.wreck;
     set(dom.hudBoss,showBoss?(s.boss?.def||D.BOSSES[s.waveSeed]).name:'');
+    if (s.review) {
+      const part=Campaign.section(s), b=s.boss;
+      const name=b?.attack && D.attackName(b.def,b.attack);
+      const support=s.phase==='wave' && s.hazards.find(h=>h.label);
+      const action=s.wreck || s.phase==='down'?'Destruction':support?.label || name || ({
+        approach:'Entrance',flyby:'Flyover',wave:s.midDefeated?'Second wave':'Opening wave',
+        boss:'Engaging',clear:'Complete',depart:'Transfer',salvage:'Exit'
+      })[s.phase];
+      set(dom.hudScore,'DEV');
+      set(dom.hudBest,String(s.reviewed.reduce((sum,r)=>sum+r.moves.length,0)));
+      set(dom.hudLives,'INVULN');
+      set(dom.hudGraze,b?b.round+'/'+b.program.length:'');
+      set(dom.reviewIndex,s.sector.title+' · '+String(part+1).padStart(2,'0')+'/16');
+      set(dom.reviewAction,action);
+      set(dom.btnReviewSpeed,s.pace+'×');
+      dom.btnReviewNext.disabled=part>=15;
+      return;
+    }
     set(dom.hudScore,digits(s.score));
     set(dom.hudBest,digits(Math.max(s.score,save.bestScore)));
     set(dom.hudLives,'✈ × '+s.lives);
@@ -203,8 +254,17 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Ren
   function pause() {
     if (s.mode!=='playing') return;
     s.mode='paused'; clearInput(); A.stopBgm();
-    dom.pauseLoadout.textContent=s.suit.name+' · '+s.map.name+' · '+s.difficulty.name+' / '+(s.power===D.SEEKER?'HOMING':'POWER '+s.power)+' · '+s.sp+' SP / '+
+    dom.btnPauseSpeed.textContent='Speed '+s.pace+'×';
+    dom.pauseLoadout.textContent=s.review ? 'PATTERN REVIEW · '+s.map.country+' · '+s.sector.title+
+      ' / Enemy fire on · Invincible · No records' : s.suit.name+' · '+s.map.name+' · '+s.difficulty.name+' / '+(s.power===D.SEEKER?'HOMING':'POWER '+s.power)+' · '+s.sp+' SP / '+
       D.actions(s.suit).map(({cost,label},i)=>label+' '+s.suit.skills[i]+' ('+cost+')').join(' · ');
+    const b=s.review && s.boss;
+    dom.patternPicker.hidden=!b || b.dead;
+    if(!dom.patternPicker.hidden) {
+      dom.patternPicker.innerHTML='<h3>Jump to attack</h3>'+b.program.map((key,i)=>
+        '<button data-pattern="'+i+'" aria-current="'+(b.attack===key)+'"><span>0'+(i+1)+
+        '</span>'+D.attackName(b.def,key)+'</button>').join('');
+    }
     dom.pauseModal.hidden=false;
     dom.btnResume.focus();
   }
@@ -212,14 +272,84 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Ren
     if (s.mode!=='paused') return;
     dom.pauseModal.hidden=true;
     s.mode='playing'; clearInput(); A.unlock(); A.startBgm();
+    resumeCue();
+  }
+  function resumeCue() {
     if (s.boss?.def.id==='usa_apache' && !s.boss.dead) A.rotor(true);
-    if (s.phase==='approach') A.approach(s.waveSeed,s.clock);
-    if (s.phase==='flyby') A.flyby(s.clock);
-    if (s.wreck) A.defeat(s.wreck.boss.def.id,s.wreck.age);
+    if (s.phase==='approach') A.approach(s.waveSeed,s.clock,s.pace);
+    if (s.phase==='flyby') A.flyby(s.clock,s.pace);
+    if (s.wreck) A.defeat(s.wreck.boss.def.id,s.wreck.age,s.pace);
+  }
+  function changeSpeed() {
+    const review=s.review;
+    const options=review?D.REVIEW_SPEEDS:D.SPEEDS;
+    const n=options[(options.indexOf(s.player?s.pace:save.pace)+1)%options.length];
+    if (s.player) s.pace=n;
+    if (review) {
+      reviewSpeed=n;
+      if (s.mode==='playing') { A.stopBgm(); A.startBgm(); resumeCue(); }
+    } else {
+      save.pace=n;
+      dom.btnSpeed.textContent='Speed '+n+'×';
+      write();
+    }
+    dom.btnPauseSpeed.textContent='Speed '+n+'×';
+    if (s.player) hud();
+  }
+  function checkpoints(index) {
+    reviewStage=index;
+    const map=D.CHAPTERS[save.selectedStage], sector=map.sectors[index];
+    // Start decoding this branch while the player chooses a checkpoint.
+    Stages.prepare(map,sector,save.selectedSuit);
+    [...dom.reviewBranch.children].forEach((b,i)=>b.setAttribute('aria-pressed',String(i===index)));
+    const stops=[
+      ['Wave 1',sector.name],['Midboss',D.BOSSES[sector.midboss].name],
+      ['Wave 2','Reinforcements'],['Boss',D.BOSSES[sector.boss].name]
+    ];
+    [...dom.reviewParts.children].forEach((b,i)=>{
+      b.innerHTML='<small>'+stops[i][0]+'</small><strong>'+stops[i][1]+'</strong>';
+    });
+  }
+  function openReview() {
+    const m=D.CHAPTERS[save.selectedStage];
+    dom.reviewMission.textContent=m.country+' · '+D.SUITS[save.selectedSuit].name;
+    dom.btnReviewPace.textContent=reviewSpeed+'×';
+    dom.btnReviewPace.setAttribute('aria-label','Review speed '+reviewSpeed+'×');
+    dom.reviewModal.hidden=false;
+    dom.lobby.inert=true;
+    checkpoints(0);
+    dom.btnReviewAll.focus();
+  }
+  function closeReview() {
+    dom.reviewModal.hidden=true;
+    dom.lobby.inert=false;
+    dom.btnReview.focus();
+  }
+  function seek(delta) {
+    if (s.mode!=='playing' || !s.review) return;
+    const index=Campaign.section(s)+delta;
+    if(index<0 || index>=s.map.sectors.length*4) return;
+    A.stopBgm();clearInput();
+    Campaign.jump(s,index);
+    A.startBgm();resumeCue();
+    hud();Renderer.renderGame(s);
   }
   function result() {
     clearInput(); bank(); A.stopBgm();
     dom.resultModal.classList.toggle('won',s.victory);
+    dom.btnRetry.textContent=s.review?'Watch again':'Retry';
+    if (s.review) {
+      const moves=s.reviewed.reduce((sum,r)=>sum+r.moves.length,0);
+      dom.resultTitle.textContent='REVIEW COMPLETE';
+      dom.resultScore.textContent=s.map.code;
+      dom.resultStats.innerHTML='<div class="debrief">DEV MODE · NO RECORDS SAVED</div>'+
+        '<div class="stat"><span>Encounters shown</span><strong>'+s.reviewed.length+'</strong></div>'+
+        '<div class="stat"><span>Attacks shown</span><strong>'+moves+'</strong></div>';
+      dom.resultModal.hidden=false;
+      dom.btnContinue.hidden=true;
+      dom.btnResultLobby.focus();
+      return;
+    }
     dom.resultTitle.textContent=s.victory ? s.map.code+' MISSION CLEAR' : 'GAME OVER';
     dom.resultScore.textContent=digits(s.score);
     dom.resultStats.innerHTML='<div class="debrief">'+(s.victory?
@@ -232,54 +362,30 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Ren
     dom.btnContinue.hidden=s.victory;
     (s.victory?dom.btnResultLobby:dom.btnContinue).focus();
   }
-  function paintGuide() {
-    const suit=D.SUITS[save.selectedSuit];
-    for (const b of dom.guideNav.children) b.classList.toggle('current',b.dataset.tab===tab);
-    const row=(id,name,desc)=>'<div class="row">'+badge(id)+'<div>'+name+'<small>'+desc+'</small></div></div>';
-    if (tab==='theaters') {
-      dom.guideContent.innerHTML='<h3>Mission select</h3>'+
-        '<p>Swipe to pick a country. Stars show mission difficulty out of five. Your run ends after its last boss. The combat mode adjusts enemy fire and armor.</p>'+
-        D.CHAPTERS.map(ch=>{
-          const route=ch.bosses.flatMap((id,i)=>{
-            const mid=ch.sectors?.[i].midboss;
-            return mid?[mid,id]:[id];
-          }).map(id=>D.BOSSES[id].name).join(' → ');
-          return '<div class="row"><span class="badge" data-stars="'+ch.stars+'">'+ch.code+'</span><div>'+
-            ch.country+' · '+ch.stars+'/5 · '+ch.zone+' <em>'+route+'</em>'+
-            '<small>Units &nbsp; '+ch.units+' / Threat &nbsp; '+ch.hazardName+'</small></div></div>';
-        }).join('');
-    } else if (tab==='records') {
-      dom.guideContent.innerHTML='<h3>Career records</h3>'+
-        '<p>High score '+digits(save.bestScore)+' · Most kills '+save.bestKills+' · Longest flight '+Math.floor(save.bestTime)+'s</p>'+
-        pilots.map(id=>{
-          const p=D.SUITS[id], r=save.records[id];
-          return '<div class="row"><span class="badge" style="--tone:'+p.color+'">'+p.call[0]+'</span><div>'+
-            p.name+'<small>Best '+digits(r.score)+' · Kills '+r.total+' · Clears '+r.wins+' · Longest '+Math.floor(r.time)+'s</small></div></div>';
-        }).join('')+
-        '<p>Every sortie starts with three spare lives, 0 SP and power level one.</p>';
-    } else {
-      dom.guideContent.innerHTML='<h3>'+suit.name+' · '+suit.shot+'</h3><p>Drag to move. Fire is automatic. Tap a skill when you have enough SP. Continue after a defeat to resume the current mission.</p>'+
-        '<p>Only the center of your pilot takes a hit. Graze bullets for 100 points each. A hit with no spare lives ends the run.</p>'+
-        Object.entries(D.ITEMS).map(([id,v])=>row(id,v.name,v.info)).join('')+
-        D.actions(suit).map(({cost,color,label,id,key},i)=>'<div class="row"><span class="badge" style="--tone:'+color+'">'+label+'</span><div>'+
-          suit.skills[i]+'<small>'+cost+' SP'+(id==='ultimate'?' · '+key+' or Space':'')+'</small></div></div>').join('')+
-        (suit.id==='kizaru'?'<p>Build five parallel beams, then upgrade to a single guided beam that stops at the first target. Q detonates ahead. W sweeps right to left, destroying regular enemies and damaging bosses. Ult fires 250 shots.</p>':'<p>Infinity slows nearby bullets by up to 25%. Q knocks enemies back. W uses Blue to pull enemies into a vortex. E fires Hollow Purple straight ahead. R slows the entire field and hits all enemies. At full power, five seekers track enemies and stop on contact.</p>')+
-        '<p>Destroy artillery or missile launchers before they fire. Dodge torpedoes and the Ford’s marked laser sweep. Avoid red lines and impact circles. Slip through the gaps in the F-47’s pulse rings. Reach the cyan circle for 1,000 points. When the B-21 vanishes in combat, dodge the bombs until its outline flickers back.</p>'+
-        '<p>Hit anywhere on the hull. Target mounts to disable attacks. Stop Fujian’s launches by destroying its three catapults. Destroy every mount for 7,500 points.</p>';
-    }
+  function missionList() {
+    const normalize=str=>str.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f .·-]/g,'');
+    const query=normalize(dom.missionSearch.value);
+    const entries=D.CHAPTERS.map((ch,i)=>({ch,i}))
+      .filter(({ch})=>[ch.country,ch.code,ch.region].some(k=>normalize(k).includes(query)))
+      .sort((a,b)=>a.ch.country.localeCompare(b.ch.country,'en-US'));
+    dom.countryOptions.innerHTML=entries.map(({ch,i})=>
+      '<button class="mission-entry" data-mission="'+i+'" aria-pressed="'+(i===save.selectedStage)+'">'+
+        Selection.flag(ch.code)+'<strong>'+ch.country+'<small>'+ch.code+' · '+ch.region+'</small></strong>'+
+        '<span class="badge" data-stars="'+ch.stars+'">'+ch.stars+' / 5</span></button>'
+    ).join('') || '<p>No matches. Try another country or region.</p>';
+    dom.countryOptions.scrollTop=0;
   }
-  function openGuide(page) {
-    focusBeforeGuide=document.activeElement;
-    tab=page; paintGuide();
-    dom.guideModal.hidden=false; dom.guideContent.scrollTop=0;
+  function openCountries() {
+    dom.missionSearch.value='';
+    missionList();
+    dom.countryModal.hidden=false;
     dom.lobby.inert=true;
-    dom.btnCloseGuide.focus();
+    dom.btnCloseCountry.focus();
   }
-  function closeGuide() {
-    dom.guideModal.hidden=true;
+  function closeCountries() {
+    dom.countryModal.hidden=true;
     dom.lobby.inert=false;
-    showLobby();
-    focusBeforeGuide?.focus();
+    dom.btnMissions.focus();
   }
   function settings() {
     for (const [el,key] of [[dom.titleVolume,'music'],[dom.musicLevel,'music'],[dom.sfxLevel,'sfx'],[dom.fxOpacity,'opacity'],
@@ -308,7 +414,34 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Ren
       if (e.target.closest('button:enabled')) A.playUiClick();
     },true);
     dom.btnStartGame.addEventListener('click',()=>start());
-    dom.btnRetry.addEventListener('click',()=>start());
+    dom.btnRetry.addEventListener('click',()=>start(s.review,s.reviewStart));
+    dom.btnMissions.addEventListener('click',openCountries);
+    dom.btnCloseCountry.addEventListener('click',closeCountries);
+    dom.missionSearch.addEventListener('input',missionList);
+    dom.countryOptions.addEventListener('click',e=>{
+      const row=e.target.closest('[data-mission]');
+      if (row) {selectStage(Number(row.dataset.mission));closeCountries();}
+    });
+    for(const button of [dom.btnSpeed,dom.btnPauseSpeed,dom.btnReviewSpeed]) button.addEventListener('click',changeSpeed);
+    dom.btnReview.addEventListener('click',openReview);
+    dom.btnReviewPace.addEventListener('click',()=>{
+      const speeds=D.REVIEW_SPEEDS;
+      reviewSpeed=speeds[(speeds.indexOf(reviewSpeed)+1)%speeds.length];
+      dom.btnReviewPace.textContent=reviewSpeed+'×';
+      dom.btnReviewPace.setAttribute('aria-label','Review speed '+reviewSpeed+'×');
+    });
+    dom.patternPicker.addEventListener('click',e=>{
+      const button=e.target.closest('[data-pattern]');
+      if(button && Campaign.seekAttack(s,Number(button.dataset.pattern))) {
+        resume();hud();Renderer.renderGame(s);
+      }
+    });
+    dom.btnCloseReview.addEventListener('click',closeReview);
+    dom.btnReviewAll.addEventListener('click',()=>start(true));
+    [...dom.reviewBranch.children].forEach((b,i)=>b.addEventListener('click',()=>checkpoints(i)));
+    [...dom.reviewParts.children].forEach((b,i)=>b.addEventListener('click',()=>start(true,4*reviewStage+i)));
+    dom.btnReviewNext.addEventListener('click',()=>seek(1));
+    dom.btnReviewReplay.addEventListener('click',()=>seek(0));
     dom.btnContinue.addEventListener('click',()=>{
       if (!Campaign.continueRun(s)) return;
       dom.resultModal.hidden=true;
@@ -320,8 +453,6 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Ren
     dom.btnPauseLobby.addEventListener('click',showLobby);
     dom.btnPause.addEventListener('click',pause);
     dom.btnResume.addEventListener('click',resume);
-    dom.btnHelp.addEventListener('click',()=>openGuide('guide'));
-    dom.btnCloseGuide.addEventListener('click',closeGuide);
     dom.btnSound.addEventListener('click',()=>{
       save.muted=A.toggleMute(); dom.mute.checked=save.muted;
       applyOptions(); write();
@@ -331,9 +462,6 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Ren
       const choices=Object.keys(D.DIFFICULTIES);
       save.difficulty=choices[(choices.indexOf(save.difficulty)+1)%choices.length];
       write(); showLobby();
-    });
-    for (const b of dom.guideNav.children) b.addEventListener('click',()=>{
-      tab=b.dataset.tab; paintGuide(); dom.guideContent.scrollTop=0;
     });
     window.addEventListener('resize',()=>{
       if (s.mode==='lobby') {
@@ -370,8 +498,12 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Ren
     window.addEventListener('keydown',e=>{
       if (e.ctrlKey || e.altKey || e.metaKey) return;
       const code=e.code;
-      if (!dom.guideModal.hidden) {
-        if (code==='Escape') closeGuide();
+      if (!dom.reviewModal.hidden) {
+        if (code==='Escape') closeReview();
+        return;
+      }
+      if (!dom.countryModal.hidden) {
+        if (code==='Escape') closeCountries();
         return;
       }
       if (s.mode==='lobby' && ['ArrowLeft','ArrowRight'].includes(code) && e.target!==dom.titleVolume) {

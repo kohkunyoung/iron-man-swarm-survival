@@ -25,19 +25,20 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A}) {
     if (!center && s.hazards) {
       s.hazards = [];
       if (s.boss?.cloak) s.boss.cloak.cancelled=true;
+      if (s.boss?.queue) s.boss.queue=[];
     }
     s.bullets = center ? s.bullets.filter(b => distance(b, center)>range) : [];
     return before - s.bullets.length;
   }
   function drop(s, id, x, y) {
-    if (!Object.hasOwn(D.ITEMS,id)) return null;
+    if (s.review || !Object.hasOwn(D.ITEMS,id)) return null;
     const n = s.dropIndex++;
     const item = {id, x:clamp(x,18,D.WIDTH-18), y:clamp(y,20,D.HEIGHT-20), age:0, life:10.5,
       vx:(n%2 ? -1 : 1)*(39+n%4*6), vy:86+n%3*12};
     s.items.push(item);
     return item;
   }
-  function points(s, amount) { s.score += amount; }
+  function points(s, amount) { if (!s.review) s.score += amount; }
   // Preserve the remaining health fraction when a wave meets P6 for the
   // first time. Recollecting a lost upgrade never repairs a damaged unit.
   const reinforced={fighter:610,heavy:1350,turret:805,train:950,gunboat:930};
@@ -50,7 +51,7 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A}) {
   }
   function pickup(s, item) {
     const {id,x,y}=item;
-    if (!Object.hasOwn(D.ITEMS,id)) return false;
+    if (s.review || !Object.hasOwn(D.ITEMS,id)) return false;
     const def=D.ITEMS[id];
     let message;
     if (id==='SP') {
@@ -93,7 +94,7 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A}) {
   }
 
   function graze(s, bullet) {
-    if (bullet.grazed) return;
+    if (s.review || bullet.grazed) return;
     bullet.grazed = true;
     s.grazes++;
     points(s,100);
@@ -104,7 +105,7 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A}) {
 
   function damagePlayer(s) {
     const p = s.player;
-    if (s.mode !== 'playing' || p.safe>0 || s.phase==='clear' || s.phase==='approach' || s.phase==='flyby' || s.phase==='depart' || s.wreck?.age<.10) return;
+    if (s.review || s.mode !== 'playing' || p.safe>0 || s.phase==='clear' || s.phase==='approach' || s.phase==='flyby' || s.phase==='depart' || s.wreck?.age<.10) return;
     A.playPlayerHit();
     effect(s,'burst',p.x,p.y,'#ff6b28',68,.47);
     clear(s,p,186);
@@ -120,8 +121,40 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A}) {
     return s.enemies.concat(s.boss.parts).filter(e => !e.dead && e.y>0);
   }
 
-  function hit(s, t, damage, port) {
+  // Attribute damage after the armor gate and clamp overkill. A single
+  // floating number groups simultaneous rays and area hits on each boss.
+  function impact(s,t,damage,where) {
+    const boss=s.boss;
+    if (s.review || damage<=0) return;
+    const {x,y}=where;
+    const fresh=boss.hit;
+    if (!fresh || fresh.life<=.38) {
+      effect(s,'damage',x,y,'#ffdc87',18,.68,{amount:damage,hits:1});
+      boss.hit=s.effects[s.effects.length-1];
+      A.impact(t.index!==3);
+    } else {
+      fresh.amount+=damage;
+      fresh.hits++;
+      fresh.x+=(x-fresh.x)*.25;
+      fresh.y+=(y-fresh.y)*.25;
+    }
+    if (!boss.contact || boss.contact.life<.12 || distance(boss.contact,where)>22) {
+      effect(s,'contact',x,y,'#fff7cb',t.index===3?20:15,.18,{seed:s.time});
+      boss.contact=s.effects[s.effects.length-1];
+    }
+    boss.impactX=x-boss.x;boss.impactY=y-boss.y;
+  }
+  function detonate(s,t) {
+    const heavy=t.kind==='heavy' || t.kind==='train' || !!t.part;
+    const sea=t.hull?D.medium(D.HULLS[t.hull])==='sea':
+      t.part?s.boss.def.medium==='sea':t.kind==='gunboat' || t.model==='burke';
+    const r=t.part?27:t.r;
+    effect(s,'detonation',t.x,t.y,'#ff9036',Math.max(54,r*(heavy?4.25:4.9)),
+      s.reduced?.29:heavy?.84:.57,{heavy,sea,ground:t.ground,seed:t.x*3+t.y});
+  }
+  function hit(s, t, damage, port, point) {
     if (damage<=0 || !t || t.dead || (t.part && (!s.boss || s.boss.dead || s.boss.cloak))) return;
+    const before=t.hp;
     t.hp -= damage;
     t.flash = D.HIT_TIME;
     if (t.part) t.hitPort=port;
@@ -134,11 +167,12 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A}) {
       notice(s,'ARMOR BREAK  ·  CORE EXPOSED');
       A.playLayerBreak();
     }
+    if (t.part) impact(s,t,before-Math.max(0,t.hp),point || port || t);
     if (t.hp > 0) return;
     t.dead = true;
     const {x,y} = t;
     const cinematic=s.sector && t.part==='core';
-    if (!cinematic) effect(s,'burst',x,y,'#ff8738',t.part ? 48 : t.r*1.8,.41);
+    if (!cinematic) detonate(s,t);
     if (t.part) {
       const boss = s.boss;
       if (!cinematic) A.playLayerBreak();
@@ -152,17 +186,17 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A}) {
           points(s,4500);
           drop(s,'P',x-25,y);drop(s,'SP',x+25,y);
           if (boss.def.pattern==='longbow') A.rotor(false);
-          else A.signature('depth');
+          else if (boss.def.medium==='sea') A.signature('depth');
           A.playChainExplosion();
           return;
         }
         s.defeated.push(boss.def.id);
-        points(s, 8500+s.chapter*2000);
+        points(s, 8500+s.encounter*2000+Math.floor(s.threat*500));
         clear(s);
         if (cinematic) {
           s.wreck={boss,age:0,rate:0};
           s.notice=null;
-          A.defeat(boss.def.id,0);
+          A.defeat(boss.def.id,0,s.pace);
           return;
         }
         A.playChainExplosion();

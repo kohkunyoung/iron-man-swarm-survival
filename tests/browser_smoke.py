@@ -1,4 +1,4 @@
-"""브라우저 DOM, 7개국 스테이지 선택, 실전 기습 무기, 전체 폭 채움을 함께 확인한다. Python Playwright 필요."""
+"""브라우저 DOM, 43개 작전 선택, 패턴 시연, 지원 화기, 전체 폭 채움을 함께 확인한다. Python Playwright 필요."""
 from argparse import ArgumentParser
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -33,7 +33,7 @@ if (window.AudioBufferSourceNode) {
       if (name==='start' && this.buffer?.sampleRate===24000 && this.buffer.numberOfChannels===2) {
         if (this.loop && this.buffer.duration===2) rotors++;
         else if (this.loop && this.buffer.duration!==16) music.push(this.buffer.duration);
-        if (!this.loop && [3.2,4,5.5].includes(this.buffer.duration)) intros.push([this.buffer.duration,args[1]||0]);
+        if (!this.loop && [2.9,3.2,3.65,4,5.5].includes(this.buffer.duration)) intros.push([this.buffer.duration,args[1]||0,this.playbackRate.value]);
       }
       if (this.buffer?.numberOfChannels===2 && Math.abs(this.buffer.duration-7.2)<.1) {
         if (name==='start') jetStarts.push(args[1]||0);
@@ -58,6 +58,10 @@ let clock = 0;
 window.tick = (count=1) => {
   for (let i=0;i<count;i++) frame(++clock*1000/60);
 };
+window.artReady = (...keys) => Promise.all(keys.map(key=>new Promise((resolve,reject)=>{
+  const timeout=setTimeout(()=>reject(Error('Image load timeout '+key)),12000);
+  IronGame.Stages.onArtReady(key,image=>{clearTimeout(timeout);resolve(image.width);});
+})));
 window.readSave = () => JSON.parse(localStorage.getItem('ironman_swarm_save_v1'));
 """
 
@@ -88,21 +92,9 @@ def check_ui(page, url):
     assert run("Object.keys(IronGame.Samples).every(k=>!['finger','blade','yasakani','red','violet','azure','domain'].includes(k))")
     run(LEGACY)
     page.reload()
-    page.wait_for_function("Object.keys(IronGame.Stages.paths).every(k => IronGame.Stages.hull(k))")
+    run("artReady('yasakani','interceptors','gojoFlight','kizaruFlight')")
     run("""() => {
-      const {Stages,Data} = IronGame;
-      for (const width of [420, 960]) {
-        const canvas=document.createElement('canvas');
-        canvas.width=width;canvas.height=740;
-        const g=canvas.getContext('2d',{willReadFrequently:true});
-        for (const map of Data.CHAPTERS) for (const scroll of [0,455,1077]) {
-          Stages.draw(g,{map,scroll,reduced:true});
-          for (let y=0;y<740;y+=72) {
-            const row=g.getImageData(0,y,width,1).data;
-            if (new Set(new Uint32Array(row.buffer)).size<8) throw Error('전장 공백 '+map.art+' '+width);
-          }
-        }
-      }
+      const {Stages,Data}=IronGame;
       for (const art of ['yasakani','interceptors']) {
         const sheet=Stages.hull(art);
         const c=document.createElement('canvas');c.width=c.height=1254;
@@ -126,7 +118,7 @@ def check_ui(page, url):
     assert run("readSave().records.gojo.total===430 && readSave().bestScore===12700")
     assert run("readSave().credits===1000 && readSave().upgrades.damage===2 && readSave().muted")
     assert page.locator('#suit-index button').count() == run('Object.keys(IronGame.Data.SUITS).length')
-    assert page.locator('#stage-index button').count() == 7
+    assert page.locator('#stage-index button').count() == 43
     assert page.locator('#suit-index button[aria-pressed=true]').inner_text().find("KIZARU") >= 0
     for w, h in [(320, 568), (390, 844), (1280, 720), (360, 640)]:
         page.set_viewport_size({"width": w, "height": h})
@@ -171,23 +163,23 @@ def check_ui(page, url):
     page.tap('#stage-next')
     assert run('readSave().selectedStage===1')
     page.tap('#stage-prev')
-    page.tap("#btn-help")
-    assert page.locator('button[data-buy]').count() == 0
-    assert "Yasakani no Magatama" in page.locator('#guide-content').inner_text()
-    page.tap('[data-tab="theaters"]')
-    theaters_text = page.locator('#guide-content').inner_text()
-    assert "F-47" in theaters_text and "M1A2" in theaters_text and "AH-64D Apache" in theaters_text
-    assert "European Union · 4.5/5" in theaters_text and "Israel · 3.5/5" in theaters_text
-    assert "Arsenal Ship" in theaters_text and "B-21 Raider" in theaters_text and "Iron Beam" in theaters_text
-    page.tap('[data-tab="records"]')
-    assert "Career records" in page.locator('#guide-content').inner_text()
-    page.tap('#btn-close-guide')
+    assert page.get_by_text("Field Guide",exact=True).count()==0
+    page.tap("#btn-missions")
+    directory=page.locator('.mission-entry')
+    assert directory.count()==43 and directory.locator('.flag.extra').count()==36
+    for query, code in [('European Union','EUR'),('Israel','ISR'),('Japan','JPN'),('United States','USA')]:
+        page.fill('#mission-search',query)
+        assert directory.count()==1 and code in directory.first.inner_text()
+    page.fill('#mission-search','Not a country')
+    assert not directory.count()
+    page.tap('#btn-close-country')
+    assert page.locator('#country-modal').is_hidden()
     # 미국 첫 출격에서 실제 네 구간을 순회해 컷인과 사운드의 일시정지/재개를 확인한다.
     page.tap('#stage-index button[data-stage="1"]')
     assert 'United States' in page.locator('#stage-index [aria-pressed=true]').get_attribute('aria-label')
     lobby=page.locator('#lobby').inner_text().upper()
     assert all(text not in lobby for text in ['SHOT','ULTIMATE','BOSSES','FINAL','F-47'])
-    assert run("new Set([...document.querySelectorAll('.stage-btn strong')].map(e=>getComputedStyle(e).color)).size===4")
+    assert run("new Set([...document.querySelectorAll('.stage-btn strong')].map(e=>getComputedStyle(e).color)).size===6")
     colors=set()
     for _ in range(3):
         colors.add(run("getComputedStyle(document.querySelector('#btn-difficulty')).color"))
@@ -201,12 +193,28 @@ def check_ui(page, url):
         assert run("titleStarts===1")
     page.tap('#btn-start-game')
     assert run('titleStops===titleStarts')
-    run("""() => {
+    run("""async () => {
       window.s=IronGame.Game.getState();
       const {Data:D,Campaign:C,Renderer:R}=IronGame;
       const draw=()=>R.renderGame(s);
       const dark=()=>document.querySelector('canvas').getContext('2d').getImageData(10,120,1,1).data[0]<18;
+      const midFlight=async () => {
+        C.advance(s,s.sector.midAt-s.clock+1.43);tick();
+        const id=s.sector.midboss;
+        if (s.phase!=='approach' || s.waveSeed!==id || !printed.has(D.BOSSES[id].name)) throw Error('Midboss '+id);
+        C.advance(s,s.arrival.duration-s.clock+2.35);tick();
+        if (!s.boss?.mid || s.boss.def.id!==id || !s.boss.attack) throw Error('Midboss combat '+id);
+        const core=s.boss.parts[3];
+        IronGame.Tactics.hit(s,core,core.max);IronGame.Tactics.hit(s,core,core.max);
+        C.advance(s,.48);draw();
+        C.advance(s,1.16);tick();
+        if(s.phase!=='wave' || !s.midDefeated) throw Error('Midboss exit '+id);
+        s.player.safe=60;
+      };
       for (const id of ['usa_abrams','usa_ford','usa_raider']) {
+        await artReady(s.sector.art,s.sector.midboss,id,'battery','usa_units');
+        if (id==='usa_ford') await artReady('outlet','usa_ocean','usa_deck','foam');
+        if (id==='usa_raider') await artReady('usa_bomb','usa_impact');
         s.player.safe=120;
         C.advance(s,.6); tick();
         if (id==='usa_ford') {
@@ -214,9 +222,12 @@ def check_ui(page, url):
           C.advance(s,2.22);draw();
           C.advance(s,s.sector.midAt-s.clock+1.15);draw();
           tick();
+          if (s.phase!=='approach' || s.boss || !printed.has('Virginia-class Submarine')) throw Error('Virginia introduction');
+          C.advance(s,1.12);tick();
+          C.advance(s,s.arrival.duration-s.clock+.5);tick();
           if (!s.boss?.mid || s.boss.def.id!=='usa_sub' || !printed.has(s.boss.def.name)) throw Error('Sub missing');
           s.boss.deck=['tubes'];
-          C.advance(s,1.66);draw();
+          C.advance(s,2.17);draw();
           if (!s.hazards.some(h=>h.kind==='torpedo' && h.launched)) throw Error('Torpedo missing');
           const c=s.boss.parts[3];
           IronGame.Tactics.hit(s,c,c.max);IronGame.Tactics.hit(s,c,c.max);
@@ -249,6 +260,8 @@ def check_ui(page, url):
           C.advance(s,2.48);draw();
           if (s.phase!=='wave' || !s.enemies.length) throw Error('Army reinforcements');
         }
+        if (id==='usa_raider') await midFlight();
+        s.player.safe=30;
         C.advance(s,s.waveLength-s.clock+.06);
         if(s.phase!=='approach' || s.boss || s.shots.length) throw Error('No entry '+id);
         C.advance(s,.77);tick();
@@ -305,18 +318,20 @@ def check_ui(page, url):
         C.advance(s,.02);draw();
         if(s.phase!=='wave' || !dark()) throw Error('Map swap');
       }
+      await artReady('usa_sky','usa_f47','usa_fury','interceptors','kizaruReaction');
       s.player.safe=120;IronGame.Campaign.advance(s,.6);tick();
       if (!['ARMY','NAVY','AIR FORCE','FINAL'].every(t=>printed.has(t))) throw Error('Missing titles');
-      IronGame.Campaign.advance(s,8.44);tick();
+      await midFlight();
+      C.advance(s,s.waveLength-s.clock+.05);tick();
     }""")
     assert run("s.phase==='flyby' && !s.boss && s.suit.id==='kizaru'")
     assert page.locator("#btn-ultimate").is_disabled()
     run("IronGame.Campaign.advance(s,1.24);tick()")
     if page.evaluate("!!window.AudioBufferSourceNode"):
-        assert run("intros.map(a=>a[0]).join()==='3.2,3.2,4,5.5' && intros[1][1]>.75"), run("intros")
+        assert run("intros.map(a=>a[0]).join()==='3.2,3.2,3.65,4,2.9,5.5,3.2' && intros[1][1]>.75"), run("intros")
         assert run("rotors===1"),run("rotors")
-        assert run("crisis===6"),run("crisis")
-        assert run("music.length===6 && music.every((d,i)=>Math.abs(d-[960/106,960/106,720/88,720/88,960/143,960/158][i])<.001)"), run("music")
+        assert run("crisis===8"),run("crisis")
+        assert run("music.length===8 && music.every((d,i)=>Math.abs(d-[960/106,960/106,720/88,720/88,960/143,960/143,960/158,960/158][i])<.001)"), run("music")
         page.wait_for_function("() => { tick(); return jetStarts.length>0; }", timeout=5000)
     page.tap("#btn-pause")
     t = run("s.clock")
@@ -436,6 +451,7 @@ def check_ui(page, url):
       }
       s.bullets=[];
     }""")
+    run("artReady('yasakani','sunburst','techniques','flare')")
     # The charge faces the viewer and the barrage faces the enemies.
     run('''() => {
       window.poses=new Set();
@@ -539,11 +555,156 @@ def check_ui(page, url):
     return errors
 
 
+
+def check_review(browser, url):
+    """Touch controls, player-only disarm, US image loading and review isolation."""
+    page=browser.new_page(viewport={'width':390,'height':844},has_touch=True)
+    page.set_default_timeout(20000)
+    errors,delayed=[],[]
+    requested=set()
+    page.on("request",lambda r:requested.add(r.url))
+    page.on("pageerror",lambda e:errors.append(str(e)))
+    page.on("console",lambda msg:errors.append(msg.text) if msg.type=="error" else None)
+    page.add_init_script(INIT)
+    block_map=True
+    def load_map(route):
+        if block_map:
+            delayed.append(route)
+        else:
+            route.continue_()
+    page.route("**/usa.webp",load_map)
+    page.goto(url,wait_until='domcontentloaded')
+    run=page.evaluate
+    run("artReady('runway','gojoFlight')")
+    page.tap('#suit-index button:nth-child(2)')
+    page.tap('[data-stage="1"]')
+    page.tap('#btn-speed')
+    page.tap('#btn-start-game')
+    run("""() => {
+      window.s=IronGame.Game.getState(); window.C=IronGame.Campaign;
+      window.R=IronGame.Renderer;
+      window.terrain=()=>{
+        const a=document.querySelector('#game-canvas').getContext('2d').getImageData(20,120,72,65);
+        return new Set(new Uint32Array(a.data.buffer)).size;
+      };
+      tick(48);
+    }""")
+    assert delayed and run("!IronGame.Stages.hull('usa') && s.suit.id==='gojo' && s.map.code==='USA'")
+    assert run("terrain()>130 && s.pace===1.25 && Math.abs(s.time-1)<.01 && s.volley>0")
+    # Block only the first sortie. Selecting another country evicts USA art
+    # and the return flight may make a fresh request even in the same session.
+    block_map=False
+    for request in delayed:
+        request.continue_()
+    run("artReady('usa','usa_abrams')")
+    run("tick()")
+    assert run("terrain()>180 && !s.review && !document.querySelector('#flight-controls').hidden")
+    page.tap('#btn-pause')
+    page.tap('#btn-pause-speed')
+    assert run("s.pace===1.5 && readSave().pace===1.5")
+    page.tap('#btn-resume')
+    run("window.before=s.time;tick(40)")
+    assert run("Math.abs(s.time-before-1)<.01")
+    # Fire actual P6 bursts. The hit marker, floating amount and recorded loss
+    # should all agree, with the boss health still hidden.
+    run("""() => {
+      s.player.safe=100;s.enemies=[];s.power=6;s.shots=[];s.fire=0;
+      const b=C.spawnBoss(s);b.age=1.15;C.locate(b);
+      for(let frame=0;frame<60 && !b.hit;frame++) tick();
+      if(!b.hit || !b.contact || ![...printed].some(name=>/^−[0-9]/.test(name)))
+        throw Error('No hit feedback');
+      const delta=b.parts.reduce((n,o)=>n+o.max-o.hp,0);
+      if(Math.abs(delta-b.hit.amount)>.01) throw Error('Damage mismatch');
+    }""")
+    page.tap('#btn-pause');page.tap('#btn-pause-lobby')
+    # Even with Gojo and a cold cache, the next map must be requested
+    # during the Abrams duel, well before the first Navy frame.
+    assert url+'art/usa_harbor.webp' in requested
+    # The country selector must reach the last flag as easily as the adjacent one.
+    for query,code in [('Chile','CHL'),('CHN','CHN'),('USA','USA')]:
+        page.tap('#btn-missions');page.fill('#mission-search',query);page.tap('.mission-entry')
+        assert code in page.locator('#stage-index [aria-pressed=true]').inner_text()
+    saved=run('readSave()')
+    page.tap('#btn-review')
+    for rate in [6,1,2,4]:
+        page.tap('#btn-review-pace')
+        assert page.locator('#btn-review-pace').inner_text()==str(rate)+'×' and run("readSave().pace===1.5")
+    page.tap('#review-branch button:nth-child(2)')
+    assert "Virginia" in page.locator('#review-parts').inner_text()
+    page.tap('#review-parts button:nth-child(2)')
+    run("""async () => {
+      window.s=IronGame.Game.getState();
+      await artReady('usa_sub','usa_ocean','outlet','usa_harbor');
+      tick(26);
+    }""")
+    assert run("s.review && s.pace===4 && s.waveSeed==='usa_sub' && printed.has('Virginia-class Submarine')")
+    assert page.locator('#review-controls').is_visible() and page.locator('#flight-controls').is_hidden()
+    if run('!!window.AudioBufferSourceNode'):
+        assert run("intros.some(i=>i[0]===3.65 && i[2]===4)"),run("intros")
+    page.tap('#btn-review-speed')
+    page.tap('#btn-review-speed')
+    assert run("s.pace===1 && readSave().pace===1.5")
+    page.tap('#btn-review-replay')
+    assert run("C.section(s)===5 && s.clock===0 && !s.hazards.length")
+    run("C.advance(s,4.97);tick()")
+    assert run("s.hazards.some(h=>h.kind==='torpedo' && h.launched) && !s.shots.length && !s.ray")
+    assert 'torpedo' in page.locator('#review-action').inner_text().lower()
+    page.keyboard.down('ArrowRight')
+    run("window.x=s.player.x;tick(8)")
+    page.keyboard.up('ArrowRight')
+    assert run('s.player.x>x')
+    page.tap('#btn-pause')
+    run("window.t=s.time;tick(5)")
+    assert run('s.time===t')
+    assert page.locator('#pattern-picker button').count()==3
+    page.tap('#pattern-picker [data-pattern="1"]')
+    run('C.advance(s,1.64);tick()')
+    assert run("s.mode==='playing' && s.boss.attack==='silos' && s.hazards.some(h=>h.kind==='cruise' && h.launched)")
+    assert 'Vertical launch' in page.locator('#review-action').inner_text()
+    page.tap('#btn-review-next')
+    assert run("C.section(s)===6 && !s.boss && !s.hazards.length && !s.bullets.length")
+    page.tap('#btn-pause');page.tap('#btn-pause-lobby')
+    page.tap('#btn-review');page.tap('#btn-review-all')
+    run("""async () => {
+      const {Data:D}=IronGame;
+      s=IronGame.Game.getState();
+      if(s.pace!==1 || s.encounter!==0) throw Error('Full review');
+      for(const v of s.map.sectors) {
+        if(s.sector!==v) throw Error('Sector skipped');
+        await artReady(v.art,v.midboss,v.boss);
+        let armed=false, steps=0;
+        while(s.mode==='playing' && s.sector===v && steps++<390) {
+          if (s.phase!=='clear') C.advance(s,.25);
+          tick(s.phase==='clear'?16:1);
+          if(s.shots.length || s.items.length || s.uses || s.score || s.lives!==3 || s.grazes)
+            throw Error('Review modified player');
+          if(s.phase==='wave' && s.bullets.length) armed=true;
+        }
+        if(!armed) throw Error('No wave attacks '+v.title);
+      }
+      if(s.reviewed.length!==8 || !s.reviewed.every(row=>C.patterns(D.BOSSES[row.id]).join()===row.moves.join()))
+        throw Error('Incomplete attack sequence');
+    }""")
+    assert run("s.mode==='result' && s.victory && readSave().pace===1.5")
+    assert page.locator('#result-title').inner_text()=='REVIEW COMPLETE'
+    assert page.locator('#btn-continue').is_hidden() and run("readSave()")==saved
+    page.tap('#btn-retry')
+    assert run("IronGame.Game.getState().review && IronGame.Game.getState().encounter===0")
+    page.tap('#btn-pause');page.tap('#btn-pause-lobby')
+    page.tap('#btn-start-game')
+    run("s=IronGame.Game.getState(); tick(15)")
+    assert run("!s.review && s.pace===1.5 && s.volley && s.shots.length")
+    assert page.locator('#flight-controls').is_visible()
+    assert not errors,errors
+    page.close()
+
+
 def main():
     parser = ArgumentParser()
     parser.add_argument("--engine", choices=["firefox", "webkit", "chromium"], default="chromium")
     parser.add_argument("--executable")
     parser.add_argument("--campaign", action="store_true")
+    parser.add_argument("--art", action="store_true",help="Render all 172 maps and 344 encounters")
     args = parser.parse_args()
     server = ThreadingHTTPServer(("127.0.0.1", 0), partial(Handler, directory=str(ROOT)))
     Thread(target=server.serve_forever, daemon=True).start()
@@ -554,6 +715,11 @@ def main():
             page = browser.new_page(viewport={"width": 360, "height": 640}, has_touch=True)
             errors=check_ui(page, url)
             print(args.engine, "UI·미국 4구간·F-47 연출·스테이지선택·전체폭·저장·기습무기·BGM·P·SP·기술·잔기·부위 통과", flush=True)
+            check_review(browser,url)
+            print(args.engine, '사토루 미국 지연 로딩·배속·Dev mode 적 공격·전체 시연·기록 격리 통과',flush=True)
+            if args.art or args.campaign:
+                page.reload()
+                print(page.evaluate((ROOT/'tests/encounters.js').read_text()),flush=True)
             if args.campaign:
                 test = (ROOT / "tests/campaign.js").read_text()
                 for suit in page.evaluate("Object.keys(IronGame.Data.SUITS)"):

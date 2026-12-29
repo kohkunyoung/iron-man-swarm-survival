@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#080924">
-  <meta name="description" content="Choose a pilot and take on one of seven independent missions in this vertical arcade shooter.">
+  <meta name="description" content="Choose a pilot and take on one of 43 independent missions in this vertical arcade shooter.">
   <title>ROSTER RIFT</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="style.css">
@@ -60,21 +60,44 @@
       <div class="menu">
         <button id="btn-difficulty" aria-label="Change combat mode"></button>
         <button id="btn-start-game" class="primary"><span>▶</span> START</button>
-        <button id="btn-help">Field Guide</button>
+        <button id="btn-speed" aria-label="Change game speed"></button>
+      </div>
+      <div class="utilities">
+        <button id="btn-missions">Find country</button>
+        <button id="btn-review">Dev mode</button>
       </div>
     </div>
   </main>
+  <section class="shade" id="review-modal" role="dialog" aria-modal="true" aria-label="Developer mode" hidden>
+    <div class="box">
+      <header><h2>Pattern review</h2><button id="btn-close-review" aria-label="Close developer mode">×</button></header>
+      <div class="review-setup">
+        <strong id="review-mission"></strong>
+        <button id="btn-review-pace" aria-label="Starting review speed"></button>
+      </div>
+      <p>Dodge every enemy attack with your weapons off. You’re invincible. Scores and records stay unchanged.</p>
+      <button id="btn-review-all" class="primary">Watch full mission</button>
+      <h3>Or start from a checkpoint</h3>
+      <nav id="review-branch" aria-label="Review stage">
+        <button>Army</button><button>Navy</button><button>Air Force</button><button>Final</button>
+      </nav>
+      <div id="review-parts">
+        <button></button><button></button><button></button><button></button>
+      </div>
+      <p>Checkpoints advance automatically. Pause during a boss fight to jump to a specific attack.</p>
+    </div>
+  </section>
   <main id="battle" hidden>
     <div class="cabinet">
       <div class="hud">
-        <span>SCORE<b id="hud-score"></b></span>
-        <span>HI-SCORE<b id="hud-best"></b></span>
+        <span><small id="hud-score-label">SCORE</small><b id="hud-score"></b></span>
+        <span><small id="hud-best-label">HI-SCORE</small><b id="hud-best"></b></span>
         <span id="hud-stage"></span>
         <button id="btn-pause" aria-label="Pause">Ⅱ</button>
         <div class="ribbon"><strong id="hud-lives"></strong><strong id="hud-boss"></strong><span id="hud-graze"></span></div>
       </div>
       <canvas id="game-canvas" width="420" height="740" aria-label="Roster Rift vertical shooter"></canvas>
-      <div class="controls">
+      <div class="controls" id="flight-controls">
         <div class="status">
           <div id="hud-power"></div><div id="hud-sp"></div>
         </div>
@@ -83,21 +106,27 @@
         <button id="btn-skill-3" class="action" hidden><b></b><small></small></button>
         <button id="btn-ultimate" class="action"><b></b><small></small></button>
       </div>
+      <div class="controls review-controls" id="review-controls" hidden>
+        <div class="status"><small id="review-index"></small><b id="review-action"></b></div>
+        <button id="btn-review-replay" aria-label="Replay current checkpoint">Replay</button>
+        <button id="btn-review-next" aria-label="Next checkpoint">Next</button>
+        <button id="btn-review-speed" aria-label="Review speed"></button>
+      </div>
     </div>
   </main>
-  <section class="shade" id="guide-modal" role="dialog" aria-modal="true" aria-label="Field guide and records" hidden>
-    <div class="box shop">
-      <header><h2>FIELD GUIDE</h2><button id="btn-close-guide" aria-label="Close">×</button></header>
-      <nav id="guide-nav">
-        <button data-tab="guide">Controls</button><button data-tab="theaters">Theaters</button><button data-tab="records">Records</button>
-      </nav>
-      <div id="guide-content"></div>
+  <section class="shade" id="country-modal" role="dialog" aria-modal="true" aria-label="Select country" hidden>
+    <div class="box country-picker">
+      <header><h2>SELECT COUNTRY</h2><button id="btn-close-country" aria-label="Close">×</button></header>
+      <input type="search" id="mission-search" aria-label="Find country" placeholder="Country, code or region" autocomplete="off">
+      <div id="country-options"></div>
     </div>
   </section>
   <section class="shade" id="pause-modal" role="dialog" aria-modal="true" aria-label="Pause" hidden>
     <div class="box">
       <h2>PAUSED</h2>
       <p id="pause-loadout"></p>
+      <section id="pattern-picker" aria-label="Jump to attack" hidden></section>
+      <button id="btn-pause-speed"></button>
       <label>Music<input id="music-level" type="range" min="0" max="100"></label>
       <label>Sound effects<input id="sfx-level" type="range" min="0" max="100"></label>
       <label>Shot opacity<input id="fx-opacity" type="range" min="20" max="100"></label>
@@ -118,6 +147,8 @@
     </div>
   </section>
   <script src="js/data.js"></script>
+  <script src="js/missions.js"></script>
+  <script src="js/atlas.js"></script>
   <script src="js/progression.js"></script>
   <script src="js/samples.js"></script>
   <script src="js/synthesis.js"></script>
@@ -125,11 +156,13 @@
   <script src="js/tactics.js"></script>
   <script src="js/arsenal.js"></script>
   <script src="js/abilities.js"></script>
+  <script src="js/operations.js"></script>
   <script src="js/campaign.js"></script>
   <script src="js/stages.js"></script>
   <script src="js/entrance.js"></script>
   <script src="js/us-scenes.js"></script>
   <script src="js/light.js"></script>
+  <script src="js/world-art.js"></script>
   <script src="js/renderer.js"></script>
   <script src="js/selection.js"></script>
   <script src="js/game.js"></script>

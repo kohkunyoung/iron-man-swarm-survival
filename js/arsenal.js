@@ -37,14 +37,27 @@ window.IronGame.Arsenal = (function ({Data:D, Audio:A, Tactics:T}) {
     usa_raider:[0x30000008,0x3800001c,0x7c0c603c,0x7e0ef07e,0xfe1ff8ff,0xff3ff9ff,0xffffffff,0xffffffff,0xffffffff,0x7ffffffe,0x3ffffffc,0x3ffffffc,0x1ffffff8,0x1ffffff8,0xffffff0,0x7ffffe0,0x7ffffe0,0x3ffffc0,0x1ffff80,0x1ffff80,0xffff00,0xbffc00,0x3ffc00,0x1ff800,0x1ff800,0xff000,0x7e000,0x7c000,0x3c000,0x38000,0x18000,0x10000],
     usa_f47:[0x0,0x24000,0x66000,0x7e000,0x1ff800,0x3ffc00,0x7ffe00,0xffff00,0x7ffffe0,0x1ffffff8,0x3ffffffc,0x7ffffffe,0xffffffff,0x3ffffffc,0xffffff0,0x3ffffc0,0xffff00,0x7ffe00,0x3ffc00,0x1ff800,0xff000,0x7e000,0x7e000,0x3c000,0x3c000,0x3c000,0x18000,0x18000,0x18000,0x18000,0x0,0x0],
     usa_apache:[0x0,0x38000,0x3c000,0x7ffe00,0x3ffc00,0x18000,0x18000,0x3c000,0x3c000,0x3c000,0x3c000,0x3ffc00,0x3ffc00,0x7ffe00,0xffff00,0xffff00,0x7ffe00,0xffff00,0x1ffffff8,0x1ffffff8,0xfeff7f0,0xfeff7f0,0xdffffb0,0x1eff780,0xff000,0xff000,0x7e000,0x7e000,0x3c000,0x18000,0x18000,0x18000],
+    usa_raptor:[0x700e00,0x781e00,0xfc3f00,0xfe3f00,0xffff00,0xffff00,0xffff00,0x3ffffc0,0xffffff8,0x7ffffffe,0xffffffff,0xffffffff,0xffffffff,0xffffffff,0x7ffffffe,0x1ffffffc,0xffffff0,0x1ffffc0,0xffff00,0x7ffe00,0x7ffe00,0x3ffc00,0x1ff800,0xff000,0xff000,0x7e000,0x7e000,0x7e000,0x3e000,0x3c000,0x1c000,0x18000],
     usa_sub:[0x1a000,0x1ff000,0x1ff800,0x3ffffc0,0x3ffffc0,0x7ffe00,0x3ffc00,0x7ffe00,0x7ffe00,0xffff00,0xffff00,0xffff00,0xffff00,0xffff00,0xffff00,0x1ffff80,0x1ffff80,0x1ffff80,0x3ffffc0,0x7ffffffe,0x3ffff80,0x1ffff80,0x1ffff80,0x1ffff80,0x1ffff80,0xffff00,0xffff00,0xffff00,0x7ffe00,0x3ffc00,0x1ff800,0x7e000],
   };
+  function hullMask(key) {
+    return window.IronGame.Atlas[key]?.mask || hulls[key];
+  }
   function hullContact(b,a,z,r) {
+    // Test a rolling airframe in its local plane, then return a point
+    // on the original world-space trace for the impact flash and ray tip.
+    const start=a, end=z;
+    if (b.bank) {
+      const c=Math.cos(b.bank), sn=Math.sin(b.bank);
+      const local=p=>({x:b.x+c*(p.x-b.x)+sn*(p.y-b.y),y:b.y+c*(p.y-b.y)-sn*(p.x-b.x)});
+      a=local(a);z=local(z);
+    }
     const w=b.width || (b.exposed?252:296), h=b.height || (b.exposed?178:210);
     const left=b.x-w/2, top=b.y-h/2;
     if (Math.min(a.y,z.y)>top+h+r || Math.max(a.y,z.y)<top-r ||
         Math.min(a.x,z.x)>left+w+r || Math.max(a.x,z.x)<left-r) return;
-    const mask=hulls[b.def.id];
+    const key=b.def.hull || b.def.id;
+    const mask=hullMask(key);
     // Sample no farther apart than half a hull cell. The horizontal chord
     // of the shot circle is checked against every overlapped sprite row.
     const dx=z.x-a.x,dy=z.y-a.y, count=Math.max(1,Math.ceil(64*Math.max(Math.abs(dx)/w,Math.abs(dy)/h)));
@@ -55,7 +68,9 @@ window.IronGame.Arsenal = (function ({Data:D, Audio:A, Tactics:T}) {
         const gap=Math.max(0,Math.abs(y-top-(j+.5)*h/32)-h/64);
         const span=Math.sqrt(Math.max(0,r*r-gap*gap));
         const lo=Math.max(0,Math.floor((x-left-span)*32/w)), hi=Math.min(31,Math.floor((x-left+span)*32/w));
-        if (lo<=hi && (mask[j] & (-1<<lo) & (0xffffffff>>>(31-hi)))) return {x,y,u};
+        if (lo<=hi && (mask[j] & (-1<<lo) & (0xffffffff>>>(31-hi)))) {
+          return {x:start.x+(end.x-start.x)*u,y:start.y+(end.y-start.y)*u,u};
+        }
       }
     }
   }
@@ -179,7 +194,7 @@ window.IronGame.Arsenal = (function ({Data:D, Audio:A, Tactics:T}) {
     if (!fire) return;
     if (contact) {
       const {target,point,port}=contact;
-      T.hit(s,target,s.suit.damage*7.5,port);
+      T.hit(s,target,s.suit.damage*7.5,port,point);
       if (!s.reduced) T.effect(s,'spark',point.x,point.y,'#fff295',19,.13);
     }
     A.playKizaruLaser();
@@ -228,7 +243,7 @@ window.IronGame.Arsenal = (function ({Data:D, Audio:A, Tactics:T}) {
       if (contact) {
         const {target:t,port,point}=contact;
         b.hit.add(t);
-        T.hit(s,t,b.amount,port);
+        T.hit(s,t,b.amount,port,point);
         if (b.kind==='repel') {
           if (!t.part) {
             const push={x:T.clamp((t.x-b.x)*7,-280,280),y:t.ground?-440:-770};
@@ -236,7 +251,7 @@ window.IronGame.Arsenal = (function ({Data:D, Audio:A, Tactics:T}) {
               // Keep the impulse visible on light fighters killed by the first hit.
               // The tumbling wreck has no collision or scoring state.
               if (!s.reduced) T.effect(s,'recoil',t.x,t.y,b.color,t.r,.33,{
-                push,body:{kind:t.kind,model:t.model,ground:t.ground,r:t.r,x:0,y:0,fire:1}
+                push,body:{kind:t.kind,model:t.model,hull:t.hull,ground:t.ground,r:t.r,x:0,y:0,fire:1}
               });
             } else {
               t.push=push;
@@ -258,6 +273,7 @@ window.IronGame.Arsenal = (function ({Data:D, Audio:A, Tactics:T}) {
     });
   }
   function update(s,dt) {
+    if (s.review) return;
     s.fire-=dt;
     const fire=s.fire<=0;
     if (fire) s.fire+=s.suit.interval;
@@ -270,5 +286,5 @@ window.IronGame.Arsenal = (function ({Data:D, Audio:A, Tactics:T}) {
     }
     fly(s,dt);
   }
-  return {near,area,beam,shot,pull,update,fly,separation};
+  return {near,area,beam,shot,pull,update,fly,separation,hullMask};
 })(window.IronGame);

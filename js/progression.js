@@ -17,6 +17,7 @@ window.IronGame.Progression = (function (D) {
     s.selectedStage = Number.isInteger(s.selectedStage) && s.selectedStage >= 0 && s.selectedStage < D.CHAPTERS.length
       ? s.selectedStage : D.DEFAULT_STAGE;
     if (!Object.keys(D.DIFFICULTIES).includes(s.difficulty)) s.difficulty = D.DEFAULT_DIFFICULTY;
+    s.pace = D.SPEEDS.includes(s.pace) ? s.pace : 1;
     s.muted = s.muted === true;
     s.cutIns = s.cutIns !== false;
     s.reducedEffects = s.reducedEffects === true;
@@ -38,6 +39,7 @@ window.IronGame.Progression = (function (D) {
 
   // 국가 정산, 패배나 중도 복귀가 겹쳐도 출격당 한 번만 누적한다.
   function bank(s, save) {
+    if (s.review) return;
     const r = save.records[s.suit.id];
     r.total += s.kills - s.counted;
     s.counted = s.kills;

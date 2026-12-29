@@ -181,7 +181,40 @@ window.IronGame.Synthesis=(function() {
             (Math.sin(phase)+.51*Math.sin(phase*2)+.32*Math.sin(phase*3.03));
         });
       };
-      if (id==='usa_abrams') {
+      if (id==='sub' || id==='usa_sub') {
+        // A reflected sonar pulse followed by the pressure hull creak,
+        // ballast release, bubbles and the bow lifting out of the sea.
+        motor(0,duration,38,.38,0,9);
+        for (let i=0;i<3;i++) {
+          const at=(.03+i*.18)*duration,p=i%2?.27:-.27;
+          tone(at,.75,.14,p,995,958,4);
+          tone(at+.102,.84,.055,-p,972,933,5);
+          tone(at+.06,.59,.13,-p,116,51,2.8);
+        }
+        const t=.35*duration;
+        tone(t,1.27,.19,-.13,177,71,2);
+        tone(t+.08,1.36,.14,.19,339,88,3);
+        for(let i=0;i<16;i++) {
+          const hit=t+i*.074;
+          air(hit,.6,.28,.43*Math.sin(i),2000+i*106,410,.022);
+          tone(hit,.105,.051,.53*Math.cos(i),237+47*(i%7),774+89*(i%4),4);
+        }
+        air(duration*.53,duration*.46,1.33,0,242,65);
+        tone(duration*.53,.69,.38,0,153,45,3.6);
+      } else if (id==='jet' || id==='rotor') {
+        const wing=id==='jet';
+        motor(0,duration,wing?83:51,.29,-.09,wing?8:94);
+        motor(duration*.2,duration*.78,wing?114:80,.22,.27,wing?13:88);
+        for(let i=0;i<10;i++) {
+          const t=duration*(.04+.062*i);
+          air(t,.48,.28,(i-5)*.12,wing?4100:1130,119,.046);
+          if (!wing) tone(t,.23,.23,0,135,44,2);
+        }
+        if (wing) {
+          tone(.05,duration*.54,.055,-.24,925,187,1.6);
+          air(duration*.34,duration*.64,.89,.16,1200,104);
+        }
+      } else if (id==='usa_abrams') {
         motor(0,3.2,46,.37,-.08,49);
         motor(.21,2.93,69,.19,.14,51);
         for (let i=0;i<32;i++) {

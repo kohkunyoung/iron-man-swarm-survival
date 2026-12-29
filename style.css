@@ -237,19 +237,11 @@ input[type=checkbox] {width:21px; height:21px}
   #result-stats .stat {margin:8px 0}
 }
 #result-score {display:block; font-size:32px; color:var(--light); margin:10px}
-.shop {width:min(600px,100%); text-align:left; padding:0}
-.shop header {display:flex; justify-content:space-between; gap:14px; padding:14px; align-items:center; background:#263b50}
-.shop header button {font-size:22px; width:39px; padding:1px}
-#guide-nav {display:flex; gap:4px; padding:8px}
-#guide-nav button {flex:1; padding:9px 2px; font-size:13px}
-#guide-nav button.current {background:#184379; color:var(--light); border-color:var(--light)}
-#guide-content {padding:0 15px 12px; max-height:calc(var(--height) - 186px); overflow:auto; overscroll-behavior:contain}
-#guide-content .row {display:flex; gap:12px; padding:12px 0; align-items:center; border-top:1px solid #363d65; font-size:15px}
-.row div {flex:1}
-.row em {font:700 13px monospace; color:#ffdf75}
-.row small {display:block; margin-top:4px; color:#c4cdeb; font:500 13px/1.45 system-ui,sans-serif}
-#guide-content p {line-height:1.65; font-size:14px; margin:8px 0 15px}
-#guide-content h3 {margin-top:14px; color:var(--light)}
+.country-picker {width:min(600px,100%); text-align:left; padding:0}
+.country-picker header {display:flex; justify-content:space-between; gap:14px; padding:14px; align-items:center; background:#263b50}
+.country-picker header button {font-size:22px; width:39px; padding:1px}
+#country-options {padding:0 12px 10px; max-height:max(170px,calc(var(--height) - 189px)); overflow:auto; overscroll-behavior:contain}
+#country-options p {font:500 14px/1.5 system-ui; color:#b7d6ee; margin:16px 8px}
 @media (max-width:720px),(max-height:680px) {
   #lobby {padding-inline:8px; overflow:hidden; gap:4px}
   .bar {letter-spacing:0; min-height:30px}
@@ -268,14 +260,12 @@ input[type=checkbox] {width:21px; height:21px}
   .flag {width:clamp(46px,15.6vw,68px)}
   .rating {width:min(82%,62px)}
   .theater-label {font-size:13px; margin-bottom:0}
-  .actions button,#guide-nav button {font-size:11px}
+  .actions button {font-size:11px}
   #btn-start-game span {display:none}
   #btn-difficulty {font-size:clamp(9px,2.6vw,13px); letter-spacing:0}
   .menu {grid-template-columns:1fr 1.45fr 1fr}
   .menu button {font-size:clamp(9px,2.8vw,13px); height:40px}
   .menu #btn-start-game {height:46px}
-  #guide-content .row {gap:8px; font-size:14px}
-  .row small {font-size:12px}
 }
 @media (max-height:680px) {
   .selection {width:min(96vw,460px)}
@@ -385,4 +375,105 @@ input[type=checkbox] {width:21px; height:21px}
 @media(min-aspect-ratio:4/5) {
   .sky {background:radial-gradient(ellipse at center top,#165693 10%,#081532 60%,#02051a 84%)}
   .sky img {mask-image:linear-gradient(90deg,transparent,#000 15% 85%,transparent)}
+}
+
+/* Country search, pace selector and developer playback. */
+.flag.extra {background-image:var(--flags); background-size:600% 600%; background-repeat:no-repeat}
+:is(.stage-btn,.badge)[data-stars="2.5"] {color:#91dcc6}
+.utilities {display:grid; grid-template-columns:1fr 1fr; width:100%; gap:7px; margin-top:10px}
+.utilities button {
+  min-height:38px; padding:6px 1px; font-size:clamp(10px,2.8vw,13px); letter-spacing:.036em;
+  background:linear-gradient(140deg,#203953,#0a172c); color:#bfdbf5; border-color:#557791;
+  box-shadow:inset 0 1px #b1cde452,0 1px 3px #03071d;
+}
+#btn-speed,#btn-pause-speed {color:#82faff}
+#btn-review {color:#ffc877; border-color:#997841}
+#btn-pause-speed {width:100%}
+.hud span small {font-size:inherit}
+.hud {grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto 36px}
+#mission-search {
+  display:block; border:1px solid #699db9; width:calc(100% - 24px); padding:10px 12px; color:white;
+  background:#030d1e; margin:4px 12px; font:600 16px system-ui; user-select:text; -webkit-user-select:text;
+}
+.mission-entry {
+  width:100%; display:grid; align-items:center; text-align:left; gap:9px; grid-template-columns:47px 1fr 56px;
+  padding:10px 8px; margin:5px 0; background:linear-gradient(100deg,#213c58,#0a1829);
+  box-shadow:inset 0 1px #ffffff2b; border-color:#355477; font-size:14px; text-transform:none; letter-spacing:.015em;
+}
+.mission-entry[aria-pressed=true] {border-color:#ffd753; background:linear-gradient(120deg,#1b5174,#123447)}
+.mission-entry strong small {display:block; color:#b7d6ee; font:700 11px monospace; margin-top:4px}
+.mission-entry .badge {font-size:12px; border-width:0; box-shadow:none; white-space:nowrap}
+#review-modal .box {
+  border:1px solid #6d9bbc; border-top:3px solid #59dafa;
+  background:linear-gradient(135deg,#183453,#0b172b 52%,#102844);
+  box-shadow:0 6px 22px #0009,inset 0 0 0 4px #071324;
+}
+#review-modal header {display:flex; justify-content:space-between; align-items:center}
+#review-modal h2 {text-transform:uppercase; font:italic 1000 clamp(18px,5.6vw,24px)/1 system-ui; color:#f7f6db; text-shadow:0 2px #020c24}
+#btn-close-review {font-size:24px; width:38px; padding:4px}
+#review-mission {color:var(--light); display:block; padding:9px 0; text-align:left; font-size:14px}
+#review-modal p {font:500 13px/1.45 system-ui; color:#c1d8ee; margin:5px 0 12px; text-align:left}
+#review-modal p:last-child {margin:10px 0 0}
+#review-modal h3 {font-size:12px; color:#9ccded; letter-spacing:.06em; text-transform:uppercase; margin:18px 0 9px}
+#review-branch {display:grid; grid-template-columns:1fr 1fr 1.45fr 1fr; gap:4px}
+#review-branch button {font-size:clamp(10px,2.9vw,13px); padding:0; min-height:40px}
+#review-branch [aria-pressed=true] {background:linear-gradient(#237795,#0d3a67); border-color:#8deaff; color:#fff}
+#btn-review-all {width:100%; min-height:48px}
+#review-parts {margin-top:9px; display:grid; gap:4px}
+#review-parts button {
+  display:grid; grid-template-columns:64px 1fr 12px; gap:5px; align-items:center;
+  box-shadow:none; background:#081931; padding:8px 7px; border-color:#35567a; min-height:46px;
+  text-align:left; font-size:13px; letter-spacing:.012em;
+}
+#review-parts button:after {content:"›"; color:#94cff4; font-size:20px}
+#review-parts button small {color:#83c5ec; font:700 12px monospace; white-space:nowrap}
+#review-parts button:nth-child(even) small {color:#ffcb71}
+#review-parts button strong {text-transform:none; line-height:1.25}
+.review-controls .status {min-width:0; white-space:normal; color:#d4f5ff; font:700 13px/1.16 system-ui}
+.review-controls .status small {display:block; color:#ffcb67; font:900 11px/1.35 monospace}
+.review-controls button {height:100%; width:min(17%,96px); font-size:clamp(10px,2.8vw,13px); padding:4px 0; letter-spacing:0}
+#btn-review-speed {color:#80faff; font-size:18px; width:min(13.5%,76px)}
+@media (max-width:359px) {
+  .hud {gap:0 4px; padding-inline:6px}
+  .hud b {font-size:13px; letter-spacing:0}
+  #hud-stage {font-size:10px}
+  .utilities button {font-size:9px}
+  .mission-entry {font-size:12px; gap:5px; grid-template-columns:40px 1fr 50px}
+  .review-controls .status {font-size:11px}
+  .review-controls .status small {font-size:10px}
+}
+@media (max-height:730px) {
+  .utilities {margin-top:6px}
+  .utilities button {min-height:33px}
+  .theater-label,.menu {margin-top:9px}
+  h1 {height:min(23vh,45vw)}
+  .card {height:clamp(114px,23vh,184px)}
+}
+@media(max-height:480px) and (min-width:540px) {
+  .utilities {grid-column:2; grid-row:5; width:98%; justify-self:end; margin:0}
+  .pilots {grid-row:3/6}
+  .theater-label,.menu {margin-top:0}
+  .utilities button {min-height:31px; font-size:10px}
+}
+
+.review-setup {display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:8px}
+#btn-review-pace {min-height:39px; min-width:59px; padding:2px 8px; color:var(--light); font-size:18px}
+#pattern-picker {
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:5px;
+  border-block:1px solid #4a607c; margin-block:10px; padding-block:10px;
+}
+#pattern-picker h3 {grid-column:1/-1; font:800 12px monospace; letter-spacing:.1em; color:#a5d9ef; text-transform:uppercase}
+#pattern-picker button {min-height:43px; padding:5px 6px; font-size:13px; line-height:1.12; text-align:left; text-transform:none; letter-spacing:0}
+#pattern-picker button span {color:#80ebff; font:bold 11px monospace; margin-right:5px}
+#pattern-picker [aria-current=true] {border-color:#ffd574;color:#ffd574; background:linear-gradient(#593c2d,#2d1a15)}
+#pattern-picker:not([hidden])~label:has(#fx-opacity),
+#pattern-picker:not([hidden])~label:has(#cinema-enabled) {display:none}
+@media (max-height:700px) {
+  #review-modal .box {padding:12px}
+  #review-modal p {font-size:12px; margin:4px 0 9px}
+  #review-modal h3 {margin:10px 0 6px}
+  #review-parts button {min-height:40px;padding-block:5px}
+  #pattern-picker button {font-size:12px}
+  #pause-modal .box {padding:14px}
+  #pause-loadout {margin:6px 0; font-size:13px; line-height:1.34}
 }
