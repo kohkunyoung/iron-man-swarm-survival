@@ -225,10 +225,11 @@ if (failures.length === 0) {
     assert(!('SHOP_UPGRADES' in D), 'SHOP_UPGRADES must be removed in pure-skill mode');
     assert(Object.keys(D.SUITS).join(',') === 'kizaru,gojo', 'Roster must contain strictly kizaru and gojo');
     for (const suit of Object.values(D.SUITS)) {
-      assert(suit.shot && suit.U && suit.W && suit.bomb && IG.Audio[suit.sound], 'Invalid weapon set ' + suit.id);
+      assert(suit.shot && suit.skills.length===3 && suit.labels.length===3 && IG.Audio[suit.sound], 'Invalid weapon set ' + suit.id);
     }
-    assert(!('S' in D.ITEMS), 'Orbiting barrier capsule S must be removed');
-    for (const id of 'PMLEUWFB'.split('').concat('1UP')) {
+    assert(Object.keys(D.ITEMS).join(',')==='P,SP', 'Only P and SP may drop');
+    assert(D.SKILLS.map(x=>x.id).join(',')==='strike,support,ultimate', 'Expected three techniques');
+    for (const id of ['P','SP']) {
       const item = D.ITEMS[id];
       assert(item && item.color && item.name, 'Missing capsule ' + id);
     }
@@ -265,7 +266,7 @@ if (failures.length === 0) {
           nowMs += 33;
           rafCb(nowMs);
         }
-        assert(state.time > 0 && state.shots.length > 0 && state.lives === 3 && state.bombs === 2 && state.power === 1 && state.slots.length === 2, 'Combat smoke failed for ' + sid);
+        assert(state.time > 0 && state.shots.length > 0 && state.lives === 3 && state.sp === 0 && state.power === 1 && state.shots.every(b=>b.vx===0), 'Combat smoke failed for ' + sid);
         elements['btn-pause'].click();
         elements['btn-pause-lobby'].click();
       }

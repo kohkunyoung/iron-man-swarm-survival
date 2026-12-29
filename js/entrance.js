@@ -91,25 +91,11 @@ function drawFlyby(shipShadow, t) {
   const progress = clamp((t - .52) / 1.67);
   const span = Math.max(652, Math.min(1140, W * 1.16));
   const x = mix(W + span * .45, -span * .48, progress);
-  const y = mix(204, 416, progress);
   const opacity = Math.min(smooth(progress * 9), smooth((1 - progress) * 8));
   ctx.save();
-  ctx.globalAlpha = opacity * .21;
-  center(shipShadow, x + 9, y + 10, span + 20, 1.04);
-  center(shipShadow, x - 4, y - 7, span + 2, 1.04);
   ctx.globalAlpha = opacity * .87;
-  center(shipShadow, x, y, span, 1.04);
+  center(shipShadow, x, 310, span, Math.PI/2);
   ctx.restore();
-  const shake = pulse(t, 1.43, 8);
-  for (let i = 0; i < 19; i++) {
-    const a = hash(i * 19) * 1.52 - .76;
-    const u = Math.max(0, t - (.71 + .034 * i));
-    if (u <= 0 || u > .66) continue;
-    const py = 162 + 362 * hash(i * 3 + 7);
-    ctx.globalAlpha = Math.min(1, u * 7) * (1 - u / .66) * .65;
-    streak(W + 60 - u * (W * 3.4 + i * 10), py + u * 160, 20 + 62 * shake, -5 + 8 * a, 1 + i % 2, colors[i % 5]);
-  }
-  ctx.globalAlpha = 1;
 }
 
 function player(pilot, t, x, y) {
@@ -130,10 +116,9 @@ function player(pilot, t, x, y) {
 function arrivalPose(t) {
   const travel = easeOut((t - 3.68) / 1.06);
   return {
-    x: W / 2 + (1 - travel) * 151 - 9 * Math.sin(travel * Math.PI),
+    x: W / 2,
     y: mix(-73, W>440?255:279, travel) + 23 * smooth((t - 4.44) / .30) * (1 - smooth((t - 4.74) / .39)) + Math.sin((t - 4.74) * 2.6) * 3 * travel,
     width: mix(66, Math.min(W * .92, 508), travel),
-    roll: -.30 * (1 - travel),
   };
 }
 
@@ -153,11 +138,10 @@ function shock(t, pose) {
 }
 
 function exhaust(t, pose) {
-  const {x, y, width, roll} = pose;
+  const {x, y, width} = pose;
   const speed = Math.max(.14, 1 - (t - 4.01) / .97);
   ctx.save();
   ctx.translate(pos(x), pos(y));
-  ctx.rotate(roll);
   for (const side of [-1, 1]) {
     const ex = side * width * .095;
     const ey = -width * .19;
@@ -179,11 +163,11 @@ function bossShip(assets, t) {
   const pose = arrivalPose(t);
   ctx.save();
   ctx.globalAlpha = .28;
-  center(assets.shadow, pose.x + 12, pose.y + 62, pose.width * 1.05, pose.roll);
+  center(assets.shadow, pose.x + 12, pose.y + 62, pose.width * 1.05);
   ctx.restore();
   shock(t, pose);
   exhaust(t, pose);
-  center(assets.boss, pose.x, pose.y, pose.width, pose.roll);
+  center(assets.boss, pose.x, pose.y, pose.width);
   const glint = pulse(t, 4.74, 8);
   if (glint > .15) {
     ctx.globalAlpha = glint;

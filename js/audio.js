@@ -2,7 +2,7 @@
  * ROSTER RIFT
  * js/audio.js — 로컬 샘플과 실시간 신디사이저를 함께 사용하는 Web Audio 엔진
  *
- * 아이언맨 무장 효과음뿐 아니라 키자루(광속 레이저·팔척경 굴절음),
+ * 키자루(광속 레이저·팔척경 굴절음),
  * 고죠 사토루(창 중력음·혁 척력파·허식 자 공간 소멸음·영역전개 무량공처 차임),
  * 보스 다층 장갑 파괴음 및 적 저격 락온 경고음까지 실시간 합성합니다.
  */
@@ -15,6 +15,7 @@ window.IronGame = window.IronGame || {};
   var ctx = null;
   var intensity = 'normal';
   var banks = {}, stems = {};
+  var sectorKey=null, arrivalSound=null, sectorTrack=null;
   var musicLevel = 0.7, effectsLevel = 0.85;
   var pendingResume = false;
   var masterGain = null;
@@ -156,43 +157,6 @@ window.IronGame = window.IronGame || {};
     } catch (e) {}
   }
 
-  function playRepulsor() {
-    if (!canPlay('repulsor', 55)) return;
-    playTone('triangle', 980, 290, 0.09, 0.16, 0);
-    playTone('sine', 1650, 520, 0.07, 0.10, 0);
-  }
-
-  function playUnibeam() {
-    if (!canPlay('unibeam', 180)) return;
-    playTone('sawtooth', 220, 440, 0.36, 0.15, 0);
-    playTone('sine', 880, 1320, 0.34, 0.16, 0.03);
-    playNoise(0.28, 0.14, 'bandpass', 1400, 650, 0);
-  }
-
-  function playMissile() {
-    if (!canPlay('missile', 90)) return;
-    playNoise(0.13, 0.14, 'bandpass', 1800, 620, 0);
-    playTone('sawtooth', 420, 690, 0.10, 0.08, 0);
-  }
-
-  function playLaser(isOrbital) {
-    if (!canPlay('laser', 80)) return;
-    if (isOrbital) {
-      playTone('sawtooth', 1760, 220, 0.18, 0.16, 0);
-      playNoise(0.16, 0.15, 'highpass', 1200, 400, 0);
-    } else {
-      playTone('sawtooth', 1420, 380, 0.11, 0.12, 0);
-      playTone('square', 2100, 740, 0.07, 0.07, 0.02);
-    }
-  }
-
-  function playEmp(isHulkbuster) {
-    if (!canPlay('emp', 160)) return;
-    playTone('sine', isHulkbuster ? 160 : 210, 42, 0.34, 0.28, 0);
-    playTone('triangle', 620, 130, 0.24, 0.14, 0.02);
-    playNoise(0.22, 0.15, 'lowpass', 950, 140, 0);
-  }
-
   // [키자루 전용] 광속 레이저 & 팔척경 곡옥 사운드
   function playKizaruLaser() {
     if (!canPlay('kizaruLaser', 62)) return;
@@ -260,16 +224,6 @@ window.IronGame = window.IronGame || {};
     playTone('square', 1720, 1960, 0.045, 0.085, 0.055);
   }
 
-  function playHit(isCrit) {
-    if (!canPlay('hit', 42)) return;
-    if (isCrit) {
-      playTone('triangle', 1320, 660, 0.07, 0.14, 0);
-      playTone('sine', 1980, 1100, 0.06, 0.10, 0.01);
-    } else {
-      playTone('triangle', 520, 210, 0.045, 0.09, 0);
-    }
-  }
-
   function playExplosion(isBig) {
     if (!canPlay(isBig ? 'bigExp' : 'exp', isBig ? 90 : 55)) return;
     if (isBig) {
@@ -279,12 +233,6 @@ window.IronGame = window.IronGame || {};
       playNoise(0.15, 0.15, 'lowpass', 1100, 180, 0);
       playTone('sine', 165, 52, 0.13, 0.14, 0);
     }
-  }
-
-  function playCredit() {
-    if (!canPlay('credit', 50)) return;
-    playTone('sine', 1046.5, 1046.5, 0.06, 0.13, 0);
-    playTone('sine', 1567.98, 1567.98, 0.10, 0.13, 0.055);
   }
 
   function playPickup() {
@@ -325,23 +273,11 @@ window.IronGame = window.IronGame || {};
     playTone('sine', 1230, 1370, .052, .064, .024);
   }
 
-  function playDash() {
-    if (!canPlay('dash', 100)) return;
+  function playDeparture() {
+    if (!canPlay('departure', 100)) return;
     playNoise(0.23, 0.33, 'bandpass', 410, 4800, 0);
     playTone('triangle', 100, 860, 0.14, 0.19, 0);
     playTone('sine', 172, 39, 0.22, 0.3, 0.055);
-  }
-
-  function playOverdrive() {
-    if (!canPlay('overdrive', 450)) return;
-    playTone('sine', 280, 45, 0.56, 0.39, 0);
-    playNoise(0.42, 0.26, 'highpass', 400, 4200, 0);
-    for (var i = 0; i < 3; i++) {
-      var f = [293.66, 440, 698.46][i];
-      playTone('triangle', f * 0.5, f * 2, 0.31, 0.22, i * 0.11);
-      playTone('sine', f, f, 0.49, 0.18, i * 0.11 + 0.13);
-      playNoise(0.18, 0.2, 'bandpass', 2650, 300, i * 0.11 + 0.09);
-    }
   }
 
   function playChainExplosion() {
@@ -370,7 +306,7 @@ window.IronGame = window.IronGame || {};
 
   // 한 번만 디코딩하고 두 트랙의 재생 위치를 맞춘다. 파일을 직접 열어도 fetch가 필요 없다.
   function prepareSamples() {
-    banks = {}; stems = {};
+    banks = {}; stems = {}; sectorTrack=null;
     var engine = ctx, tracks = window.IronGame.Samples || {};
     Object.keys(tracks).forEach(function (key) {
       var bytes = Uint8Array.from(atob(tracks[key]), function (c) { return c.charCodeAt(0); });
@@ -411,9 +347,49 @@ window.IronGame = window.IronGame || {};
     jet.start(0,offset);
   }
 
+  function setSector(key) {
+    sectorKey=key;
+    syncBgm();
+  }
   function transition() {
-    mix(stems.flight, intensity === 'normal' ? 1 : 0, 0.24);
-    mix(stems.boss, intensity === 'intense' ? 1 : 0, 0.24);
+    mix(stems.flight, !sectorKey && intensity==='normal' ? 1 : 0, .18);
+    mix(stems.boss, !sectorKey && intensity==='intense' ? 1 : 0, .18);
+    if (sectorTrack) mix(sectorTrack.bus,intensity==='intense'?.83:1,.18);
+  }
+  function syncSector() {
+    if ((sectorTrack?.key || null)===sectorKey) return;
+    // Prepare the next loop before fading the previous one on slower devices.
+    if (sectorKey && !banks[sectorKey]) banks[sectorKey]=window.IronGame.Synthesis.sector(ctx,sectorKey);
+    if (sectorTrack) {
+      mix(sectorTrack.bus,0,.14);
+      sectorTrack.track.stop(ctx.currentTime+.82);
+      sectorTrack=null;
+    }
+    if (sectorKey) {
+      var track=ctx.createBufferSource(), bus=ctx.createGain();
+      track.buffer=banks[sectorKey]; track.loop=true;
+      track.connect(bus); bus.connect(bgmGain); bus.gain.value=0;
+      track.onended=function(){ track.disconnect(); bus.disconnect(); };
+      track.start();
+      sectorTrack={key:sectorKey,track,bus};
+    }
+    transition();
+  }
+  function stopApproach() {
+    if (arrivalSound) { arrivalSound.stop(); arrivalSound.disconnect(); arrivalSound=null; }
+  }
+  function approach(id,offset) {
+    if (!ctx || !unlocked || !bgmActive) return;
+    const key='entry_'+id;
+    const map=window.IronGame.Data.CHAPTERS.find(ch=>ch.sectors);
+    const span=map.sectors[map.bosses.indexOf(id)]?.intro;
+    if (!span || offset>=span) return;
+    stopApproach();
+    banks[key]=banks[key] || window.IronGame.Synthesis.approach(ctx,id,span);
+    arrivalSound=ctx.createBufferSource();
+    arrivalSound.buffer=banks[key];
+    arrivalSound.connect(sfxGain);
+    arrivalSound.start(0,offset);
   }
 
   function title(active) {
@@ -456,6 +432,7 @@ window.IronGame = window.IronGame || {};
   function syncBgm() {
     syncTitle();
     var enabled = ctx && unlocked && bgmActive && !muted && !document.hidden;
+    if (enabled) syncSector();
     if (enabled && banks.flight && banks.boss && !stems.flight) {
       var at = ctx.currentTime + 0.03;
       ['flight', 'boss'].forEach(function (key) {
@@ -490,6 +467,7 @@ window.IronGame = window.IronGame || {};
 
   function stopBgm() {
     bgmActive = false;
+    stopApproach();
     stopDefeat();
     stopFlyby();
   }
@@ -515,6 +493,7 @@ window.IronGame = window.IronGame || {};
   }
 
   window.IronGame.Audio = {
+    setSector: setSector, approach: approach,
     flyby: flyby, stopFlyby: stopFlyby,
     levels: levels, graze: graze,
     power: function () { sample('power', 0.98); },
@@ -524,8 +503,7 @@ window.IronGame = window.IronGame || {};
     isMuted: isMuted,
     setBgmIntensity: setBgmIntensity,
     getBgmIntensity: function () { return intensity; },
-    playDash: playDash,
-    playOverdrive: playOverdrive,
+    playDeparture: playDeparture,
     playKizaruLaser: playKizaruLaser,
     playKizaruWarp: playKizaruWarp,
     playGojoBlue: playGojoBlue,
@@ -537,14 +515,8 @@ window.IronGame = window.IronGame || {};
     playChainExplosion: playChainExplosion,
     startBgm: startBgm,
     stopBgm: stopBgm,
-    playRepulsor: playRepulsor,
-    playUnibeam: playUnibeam,
-    playMissile: playMissile,
-    playLaser: playLaser,
-    playEmp: playEmp,
-    playHit: playHit,
     playExplosion: playExplosion,
-    playCredit: playCredit, playPickup: playPickup,
+    playPickup: playPickup,
     playEvolution: playEvolution,
     playWarning: playWarning,
     playPlayerHit: playPlayerHit,

@@ -125,5 +125,100 @@ window.IronGame.Synthesis=(function() {
       }
     });
   }
-  return {title,defeat};
+  // Each sector uses an original four-bar loop. Echoes wrap across the seam.
+  const charts={
+    ARMY:{bpm:106,beats:16,roots:[35,35,38,33],bass:[0,3,6,8,12,14],snare:[4,12,14,15],theme:[0,7,3,2]},
+    NAVY:{bpm:88,beats:12,roots:[33,29,36,31],bass:[0,6,9],snare:[6],theme:[12,7,14,15]},
+    'AIR FORCE':{bpm:143,beats:16,roots:[40,36,43,38],bass:[0,4,7,10,12],snare:[4,12],theme:[7,12,15,19,14,12,7,3]},
+    FINAL:{bpm:158,beats:16,roots:[32,33,29,31],bass:[0,2,3,6,8,10,13,14],snare:[4,7,12],theme:[0,1,12,7,6,3,0,7]}
+  };
+  function sector(ctx,key) {
+    const {bpm,beats,roots,bass,snare,theme}=charts[key];
+    const tick=15/bpm, bar=beats*tick;
+    const sea=key==='NAVY', final=key==='FINAL', march=key==='ARMY';
+    const pitch=m=>440*2**((m-69)/12);
+    return render(ctx,4*bar,true,(layer,air,tone)=>{
+      roots.forEach((root,k)=>{
+        const at=k*bar;
+        for (const i of bass) {
+          const hz=pitch(root+(i===14?7:0)), start=at+i*tick;
+          layer(start,tick*(sea?5:2.3),.17,0,(t,u)=>{
+            const a=hz*tau*t;
+            return (1-u)**2*(Math.sin(a)+.55*Math.sin(a*2)+(final?.53:.17)*Math.sin(a*3));
+          });
+          if (i%4===0 || final || sea) tone(start,.21,.33,0,144,42,5);
+        }
+        for (const i of snare) {
+          const start=at+i*tick;
+          if (march) air(start-.033,.085,.09,-.24,4400,780,.06);
+          air(start,sea?.42:.19,i%4?.13:.22,.1,3600,600,.09);
+          tone(start,.16,.12,.08,241,128,5);
+        }
+        for (let i=1;i<beats;i+=2) air(at+i*tick,.086,.061,i%4===1?.32:-.32,5100,2200,.65);
+        for (const dir of [-1,1]) {
+          const f=tau*pitch(root+(dir<0?19:24));
+          layer(at,bar*1.21,sea?.059:.033,dir*.48,(t,u)=>Math.sin(Math.PI*u)*
+            (Math.sin(f*t)+.56*Math.sin(1.005*f*t)));
+        }
+        theme.forEach((step,i)=>{
+          const start=at+i*bar/theme.length;
+          const f=tau*pitch(root+step+(march?12:24));
+          const note=(t,u)=>Math.exp(-u*5)*Math.sin(f*t+(sea?.18:final?2:1)*(1-u)*Math.sin(f*t*2));
+          layer(start,sea?1.2:.39,march?.132:.086,i%2?.23:-.23,note);
+          layer(start+tick*3,sea?1.5:.46,.028,i%2?-.55:.55,note);
+        });
+      });
+    });
+  }
+
+  function approach(ctx,id,duration) {
+    return render(ctx,duration,false,(layer,air,tone)=>{
+      const motor=(at,len,hz,level,pan,rate)=>{
+        let phase=0;
+        layer(at,len,level,pan,(t,u)=>{
+          phase+=tau*hz*(1+.16*Math.sin(u*3.2)+.017*Math.cos(t*7))/sr;
+          return Math.sin(Math.PI*u)**.5*(.71+.28*Math.sin(t*rate))*
+            (Math.sin(phase)+.51*Math.sin(phase*2)+.32*Math.sin(phase*3.03));
+        });
+      };
+      if (id==='usa_abrams') {
+        motor(0,3.2,46,.37,-.08,49);
+        motor(.21,2.93,69,.19,.14,51);
+        for (let i=0;i<32;i++) {
+          const t=i*.093, p=i%2?.46:-.46;
+          air(t,.135,.31,p,2850,370,.05);
+          tone(t,.14,.16,p,505+i%3*30,163,6);
+          if (i%4===0) tone(t,.43,.35,0,104,32,4);
+        }
+        air(2.83,.37,.47,0,1560,120);
+      } else if (id==='usa_ford') {
+        motor(0,3.91,34,.37,0,8);
+        for (const p of [-.4,.4]) {
+          tone(.54+p*.35,2.45,.16,p,62,121,1.7);
+          tone(1.22,2.36,.11,p,198,128+p*5,2.2);
+          for (let i=0;i<9;i++) {
+            const t=1.23+i*.174+p*.12;
+            air(t,1.21,.43,p,950+i*340,170,.016);
+            air(t,.66,.76,p,245,65);
+          }
+        }
+        tone(1.4,1.47,.55,0,132,33,4);
+        air(3.13,.86,.45,0,4800,670);
+      } else {
+        for (const p of [-.55,0,.55]) {
+          const at=.28+p*.31;
+          tone(at,2-at,.098,p,2280+p*410,276,1.1);
+          air(at,2-at,.23,p,3900,310,.22);
+          const hit=2+Math.abs(p)*.47;
+          tone(hit,1.38,.58,p,164,29,4.2);
+          air(hit,1.5,.91,p,5100,122);
+          air(hit,2.18,1.55,p,350,53);
+        }
+        motor(2.59,2.91,57,.32,0,12);
+        motor(2.88,2.62,88,.19,-.22,7);
+        for (let i=0;i<6;i++) air(2.9+i*.34,1.36,.49,.16,540,180);
+      }
+    });
+  }
+  return {title,defeat,sector,approach};
 })();

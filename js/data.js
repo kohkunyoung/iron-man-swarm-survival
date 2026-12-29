@@ -1,29 +1,27 @@
-/* ROSTER RIFT 7.4 · 7개국 실존·개발 무기 전장 및 스테이지 선택 데이터. */
+/* ROSTER RIFT 7.5 · 7개국 실존·개발 무기 전장 및 스테이지 선택 데이터. */
 window.IronGame = window.IronGame || {};
 window.IronGame.Data = (function () {
   'use strict';
   const SUITS = {
     kizaru: {
       id: 'kizaru', name: 'Kizaru', call: 'KIZARU', color: '#ffdf45',
-      shot: 'Piercing Laser', bomb: 'Yasakani no Magatama', U: 'Ama no Murakumo · Prism Laser', W: 'Light Clones',
+      shot: 'Piercing Laser', skills: ['Prism Slash', 'Light Clones', 'Yasakani no Magatama'], labels: ['PRISM','CLONES','ULT'],
       sound: 'playKizaruLaser', interval: .125, damage: 46
     },
     gojo: {
       id: 'gojo', name: 'Satoru Gojo', call: 'SATORU GOJO', color: '#bf96ff',
-      shot: 'Blue & Red', bomb: 'Unlimited Void', U: 'Hollow Purple', W: 'Infinity · Blue & Red',
+      shot: 'Blue & Red', skills: ['Hollow Purple', 'Infinity · Blue & Red', 'Unlimited Void'], labels: ['PURPLE','INFINITY','ULT'],
       sound: 'playGojoBlue', interval: .165, damage: 61
     }
   };
+  const SKILLS = [
+    {id:'strike', key:'E', cost:10, color:'#74ecff'},
+    {id:'support', key:'R', cost:20, color:'#c9acff'},
+    {id:'ultimate', key:'Q', cost:40, color:'#ffdc64'}
+  ];
   const ITEMS = {
-    P: { name: 'Power Up', color: '#ff505d', info: 'Boost your main shot and escorts. Worth 5,000 points at max power.' },
-    M: { name: 'Homing Missiles', color: '#ff893b', sub: 'Valkyrie Barrage', info: 'Seek out enemies. Upgrade to carpet bombing.' },
-    L: { name: 'Chain Laser', color: '#31e7ff', sub: 'Orbital Storm', info: 'Pierce and chain through targets. Upgrade to a twin photon grid.' },
-    E: { name: 'EMP Pulse', color: '#5086ff', sub: 'Ion Storm', info: 'Stun nearby targets. Upgrade to clear bullets and fire gravity rounds.' },
-    U: { name: 'Overcharge', color: '#ff396f', active: true },
-    W: { name: 'Wingmen', color: '#3dffd7', active: true },
-    F: { name: 'Singularity', color: '#bb76ff', active: true, info: 'Pull enemies into a gravity field and trigger a freezing blast.' },
-    B: { name: 'Smart Bomb', color: '#ffcf34', info: 'Gain one bomb (max 5). Use it to clear bullets and become invincible.' },
-    '1UP': { name: 'Extra Life', color: '#ff8ecb', info: 'Earn a life at 200K, 600K or 1.2M points, or destroy all parts on select bosses.' }
+    P: {name:'Power Up', color:'#ffbc3b', info:'Fire a wider, stronger shot straight ahead. Worth 5,000 points at max power.'},
+    SP: {name:'Skill Points', color:'#40f3ff', amount:10, info:'Bank 10 SP. Tap a skill below or press its key to spend points.'}
   };
   // 국가별 중간보스(현용 주력 기함/폭격기) · 최종보스(전략 플랫폼/차세대 개발 병기) 16종
   const roster = [
@@ -42,11 +40,11 @@ window.IronGame.Data = (function () {
     ['isr_saar', 'Saar 6 Corvette', 168000, 'fan', 'C-Dome · Gabriel V'],
     ['isr_ironbeam', 'Iron Beam / Arrow 3', 216000, 'collapse', 'Iron Beam 450 · Arrow 3'],
     ['usa_raider', 'B-21 Raider', 28800, 'pincer', 'Watch the shadow. Evade the crossfire.'],
-    ['usa_f47', 'F-47', 49200, 'intercept', 'High-speed pass · Drone escort · Cross strike']
+    ['usa_f47', 'F-47', 49200, 'sentinel', 'Targeted volleys · Drone escort · Heavy barrage']
   ];
   const BOSSES = {};
   roster.forEach(([id, name, hp, pattern, arms], index) => {
-    BOSSES[id] = { id, name, hp, pattern, arms, index, extend: id === 'jpn_asev' || id === 'eur_fcas' };
+    BOSSES[id] = { id, name, hp, pattern, arms, index };
   });
   const STAGE_SCALES = [1, 2.4, 4.3, 6.5, 8.5, 10.8, 14];
   const STEP_HP = [
@@ -74,18 +72,18 @@ window.IronGame.Data = (function () {
   }));
   // 진행 단계의 중간/최종 내구도에 배율을 적용한다. 다른 국가의 편대 시드는 유지한다.
   CHAPTERS[1].sectors = [
-    {art:'usa', name:'Nevada Base', title:'ARMY', duration:12, hp:.8, floor:8000},
-    {art:'usa_harbor', name:'Pacific Harbor', title:'NAVY', duration:12, hp:1, floor:11000},
-    {art:'usa_air', name:'Above the Clouds', title:'AIR FORCE', duration:12, hp:.75, floor:12000},
+    {art:'usa', intro:3.2, name:'Nevada Base', title:'ARMY', duration:12, hp:.8, floor:8000},
+    {art:'usa_harbor', intro:4.0, name:'Pacific Harbor', title:'NAVY', duration:12, hp:1, floor:11000},
+    {art:'usa_air', intro:5.5, name:'Above the Clouds', title:'AIR FORCE', duration:12, hp:.75, floor:12000},
     {art:'usa_sky', name:'Stratosphere', title:'FINAL', duration:9, hp:1.2, floor:20500}
   ];
   return {
     FLYBY_DURATION:7.2,
-    META: {title: 'ROSTER RIFT', version: '7.4.0'}, CONFIG: {saveKey:'ironman_swarm_save_v1'},
+    widthOfLane() { return Math.min(98,this.WIDTH*.19); },
+    META: {title: 'ROSTER RIFT', version: '7.5.0'}, CONFIG: {saveKey:'ironman_swarm_save_v1'},
     AUDIO: {master: .80, music: .84, sfx: .82},
     BASE_WIDTH: 420, BASE_HEIGHT: 740, WIDTH: 420, HEIGHT: 740, CORE: 5.5, GRAZE: 24, TRACKING: 1.15,
-    SUITS, ITEMS, CHAPTERS, BOSSES, STAGE_SCALES, STEP_HP,
-    MEDALS: [200, 500, 1000, 2000, 5000], EXTENDS: [200000, 600000, 1200000],
+    SUITS, ITEMS, SKILLS, THREAT:'#ff1460', CHAPTERS, BOSSES, STAGE_SCALES, STEP_HP,
     DEFAULT_SUIT: 'kizaru', DEFAULT_STAGE: 0, DEFAULT_DIFFICULTY: 'standard',
     DIFFICULTIES: {
       standard: {name: 'STANDARD', speed: 1, hp: 1.15},

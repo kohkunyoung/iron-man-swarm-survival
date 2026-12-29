@@ -103,7 +103,7 @@ window.IronGame.Stages = (function () {
         }
       }
     }
-    g.fillStyle=state.boss?'#03051a72':'#04051c3c';
+    g.fillStyle=state.boss || state.phase==='approach'?'#03051a72':'#04051c3c';
     g.fillRect(0,0,w,h);
     if (state.reduced) return;
     const stars=Math.max(36,Math.round(36*w/420));

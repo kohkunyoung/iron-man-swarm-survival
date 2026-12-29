@@ -2,9 +2,17 @@
 
 ## 현재 최신 상태
 
-**v7.4.0** · 직전 기준은 `6b61a98`다. 7개국과 파일럿 2명, 보스 16종, WebP 38개와 타이틀 PNG 1개를 사용한다. [README.md](README.md)에 실행법, [GDD.md](GDD.md)에 패턴과 수치, [TODO.md](TODO.md)에 검증 절차를 기록했다.
+**v7.5.0** · 직전 기준은 `b8b2442`다. 7개국과 파일럿 2명, 보스 16종, WebP 38개와 타이틀 PNG 1개를 사용한다. [README.md](README.md)에 실행법, [GDD.md](GDD.md)에 패턴과 수치, [TODO.md](TODO.md)에 검증 절차를 기록했다.
 
 **사용자 작업 우선순위**는 키자루와 미국 전장이다. 다음 변경도 이 조합을 먼저 구현하고 확인한다. 다른 파일럿과 국가로의 확장은 별도 요청에 맞춘다. 기존 저장의 캐릭터와 첫 출격 국가 선택은 보존한다.
+
+## [Codex] v7.5.0 미국 보스 진입과 SP 전투
+
+- 전장별 연출과 음악은 미국 전용이다. `Campaign.wave` 내부에서 `Audio.setSector(title|null)`로 전환한다. `Synthesis.sector`와 `Synthesis.approach`는 전용 스테레오 버퍼를 만든다. `Audio.approach(id,offset)`은 일시정지 후 경과 시점부터 재생한다.
+- `Data.CHAPTERS[1].sectors`의 첫 3개에 `intro`를 추가했다. `approach` 중 전투를 멈추고 이동을 허용한다. `s.arrival.lane`은 화면 비율로 저장한다. `USScenes.approach`는 `Campaign.geometry`와 같은 착지 좌표를 쓴다. F-47은 `flyby` 후 `sentinel` 패턴으로 사격한다. 사선 돌진은 삭제했다.
+- 공통 전투에 `Data.ITEMS` P와 SP, `Data.SKILLS` 3개, `s.sp`, `s.ultimateTime`을 사용한다. `Abilities.ready/use(s,index)`는 0부터 2까지 E, R, Q 순이다. 메달, 서브 웨폰, 캡슐 슬롯, 폭탄과 회피 버튼은 없다. 기존 저장 규약은 유지했다.
+- DOM 47개와 스크립트 14개다. `ultimate-name`, `hud-sp`, `btn-ultimate`를 추가했다. `bomb-name`, `hud-chain`, `hud-sub`, `hud-bombs`, `btn-dash`, `btn-bomb`은 삭제했다.
+- 키자루의 궁극기는 40 SP로 발동하는 기존 250발이다. 하단에서 한 바퀴 돌며 카메라에 접근한 뒤 위로 발사하는 6컷 시안과 모형 영상을 별도 전달한다. 사용자 승인 전에는 새 동작을 게임에 넣지 않는다.
 
 ## [Codex] v7.4.0 미국 연출과 공통 영문 UI
 

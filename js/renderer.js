@@ -1,6 +1,6 @@
 /* 화면 비율에 맞춘 정수 픽셀 버퍼. 국가별 실존 전투기·무인기 도트와 기습 무기 예고선을 렌더링한다. */
 'use strict';
-window.IronGame.Renderer = (function ({Data:D, Stages, USScenes:US, Tactics:T, Arsenal:G, Abilities:Skills}) {
+window.IronGame.Renderer = (function ({Data:D, Stages, USScenes:US, Tactics:T, Abilities:Skills}) {
   const tau=Math.PI*2;
   const round=Math.round, sin=Math.sin, cos=Math.cos;
   let g;
@@ -181,7 +181,7 @@ window.IronGame.Renderer = (function ({Data:D, Stages, USScenes:US, Tactics:T, A
         const ratio=1-h.warn/h.maxWarn;
         g.save();
         g.setLineDash([10,7]);
-        line(h.x0,h.y0,h.x1,h.y1,pulse?3:2,pulse?'#fff7a8':h.color);
+        line(h.x0,h.y0,h.x1,h.y1,pulse?3:2,pulse?'#ffbed8':h.color);
         g.setLineDash([]);
         g.restore();
         if (h.reticle) {
@@ -191,10 +191,9 @@ window.IronGame.Renderer = (function ({Data:D, Stages, USScenes:US, Tactics:T, A
         } else {
           const mx=(h.x0+h.x1)/2, my=T.clamp((h.y0+h.y1)*.38,44,D.HEIGHT-120);
           star(h.x0,Math.max(14,h.y0),8,h.color);
-          if (h.tag) text('⚠ '+h.tag,mx,my,11,pulse?'#fff6b0':h.color);
+          if (h.tag) text('⚠ '+h.tag,mx,my,11,pulse?'#ffbed8':h.color);
         }
       } else {
-        if (h.kind==='intercept') continue;
         const alpha=Math.max(0,h.life/.36);
         g.save();
         g.globalAlpha=alpha;
@@ -222,23 +221,10 @@ window.IronGame.Renderer = (function ({Data:D, Stages, USScenes:US, Tactics:T, A
   }
   function drawUSABoss(b,ship,time) {
     const {x,y,width:w,height:h}=b;
-    if (b.dashing) {
-      const d=b.dashing, u=1-d.life/.57;
-      const a=Math.atan2(d.y1-d.y0,d.x1-d.x0)-Math.PI/2;
-      g.save();
-      g.translate(d.x0+(d.x1-d.x0)*u,d.y0+(d.y1-d.y0)*u);
-      g.rotate(a);
-      for (let i=4;i>=0;i--) {
-        g.globalAlpha=i ? .18/i : 1;
-        g.drawImage(ship,-w*.33,-h*.33-i*22,w*.66,h*.66);
-      }
-      g.restore();
-      return;
-    }
     const wing=b.def.pattern==='pincer';
     const distance=wing?44+Math.max(0,.94-b.timer)*65:18;
     shadow(b.def.id,ship,x+7,y+distance,w,h,wing?.76:.5);
-    if (b.def.pattern==='intercept' && !b.parts[2].dead) {
+    if (b.def.pattern==='sentinel' && !b.parts[2].dead) {
       for (const o of b.parts[2].ports) {
         const trail=34+sin(time*34)*8;
         rect(o.x-5,o.y-trail,11,trail,'#47affca3');
@@ -323,39 +309,31 @@ window.IronGame.Renderer = (function ({Data:D, Stages, USScenes:US, Tactics:T, A
     }
   }
 
-  function pilot(s,x,y,size,attack,roll=0) {
+  function pilot(s,x,y,size,attack) {
     const image=Stages.hull(s.suit.id+'Flight');
     g.save(); g.translate(round(x),round(y));
-    if (roll>0) { g.rotate(roll/.21*tau); g.scale(.8,1); }
     if (image) g.drawImage(image,attack?264:0,0,264,264,-size/2,-size/2,size,size);
     else disc(0,0,size*.35,s.suit.color);
     g.restore();
   }
   function player(s) {
     const p=s.player, color=s.suit.color;
-    const trail=round(11+6*sin(s.time*42)+p.roll*180);
+    const trail=round(11+6*sin(s.time*42));
     for (const dir of [-1,1]) {
       rect(p.x+dir*5-3,p.y+17,6,trail+8,color);
       rect(p.x+dir*5-1,p.y+17,2,trail+4,'#fff');
     }
-    for (const c of G.options(s)) {
-      rect(c.x-5,c.y-6,11,15,'#0a0d28');
-      rect(c.x-3,c.y-7,7,13,'#707096');
-      rect(c.x-2,c.y-5,5,9,color);
-      rect(c.x,c.y-6,2,6,'#fff');
-      rect(c.x-1,c.y+7,3,trail*.55,color);
-    }
     if (p.safe && Math.floor(s.time*11)%2) g.globalAlpha=.62;
-    const attack=s.bombTime>0 || s.skills.length>0 || s.boss || s.enemies.some(e=>e.y>0 && e.y<p.y);
-    pilot(s,p.x,p.y,66,attack && !p.entry && !p.roll,p.roll);
+    const attack=s.ultimateTime>0 || s.skills.length>0 || s.boss || s.enemies.some(e=>e.y>0 && e.y<p.y);
+    pilot(s,p.x,p.y,66,attack && !p.entry);
     g.globalAlpha=1;
     if (p.safe>0) ring(p.x,p.y,30+sin(s.time*13)*2,'#88edffcd',1.5);
   }
   function projectile(b) {
     const {x,y,color:c,r}=b;
     if (b.kind==='star') { star(x,y,7,c); return; }
-    if (b.kind==='blue' || b.kind==='red' || b.kind==='purple' || b.kind==='gravity') {
-      const big=r>15;
+    if (b.kind==='blue' || b.kind==='red' || b.kind==='purple') {
+      const big=b.kind==='purple';
       disc(x,y,r*1.17,c+'5a'); ring(x,y,r,c,big?4:2);
       disc(x,y,r*.72,big?'#240741':c);
       disc(x-r*.18,y-r*.14,r*.34,'#fff');
@@ -365,41 +343,23 @@ window.IronGame.Renderer = (function ({Data:D, Stages, USScenes:US, Tactics:T, A
       }
       return;
     }
-    const k=b.kind==='ray' ? .056 : .017;
-    const dx=b.vx*k,dy=b.vy*k;
-    line(x,y,x-dx,y-dy,r*1.85,c+'65');
-    line(x,y,x-dx,y-dy,r,c);
-    line(x,y,x-dx*.75,y-dy*.75,2,'#fff');
-    if (b.kind==='ray') {
-      const w=1+Math.abs(sin(b.age*20))*2;
-      for (const dir of [-1,1]) {
-        line(x,y,x-dx*.32+dir*w,y-dy*.32,1,'#fff4ab');
-        line(x-dx*.32+dir*w,y-dy*.32,x-dx,y-dy,1,'#ffb313');
-      }
-      star(x,y,round(r*1.42),c);
-      rect(x-1,y-6,2,10,'#fff');
-    }
-    if (b.kind==='missile') rect(x-2,y-5,5,9,'#f1edda');
+    const tail=y-b.vy*.056;
+    line(x,y,x,tail,r*2,c+'60');
+    line(x,y,x,tail,r*1.42,c);
+    line(x,y,x,tail,r*.52,'#fffde2');
+    star(x,y,r*1.24,c);
+    rect(x-1,y-6,2,10,'#fff');
   }
   function capsule(item) {
     const {x,y}=item;
     if (item.life<1.5 && Math.floor(item.age*12)%2) return;
-    if (item.id==='gold') {
-      const bright=T.bright(item), w=round(4+Math.abs(cos(item.age*tau/1.16))*9);
-      rect(x-w-2,y-8,w*2+4,16,'#260f1a');
-      rect(x-w,y-6,w*2,12,bright?'#ffdf42':'#bd620f');
-      rect(x-w+2,y-5,w*2-4,6,bright?'#fffed8':'#ffbf1b');
-      rect(x-w+3,y+3,w*2-6,2,'#ff9823');
-      if (bright) star(x+w-3,y-6,6,'#fff281');
-      return;
-    }
-    const color=D.ITEMS[item.id].color, w=item.id==='1UP'?21:14;
+    const color=D.ITEMS[item.id].color, w=item.id==='SP'?17:14;
     for (const [r,c] of [[3,'#0c0823'],[1,color],[0,'#241534']]) {
       rect(x-w-r,y-9-r,2*(w+r),18+2*r,c); rect(x-w-r+4,y-13-r,2*(w+r-4),26+2*r,c);
     }
     rect(x-w+4,y-11,w,2,'#fffbc5');
-    rect(x-w+4,y+9,w*2-8,2,item.id==='U'?'#ffcb16':color);
-    text(item.id,x,y+1,w===21 ? 15 : 20,color);
+    rect(x-w+4,y+9,w*2-8,2,color);
+    text(item.id,x,y+1,w===17 ? 15 : 20,color);
   }
   function effect(f) {
     const {x,y,size:r,color:c}=f, t=1-f.life/f.duration;
@@ -436,16 +396,7 @@ window.IronGame.Renderer = (function ({Data:D, Stages, USScenes:US, Tactics:T, A
   }
   function specials(s) {
     for (const skill of s.skills) {
-      if (skill.id==='F') {
-        const {x,y}=skill;
-        disc(x,y,94,'#190434bb');
-        for (let i=0;i<6;i++) {
-          const r=151-(i*25+s.time*123)%145;
-          ring(x,y,r,i%2?'#82dfff':'#ae49ff',2);
-          star(x+sin(r*.057)*r,y+cos(r*.057)*r,6,'#64ffff');
-        }
-        disc(x,y,28,'#09021a'); ring(x,y,27,'#fffffa',4);
-      } else if (skill.id==='W') {
+      if (skill.id==='support') {
         if (s.suit.id==='gojo') ring(s.player.x,s.player.y,85,'#77ccff');
         for (const o of Skills.formation(s,skill)) {
           if (s.suit.id==='gojo') disc(o.x,o.y,11,o.i?'#ff2857':'#39aaff');
@@ -460,8 +411,8 @@ window.IronGame.Renderer = (function ({Data:D, Stages, USScenes:US, Tactics:T, A
       const r=s.summary;
       panel(217,249,'#ffc635');
       text(s.map.code+'  /  STAGE CLEAR',cx,255,30,'#ffe95c');
-      for (const [i,line] of ['KILL RATE       '+r.rate+'%', 'BEST GOLD CHAIN  ×'+r.chain,
-        'NO-MISS BONUS   +'+r.bonus].entries()) text(line,cx,302+31*i,17,'#fff');
+      for (const [i,line] of ['KILL RATE       '+r.rate+'%',
+        'NO-MISS BONUS   +'+r.bonus].entries()) text(line,cx,310+38*i,17,'#fff');
       text('STAGE BONUS  +'+r.score+' PTS',cx,417,21,'#6dfcff');
     } else if (s.phase==='warning') {
       const hue=Math.floor(s.time*6)%2?'#ff365a':'#ff9c40';
@@ -480,23 +431,23 @@ window.IronGame.Renderer = (function ({Data:D, Stages, USScenes:US, Tactics:T, A
       text(place,cx,y+62,14,'#f9ffff');
       text('THREAT: '+s.map.hazardName,cx,y+86,12,'#ff9b85');
     } else if (s.boss) {
-      const mode=s.boss.phase ? ['','HIGH-SPEED PASS','DRONE ESCORT','CROSS STRIKE'][s.boss.phase] : s.boss.exposed?'OVERHEAT':'';
+      const mode=s.boss.phase ? ['','TARGET LOCK','DRONE ESCORT','HEAVY BARRAGE'][s.boss.phase] : s.boss.exposed?'OVERHEAT':'';
       text('['+s.map.code+'] '+s.boss.def.name+(mode?'  /  '+mode:''),cx,15,14,s.boss.exposed?'#ff9473':'#fffecd');
     }
     if (s.cutin>0) {
       const art=Stages.hull(s.suit.id+'Portrait'), left=Math.max(0,cx-210);
       panel(54,98,s.suit.color);
       if (art) g.drawImage(art,0,36,art.width,166,left,57,156,92);
-      text(s.suit.bomb,left+288,107,17,s.suit.color);
+      text(s.suit.skills[2],left+288,107,17,s.suit.color);
     } else if (s.notice && s.phase!=='clear') text(s.notice.text,cx,H-21,15,s.notice.color);
   }
   function drawEnemyDangerForeground(s) {
     for (const b of s.bullets) {
-      const {x,y}=b, c=b.kind==='aim'?'#ff224b':b.kind==='cross'?'#ff3ab8':'#ff8e30';
+      const {x,y}=b, c=D.THREAT;
       rect(x-5,y-5,11,11,'#26091c');
       rect(x-6,y-3,13,7,'#26091c'); rect(x-3,y-6,7,13,'#26091c');
       rect(x-4,y-4,9,9,c); rect(x-5,y-2,11,5,c); rect(x-2,y-5,5,11,c);
-      rect(x-2,y-2,5,5,'#fffee7');
+      rect(x-2,y-2,5,5,'#ffffff');
     }
     const p=s.player;
     if (p.precision) ring(p.x,p.y,24,'#9afffca8',1);
@@ -506,10 +457,15 @@ window.IronGame.Renderer = (function ({Data:D, Stages, USScenes:US, Tactics:T, A
   function renderGame(s) {
     const W=D.WIDTH, H=D.HEIGHT;
     if (s.phase==='flyby') { window.IronGame.Entrance.draw(g,s); return; }
+    if (s.phase==='approach') {
+      US.approach(g,s,shadow);
+      player(s); drawEnemyDangerForeground(s);
+      return;
+    }
     if (s.wreck) { g.save(); US.shake(g,s); }
     Stages.draw(g,s);
     if (s.phase==='depart') { US.depart(g,s,pilot); return; }
-    if (s.bombTime>0 && s.suit.id==='gojo') {
+    if (s.ultimateTime>0 && s.suit.id==='gojo') {
       const cx=W/2, cy=H*.33, reach=Math.ceil(Math.hypot(W,H)*.76);
       rect(0,0,W,H,'#050013dd');
       for (let i=0;i<96;i++) {

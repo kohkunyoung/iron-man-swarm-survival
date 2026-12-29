@@ -17,7 +17,7 @@ class Handler(SimpleHTTPRequestHandler):
 INIT = """
 window.jetStarts=[];window.jetStops=0;
 window.titleStarts=0;window.titleStops=0;window.crashes=[];
-window.printed=new Set();
+window.printed=new Set();window.music=[];window.intros=[];
 const proto2d=CanvasRenderingContext2D.prototype;
 const fill=proto2d.fillText;
 proto2d.fillText=function(value,...args) {
@@ -30,6 +30,10 @@ if (window.AudioBufferSourceNode) {
   for (const name of ['start','stop']) {
     const original=proto[name];
     proto[name]=function(...args) {
+      if (name==='start' && this.buffer?.sampleRate===24000 && this.buffer.numberOfChannels===2) {
+        if (this.loop && this.buffer.duration!==16) music.push(this.buffer.duration);
+        if (!this.loop && [3.2,4,5.5].includes(this.buffer.duration)) intros.push([this.buffer.duration,args[1]||0]);
+      }
       if (this.buffer?.numberOfChannels===2 && Math.abs(this.buffer.duration-7.2)<.1) {
         if (name==='start') jetStarts.push(args[1]||0);
         else jetStops++;
@@ -66,6 +70,7 @@ localStorage.setItem('ironman_swarm_save_v1', JSON.stringify({
 
 def check_ui(page, url):
     errors = []
+    page.on("console", lambda msg: errors.append(msg.text) if msg.type=="error" else None)
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.on("response", lambda r: errors.append(r.url) if r.status >= 400 else None)
     page.add_init_script(INIT)
@@ -140,29 +145,48 @@ def check_ui(page, url):
     assert run('titleStops===titleStarts')
     run("""() => {
       window.s=IronGame.Game.getState();
-      s.player.safe=120;
+      const {Data:D,Campaign:C,Renderer:R}=IronGame;
+      const draw=()=>R.renderGame(s);
+      const dark=()=>document.querySelector('canvas').getContext('2d').getImageData(10,120,1,1).data[0]<18;
       for (const id of ['usa_abrams','usa_ford','usa_raider']) {
-        IronGame.Campaign.advance(s,.6); tick();
-        IronGame.Campaign.advance(s,15.2);
+        s.player.safe=120;
+        C.advance(s,.6); tick();
+        C.advance(s,s.waveLength-s.clock+.06);
+        if(s.phase!=='approach' || s.boss || s.shots.length) throw Error('No entry '+id);
+        C.advance(s,.77);tick();
+        if(id==='usa_abrams') {
+          const pause=s.clock;
+          document.querySelector('#btn-pause').click();tick(10);
+          if (s.clock!==pause) throw Error('Pause');
+          document.querySelector('#btn-resume').click();tick();
+        }
+        for (const seconds of [1.54,2.16,2.74,3.8,4.68]) {
+          if(seconds>=s.sector.intro) break;
+          C.advance(s,seconds-s.clock);draw();
+        }
+        C.advance(s,s.sector.intro-s.clock+.06);
         if (s.boss?.def.id!==id) throw Error(id);
         tick();
         const c=s.boss.parts[3];
         IronGame.Tactics.hit(s,c,c.max);
         IronGame.Tactics.hit(s,c,c.max);
-        for (const t of [.05,.76,.82,1.42,.54]) {
-          IronGame.Campaign.advance(s,t); tick();
-        }
+        for (const t of [.05,.76,.82,1.42]) { C.advance(s,t);tick(); }
         if (s.phase!=='depart') throw Error('Missing departure');
-        IronGame.Campaign.advance(s,.15);
+        C.advance(s,1.17-s.clock);draw();
+        if(!dark()) throw Error('Fade out');
+        C.advance(s,.02);draw();
+        if(s.phase!=='wave' || !dark()) throw Error('Map swap');
       }
       IronGame.Campaign.advance(s,.6);tick();
       if (!['ARMY','NAVY','AIR FORCE','FINAL'].every(t=>printed.has(t))) throw Error('Missing titles');
       IronGame.Campaign.advance(s,8.44);tick();
     }""")
     assert run("s.phase==='flyby' && !s.boss && s.suit.id==='kizaru'")
-    assert page.locator("#btn-bomb").is_disabled()
+    assert page.locator("#btn-ultimate").is_disabled()
     run("IronGame.Campaign.advance(s,1.24);tick()")
     if page.evaluate("!!window.AudioBufferSourceNode"):
+        assert run("intros.map(a=>a[0]).join()==='3.2,3.2,4,5.5' && intros[1][1]>.75"), run("intros")
+        assert run("music.length===4 && music.every((d,i)=>Math.abs(d-[960/106,720/88,960/143,960/158][i])<.001)"), run("music")
         page.wait_for_function("() => { tick(); return jetStarts.length>0; }", timeout=5000)
     page.tap("#btn-pause")
     t = run("s.clock")
@@ -202,19 +226,20 @@ def check_ui(page, url):
     assert "RUS" in page.locator('#stage-brief').inner_text()
     page.tap('#btn-start-game')
     run("window.s=IronGame.Game.getState(); tick(3)")
-    assert run("s.map.code==='RUS' && s.scale===1 && s.lives===3 && s.bombs===2 && s.power===1")
+    assert run("s.map.code==='RUS' && s.scale===1 && s.lives===3 && s.sp===0 && s.power===1")
     page.tap("#btn-pause")
     page.tap("#btn-pause-lobby")
     page.tap('#stage-index button[data-stage="0"]')
     page.tap('#suit-index button:nth-child(1)')
     page.tap('#btn-start-game')
     run("window.s=IronGame.Game.getState(); tick(3)")
-    assert run("s.suit.id==='kizaru' && s.map.code==='KOR' && s.lives===3 && s.bombs===2 && s.power===1")
-    for w, h in [(1280, 720), (390, 844), (360, 640)]:
+    assert run("s.suit.id==='kizaru' && s.map.code==='KOR' && s.lives===3 && s.sp===0 && s.power===1")
+    for w, h in [(320, 568), (1280, 720), (390, 844), (360, 640)]:
         page.set_viewport_size({"width": w, "height": h})
+        assert run("Array.from(document.querySelectorAll('.action')).every(b=>b.scrollWidth<=b.clientWidth+1 && b.scrollHeight<=b.clientHeight+1)")
         box = page.locator("#game-canvas").bounding_box()
         assert abs(box["x"]) < 1 and abs(box["width"] - w) < 1, f"양옆 여백 발생: {w}x{h} -> {box}"
-    assert run("document.querySelector('#btn-bomb').getBoundingClientRect().bottom<=innerHeight+1")
+    assert run("document.querySelector('#btn-ultimate').getBoundingClientRect().bottom<=innerHeight+1")
     # 트래킹은 손을 댄 위치로 점프하지 않고 프레임 전에도 CSS 픽셀의 변위만큼 움직인다.
     canvas = page.locator("#game-canvas").bounding_box()
     dims = run("[IronGame.Data.WIDTH, IronGame.Data.HEIGHT]")
@@ -234,17 +259,31 @@ def check_ui(page, url):
     page.keyboard.up("Shift")
     assert abs(end[0]-run("s.player.x")-24.6) < .01
     run("""() => {
-      for (const id of ['P','P','P','L','L','U','F']) IronGame.Tactics.drop(s,id,s.player.x,s.player.y);
+      for (const id of ['P','P','P',...Array(11).fill('SP')]) IronGame.Tactics.drop(s,id,s.player.x,s.player.y);
       tick(2);
     }""")
-    assert run("s.power===4 && s.sub==='L' && s.rank===2 && s.slots.join()==='U,F'")
+    assert run("s.power===4 && s.sp===110 && document.querySelector('#hud-sp').textContent==='110 SP'")
+    assert page.locator(".controls button").count()==3
+    run("""() => {
+      const {Renderer,Data:D}=IronGame;
+      const g=document.querySelector('canvas').getContext('2d');
+      s.shots=[];s.fire=0;tick();
+      if (s.shots.length!==1 || s.shots[0].vx || s.shots[0].r!==14) throw Error('Main gun');
+      s.bullets=['aim','cross','fan'].map((kind,i)=>({kind,x:45+i*50,y:180,r:4}));
+      Renderer.renderGame(s);
+      const rgb=x=>Array.from(g.getImageData(x,180,1,1).data).slice(0,3).join();
+      for (const b of s.bullets) {
+        if (rgb(b.x)!=='255,255,255' || rgb(b.x+4)!=='255,20,96') throw Error('Threat palette');
+      }
+      s.bullets=[];
+    }""")
     page.tap("#btn-skill-1")
     page.keyboard.press("r")
     run("tick(3)")
     assert run("s.uses===2 && s.skills.length===2 && s.effects.some(f=>f.kind==='slash')")
     run("s.bullets.push({x:70,y:10,vx:0,vy:10,r:4})")
-    page.tap("#btn-bomb")
-    assert run("!s.bullets.length && s.bombs===1 && s.player.safe>=3")
+    page.tap("#btn-ultimate")
+    assert run("!s.bullets.length && s.sp===40 && s.player.safe>=3")
     run("tick(20)")
     page.tap("#btn-pause")
     delta = run("s.time")
@@ -255,9 +294,9 @@ def check_ui(page, url):
     page.uncheck("#cinema-enabled")
     page.tap("#btn-resume")
     run("tick(180)")
-    assert run("s.ultimateShots===250 && !s.bombTime")
+    assert run("s.ultimateShots===250 && !s.ultimateTime")
     page.keyboard.press("Space")
-    assert run("s.bombs===0 && !s.cutin")
+    assert run("s.uses===4 && s.ultimateTime>0 && !s.cutin")
     run("""() => {
       tick(221);
       s.player.safe=0;
@@ -268,16 +307,14 @@ def check_ui(page, url):
       tick();
     }""")
     assert run("s.lives===2 && s.power===3 && s.player.safe>2")
-    page.tap("#btn-dash")
-    assert run("s.player.roll>0")
     run("""() => {
       const b=IronGame.Campaign.spawnBoss(s);
       b.age=1.2; IronGame.Campaign.locate(b);
       const part=b.parts[0]; part.hp=1;
-      s.shots=[]; s.enemies=[]; s.sub=null;
-      s.player.x=part.x; s.player.roll=0; s.player.entry=0;
+      s.shots=[]; s.enemies=[];
+      s.player.x=part.x; s.player.entry=0;
       tick(42);
-      if(!part.dead || b.parts[1].dead || !s.items.some(i=>i.id==='U')) throw Error('위치 사격 누락');
+      if(!part.dead || b.parts[1].dead || !s.items.some(i=>i.id==='SP')) throw Error('위치 사격 누락');
     }""")
     page.keyboard.press("Escape")
     page.tap("#btn-pause-lobby")
@@ -286,7 +323,7 @@ def check_ui(page, url):
     assert run("readSave().bestKills>=81 && readSave().bestTime>=92")
     page.tap("#btn-start-game")
     run("window.s=IronGame.Game.getState(); tick(2)")
-    assert run("!s.sub && !s.boss && !s.uses && !s.bombTime && s.slots.every(i=>!i)")
+    assert run("!s.sp && !s.boss && !s.uses && !s.ultimateTime && !s.skills.length")
     run("""() => {
       for(let i=0;i<4;i++){
         s.player.safe=0;
@@ -298,6 +335,7 @@ def check_ui(page, url):
     page.tap("#btn-retry")
     assert run("IronGame.Game.getState().lives===3")
     assert not errors, errors
+    return errors
 
 
 def main():
@@ -313,14 +351,15 @@ def main():
         with sync_playwright() as playwright:
             browser = getattr(playwright, args.engine).launch(executable_path=args.executable)
             page = browser.new_page(viewport={"width": 360, "height": 640}, has_touch=True)
-            check_ui(page, url)
-            print(args.engine, "UI·미국 4구간·F-47 연출·스테이지선택·전체폭·저장·기습무기·캡슐·봄·잔기·부위 통과", flush=True)
+            errors=check_ui(page, url)
+            print(args.engine, "UI·미국 4구간·F-47 연출·스테이지선택·전체폭·저장·기습무기·BGM·P·SP·기술·잔기·부위 통과", flush=True)
             if args.campaign:
                 test = (ROOT / "tests/campaign.js").read_text()
                 for suit in page.evaluate("Object.keys(IronGame.Data.SUITS)"):
                     page.evaluate("localStorage.removeItem('ironman_swarm_save_v1')")
                     page.reload()
                     print(page.evaluate(test, suit), flush=True)
+            assert not errors, errors
             browser.close()
     finally:
         server.shutdown()

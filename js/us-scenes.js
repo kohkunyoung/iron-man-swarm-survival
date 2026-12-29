@@ -171,5 +171,180 @@ window.IronGame.USScenes=(function({Data:D,Stages}) {
       g.fillRect(0,0,D.WIDTH,D.HEIGHT);
     }
   }
-  return {title,explode,shake,depart,fade};
+  // Render the final pose at exactly the same location as the first live frame.
+  function approach(g,s,shadow) {
+    const t=s.clock, W=D.WIDTH, H=D.HEIGHT, x=W/2;
+    const boss=D.BOSSES[s.waveSeed], ship=Stages.hull(boss.id);
+    const {width:w,height:h,top}=window.IronGame.Campaign.geometry(boss.pattern);
+    const y=top+Math.sin(1.15*1.6)*8;
+    const tank=boss.pattern==='cannon', sea=boss.pattern==='carrier';
+    const impact=tank ? (1-smooth((t-2.52)/.65))*(.4+.6*Math.cos(t*8)**2)*4 :
+      sea ? 7*Math.exp(-Math.abs(t-1.52)*3) : 10*Math.exp(-Math.abs(t-2.14)*4);
+    g.save();
+    if (!s.reduced) {
+      g.translate(impact*Math.cos(93*t),impact*Math.sin(119*t));
+      g.translate(x,H/2); g.scale(1+2*impact/W,1+2*impact/H); g.translate(-x,-H/2);
+    }
+    Stages.draw(g,s);
+    if (ship && tank) {
+      const u=smooth(t/3.03);
+      const cy=-h*.56+(y+h*.56)*u+Math.sin(33*t)*(1-u)*2;
+      shadow(boss.id,ship,x+7,cy+18,w,h,.5);
+      for (const dir of [-1,1]) {
+        const xx=x+dir*w*.375;
+        for (let j=0;j<18;j++) {
+          g.fillStyle='#291729aa';
+          g.fillRect(xx-12,cy-h*.4-j*11,24,7);
+        }
+        for (let i=0;i<(s.reduced?12:40);i++) {
+          const a=(t*1.24+seed(i))%1;
+          circle(g,xx+dir*seed(i+33)*a*55,cy+(seed(i+14)-.73)*h-a*30,
+            4+19*a,'rgba(238,188,111,'+(.42*(1-a)*(1-u*.87))+')');
+        }
+      }
+      g.drawImage(ship,x-w/2,cy-h/2,w,h);
+    } else if (ship && sea) {
+      const rise=smooth((t-1.42)/2.14), swell=smooth(t/1.5);
+      const cy=y+153*(1-rise);
+      const depth=smooth((t-.08)/1.04);
+      const shade=g.createRadialGradient(x,cy,0,x,cy,w*.72);
+      shade.addColorStop(0,'#000113de');shade.addColorStop(1,'#012c4800');
+      g.fillStyle=shade;g.globalAlpha=depth*(1-rise);
+      g.fillRect(0,0,W,H);g.globalAlpha=1;
+      shadow(boss.id,ship,x+7,cy+18,w*(.9+.16*swell-.06*rise),h,depth*(.99-.49*rise));
+      for (let i=0;i<7;i++) {
+        const a=(i/7+t*.47)%1;
+        g.strokeStyle='rgba(167,232,255,'+swell*(1-a)*.67+')';
+        g.lineWidth=2.8;
+        g.beginPath(); g.ellipse(x,cy+22,w*(.32+a*.41),22+a*78,0,0,tau); g.stroke();
+      }
+      spray(g,t,cy-h*.34,x,w,s.reduced,0);
+      // The waterline uncovers the hull from the deck down.
+      g.save();
+      g.beginPath(); g.rect(0,0,W,cy-h/2+h*smooth((t-1.27)/1.44)); g.clip();
+      g.drawImage(ship,x-w/2,cy-h/2,w,h);
+      g.restore();
+      spray(g,t,cy+h*.4,x,w,s.reduced,1);
+    } else if (!sea && !tank) {
+      if (t<3.26) bunker(g,s);
+      if (ship && t>=2.72) {
+        const u=smooth((t-2.72)/2.78), cy=-h*.6+(y+h*.6)*u;
+        shadow(boss.id,ship,x+7,cy+44+95*(1-u),w,h,.76*u);
+        g.drawImage(ship,x-w/2,cy-h/2,w,h);
+      }
+    }
+    g.restore();
+    const warning=!tank && !sea && t<2;
+    const bonus=s.arrival.sheltered && t>=2 && t<3.08;
+    const caption=warning?'BUNKER BUSTER  /  FIND COVER':bonus?'COVER  +1,000':boss.name.toUpperCase();
+    const size=Math.min(22,W*.049), ty=warning?H*.26:H*.51;
+    g.save();
+    g.globalAlpha=smooth(t/.18)*smooth((s.sector.intro-t)/.32);
+    g.font='900 '+size+'px system-ui, sans-serif';
+    g.textBaseline='middle';g.textAlign='center';
+    const width=Math.min(W-12,g.measureText(caption).width+44);
+    g.fillStyle='#030e20e8';g.fillRect(x-width/2,ty-size,width,size*2);
+    g.fillStyle=bonus?'#5cfbff':warning?'#ff5c94':'#ffce62';
+    g.fillRect(x-width/2,ty-size,5,size*2);g.fillRect(x+width/2-5,ty-size,5,size*2);
+    g.fillStyle='#fff';g.fillText(caption,x,ty,width-24);
+    g.restore();
+  }
+
+  // A breaking crest, thin jets and airborne droplets move on distinct arcs.
+  function spray(g,t,base,x,w,reduced,front) {
+    const age=t-1.22-front*.14;
+    if (age<0 || age>2.52) return;
+    g.save();
+    const height=front?114:205;
+    const count=reduced?34:96;
+    for (const side of [-1,1]) {
+      const root=x+side*w*(front?.32:.24);
+      for (let i=0;i<count;i++) {
+        const k=i+front*156+(side+1)*213;
+        const u=sat((age-.38*seed(k+6))/(1.17+.61*seed(k+3)));
+        if (!u || u===1) continue;
+        const wave=4*u*(1-u), scale=.35+seed(k+8)*.85;
+        const xx=root+side*w*(seed(k+17)-.5)*.29;
+        const yy=base+seed(k+27)*29;
+        const rise=height*wave*scale;
+        const jet=side*(seed(k+40)-.23)*(.38+u)*rise*.54;
+        const start=xx+side*u*18;
+        g.globalAlpha=.85*(1-u**3);
+        g.strokeStyle=['#14528b','#439ce1','#82d8ff','#bfefff'][i%4];
+        g.lineWidth=2+seed(k+7)*6;
+        g.beginPath();g.moveTo(start,yy);
+        g.quadraticCurveTo(start+jet*.16,yy-rise*.63,start+jet,yy-rise);
+        g.stroke();
+        g.fillStyle='#edffff';
+        g.fillRect(start+jet,yy-rise,2,2+seed(k+33)*10);
+      }
+      for (let j=0;j<count*2;j++) {
+        const k=j+front*500+Math.sign(side)*31;
+        const u=(age-.55*seed(k+1))/(1.1+seed(k+2)*.88);
+        if (u<=0 || u>=1) continue;
+        const r=seed(k+40), size=1+seed(k)*3;
+        const xx=root+side*(w*(seed(k+87)-.5)*.3+(r-.22)*180*u);
+        const yy=base-height*(.43+seed(k+3)*.97)*4*u*(1-u)+95*u*u;
+        g.globalAlpha=sat((1-u)*2);
+        g.fillStyle=j%3?'#ffffff':'#99f1ff';
+        g.fillRect(xx,yy,size,size*(1+5*Math.abs(.5-u)));
+      }
+    }
+    // Expanding bow wake leaves a fringe of foam along the emerging waterline.
+    const spread=smooth(age/.7);
+    g.globalAlpha=spread*(1-smooth((age-1.15)/1.12));
+    for(let j=0;j<count*2;j++) {
+      const u=seed(j+11)*2-1;
+      const xx=x+w*.58*u*spread;
+      const yy=base+22*seed(j+2)+Math.sin(u*18+t*5)*6+age*14;
+      g.fillStyle=j%3?'#a8ddff':'#fff';
+      g.fillRect(xx,yy,3+seed(j+1)*14,1+seed(j+4)*3);
+    }
+    g.restore();
+  }
+
+  function bunker(g,s) {
+    const t=s.clock,W=D.WIDTH,H=D.HEIGHT;
+    const lane=s.arrival.lane*W, width=D.widthOfLane(), left=lane-width/2,right=left+width;
+    g.save();
+    g.beginPath(); g.rect(0,0,left,H); g.rect(right,0,W-right,H); g.clip();
+    g.fillStyle='#9b003f';g.globalAlpha=t<2?.32+.11*Math.sin(12*t):.32*(1-smooth(t-2));
+    g.fillRect(0,0,W,H);
+    if (t<2) {
+      g.strokeStyle=D.THREAT;g.lineWidth=8;g.globalAlpha=.43;
+      g.beginPath();
+      for (let x=-H;x<W;x+=42) {g.moveTo(x,0);g.lineTo(x+H,H);}
+      g.stroke();
+    }
+    g.globalAlpha=1;
+    const cols=Math.ceil(W/115), rows=Math.ceil(H/135);
+    for (let i=0;i<cols*rows;i++) {
+      const x=(i%cols+.36+seed(i)*.29)*W/cols, y=(Math.floor(i/cols)+.5)*H/rows;
+      const age=t-2-seed(i+4)*.37;
+      if (age<0) {
+        circle(g,x,y,16+sat(-age)*26,D.THREAT,2);
+        if (age<-.84) continue;
+        const v=y-(y+90)*(1-((age+.84)/.84)**2);
+        g.fillStyle='#ff2676';g.fillRect(x-4,v-89,8,90);
+        g.fillStyle='#fff';g.fillRect(x-2,v-72,4,73);
+        g.fillStyle='#101327';g.fillRect(x-6,v-28,12,32);
+        circle(g,x,v,6,'#ffe7ea');
+      } else if (age<.82) {
+        g.globalAlpha=1-smooth((age-.39)/.43);
+        const radius=35+112*smooth(age/.46);
+        const tile=fireball(Math.min(19,Math.floor(age*25)));
+        g.drawImage(tile,x-radius,y-radius,radius*2,radius*2);
+        circle(g,x,y,radius*1.24,'#ffebbd',2);
+        g.globalAlpha=1;
+      }
+    }
+    g.restore();
+    g.globalAlpha=1-smooth((t-2.38)/.65);
+    g.fillStyle='#14fad432';g.fillRect(left,0,width,H);
+    g.fillStyle='#69fff9';g.fillRect(left,0,3,H);g.fillRect(right-3,0,3,H);
+    g.fillStyle='#002736';g.fillRect(left+3,H*.63-16,width-6,32);
+    g.fillStyle='#80ffff';g.font='bold 16px monospace';g.textAlign='center';
+    g.fillText('SAFE',lane,H*.63+5);g.globalAlpha=1;
+  }
+  return {title,explode,shake,depart,fade,approach};
 })(window.IronGame);

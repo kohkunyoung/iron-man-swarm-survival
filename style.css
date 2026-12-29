@@ -166,23 +166,23 @@ h1 {
 #btn-pause {padding:0; height:33px; font-size:15px}
 .ribbon {grid-column:1/-1; display:flex; justify-content:space-between; align-items:center; height:19px}
 #hud-lives {color:#8ffaff}
-#hud-chain {color:var(--yellow)}
 #hud-graze {color:#a7cdff}
 .controls {
   height:70px; border-top:2px solid #6e7abc;
   display:flex; gap:6px; align-items:center; padding-top:6px; padding-bottom:6px;
 }
-.status {flex:1; font-size:clamp(12px,3.3vw,15px); line-height:1.24}
-#hud-bombs {color:#ffda59}
-#hud-power {color:#ff8888}
-.action {--tone:#82a1df; padding:0; width:clamp(54px,16.5%,92px); height:55px; font-size:12px; color:var(--tone); border-color:var(--tone)}
-.action b {display:block; font-size:24px; line-height:1.1}
-.action small {font-weight:bold; color:white}
-#btn-bomb {--tone:#ffdc64; --hi:#bf4e39; --mid:#8c2724; --shade:#571a22; --glint:#ffb669}
-.action {--glint:var(--tone); border-bottom-color:var(--edge)}
-#btn-dash {--tone:#8fefff}
-.action b {text-shadow:0 2px 1px #08091a,0 0 12px currentColor}
-.action:disabled {opacity:.52}
+.status {flex:1; white-space:nowrap; font-size:clamp(10px,2.85vw,14px); line-height:1.25}
+#hud-sp {color:#67faff; font-size:clamp(14px,4.2vw,20px); font-weight:900}
+#hud-power {color:#ffc451}
+.action {
+  --glint:var(--tone); padding:0 1px; width:min(23%,135px); height:55px;
+  font-size:clamp(10px,2.9vw,13px); color:var(--tone); border-color:var(--tone);
+  border-bottom-color:var(--edge); letter-spacing:0;
+}
+.action b {display:block; font-size:clamp(11px,3.3vw,17px); line-height:1.6; text-shadow:0 2px 1px #08091a}
+.action small {font-size:inherit; font-weight:bold; color:white}
+#btn-ultimate {--hi:#bf4e39; --mid:#8c2724; --shade:#571a22}
+.action:disabled {opacity:.68; filter:saturate(.35)}
 .badge {display:inline-grid; place-items:center; flex-shrink:0; min-width:30px; height:28px; padding:0 5px; border:2px solid; color:var(--tone); background:#0e122f; box-shadow:inset 0 -4px #292b48; font-size:15px; line-height:1}
 .shade {
   position:fixed; inset:0; background:#010115ce; z-index:5; display:flex; padding:14px;
@@ -253,13 +253,13 @@ input[type=checkbox] {width:21px; height:21px}
   .hud span,#hud-stage {font-size:10px}
   .controls {height:56px; gap:4px; padding-top:3px; padding-bottom:3px}
   .action {height:45px}
-  .action b {font-size:19px}
+  .action b {font-size:clamp(11px,3.45vw,16px);line-height:1.35}
 }
 @media (max-height:480px) {
   .hud {height:42px}
   .controls {height:48px}
   .action {height:40px}
-  .action b {font-size:17px}
+  .action b {font-size:clamp(11px,3.3vw,15px);line-height:1.2}
 }
 
 @media (prefers-reduced-motion:reduce) {button {transition:none}}
