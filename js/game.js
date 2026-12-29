@@ -4488,10 +4488,7 @@ window.IronGame = window.IronGame || {};
     setText(dom.buff, buffMsg);
   }
 
-  /**
-   * 다층(Multi-Layer) 보스 체력 게이지 HUD 업데이트
-   * (남은 층수 ×N 배지 + 현재 장갑층 명칭 + 아래층 색상이 비치는 중첩 바 + 층별 파이프 표시)
-   */
+  // 보스의 이름과 현재 상태, 조준 가능한 부위만 갱신한다.
   function updateBossHud() {
     var mainBoss = null;
     var activeMajorCount = 0;
@@ -4509,49 +4506,19 @@ window.IronGame = window.IronGame || {};
     }
     dom.bossHud.classList.remove('hidden');
 
-    var layersLeft = mainBoss.totalLayers - mainBoss.layerIndex;
-    var colors = mainBoss.def.layerColors || ['#00E5FF', '#FFB800', '#FF1E56'];
-    var curCol = colors[mainBoss.layerIndex % colors.length];
-    var nextCol = layersLeft > 1 ? colors[(mainBoss.layerIndex + 1) % colors.length] : 'rgba(255,255,255,0.10)';
-
     var title = mainBoss.name + (activeMajorCount > 1 ? ' ×' + activeMajorCount : '');
     setText(dom.bossName, title);
+    var names = mainBoss.def.layerNames;
+    setText(dom.bossLayerName, names ? names[mainBoss.layerIndex] : '');
     for (var pi = 0; pi < Tactics.parts.length; pi++) {
       var btn = dom.parts.children[pi];
+      var destroyed = mainBoss.parts[pi] <= 0;
+      if (btn.disabled !== destroyed) btn.disabled = destroyed;
       var focused = mainBoss.targetPart === pi;
-      var value = Math.ceil(100 * mainBoss.parts[pi] / Math.round(mainBoss.maxHp * Tactics.parts[pi].portion));
-      if (value !== btn.valuePct || focused !== btn.focused) {
-        btn.disabled = value === 0;
-        btn.valuePct = value;
+      if (btn.focused !== focused) {
         btn.focused = focused;
         btn.setAttribute('aria-pressed', String(focused));
-        btn.style.setProperty('--part', value + '%');
       }
-    }
-    if (dom.bossLayerCount) setText(dom.bossLayerCount, '×' + layersLeft);
-    if (dom.bossLayerName) {
-      var lNames = mainBoss.def.layerNames;
-      setText(dom.bossLayerName, lNames ? lNames[Math.min(mainBoss.layerIndex, lNames.length - 1)] : '');
-    }
-
-    var pct = Math.max(0, Math.min(100, (mainBoss.layerHp / Math.max(1, mainBoss.layerMaxHp)) * 100));
-    dom.bossHpFill.style.width = pct + '%';
-    dom.bossHpFill.style.background = curCol;
-    if (dom.bossHpTrack) {
-      dom.bossHpTrack.style.background = layersLeft > 1 ? nextCol + '55' : 'rgba(255,255,255,0.12)';
-    }
-
-    // 브라우저의 색상 직렬화 차이로 인해 피격 때마다 층 표시 DOM이 교체되지 않게 한다.
-    var layerKey = mainBoss.id + '/' + layersLeft;
-    if (dom.bossLayerPips && dom.bossLayerPips.layerKey !== layerKey) {
-      dom.bossLayerPips.layerKey = layerKey;
-      var pipsHtml = '';
-      for (var p = 0; p < mainBoss.totalLayers; p++) {
-        var activeLayer = p < layersLeft;
-        var pCol = colors[(mainBoss.totalLayers - 1 - p) % colors.length];
-        pipsHtml += '<i class="' + (activeLayer ? 'on' : 'off') + '" style="' + (activeLayer ? 'background:' + pCol : '') + '"></i>';
-      }
-      dom.bossLayerPips.innerHTML = pipsHtml;
     }
   }
 
@@ -4593,9 +4560,8 @@ window.IronGame = window.IronGame || {};
     var def = Data.BOSSES[id];
     dom.warningBanner.classList.toggle('rush-banner', !def);
     dom.warningBanner.classList.toggle('cut-in', !!def);
-    var layerTag = def && def.layers > 1 ? ' · ' + def.layers + '층 장갑' : '';
     dom.warningBanner.innerHTML =
-      '<small>J.A.R.V.I.S. &nbsp; // &nbsp; ' + (def ? 'MULTI-LAYER BOSS' + layerTag : 'THREAT DETECTED') + '</small>' +
+      '<small>J.A.R.V.I.S. &nbsp; // &nbsp; ' + (def ? 'BOSS DETECTED' : 'THREAT DETECTED') + '</small>' +
       '<strong>' + (def ? def.name : '스웜 러시') + '</strong>' +
       '<span>' + text + '</span>';
     dom.warningBanner.classList.remove('hidden');
@@ -4977,11 +4943,7 @@ window.IronGame = window.IronGame || {};
       hudHpText: 'hud-hp-text',
       bossHud: 'boss-hud',
       bossName: 'boss-name',
-      bossLayerCount: 'boss-layer-count',
       bossLayerName: 'boss-layer-name',
-      bossLayerPips: 'boss-layer-pips',
-      bossHpTrack: 'boss-hp-track',
-      bossHpFill: 'boss-hp-fill',
       hudKills: 'hud-kills',
       btnPause: 'btn-pause',
       btnHudMute: 'btn-hud-mute',

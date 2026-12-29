@@ -1952,7 +1952,7 @@ function buildPortrait(suit, headOnly) {
   }
 
   /**
-   * 다층 보스 본체 및 현재 남은 외장 실드 레이어 링 렌더링 (보스 레이저·돌진 예고선은 최상단 위험 레이어에서 별도 처리!)
+   * 다층 보스 본체와 현재 장갑 상태 렌더링 (보스 레이저·돌진 예고선은 최상단 위험 레이어에서 별도 처리!)
    */
   function drawBossBody(boss, ox, oy, timeSec, reduced) {
     var sx = boss.x - ox;
@@ -1966,22 +1966,17 @@ function buildPortrait(suit, headOnly) {
     var glowImg = boss.layerIndex >= boss.totalLayers - 1 ? cache.glows.magenta : cache.glows.red;
     ctx.drawImage(glowImg, -r * 1.8, -r * 1.8, r * 3.6, r * 3.6);
 
-    // 남은 장갑 층(layersRemaining)을 시각적으로 보여주는 다층 분할 아머 실드 링!
-    var layersLeft = (boss.totalLayers || 1) - (boss.layerIndex || 0);
-    if (!boss.isMiniBoss && layersLeft > 1) {
-      var lColors = boss.def.layerColors || ['#00E5FF', '#FFB800', '#FF3B30', '#D946EF'];
-      for (var l = 0; l < layersLeft - 1; l++) {
-        var ringR = r + 9 + l * 6;
-        var col = lColors[(boss.layerIndex + l) % lColors.length];
-        ctx.strokeStyle = col;
-        ctx.lineWidth = 3.0;
-        ctx.setLineDash([18, 9]);
-        ctx.beginPath();
-        var dir = l % 2 === 0 ? 1 : -1;
-        ctx.arc(0, 0, ringR, timeSec * 1.9 * dir, timeSec * 1.9 * dir + tau);
-        ctx.stroke();
-      }
+    var phaseColor = boss.def.layerColors[boss.layerIndex];
+    if (!boss.isMiniBoss && boss.layerIndex === 0) {
+      ctx.strokeStyle = phaseColor;
+      ctx.lineWidth = 2;
+      ctx.setLineDash([18, 9]);
+      ctx.lineDashOffset = -timeSec * 28;
+      ctx.beginPath();
+      ctx.arc(0, 0, r + 11, 0, tau);
+      ctx.stroke();
       ctx.setLineDash([]);
+      ctx.lineDashOffset = 0;
     }
 
     // 중력 흡입 패턴 발동 중일 때 보스 주변 중력 파동 표시
@@ -1994,7 +1989,6 @@ function buildPortrait(suit, headOnly) {
       ctx.stroke();
     }
 
-    var phaseColor = boss.def.layerColors[boss.layerIndex];
     var art = window.IronGame.Stages.hull(boss.id);
     if (boss.layerIndex) {
       ctx.save();
@@ -2075,14 +2069,6 @@ function buildPortrait(suit, headOnly) {
       ctx.beginPath(); ctx.arc(0, 0, 12, 0, tau); ctx.stroke();
       disc(ctx, 0, 0, 2, '#fff3a2');
       ctx.restore();
-    }
-    if (boss.isMiniBoss) {
-      var bw2 = 56;
-      var ratio = Math.max(0, boss.hp / boss.maxHp);
-      ctx.fillStyle = 'rgba(8, 11, 20, 0.85)';
-      ctx.fillRect(sx - bw2 * 0.5, sy - r - 14, bw2, 5.5);
-      ctx.fillStyle = '#FFE600';
-      ctx.fillRect(sx - bw2 * 0.5, sy - r - 14, bw2 * ratio, 5.5);
     }
   }
 

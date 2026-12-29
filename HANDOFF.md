@@ -6,7 +6,7 @@
 
 ## 1. 현재 최신 상태 요약
 
-- 현재 버전은 **로스터 리프트 v6.0.4**다. `Data.META.targetSurvivalSec`은 630초다. 캠페인 마지막 보스 넥서스를 격파하면 승리한다.
+- 현재 버전은 **로스터 리프트 v6.0.5**다. `Data.META.targetSurvivalSec`은 630초다. 캠페인 마지막 보스 넥서스를 격파하면 승리한다.
 - 세 캐릭터로 캠페인, 보스 러시, 무한 탄막, 하드코어를 플레이한다. 일곱 전장에 보스 17종 18기가 등장한다. `index.html` 옆에 `js/`, `art/`, `style.css`가 있어야 한다.
 - 세이브 키는 `ironman_swarm_save_v1`이다. 모드와 표시·음량 옵션을 기존 저장에 추가했다. 같은 브라우저와 같은 출처에서 이전 기록을 이어받는다.
 - 빠른 검증은 `node .agents/skills/swarm-collab/scripts/verify.js`, 전체 실행 절차는 [점검표](TODO.md)에 있다.
@@ -25,7 +25,7 @@
 - **다층 보스 & 적 위험 전경 레이어:**
   - `Data.EVENTS`는 `js/data.js` 끝의 원정표에서 생성한다. `layerHp`와 `layerIndex`로 장갑 파괴를 처리하고 마지막 층 파괴 시 `onBossKilled`에서 무기를 흡수한다. 인퀴지터는 두 번째 기체 격파 시에만 흡수하고 상자를 받는다.
   - 적 탄환·돌진 레인·수렴 조준선·폭격 카운트다운 링은 아군 이펙트와 데미지 텍스트 **위**에 그려지는 `drawEnemyDangerForeground` 패스에서 렌더링된다.
-- **v6.0 DOM 계약**은 HTML ID 114개와 `cacheDomElements` 연결 104개다. 로비의 `#btn-mode`, `#mode-name`, `#mode-hint`, 전투의 `#hud-cores`, 일시정지의 `#fx-opacity`, `#music-level`, `#sfx-level`이 추가됐다. 일시정지 체크박스 `#reduced-effects`를 `dom.reduceFx`에 연결했다.
+- **v6.0.5 DOM 계약**은 HTML ID 107개와 `cacheDomElements` 연결 100개다. 로비의 `#btn-mode`, `#mode-name`, `#mode-hint`, 전투의 `#hud-cores`, 일시정지의 `#fx-opacity`, `#music-level`, `#sfx-level`이 추가됐다. 일시정지 체크박스 `#reduced-effects`를 `dom.reduceFx`에 연결했다.
   - 전투에 `#boss-parts`, `#hud-chapter`, `#combat-notice`, `#btn-awaken` 추가
   - 일시정지와 결과에 `#pause-loadout`, `#cinema-enabled`, `#run-awards`, `#extra-stats` 추가
   - 연구소에 `#lab-nav` 추가. 기존 `#levelup-heading`도 매핑해 특화 선택과 일반 강화를 구별한다.
@@ -33,11 +33,17 @@
   - 난이도 버튼 내부: `#btn-difficulty`, `#diff-name`, `#diff-reward`, 인게임 `#hud-diff-badge`
   - 콤보 & 토스트 내부: `#hud-combo` 안의 `#combo-count`, `#jarvis-toast` 안의 `#toast-message`
   - 액티브 스킬 라벨: `#overdrive-label`, `#dash-label`
-  - 다층 보스 HUD: `#boss-hud`, `#boss-name`, `#boss-layer-count`, `#boss-layer-name`, `#boss-layer-pips`, `#boss-hp-track`, `#boss-hp-fill`
+  - 다층 보스 HUD는 `#boss-hud`, `#boss-name`, `#boss-layer-name`을 사용한다.
 
 ---
 
 ## 3. 최근 에이전트 인계 로그 (최신순)
+
+### [Codex] 로스터 리프트 v6.0.5 — 보스 체력 비공개와 내구도 상향
+
+- 타임라인에 있는 보스 17종의 기본 체력을 이전 2배로 조정했다. 기존 모드·난이도 배율과 부위 내구도 비율을 적용한다.
+- HUD에서는 보스의 이름, 현재 장갑 상태, 부위 조준 및 파괴 여부를 표시한다. 이전 체력 막대, 장갑 수 배지, 부위 내구도 막대, 기체 위 소형 체력 막대를 제거했다.
+- 키자루의 팔척경, 천총운검, 팔척경공옥은 별도의 전투 콘셉트 시트를 제작했다.
 
 ### [Codex] 로스터 리프트 v6.0.4 — 게임 제목 변경
 

@@ -145,6 +145,10 @@ def check_ui(page, url):
       const elapsed = boss.flightTime - before;
       if (Math.abs(elapsed - 0.2 * 0.1) > 0.01) throw Error('보스 감속 오류');
     }""")
+    assert run("s.focusBoss.maxHp === 6670 && s.focusBoss.layerMaxHp === 3335")
+    assert page.locator("#boss-name").is_visible()
+    assert page.locator("#boss-hp-track, #boss-hp-fill, #boss-layer-count, #boss-layer-pips").count() == 0
+    assert page.locator('#boss-parts [style*="--part"]').count() == 0
     page.tap('[data-part="4"]')
     assert run("s.focusBoss.targetPart === 4")
     page.keyboard.press("t")
@@ -219,9 +223,11 @@ def check_ui(page, url):
         if mode == "rush":
             run("tick(32)")
             assert run("s.focusBoss.id==='talon' && !s.enemiesPool.some(e=>e.active)")
+            assert run("s.focusBoss.layerMaxHp === Math.round(Math.round(5800 * (0.55 * s.diff.bossHpMult)) / 2)")
         elif mode == "endless":
             run("() => { s.time=s.nextEndlessBossTime-0.01; tick() }")
             assert run("s.endless && s.focusBoss.id==='talon' && !s.focusBoss.triggersVictory")
+            assert run("s.focusBoss.maxHp === 6670")
         else:
             # 스치는 탄은 한 번만 인정하고 피격 탄을 회피로 계산하지 않는다.
             run("""() => {

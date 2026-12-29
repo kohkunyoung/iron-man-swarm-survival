@@ -14,7 +14,7 @@ window.IronGame.Data = {
   META: {
     title: 'ROSTER RIFT',
     koTitle: '로스터 리프트',
-    version: '6.0.4',
+    version: '6.0.5',
     edition: 'RIFT',
     targetSurvivalSec: 630
   },
@@ -899,10 +899,10 @@ window.IronGame.Data = {
     // 궤도 4층 보스 — 울트론 프라임 센티널 (외장 배리어 → 궤도 장갑 → 중력 코어 → 아포칼립스 폭주)
     sentinel: {
       layerNames: [
-        'L4 · 이지스 외장 배리어',
-        'L3 · 궤도 심판 아머',
-        'L2 · 중력 특이점 반응로',
-        'L1 · 아포칼립스 프라임 코어'
+        '이지스 외장 배리어',
+        '궤도 심판 아머',
+        '중력 특이점 반응로',
+        '아포칼립스 프라임 코어'
       ],
       layerColors: ['#00E5FF', '#FFB800', '#FF3B30', '#D946EF'],
       patternsByLayer: [
@@ -1152,23 +1152,23 @@ window.IronGame.Data = {
   'use strict';
   var catalog = data.BOSSES, base = catalog.sentinel;
   var route = [
-    [30, 0, 'talon', '블러드 탈론', 2900, '쌍날 사격', 'fan dash/tide fan'],
-    [65, 0, 'vanguard', '울트론 뱅가드', 6800, '돌격포'],
-    [102, 1, 'crusher', '아이언 크러셔', 10500, '압쇄장', 'scissors barrage/dash tide'],
-    [145, 1, 'commander', '울트론 커맨더', 16800, '전술 포격'],
-    [181, 2, 'reef', '심해의 리프', 19200, '유도 어뢰', 'torpedo fan/tide torpedo/ring barrage'],
-    [207, 2, 'rush_carrier', '울트론 어설트 캐리어', 21500, '요격 편대', 'fan torpedo/scissors mine/tide ring'],
-    [239, 2, 'dread', '기함 드레드노트', 28600, '함대 일제사', 'barrage tide/mine torpedo/torpedo laser ring'],
-    [276, 3, 'volt', '썬더볼트', 33000, '전격 광선', 'dash scissors/laser tide/spiral dash'],
-    [315, 3, 'citadel', '천공의 성채', 39000, '십자 광륜', 'ring laser/cross mine/spiral cross barrage'],
-    [354, 4, 'stalker', '애시 스토커', 44000, '포획 그물', 'mine dash/scissors barrage/gravity_barrage tide'],
-    [391, 4, 'furnace', '용광로 타이탄', 51500, '용암 분출', 'barrage ring/mine laser/tide gravity_barrage/spiral scissors'],
-    [429, 5, 'lance', '실버 랜스', 55000, '궤도 관통포', 'laser dash/tide spiral/cross scissors dash'],
-    [465, 5, 'inquisitor', '트윈 인퀴지터', 28500, '쌍성 섬광'],
-    [505, 5, 'sentinel', '프라임 센티널', 68000, '심판의 나선'],
-    [542, 6, 'reaper', '보이드 리퍼', 74500, '사신의 낫', 'scissors dash/gravity_barrage laser/mine spiral/dash scissors cross'],
-    [583, 6, 'eclipse', '침식의 일식', 82000, '일식 장벽', 'cross tide/mine ring/torpedo spiral/gravity_barrage cross'],
-    [630, 6, 'nexus', '균열의 심장 • 넥서스', 108000, '차원 붕괴', 'spiral torpedo mine/cross barrage tide/gravity_barrage scissors dash/collapse cross spiral torpedo']
+    [30, 0, 'talon', '블러드 탈론', 5800, '쌍날 사격', 'fan dash/tide fan'],
+    [65, 0, 'vanguard', '울트론 뱅가드', 13600, '돌격포'],
+    [102, 1, 'crusher', '아이언 크러셔', 21000, '압쇄장', 'scissors barrage/dash tide'],
+    [145, 1, 'commander', '울트론 커맨더', 33600, '전술 포격'],
+    [181, 2, 'reef', '심해의 리프', 38400, '유도 어뢰', 'torpedo fan/tide torpedo/ring barrage'],
+    [207, 2, 'rush_carrier', '울트론 어설트 캐리어', 43000, '요격 편대', 'fan torpedo/scissors mine/tide ring'],
+    [239, 2, 'dread', '기함 드레드노트', 57200, '함대 일제사', 'barrage tide/mine torpedo/torpedo laser ring'],
+    [276, 3, 'volt', '썬더볼트', 66000, '전격 광선', 'dash scissors/laser tide/spiral dash'],
+    [315, 3, 'citadel', '천공의 성채', 78000, '십자 광륜', 'ring laser/cross mine/spiral cross barrage'],
+    [354, 4, 'stalker', '애시 스토커', 88000, '포획 그물', 'mine dash/scissors barrage/gravity_barrage tide'],
+    [391, 4, 'furnace', '용광로 타이탄', 103000, '용암 분출', 'barrage ring/mine laser/tide gravity_barrage/spiral scissors'],
+    [429, 5, 'lance', '실버 랜스', 110000, '궤도 관통포', 'laser dash/tide spiral/cross scissors dash'],
+    [465, 5, 'inquisitor', '트윈 인퀴지터', 57000, '쌍성 섬광'],
+    [505, 5, 'sentinel', '프라임 센티널', 136000, '심판의 나선'],
+    [542, 6, 'reaper', '보이드 리퍼', 149000, '사신의 낫', 'scissors dash/gravity_barrage laser/mine spiral/dash scissors cross'],
+    [583, 6, 'eclipse', '침식의 일식', 164000, '일식 장벽', 'cross tide/mine ring/torpedo spiral/gravity_barrage cross'],
+    [630, 6, 'nexus', '균열의 심장 • 넥서스', 216000, '차원 붕괴', 'spiral torpedo mine/cross barrage tide/gravity_barrage scissors dash/collapse cross spiral torpedo']
   ];
   data.EVENTS = route.map(function (row, i) {
     var id = row[2], old = catalog[id], ch = row[1], twins = id === 'inquisitor';

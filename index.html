@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#080B14">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="description" content="ROSTER RIFT (로스터 리프트) v6.0.4 — 종스크롤 슈팅, 챕터 7개, 보스 17종, 전용 무기 분기, 완벽 회피와 각성, 무설치 모바일 세로형 탄막 슈팅 웹 게임">
+  <meta name="description" content="ROSTER RIFT (로스터 리프트) v6.0.5 — 종스크롤 슈팅, 챕터 7개, 보스 17종, 전용 무기 분기, 완벽 회피와 각성, 무설치 모바일 세로형 탄막 슈팅 웹 게임">
   <title>ROSTER RIFT · 로스터 리프트</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23080B14' stroke='%2300E5FF' stroke-width='4'/%3E%3Cpolygon points='32,14 50,46 14,46' fill='none' stroke='%2300E5FF' stroke-width='4'/%3E%3Ccircle cx='32' cy='34' r='8' fill='%23FFFFFF'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="style.css">
@@ -23,7 +23,7 @@
            ================================================================= -->
       <section id="lobby-screen" class="lobby-screen" aria-label="메인 타이틀 로비">
         <header class="lobby-topbar">
-          <span class="edition">v<b>6.0.4</b></span>
+          <span class="edition">v<b>6.0.5</b></span>
           <span class="wallet" aria-label="보유 크레딧">
             <svg width="21" height="21" viewBox="0 0 24 24" aria-hidden="true">
               <path d="M12 1 22 6.5V17.5L12 23 2 17.5V6.5Z" fill="#ffba37" stroke="#ffe38c"/>
@@ -127,19 +127,14 @@
         </div>
 
         <div class="combat-status">
-          <!-- 다층(Multi-Layer) 보스 등장 시 표시되는 보스 이름 · 남은 층수 · 장갑 명칭 & 중첩 HP 게이지 -->
+          <!-- 보스전 중 이름, 현재 장갑 상태, 조준 가능한 부위를 표시한다. -->
           <div id="boss-hud" class="boss-hud hidden" role="status">
             <div class="boss-hud-head">
               <span class="boss-tag">BOSS</span>
-              <strong id="boss-name">울트론 커맨더</strong>
-              <span id="boss-layer-count" class="boss-layer-count">×3</span>
+              <strong id="boss-name"></strong>
             </div>
             <div class="boss-hud-sub">
               <small id="boss-layer-name" class="boss-layer-name"></small>
-              <div id="boss-layer-pips" class="boss-layer-pips" aria-hidden="true"></div>
-            </div>
-            <div id="boss-hp-track" class="boss-hp-track">
-              <div id="boss-hp-fill" class="boss-hp-fill"></div>
             </div>
             <div id="boss-parts" role="group" aria-label="집중 공격 부위 선택"></div>
           </div>
