@@ -41,9 +41,9 @@ test('저장 키 하위 호환 보존, 아이언맨 제거 이관, 스테이지 
   assert.equal(save.upgrades.damage,5);
   assert.ok(save.muted && save.reducedEffects && !save.cutIns && save.records.gojo.other);
   const s=C.start(P.load(JSON.parse(JSON.stringify(save))));
-  assert.deepEqual([s.lives,s.power,s.sp,s.chapter,s.threat],[3,1,0,4,2]);
+  assert.deepEqual([s.lives,s.power,s.sp,s.chapter,s.threat],[3,1,0,4,3]);
   assert.equal(s.map.code,'RUS');
-  assert.equal(s.map.stars,3);
+  assert.equal(s.map.stars,4);
   assert.equal(P.load({selectedStage:99}).selectedStage,0);
 });
 
@@ -237,7 +237,7 @@ test('7개국 단독 임무, 16기함과 별 난이도, 최종 정산 후 다른
   const save=P.load({records:{kizaru:{loop:8}}});
   assert.equal(D.CHAPTERS.length,7);
   assert.equal(new Set(D.CHAPTERS.flatMap(c=>c.bosses)).size,16);
-  assert.deepEqual(D.CHAPTERS.map(c=>c.stars),[1,5,2,3,3,4,4]);
+  assert.deepEqual(D.CHAPTERS.map(c=>c.stars),[4,5,4,5,4,4.5,3.5]);
   for (const [chapter,map] of D.CHAPTERS.entries()) {
     const s=fresh('kizaru',chapter);
     assert.equal(s.threat,map.stars-1);
@@ -938,4 +938,31 @@ test('무량공처는 전장 양쪽에 6회 피해, 4초 무적과 감속, 도�
   for(let i=0;i<300;i++) A.update(s,.01);
   for(const a of targets) assert.equal(a.hp,1e5-4020);
   assert.ok(!s.ultimateTime && s.ultimateShots===6);
+});
+
+test('별점만 바꾼 동일 전장에서 실제 발사 속도와 보스 주기를 비교한다',()=>{
+  const map=D.CHAPTERS[0], original=map.stars;
+  try {
+    for (const [stars,aim,fan,core,interval] of [
+      [1,256,3,206,1.530],[3.5,293.5,3,241,1.415],
+      [4,301,5,248,1.392],[4.5,308.5,5,255,1.369],[5,316,5,262,1.346]
+    ]) {
+      map.stars=stars;
+      const s=fresh();
+      s.plan=[];s.fire=10;
+      C.spawn(s,'fighter',120,85,{formation:{},offset:0,type:0,side:1,delay:0,fire:0});
+      C.spawn(s,'heavy',300,120,{side:1,fire:0});
+      C.advance(s,1/120);
+      const speed=b=>Math.hypot(b.vx,b.vy);
+      assert.equal(s.bullets.length,fan+1);
+      assert.ok(Math.abs(speed(s.bullets[0])-aim)<1e-6);
+      s.bullets=[];
+      const b=boss(s);
+      const before=b.timer;
+      C.salvo(s,b);
+      assert.ok(Math.abs(speed(s.bullets.at(-1))-core)<1e-6);
+      assert.ok(Math.abs(b.timer-before-interval)<1e-6);
+      assert.equal(b.parts[3].max,6200*s.difficulty.hp);
+    }
+  } finally { map.stars=original; }
 });

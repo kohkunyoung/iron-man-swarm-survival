@@ -159,6 +159,8 @@ h1 {
 :is(.stage-btn,.badge)[data-stars="1"], #btn-difficulty[data-mode="standard"] {color:#86ffc2}
 :is(.stage-btn,.badge)[data-stars="2"] {color:#72eaff}
 :is(.stage-btn,.badge)[data-stars="3"], #btn-difficulty[data-mode="overload"] {color:#ffe071}
+:is(.stage-btn,.badge)[data-stars="3.5"] {color:#ffcb52}
+:is(.stage-btn,.badge)[data-stars="4.5"] {color:#ff8762}
 :is(.stage-btn,.badge)[data-stars="4"] {color:#ffa357}
 :is(.stage-btn,.badge)[data-stars="5"], #btn-difficulty[data-mode="apocalypse"] {color:#ff8091}
 .menu {margin-top:clamp(10px,2.3vh,24px); width:100%; display:grid; align-items:center; gap:2.4%; grid-template-columns:1fr 1.86fr 1fr}

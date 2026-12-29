@@ -151,7 +151,8 @@ def check_ui(page, url):
     assert run('''() => [...document.querySelectorAll('#stage-index button')].every((card,i)=>{
       const stars=IronGame.Data.CHAPTERS[i].stars;
       return card.querySelector('.flag') && card.querySelectorAll('.rating g').length===5 &&
-        card.querySelectorAll('.rating g[fill="#ffdb55"]').length===stars &&
+        card.querySelectorAll('.rating g[fill="#ffdb55"]').length===Math.floor(stars) &&
+        card.querySelectorAll('.rating g svg[width="10"][overflow="hidden"]').length===2*(stars%1) &&
         stars>=1 && stars<=5 && card.getAttribute('aria-label').includes(stars+' out of 5');
     })''')
     for row in ['#suit-index', '#stage-index']:
@@ -192,6 +193,7 @@ def check_ui(page, url):
     page.tap('[data-tab="theaters"]')
     theaters_text = page.locator('#guide-content').inner_text()
     assert "F-47" in theaters_text and "M1A2" in theaters_text and "AH-64D Apache" in theaters_text
+    assert "European Union · 4.5/5" in theaters_text and "Israel · 3.5/5" in theaters_text
     assert "Arsenal Ship" in theaters_text and "B-21 Raider" in theaters_text and "Iron Beam" in theaters_text
     page.tap('[data-tab="records"]')
     assert "Career records" in page.locator('#guide-content').inner_text()
@@ -201,7 +203,7 @@ def check_ui(page, url):
     assert 'United States' in page.locator('#stage-index [aria-pressed=true]').get_attribute('aria-label')
     lobby=page.locator('#lobby').inner_text().upper()
     assert all(text not in lobby for text in ['SHOT','ULTIMATE','BOSSES','FINAL','F-47'])
-    assert run("new Set([...document.querySelectorAll('.stage-btn strong')].map(e=>getComputedStyle(e).color)).size===5")
+    assert run("new Set([...document.querySelectorAll('.stage-btn strong')].map(e=>getComputedStyle(e).color)).size===4")
     colors=set()
     for _ in range(3):
         colors.add(run("getComputedStyle(document.querySelector('#btn-difficulty')).color"))
@@ -380,7 +382,7 @@ def check_ui(page, url):
     assert "Russia" in page.locator('#stage-index [aria-pressed=true]').get_attribute('aria-label')
     page.tap('#btn-start-game')
     run("window.s=IronGame.Game.getState(); tick(3)")
-    assert run("s.map.code==='RUS' && s.threat===2 && s.lives===3 && s.sp===0 && s.power===1")
+    assert run("s.map.code==='RUS' && s.threat===3 && s.lives===3 && s.sp===0 && s.power===1")
     page.tap("#btn-pause")
     page.tap("#btn-pause-lobby")
     page.tap('#stage-index button[data-stage="0"]')

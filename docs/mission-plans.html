@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ROSTER RIFT · 전장 설계 노트</title>
+<style>
+*{box-sizing:border-box}
+body{--tone:#6fe4ff;margin:0;background:#080e19;color:#e3ebf7;font:16px/1.72 system-ui,sans-serif;word-break:keep-all;overflow-wrap:anywhere}
+header,main{max-width:1140px;margin:auto;padding:22px clamp(14px,3vw,34px)}
+header,nav,.toolbar,.meta{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
+header{justify-content:space-between;border-bottom:1px solid #273447}
+.brand,small,.kicker,b,output{font:800 13px/1.4 ui-monospace,monospace;letter-spacing:.055em;color:var(--tone)}
+.brand{font:bold italic 23px system-ui;color:white;letter-spacing:.01em}.brand span{color:#ffce67}
+button{font:inherit;cursor:pointer;border:1px solid #364559;background:#121d2d;color:#d1deef;border-radius:6px;min-height:42px;padding:7px 14px;font-size:14px;font-weight:700}
+button:hover{border-color:white}button[aria-pressed=true]{color:#0b1423;background:var(--tone);border-color:var(--tone)}
+#countries{margin:0 0 22px;display:grid;grid-template-columns:repeat(6,1fr)}
+#countries button{padding:8px 4px;font-size:16px}
+#countries small{display:block;color:#ffce67}#countries [aria-pressed=true] small{color:#133856}
+.hero{display:grid;grid-template-columns:1.3fr 1fr;border:1px solid #374455;background:#0f1928;overflow:hidden;border-radius:14px}
+.lead{padding:clamp(18px,3vw,38px);align-self:center}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(28px,4vw,45px);line-height:1.17;letter-spacing:-.045em;margin:12px 0}
+h2{font-size:24px;margin:30px 0 10px}h3{line-height:1.28;margin:8px 0 13px;font-size:21px}p{color:#bac9de;margin:7px 0}
+.lead>strong{font-size:18px;display:block;margin:15px 0 22px;color:white}
+.kicker{display:block}b{color:#ffce67;margin-right:8px}
+figure{margin:0;position:relative;background:#060b13;display:flex;flex-direction:column;justify-content:center}
+canvas{display:block;width:100%;aspect-ratio:400/410}
+.toolbar{padding:10px;background:#0c1625;flex-wrap:nowrap}
+.toolbar button{padding:6px 10px}input{flex:1;min-width:40px;accent-color:var(--tone)}
+output{min-width:43px;text-align:center}
+.hint{padding:15px 18px;border-left:3px solid var(--tone);background:#172336;margin:14px 0 24px;color:#edf5ff}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+article{padding:20px;background:#101b2c;border-top:2px solid #516885;border-radius:4px}
+article h3{font-size:23px}article strong{display:block;color:white;margin:16px 0 3px}article p{font-size:15px}
+article small{color:var(--tone)}article p+strong{border-top:1px solid #2c3b50;padding-top:12px}
+table{border-collapse:collapse;text-align:right;width:100%;margin:18px 0;font-variant-numeric:tabular-nums}
+td,th{padding:12px 7px;border-bottom:1px solid #334055}
+th{color:#96d8fa;background:#162337}td:first-child,th:first-child{text-align:left}
+footer{padding:24px 2px 34px;font-size:13px;color:#a6b7cc} [hidden]{display:none!important}
+@media(max-width:760px){
+ header{padding-block:14px}header nav{width:100%}header button{flex:1;padding:6px 3px;font-size:13px}
+ #countries{grid-template-columns:repeat(3,1fr);gap:6px}
+ .hero,.grid{grid-template-columns:1fr}
+ .lead{padding:18px}.lead>strong{margin-bottom:12px}
+ td,th{padding:10px 3px;font-size:13px}main{padding-top:15px}
+}
+</style>
+<header><div class="brand">ROSTER <span>RIFT</span></div><nav id="tabs" aria-label="기획서"><button>전장 구상</button><button>별점 실측</button><button>신규 후보</button></nav></header>
+<main>
+<section>
+<nav id="countries" aria-label="국가"></nav>
+<div class="hero">
+<div class="lead" id="intro"></div>
+<figure><canvas width="800" height="820" aria-label="최종보스 대표 패턴 예시"></canvas><div class="toolbar"><button id="play">정지</button><input aria-label="공격 시점" id="time" type="range" min="0" max="599" value="0"><output></output></div></figure>
+</div>
+<p class="hint" id="avoid"></p>
+<h2>전장 진행안</h2>
+<p>각 임무는 4구간에서 끝난다. 중간보스를 격파하면 P·SP를 한 개씩 받고 편대전이 이어진다. 구간 보스의 코어를 깨면 짧은 정지와 연쇄 폭발 뒤 위로 이탈한다.</p>
+<div class="grid" id="waves"></div>
+<h2>모바일 교전 원칙</h2>
+<p>중간보스와 구간 보스는 기본 패턴 세 가지를 한 번씩 섞어 쓴다. 같은 공격이 이어지지 않게 하고, 발사구를 파괴하면 그 공격을 줄인다. 적탄은 자홍색과 흰색, 예고는 점선으로 구분한다. 이름은 등장 때만 크게 띄우고 공격명은 띄우지 않는다.</p>
+<p>각 임무의 마지막 보스는 코어가 43% 남으면 장갑을 벗고 공격을 조합한다. 조합마다 모바일 화면에 탈출로가 남는지 확인한다. 포격은 1초 전후의 예고를 기준으로 시험하고 배경 섬광은 피격 판정 전에 끝낸다.</p>
+</section>
+<section hidden>
+<small>V8.2.1 / STANDARD</small><h1>별점이 실제로 바꾼 것</h1>
+<p>별은 전장의 군사적 규모와 게임 속 전투 압박을 함께 고려한 기획 수치다. 전투 모드는 별도로 탄속과 내구도에 배율을 곱한다.</p>
+<h2>같은 적에게 별점만 바꾼 실험</h2>
+<p>일반 전장의 같은 편대와 중형기, 같은 보스를 놓고 발사한 탄의 속도와 보스의 다음 공격 대기 시간을 읽었다. 속도 단위는 논리 픽셀/초다.</p>
+<table><thead><tr><th>별</th><th>편대탄</th><th>중형기</th><th>보스탄</th><th>평상시 간격</th></tr></thead>
+<tbody>
+<tr><td>3.5</td><td>293.5</td><td>3발</td><td>241</td><td>1.415초</td></tr>
+<tr><td>4</td><td>301</td><td>5발</td><td>248</td><td>1.392초</td></tr>
+<tr><td>4.5</td><td>308.5</td><td>5발</td><td>255</td><td>1.369초</td></tr>
+<tr><td>5</td><td>316</td><td>5발</td><td>262</td><td>1.346초</td></tr>
+</tbody></table>
+<p class="hint">별이 반 개 오르면 편대 조준탄은 초당 7.5px 빨라지고 일반 보스의 다음 사격은 0.023초 앞당겨진다. 이 실험에서 정조대왕함 코어의 체력은 모든 별점에서 7,130으로 같았다.</p>
+<h2>현재 각국의 첫 19초</h2>
+<p>420×740 전장에서 키자루를 시작 위치에 고정하고 무적과 자동 사격 중지를 적용했다. 적을 처치하지 않고 1/120초마다 적탄을 추적했다. 폭발과 레이저 판정은 발수에 포함하지 않았다.</p>
+<table><thead><tr><th>임무</th><th>별</th><th>누적 관측</th><th>최대 동시</th></tr></thead>
+<tbody>
+<tr><td>이스라엘</td><td>3.5</td><td>77발</td><td>23발</td></tr>
+<tr><td>한국</td><td>4</td><td>83발</td><td>22발</td></tr>
+<tr><td>일본</td><td>4</td><td>77발</td><td>19발</td></tr>
+<tr><td>러시아</td><td>4</td><td>79발</td><td>21발</td></tr>
+<tr><td>EU</td><td>4.5</td><td>77발</td><td>19발</td></tr>
+<tr><td>중국</td><td>5</td><td>99발</td><td>28발</td></tr>
+</tbody></table>
+<p>같은 별에서도 편대 진입 방향과 개별 기습 무기가 달라 동시에 피해야 하는 탄이 다르다. 이 수치로 실제 플레이어의 클리어 확률까지 판단할 수는 없다.</p>
+<h2>미국도 5성인 이유</h2>
+<p>미국은 현재 12초 만에 첫 중간보스에 들어가므로 같은 19초 표에서 제외했다. 일반 적탄에 추가 1.13배가 붙고 독립된 4구간과 중간보스 2기가 있다. 중국과 별은 같아도 현재 임무 길이와 보스 수는 미국이 앞선다.</p>
+</section>
+<section hidden>
+<small>EXPANSION / 06</small><h1>다음에 열 전장</h1>
+<p>전력 규모와 전장 콘셉트을 고려한 게임용 제안이다. 기존 7개 임무가 3.5성 이상에 몰려 있어 첫 추가분에는 쉬운 임무를 포함한다.</p>
+<div id="new" class="grid"></div>
+</section>
+<footer>ROSTER RIFT · 전장 설계 노트 01<br>별점은 v8.2.1에 적용했다. 확장 구간과 공격 시연은 기획 단계다. 그림은 현행 전장과 보스 원화를 활용했다. 일부 병기와 성능은 게임을 위해 각색했다.</footer>
+</main>
+<script>
+const routes=[
+{
+ id:'kor',name:'대한민국',stars:4,tint:'#6fe4ff',boss:'arsenal',title:'서해의 포문',theme:'발사 순서를 읽고 짧게 이동한다.',
+ scene:'해무 속 부표의 불이 순서대로 켜진다. 마지막 불빛이 꺼지면 갑판 덮개가 앞줄부터 들린다.',
+ cue:'금속 덮개가 열리는 세 번의 철컥 소리. 북소리에 맞춰 포격하고, 마지막 발사관이 꺼지면 충격파가 안개를 밀어낸다.',
+ waves:[
+ ['서해 연안','갯벌과 방파제에서 물결이 거센 수로로 진입한다.','고속정 두 척이 번갈아 3점사하고 가오리-X가 빈 측면으로 선회한다.','참수리급 고속정 편대','선두정이 물살을 가르며 나타난다. 양측 조준탄, 중앙 돌진, 후방 기뢰 순서를 섞는다. 선두정을 먼저 격파하면 돌진이 멈춘다.','정조대왕함','등대 빛을 가로지르며 급선회한다. 함수포 2연사, 양옆 부채탄, 추적 후 직진하는 대함미사일을 쓴다. 침몰한 자리에 원형 항적만 남는다.'],
+ ['해안 방어선','교량 아래에서 방조제와 경사면 포대로 올라간다.','K30 비호가 짧은 쌍탄을 쏘고 소형 정찰기가 다음 포격 위치를 표시한다.','천무 발사 차량 2대','방벽이 양쪽으로 열리고 포드가 솟는다. 번갈아 세로 포격, 양쪽 동시 포격, 지연 착탄을 쓴다. 한 대를 부수면 그쪽 길이 열린다.','K9 자주포 대대','포신 세 개가 순차적으로 내려온다. 일렬 착탄, 지그재그 포격, 중앙 집중 후 외곽 폭발을 섞는다. 포신이 부러지며 흙먼지가 구름으로 이어진다.'],
+ ['구름 위 초계선','낮은 산등성이에서 노을이 비치는 구름층으로 상승한다.','FA-50이 좌우에서 단발 조준하고 무인기가 지나간 길로 2차 편대가 들어온다.',null,null,'KF-21 보라매 편대장','구름을 원뿔 모양으로 찢으며 수직 진입한다. 윙맨 협공, 짧은 기관포 조준, 두 차례 미사일 분리를 쓴다. 양쪽 호위기 상실 후 기수만 보고 피한다.'],
+ ['서해 외해','해무 사이에서 긴 항적과 수직발사관이 드러난다.','무인수상정은 얕은 부채탄을, 해상초계기는 통과 후 낙하탄을 남긴다.',null,null,'합동화력함','갑판 3열의 시차 포격, 좌우 근접방어포의 교차 사격, 3개 착탄 원이 줄어든 뒤 반대 순서로 터지는 집중 사격. 한 열을 부수면 해당 지점의 폭발이 빠진다.']
+ ],
+ pattern:'왼쪽, 중앙, 오른쪽 순으로 조준한 곳을 기억한다. 폭발은 오른쪽부터 돌아온다. 먼저 터진 열로 짧게 건너간다.'
+},
+{
+ id:'jpn',name:'일본',stars:4,tint:'#ffa5c5',boss:'asev',title:'도쿄만의 교차 사격',theme:'좁아지는 틈의 방향을 읽고 교차점 뒤로 빠진다.',
+ scene:'야간 교량의 조명이 구간별로 꺼지고 수면에 비친 두 조준선이 실제 포탑의 각도와 일치한다.',
+ cue:'빗소리 위로 왼쪽과 오른쪽에서 축전음이 번갈아 오른다. 포탑이 과열로 갈라지면 동이 트고 빗줄기가 멎는다.',
+ waves:[
+ ['항만 야경','비 내리는 부두에서 조명이 반사되는 다리 아래로 향한다.','초계정은 벽을 따라 내려오며 사선 2발을 쏘고 SH-60 계열 헬기는 기뢰를 내려놓는다.','모가미급 호위함','컨테이너선 뒤에서 선회한다. 한쪽씩 포격, 교차탄, 두 줄의 기뢰를 쓴다. 앞 포를 부수면 중앙 조준이 사라진다.','마야급 이지스함','다리 아래를 통과하며 탐조등을 켠다. 좌우 지연 발사, 두 겹 요격 고리, 엇갈리는 기관포를 쓴다. 선체가 옆으로 기울며 불빛이 물에 잠긴다.'],
+ ['이즈 해역','교각이 사라지고 먹구름 아래 항모 항적이 넓어진다.','F-35B가 정지한 뒤 직선 사격하고 호위정이 양옆을 막는다.',null,null,'이즈모','승강기가 올라오고 함재기가 수직 이륙한다. 교대 출격, 측면 일제탄, 갑판 중앙에서 퍼지는 V자 탄막. 승강기 파괴 시 증원이 끊기고 갑판이 꺾인다.'],
+ ['태평양 전선','비구름을 뚫을 때 번개가 먼 편대의 윤곽만 밝힌다.','F-2가 거울상으로 진입하고 소형 무인기가 직선으로 한 발씩 남긴다.','F-15J 쌍기','두 비행운이 X자로 엇갈린다. 평행 3점사, 좌우 자리 교대, 시차 협공을 쓴다. 한 기 격추 뒤에는 한쪽만 남는다.','차세대 전투기 편대장','번개 속에서 날개가 드러난다. 반 박자 늦는 복제 편대, 마름모꼴 탄막, 급상승 후 아래로 쏘는 수직 연사를 섞는다. 추락한 날개가 해무로 사라진다.'],
+ ['일출 해협','검푸른 수면에 새벽빛과 두 포신의 반사광이 겹친다.','고속정의 짧은 교차탄과 초계기의 좁은 직선탄으로 교차 회피를 예습한다.',null,null,'ASEV 이지스함','두 포신이 X자를 만든 뒤 순차 발사한다. 기울기가 반대인 이중 사격과 움직이는 틈을 둔 요격탄도 섞는다. 한쪽 포탑을 부수면 조준선 하나가 사라진다.']
+ ],pattern:'포탑이 멈추는 순간 두 선이 고정된다. 먼저 발사한 포의 통로로 이동해 반 박자 뒤 두 번째 사격을 피한다.'
+},
+{
+ id:'chn',name:'중국',stars:5,tint:'#ffc15a',boss:'fujian',title:'푸젠의 세 활주로',theme:'편대가 합류하기 전에 한쪽 출격로를 끊는다.',
+ scene:'거대한 비행갑판이 파도 너머에서 화면 폭을 채운다. 세 사출로에 차례대로 유도등이 켜지고 함재기 날개가 펼쳐진다.',
+ cue:'저음 북 위에 사출기 가속음을 세 번 겹친다. 격파 시 사출로의 빛이 역순으로 꺼지고 엘리베이터가 갑판 아래로 무너진다.',
+ waves:[
+ ['인공섬 활주로','청록색 산호초와 방파제 사이로 콘크리트 활주로가 길게 이어진다.','소형 무인기는 일렬 진입 후 갈라지고 대공차량은 해당 방향으로 짧게 점사한다.','Z-10 공격헬기','먼지 기둥 속에서 급정지한다. 양익 로켓, 조준 기관포, 측면 이동 사격을 쓴다. 양쪽 포드를 먼저 잘라낸다.','이동식 방공 지휘대','활주로가 갈라지며 레이더가 펼쳐진다. 추적 원, 계단식 요격탄, 좌우 차량 증원을 섞는다. 지휘 안테나가 쓰러지며 활주로 불이 나간다.'],
+ ['상륙함 전단','모래빛 얕은 물에서 진한 남색 외해로 바뀐다.','미사일정이 부채탄을 쏘고 저공 드론이 항적을 따라 2열로 들어온다.','055형 구축함','파도를 가로질러 측면부터 나타난다. 함수포, 쌍열 유도탄, 좌우 교차탄을 쓴다. 발사대 파괴로 유도탄 수를 줄인다.','076형 쓰촨','격납고가 열려 무인기가 줄지어 날아오른다. 직렬 출격, 양쪽 함포, 후속 편대의 가위형 진입. 격파 시 드론이 통제력을 잃고 바다로 떨어진다.'],
+ ['태풍의 눈','회전하는 구름 외곽에서 고요한 중심으로 들어간다.','J-20이 짧게 조준하고 GJ-11이 뒤따라 지연탄을 흩뿌린다.',null,null,'무인기 지휘기','구름 속 점들이 한 대의 지휘기 주변에 정렬한다. 방패 편대, 쐐기 돌진, 좌우 동시 포위를 섞는다. 릴레이가 끊기면 편대 간격이 넓어진다.'],
+ ['항모 결전','황혼의 바다와 갑판 유도등이 위쪽으로 모인다.','J-15 계열이 3개 출격로에서 차례로 이륙한다. 한 편대가 이탈한 뒤 마지막 편대가 합류한다.',null,null,'003형 푸젠','세 줄 순차 사출, 두 호위함의 안쪽 포격, 갑판을 비운 뒤 쏟아지는 함재기 총공세. 살아 있는 사출기만 다음 패턴에 참가한다. 코어 노출 뒤에도 항상 한 통로는 남긴다.']
+ ],pattern:'먼저 켜진 두 사출로에서 편대가 내려오고 세 번째는 뒤늦게 출발한다. 세 번째 쪽에서 대기하다 첫 편대가 빠진 길로 건너간다.'
+},
+{
+ id:'rus',name:'러시아',stars:4,tint:'#96cffc',boss:'belgorod',title:'얼음 아래의 항적',theme:'느린 대형탄을 먼저 유도하고 빈 공간을 지킨다.',
+ scene:'오로라가 얼음에 비치다가 수면 아래 그림자가 빛을 가린다. 얼음판이 들리고 잠수함의 함수부터 솟아오른다.',
+ cue:'낮은 현악 리듬 사이로 수중 음파가 두 번 울린다. 마지막에는 얼음이 무너지는 소리와 함께 기포만 남고 수면이 다시 언다.',
+ waves:[
+ ['극지 철도','설원 위 선로와 방설벽이 터널로 좁아진다.','판치르 차량은 일직선 연사를, 정찰 드론은 느린 번갈아 쏘기를 맡는다.','Mi-28 헬기','회전익이 눈을 걷어낸다. 로켓 두 줄, 낮은 선회 사격, 중앙 조준포를 섞는다. 날개 포드를 파괴해 안전한 쪽을 만든다.','장갑 열차','터널에서 객차가 하나씩 연결되어 나온다. 탄약차 지연 폭발, 포탑차 포격, 기관차 전면 산탄. 분리된 객차가 눈밭으로 미끄러진다.'],
+ ['빙해 군항','선로가 끊기고 쇄빙선이 지나간 좁은 검은 바다가 열린다.','초계정이 바깥에서 안으로 저속탄을 깔고 미사일정은 중앙을 조준한다.',null,null,'나히모프 제독함','얼음 위에 닻사슬이 끌리며 등장한다. 대형 미사일, 함포 3연사, 양쪽에서 닫히는 부채탄. 측면 발사대가 폭발하며 함교가 무너진다.'],
+ ['극야 상공','눈보라 위로 올라가며 푸른 오로라와 검은 하늘이 열린다.','Su-57은 한 발을 빠르게 조준하고 S-70은 느린 원형탄을 남긴다.','MiG-31 요격 편대','비행운 두 개가 수직으로 내려온다. 일렬 사격, 좌우 교대, 가속 이탈 직전 후방탄을 쓴다. 한 기를 먼저 노린다.','Tu-160','구름 사이에서 날개를 넓게 편다. 날개 각도에 따라 넓은 산탄, 집중탄, 느린 순항탄을 번갈아 쏜다. 날개가 접히며 구름 아래로 추락한다.'],
+ ['북극 빙붕','검은 수로 양쪽으로 얼음이 밀린다. 균열은 다음 부상 위치를 보여준다.','소형 무인잠수정이 음파 원을 띄운 뒤 직진 어뢰를 남긴다.',null,null,'K-329 벨고로드','쌍발 대형 어뢰, 선미의 시차 기뢰, 잠항 뒤 세 지점 중 한 곳에서 부상하는 충격파. 잠항 시 사격을 멈추고 거품으로 다음 위치를 알린다.']
+ ],pattern:'바깥 어뢰 두 발을 한쪽으로 유도한다. 물결이 멎고 항로가 고정되면 반대편으로 빠진다. 뒤따르는 중앙 기뢰를 먼저 건드리지 않는다.'
+},
+{
+ id:'eur',name:'유럽연합',stars:4.5,tint:'#b3aeff',boss:'fcas',title:'알프스의 편대 지휘기',theme:'각기 다른 역할의 호위기를 골라 먼저 격추한다.',
+ scene:'알프스 능선 위에 비행운 네 줄이 펼쳐진다. 각 줄이 흩어지며 가운데 있던 지휘기와 호위 무인기가 드러난다.',
+ cue:'현악 리듬에 각 호위기와 연결된 전자음이 더해진다. 한 기씩 격추할 때마다 한 음이 빠지고 최종 격파 때 광점들이 눈처럼 흩어진다.',
+ waves:[
+ ['지중해 군항','석회암 절벽과 짙은 청색 수면 사이를 통과한다.','고속정의 단발 조준 뒤 라팔 M이 빈 바깥쪽으로 파고든다.','FREMM 호위함','방파제 뒤에서 선회한다. 선수포, 2단 분리탄, 측면 교차탄을 쓴다. 갑판 양끝을 파괴해 분리탄을 줄인다.','PANG 항공모함','강한 역광 속에 사출기가 하나씩 점등한다. 라팔 출격, 원형 요격탄, 호위함과 동시 사격을 섞는다. 갑판이 기울며 절벽 해안으로 시야가 이동한다.'],
+ ['산악 회랑','해안에서 강을 거슬러 올라가면 철교와 계단식 산악 기지가 나온다.','IRIS-T 차량이 지연 발사하고 소형 무인기가 반대편으로 선회한다.',null,null,'다층 방공 지휘차','정상 레이더가 돌며 위장막이 날아간다. 레이더 펄스 뒤 양쪽 발사, 중앙 집중, 능선을 따라 번지는 연쇄 폭발을 쓴다. 전원이 끊기며 계곡 조명이 꺼진다.'],
+ ['설산 계곡','빙하 사이로 구름이 갈라진다. 협곡의 벽은 이동 판정을 막지 않는다.','타이푼이 조준한 자리를 라팔이 뒤늦게 쏘며 플레이어를 몰아간다.','nEUROn 무인기 3대','눈밭 위 그림자가 삼각형을 만든다. 선두 교대, 삼각 포위, 외곽 직선 연사. 꼭짓점 한 곳을 깨면 포위가 풀린다.','타이푼·라팔 합동 편대','서로 다른 엔진음과 함께 양쪽에서 진입한다. 선행 조준, 후속 산탄, 위치 교대 일제탄. 한 기가 격추되면 남은 기체가 단독으로 짧게 연사한다.'],
+ ['성층권 편대전','설산 위 구름바다에 지구 곡면이 드러난다.','호위 드론이 조준기와 사격기로 짝을 지어 역할을 보여준다.',null,null,'FCAS 지휘기','좌측 드론의 억제 사격, 우측 드론의 조준 사격, 지휘기 합동 십자 포위. 드론 격추 시 해당 방향의 공격이 빠진다. 코어 노출 뒤 지휘기가 중앙 연사를 추가한다.']
+ ],pattern:'두 드론이 번갈아 대각선을 봉쇄한다. 점선이 고정되기 전에 한 기를 부수면 그쪽 탄막이 사라진다. 둘 다 남았다면 먼저 지나간 탄 뒤를 따른다.'
+},
+{
+ id:'isr',name:'이스라엘',stars:3.5,tint:'#f6d583',boss:'ironbeam',title:'사막의 빛과 그림자',theme:'실제로 켜진 발사기와 반사경을 보고 사선을 피한다.',
+ scene:'사막의 열기가 걷히며 먼지에 가려진 반사경이 한 장씩 기립한다. 전력이 흐르는 경로가 바닥에 짧게 빛난다.',
+ cue:'전자 타악기 사이에 짧은 릴레이음과 충전음을 둔다. 마지막 반사경이 갈라지면 음이 끊기고 모래가 장비를 덮는다.',
+ waves:[
+ ['지중해 연안','해 질 무렵 부두의 노란 불빛이 방파제에서 끊긴다.','초계정은 부채탄을, 소형 드론은 느린 단발 조준을 사용한다.',null,null,'사르 6급 초계함','물안개를 헤치고 함수가 먼저 보인다. 근접포 점사, 두 겹 요격 고리, 좌우 분리 미사일을 섞는다. 레이더 마스트가 기울며 해안도로가 나타난다.'],
+ ['해안도로','모래 언덕과 길게 뻗은 수송 행렬이 보인다.','장갑차는 한 발씩 교대하고 하롭은 방향을 잠근 뒤 돌진한다.','메르카바 지휘전차','방호판을 펼치며 모래를 밀어낸다. 포신 조준, 측면 산탄, 차체 회전 사격. 측면 장비를 파괴하면 산탄이 줄어든다.','이동식 방공 포대','발사관이 기립한다. 곡선 상승 후 떨어지는 탄, 고리형 파편, 교대 포격을 쓴다. 장비가 쓰러지며 모래바람이 화면을 덮는다.'],
+ ['네게브 상공','바람을 뚫고 황혼의 협곡 위로 오른다.','헤론이 추적 원을 남기고 하롭이 원을 향해 직진한다.','헤론 지휘 무인기','두 줄의 비행운에서 드론 모선이 분리된다. 지연 조준, 소형기 사출, 외곽 협공. 안테나를 부수면 추적이 짧아진다.','F-35I 아디르','햇빛에 반사된 날개 끝이 먼저 보인다. 수직 점사, 짧은 곡선 이탈, 양옆 편대 호출. 추락 궤적이 지상 시설로 이어진다.'],
+ ['사막 방어 기지','금빛 모래가 남색으로 바뀌고 반사경과 발전기가 형태를 드러낸다.','전력차는 반사경을 순서대로 켜고 소형 포탑은 느린 유도탄을 쏜다.',null,null,'아이언 빔·애로우 3 요새','발광기에서 반사경을 경유하는 굴절광, 측면 요격탄 고리, 중앙 직선 조사 후 지연 폭발. 반사경 파괴 시 해당 굴절 구간은 사라진다.']
+ ],pattern:'반사경까지 이어지는 첫 선을 보고 다음 선이 닿지 않는 외곽으로 피한다. 반사경을 부수면 두 번째 선이 끊어진다.'
+}
+];
+const additions=[
+ ['브라질',2.5,'아마존 수로와 대서양','강줄기가 합쳐지는 위치를 보고 피하는 입문용 전장. 순찰정과 슈퍼 투카노가 느린 호를 그린다.','재규어 계열 헬기 → 아틀란치쿠','수로 안개에서 헬기 편대가 솟아오른다. 갑판 한쪽을 부수면 해당 방향의 증원이 멎는다.'],
+ ['인도',4.5,'몬순과 인도양','산악 활주로에서 빗줄기를 뚫고 함대까지 내려간다. 테자스와 미사일정의 속도 차를 읽는다.','Su-30MKI 편대장 → 비크란트','함재기가 도약 갑판을 넘어 그림자를 드리운다. 빗속에 보이는 물결이 다음 순항탄의 출발점이다.'],
+ ['영국',4,'북해와 도버 해협','흰 절벽을 따라 타이푼과 멀린 헬기가 들어온다. 짙은 해무는 적탄 아래에만 깐다.','45형 구축함 → 퀸 엘리자베스','두 함교가 따로 신호를 보낸다. 한쪽을 깨면 수직 이륙 편대와 함포 중 하나가 사라진다.'],
+ ['튀르키예',3.5,'해협과 드론 편대','다리 아래에서 TB2가 표식을 남기고 소형정이 좌우로 분리된다.','아큰즈 무인기 → 아나돌루','갑판 이륙 드론이 나선형을 그린다. 먼저 마주치는 중계기를 부수면 나선 한쪽이 풀린다.'],
+ ['호주',3.5,'산호초와 붉은 내륙','산호초의 얕은 물빛이 해안 사막으로 변한다. 초계기와 호위 무인기가 엇갈린다.','호바트급 구축함 → MQ-28 지휘 편대','아지랑이에 비친 가짜 편대가 흩어지며 그림자를 드리운 진짜 편대만 사격한다.'],
+ ['스웨덴',3,'발트해 군도와 극광','섬 사이의 고속정과 도로에서 이륙하는 그리펜이 짧은 간격으로 교대한다.','비스뷔급 초계함 → 그리펜 E 편대장','도로 유도등으로 편대 진입 방향을 알린다. 편대가 선회하는 사이 남은 통로로 이동한다.']
+];
+const $=s=>document.querySelector(s),nav=$('#countries'),panes=document.querySelectorAll('main section');
+$('#new').innerHTML=additions.map(([country,stars,title,p,route,move],i)=>
+ '<article><small>0'+(i+1)+' / ★ '+stars+'</small><h3>'+country+' · '+title+'</h3><p>'+p+'</p><strong>'+route+'</strong><p>'+move+'</p></article>').join('');
+const canvas=$('canvas'),g=canvas.getContext('2d'),tau=2*Math.PI;
+g.scale(2,2);
+const back=new Image(),ship=new Image(),time=$('#time'),play=$('#play');
+let route,frame=0,active=0,playing=!matchMedia('(prefers-reduced-motion: reduce)').matches,last=0;
+function press(parent,index){
+ Array.from(parent.children).forEach((b,i)=>b.setAttribute('aria-pressed',i===index));
+}
+function loop(now){
+ if(active===0 && playing){
+   if(last)frame=(frame+Math.min(80,now-last)/10)%600;
+   last=now;draw();
+ }
+ requestAnimationFrame(loop);
+}
+Array.from($('#tabs').children).forEach((b,i)=>b.onclick=()=>{
+ active=i;press($('#tabs'),i);last=0;
+ panes.forEach((p,j)=>p.hidden=i!==j);
+});
+function select(i){
+ route=routes[i];press(nav,i);frame=0;
+ document.body.style.setProperty('--tone',route.tint);
+ back.src='../art/'+route.id+'.webp';ship.src='../art/'+route.id+'_'+route.boss+'.webp';
+ $('#intro').innerHTML='<small>FINAL / '+route.id.toUpperCase()+' · '+route.waves[3][5]+'</small><h1>'+route.title+'</h1><strong>'+route.theme+'</strong><p><b>등장</b>'+route.scene+'</p><p><b>소리와 격파</b>'+route.cue+'</p>';
+ $('#avoid').innerHTML='<b>회피 예시</b>'+route.pattern;
+ $('#waves').innerHTML=route.waves.map(([area,scene,enemy,mid,sub,name,pattern],n)=>
+  '<article><small>0'+(n+1)+' / '+(n===3?'FINAL':'STAGE')+'</small><h3>'+area+'</h3><p>'+scene+'</p><p><b>일반 적</b>'+enemy+'</p>'+
+  (mid?'<strong><b>중간보스</b>'+mid+'</strong><p>'+sub+'</p>':'')+
+  '<strong><b>'+(n===3?'최종보스':'구간 보스')+'</b>'+name+'</strong><p>'+pattern+'</p></article>').join('');
+ draw();
+}
+routes.forEach((r,i)=>{
+ const b=document.createElement('button');b.innerHTML=r.name+'<small>★ '+r.stars+'</small>';b.onclick=()=>select(i);nav.append(b);
+});
+function toggle(go){
+ playing=go;play.textContent=go?'정지':'재생';last=0;
+}
+play.onclick=()=>toggle(!playing);
+time.oninput=()=>{toggle(false);frame=+time.value;draw()};
+function dot(x,y,r,c,stroke=0){
+ g.beginPath();g.arc(x,y,r,0,tau);
+ if(stroke){g.lineWidth=stroke;g.strokeStyle=c;g.stroke()}else{g.fillStyle=c;g.fill()}
+}
+function line(x,y,a,b,w,c,dash=false){
+ g.setLineDash(dash?[7,5]:[]);g.beginPath();g.moveTo(x,y);g.lineTo(a,b);
+ g.strokeStyle=c;g.lineWidth=w;g.stroke();g.setLineDash([]);
+}
+function shot(x,y,r=5){dot(x,y,r+1,'#6b0a3b');dot(x,y,r,'#ff1862');dot(x,y,r*.46,'#fff')}
+function draw(){
+ const t=frame/100;time.value=Math.floor(frame);
+ $('output').textContent=t.toFixed(1)+'s';
+ g.fillStyle='#0a1526';g.fillRect(0,0,400,410);
+ if(back.complete && back.naturalWidth){
+  const h=400*back.naturalHeight/back.naturalWidth;
+  g.drawImage(back,0,(410-h)*.35,400,h);
+ }
+ g.fillStyle='#051021a8';g.fillRect(0,0,400,410);
+ if(ship.complete && ship.naturalWidth){
+  const s=Math.min(254/ship.naturalWidth,132/ship.naturalHeight);
+  g.drawImage(ship,200-ship.naturalWidth*s/2,74-ship.naturalHeight*s/2,ship.naturalWidth*s,ship.naturalHeight*s);
+ }
+ const pink='#ff5482', gold='#ffcd6c', white='#fff';
+ const rail=(x,y,a,b,start,end)=>{
+   if(t<start||t>end)return;
+   const hot=t>=start+1.1;
+   line(x,y,a,b,hot?17:2,pink,!hot);if(hot)line(x,y,a,b,6,white);
+   dot(x,y,7,gold);
+ };
+ if(route.id==='kor'){
+  [98,200,302].forEach((x,j)=>{
+   const at=2.7+(2-j)*.85;
+   if(t<.4+j*.53||t>at+.61)return;
+   const u=Math.min(1,Math.max(0,(t-at+.8)/.8));
+   const px=180+20*j+(x-180-20*j)*u;
+   line(180+20*j,95,x,310,2,pink,true);dot(x,310,46,pink,2);
+   if(t<at){dot(x,310,44*(1-u),gold,2);shot(px,95+215*u*u,7)}
+   else {dot(x,310,46,'#ff225b9e');dot(x,310,45*(t-at)/.61,white,3)}
+  });
+ }else if(route.id==='jpn'){
+  rail(166,86,355,410,.45,2.2);rail(234,86,45,410,1.18,2.96);
+  rail(234,86,113,410,3.16,4.91);rail(166,86,287,410,3.9,5.69);
+ }else if(route.id==='chn'){
+  [92,200,308].forEach((x,j)=>{
+   const u=t-[.28,.72,2.75][j];
+   if(u<0||u>3.13)return;
+   line(168+32*j,95,x,184,3,gold,true);
+   for(let k=0;k<4;k++){
+    const v=(u-.64-k*.25)/1.68;if(v<0||v>1)continue;
+    const px=200+32*(j-1)+(x-200-32*(j-1))*Math.min(1,4*v),y=95+335*v;
+    line(px,y,px,y-24,3,'#ff934e');line(px-11,y-4,px+11,y-4,4,'#b5d5ed');
+    shot(px,y);shot(px-22,y+31);shot(px+22,y+31);
+   }
+  });
+ }else if(route.id==='rus'){
+  for(const sign of [-1,1]){
+   const x=200+sign*29,tx=(t<1.5?190+70*Math.cos(t*2):121)+sign*44;
+   if(t<2)line(x,117,tx,389,2,pink,true);
+   if(t>=1.5){
+    const u=(t-1.5)/2.9,px=x+(tx-x)*u,py=117+272*u;
+    line(px,py,px-(tx-x)*.18,py-48,8,'#abf6ff88');shot(px,py,12)
+   }
+  }
+  if(t>2){const y=117+(t-2)*75;dot(205,y,23,pink,2);shot(205,y,10)}
+ }else if(route.id==='eur'){
+  for(const d of [-1,1]){
+   const x=200+d*132,first=d<0?.62:1.46;
+   line(200,78,x,135,2,'#9aa7f4',true);dot(x,135,13,'#526895');dot(x,135,6,gold);
+   for(let i=0;i<7;i++){
+    const u=(t-first-.88-i*.24)/1.83;
+    if(u<0){if(t>first&&i===0)line(x,135,400-x,410,2,pink,true);continue}
+    shot(x+(400-2*x)*u,135+275*u,7)
+   }
+  }
+ }else{
+  for(const d of [-1,1]){
+    const x=200+d*148,start=d<0?.35:3.04;
+    dot(x,212,12,'#87e6f2',4);rail(200,98,x,212,start,start+2.28);
+    rail(x,212,200-d*122,410,start+.53,start+2.28);
+  }
+ }
+ g.fillStyle='#060e1fee';g.fillRect(0,375,400,35);
+ g.font='bold 13px system-ui';g.fillStyle=white;g.textAlign='center';
+ g.fillText('최종 패턴 시안   /   점선은 예고, 붉은색은 공격',200,397);
+}
+back.onload=ship.onload=draw;
+press($('#tabs'),0);toggle(playing);select(0);requestAnimationFrame(loop);
+</script>
+</html>

@@ -37,7 +37,13 @@ window.IronGame.Selection=(function () {
   }
   function rating(count) {
     return '<svg class="rating" viewBox="0 0 100 20" aria-hidden="true">'+
-      repeat(5,i=>'<g fill="'+(i<count?'#ffdb55':'#49607a')+'">'+star(10+i*20,10.5,9.7)+'</g>')+'</svg>';
+      repeat(5,i=>{
+        const full=i+1<=count;
+        // Clip a second star to the left half without IDs shared by multiple cards.
+        const half=count===i+.5 ? '<svg x="'+i*20+'" width="10" height="20" overflow="hidden" fill="#ffdb55">'+
+          star(10,10.5,9.7)+'</svg>' : '';
+        return '<g fill="'+(full?'#ffdb55':'#49607a')+'">'+star(10+i*20,10.5,9.7)+half+'</g>';
+      })+'</svg>';
   }
 
   // Both rows use the actual card measurements, so pilots can be appended freely.

@@ -59,19 +59,19 @@ window.IronGame.Data = (function () {
   });
   // The star rating selects the formation and bullet difficulty for a standalone sortie.
   const CHAPTERS = [
-    ['KOR', 'South Korea', 'Yellow Sea Patrol', 'kor', 110, 1, 'gunboat',
+    ['KOR', 'South Korea', 'Yellow Sea Patrol', 'kor', 110, 4, 'gunboat',
       'KF-21 Boramae · KUS-FC', 'hyunmoo', 'Hyunmoo-V · HyCORE', ['kor_aegis', 'kor_arsenal']],
     ['USA', 'United States', 'Combined Arms', 'usa', 104, 5, 'turret',
       'Stryker · Bradley · Arleigh Burke · Attack sub · F/A-18E · F-22A · XQ-58A', 'sortie', 'Artillery, cruise missiles and interceptors', ['usa_abrams', 'usa_ford', 'usa_raider', 'usa_f47']],
-    ['JPN', 'Japan', 'Tokyo Bay Naval Base', 'jpn', 102, 2, 'gunboat',
+    ['JPN', 'Japan', 'Tokyo Bay Naval Base', 'jpn', 102, 4, 'gunboat',
       'F-2A · GCAP · Mogami', 'railgun', 'ATLA Railgun', ['jpn_izumo', 'jpn_asev']],
-    ['CHN', 'China', 'South China Sea Outpost', 'chn', 106, 3, 'gunboat',
+    ['CHN', 'China', 'South China Sea Outpost', 'chn', 106, 5, 'gunboat',
       'J-20 · GJ-11 · Type 055', 'df17', 'DF-17 Glide Vehicle', ['chn_sichuan', 'chn_fujian']],
-    ['RUS', 'Russia', 'Arctic Ice Field', 'rus', 96, 3, 'train',
+    ['RUS', 'Russia', 'Arctic Ice Field', 'rus', 96, 4, 'train',
       'Su-57 · S-70 · Pantsir Train', 'zircon', '3M22 Zircon', ['rus_nakhimov', 'rus_belgorod']],
-    ['EUR', 'European Union', 'Alpine Pass', 'eur', 114, 4, 'turret',
+    ['EUR', 'European Union', 'Alpine Pass', 'eur', 114, 4.5, 'turret',
       'Rafale · Typhoon · nEUROn · IRIS-T', 'taurus', 'Storm Shadow · Taurus', ['eur_pang', 'eur_fcas']],
-    ['ISR', 'Israel', 'Negev Defense Line', 'isr', 98, 4, 'turret',
+    ['ISR', 'Israel', 'Negev Defense Line', 'isr', 98, 3.5, 'turret',
       'F-35I · Harop', 'ironbeam', 'Iron Dome · Iron Beam', ['isr_saar', 'isr_ironbeam']]
   ].map(([code, country, zone, art, speed, stars, ground, units, hazard, hazardName, bosses]) => ({
     code, country, zone, name: code + ' ' + country + ' · ' + zone,
@@ -102,7 +102,7 @@ window.IronGame.Data = (function () {
       const y=Math.max(r+40,Math.min(this.HEIGHT-r-12,a.v*this.HEIGHT));
       return {x,y,r};
     },
-    META: {title: 'ROSTER RIFT', version: '8.2.0'}, CONFIG: {saveKey:'ironman_swarm_save_v1'},
+    META: {title: 'ROSTER RIFT', version: '8.2.1'}, CONFIG: {saveKey:'ironman_swarm_save_v1'},
     AUDIO: {master: .80, music: .84, sfx: .82},
     BASE_WIDTH: 420, BASE_HEIGHT: 740, WIDTH: 420, HEIGHT: 740, CORE: 5.5, GRAZE: 24, TRACKING: 1.15,
     SEEKER, actions, INFINITY_RADIUS:105, SUITS, ITEMS, SKILLS, THREAT:'#ff1460', CHAPTERS, BOSSES,

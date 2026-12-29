@@ -239,7 +239,7 @@ if (failures.length === 0) {
     assert(D.CHAPTERS.length === 7 && route.length === 16 && new Set(route).size === 16, '7-country 16-boss campaign incomplete');
     assert(D.CHAPTERS.map(c => c.code).join(',') === 'KOR,USA,JPN,CHN,RUS,EUR,ISR', 'Expected 7 country codes KOR..ISR');
     for (const ch of D.CHAPTERS) {
-      assert(Number.isInteger(ch.stars) && ch.stars>=1 && ch.stars<=5, 'Invalid star rating '+ch.code);
+      assert(Number.isInteger(ch.stars*2) && ch.stars>=1 && ch.stars<=5, 'Invalid star rating '+ch.code);
       assert(ch.country && ch.hazard && ch.hazardName && ch.bosses.length === (ch.code==='USA'?4:2), 'Incomplete chapter metadata ' + ch.code);
     }
     for (const id of route) assert(D.BOSSES[id]?.hp > 0 && D.BOSSES[id].pattern, 'Invalid boss ' + id);
