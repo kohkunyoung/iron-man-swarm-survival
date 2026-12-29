@@ -13,16 +13,16 @@ body {
   font:700 15px/1.35 "Courier New",monospace; word-break:keep-all;
   -webkit-tap-highlight-color:transparent; overscroll-behavior:none;
 }
-body:before,.sky {content:""; position:fixed; inset:0; pointer-events:none; z-index:-2}
-body:before {
-  background:linear-gradient(#060923cc,#070929cf 64%,#03071d94),var(--title) center bottom/max(100%,475vh) 290% no-repeat;
-  image-rendering:pixelated;
+.sky {position:fixed;inset:0;pointer-events:none;background:#040921;overflow:hidden}
+.sky img {
+  position:absolute;top:0;left:50%;transform:translateX(-50%);width:min(100%,79vh);
+  height:auto;image-rendering:auto;mask-image:linear-gradient(black 70%,transparent 100%);
 }
-.sky {
-  z-index:-1;
-  background:radial-gradient(ellipse at center,#05073d24 25%,transparent 65%),
-    repeating-linear-gradient(0deg,#130d350f 0 2px,#01061733 2px 3px);
+.sky:after {
+  content:"";position:absolute;inset:0;
+  background:linear-gradient(#010514ad,transparent 10% 32%,#040b26a8 53%,#04091caa 80%,#03081ace);
 }
+#lobby {position:relative}
 /* Beveled metal controls share a raised rim and a recessed active face. */
 button {
   --hi:#50677d; --mid:#2a3d52; --shade:#192a3d; --rim:#819bb0;
@@ -78,12 +78,10 @@ img, canvas {image-rendering:pixelated}
   display:flex; flex-direction:column; align-items:center;
 }
 h1 {
-  background:var(--title) center 48% / 100% auto no-repeat;
-  width:100%; height:min(34vh,360px,52vw); image-rendering:pixelated;
-  mask-image:linear-gradient(transparent,black 9% 89%,transparent);
-  margin:0 0 1.5%;
-
+  width:100%; height:min(34vh,360px,58vw); margin:0 0 2%;
+  display:flex;align-items:flex-end;justify-content:center;
 }
+h1 svg {width:100%;height:auto;filter:drop-shadow(0 4px 3px #020622a6)}
 .choose {
   display:flex; gap:14px; justify-content:center; align-items:center;
   font-size:clamp(14px,2.2vh,22px); color:#fff3b1; letter-spacing:.16em;
@@ -286,7 +284,7 @@ input[type=checkbox] {width:21px; height:21px}
   .stage-btn {padding:4px 2px; gap:2px}
   .rating {width:50px}
   .track {padding:4px 0}
-  h1 {height:min(26vh,47vw);margin-bottom:1%}
+  h1 {height:min(28vh,47vw);margin-bottom:1%}
   .choose {margin-bottom:.5%}
   .hud {height:50px; padding-top:2px; padding-bottom:1px; gap:0 4px; grid-template-columns:1fr 1fr auto 30px}
   #btn-pause {height:28px}
@@ -330,4 +328,61 @@ input[type=checkbox] {width:21px; height:21px}
 
 @media (min-width:721px) and (max-height:720px) {
   h1 {height:min(24vh,230px);max-width:calc(var(--height)*.83)}
+}
+
+/* Instruments are kept outside the playfield, including on phones with a notch. */
+.bar {max-width:680px}
+.hud,.controls {
+  background:linear-gradient(104deg,#253d55 0%,#122337 26%,#0c1829 72%,#243d57);
+  box-shadow:inset 0 1px #6287a4,inset 0 -1px #050d19;
+}
+.hud {border-color:#73b6ce}
+.controls {border-color:#71b8d7}
+.status {padding-left:7px;border-left:3px solid #ffbc56}
+.action:enabled {background:linear-gradient(#24405d,#112032 68%,#25405c);box-shadow:inset 0 -3px var(--tone),inset 0 2px #ffffff66}
+#btn-ultimate:enabled {background:linear-gradient(130deg,#a33224,#631c2e);color:#ffe09a}
+#result-modal {
+  --medal:#ff9072; background:radial-gradient(ellipse at 50% 20%,#6326357a,#030718ef 70%);
+}
+#result-modal.won {--medal:#ffda68;background:radial-gradient(ellipse at 50% 20%,#2a91bea6,#030719eb 70%)}
+#result-modal .box {
+  background:repeating-linear-gradient(0deg,#ffffff04 0 1px,transparent 1px 4px),linear-gradient(158deg,#254663,#0a172a 45%,#0d2031);
+  border:1px solid #96aec2;border-top:4px solid var(--medal);border-bottom:4px solid #457490;
+  box-shadow:0 16px 42px #020718c9,inset 0 0 0 5px #031326;
+}
+.insignia {display:flex;justify-content:center;align-items:center;gap:10px;color:var(--medal);font:900 32px/1 sans-serif;text-shadow:0 2px 0 #965529}
+.insignia:before,.insignia:after {content:"";width:68px;height:16px;clip-path:polygon(0 0,100% 0,100% 100%,38% 100%);background:repeating-linear-gradient(var(--medal) 0 3px,transparent 3px 6px)}
+.insignia:after {transform:scaleX(-1)}
+#result-title {margin:10px 0 2px;color:var(--medal);font:italic 1000 clamp(19px,6.3vw,28px)/1.1 system-ui,sans-serif;letter-spacing:-.045em;text-shadow:0 3px #08101a}
+#result-score {font-size:clamp(28px,10vw,43px);letter-spacing:.06em;color:white;margin:6px 0}
+.debrief {padding:7px 0;margin-bottom:14px;background:#071827;color:#8ff9ff;font-size:13px;border-block:1px solid #54708b}
+#result-stats .stat {margin:0;padding:5px 4px;font-size:13px;color:#b7cbdd}
+#result-stats .stat strong {color:white}
+#result-stats .stat:nth-child(2n) {background:#aacdff0b}
+#result-modal.won #btn-result-lobby {background:linear-gradient(#fff097,#ffad27);color:#301604;text-shadow:none;box-shadow:none}
+@media(prefers-reduced-motion:no-preference){
+  #result-modal .box {animation:debrief .34s ease-out}
+  @keyframes debrief {from{opacity:0;transform:translateY(18px)}}
+}
+
+.action {position:relative}
+.action:after {
+  content:"";position:absolute;bottom:2px;left:5px;right:5px;height:3px;
+  background:linear-gradient(90deg,var(--tone) var(--charge,0%),#091326 var(--charge,0%));
+}
+.action:disabled {opacity:.83;filter:saturate(.65)}
+.cabinet {position:relative}
+.cabinet:after {
+  content:"";position:absolute;pointer-events:none;inset:0;
+  background:linear-gradient(90deg,#8edaff55,transparent 2px calc(100% - 2px),#8edaff55);
+}
+@media(min-width:721px) and (min-height:721px) {
+  .selection {width:min(640px,78vh)}
+  h1 {height:27vh}
+  .card {height:min(27vh,278px)}
+  .flag {width:min(7vh,64px)}
+}
+@media(min-aspect-ratio:4/5) {
+  .sky {background:radial-gradient(ellipse at center top,#165693 10%,#081532 60%,#02051a 84%)}
+  .sky img {mask-image:linear-gradient(90deg,transparent,#000 15% 85%,transparent)}
 }

@@ -8,12 +8,13 @@ window.IronGame.Stages = (function () {
     techniques:'art/techniques.webp', usa_bomb:'art/usa_bomb.webp', usa_impact:'art/usa_impact.webp',
     usa_sub:'art/usa_sub.webp', usa_deck:'art/usa_deck.webp',
     interceptors:'art/interceptors.webp', outlet:'art/usa_outlet.webp',
-    title: 'art/title.png', yasakani:'art/yasakani.webp', usa_ocean:'art/usa_ocean.webp',
+    title: 'art/title.webp', yasakani:'art/yasakani.webp', usa_ocean:'art/usa_ocean.webp',
     kor: 'art/kor.webp', usa: 'art/usa.webp', jpn: 'art/jpn.webp',
     chn: 'art/chn.webp', rus: 'art/rus.webp', eur: 'art/eur.webp', isr: 'art/isr.webp',
     kor_aegis: 'art/kor_aegis.webp', kor_arsenal: 'art/kor_arsenal.webp',
     usa_apache:'art/usa_apache.webp', usa_abrams: 'art/usa_abrams.webp', usa_f47: 'art/usa_f47.webp',
     usa_harbor: 'art/usa_harbor.webp', usa_air: 'art/usa_air.webp', usa_sky: 'art/usa_sky.webp',
+    usa_units:'art/usa_units.webp',
     usa_stryker: 'art/usa_stryker.webp', usa_bradley: 'art/usa_bradley.webp',
     usa_burke: 'art/usa_burke.webp', usa_hornet: 'art/usa_hornet.webp',
     usa_raptor: 'art/usa_raptor.webp', usa_valkyrie: 'art/usa_valkyrie.webp',
@@ -148,6 +149,18 @@ window.IronGame.Stages = (function () {
     } else if (image) {
       if (key==='usa_harbor') navalRoute(g,state,image,w,h);
       else tileMap(g,image,w,h,state.scroll);
+    }
+    if (state.waveSeed==='chn_fujian') {
+      const sea=surface('usa_ocean');
+      const exit=state.phase==='wave' ? Math.min(1,Math.max(0,(state.clock-13)/5)) : 1;
+      if (sea && exit>0) {
+        g.save();
+        g.globalAlpha=exit;
+        tileMap(g,sea,w,h,state.scroll);
+        const dusk=g.createLinearGradient(0,0,0,h);
+        dusk.addColorStop(0,'#ff8844aa');dusk.addColorStop(.48,'#6f407577');dusk.addColorStop(1,'#031a49ac');
+        g.fillStyle=dusk;g.fillRect(0,0,w,h);g.restore();
+      }
     }
     const combat=state.boss || state.phase==='approach';
     g.fillStyle=key==='usa_harbor' ? (combat?'#00234929':'#0039630a') : (combat?'#03051a72':'#04051c3c');

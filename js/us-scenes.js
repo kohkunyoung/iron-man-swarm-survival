@@ -259,12 +259,76 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
       g.fillRect(0,0,D.WIDTH,D.HEIGHT);
     }
   }
+  // Dust lifted by the blades peels the plate away along its moving edge.
+  function rotorWash(g,kind,x,u) {
+    g.save();g.translate(x,0);
+    const fade=1-smooth((u-.59)/.29);
+    for (let i=0;i<46;i++) {
+      const p=(u*3.8+seed(i))%1, dy=(seed(i+19)-.5)*(88+94*p);
+      g.globalAlpha=fade*(1-p);
+      ray(g,-180*p,dy,5-130*p,dy*(1-.4*p),1+seed(i+21)*5,i%2?'#ffca69':'#fff7dc');
+    }
+    g.globalAlpha=fade;
+    g.rotate(u*17);
+    for (let i=0;i<4;i++) {
+      g.rotate(Math.PI/2);
+      ray(g,0,0,85,0,10,'#1b2031');
+      ray(g,0,-3,85,-3,2,'#d4c09b');
+      ray(g,69,-1,85,-1,5,'#ffbf46');
+    }
+    circle(g,0,0,10,'#212534');circle(g,0,0,6,'#ffc749');
+    g.restore();
+  }
+  function longbow(g,s,shadow,ship,w,h,y) {
+    const t=s.clock, W=D.WIDTH, x=W/2, reduced=s.reduced;
+    const rise=smooth((t-.34)/1.22), brake=smooth((t-1.35)/1.16);
+    const bank=reduced?0:1-brake;
+    const size=1+.49*bank;
+    const cx=x+bank*(1-rise)*W*.33;
+    const cy=y-(1-rise)*(h+y)+bank*42;
+    const groundY=cy+18+bank*111;
+    if (ship) {
+      // The rotor shadow passes over the runway just ahead of the airframe.
+      shadow('usa_apache',ship,cx+7,groundY,w*size,h*size,.5);
+      if (!reduced) {
+        g.save();g.translate(cx+7,groundY);
+        for (let i=0;i<4;i++) {
+          const a=i*tau/4+s.time*13;
+          ray(g,0,0,w*.91*size*Math.cos(a),w*.91*size*Math.sin(a),8,'#100d2166');
+        }
+        for (let i=0;i<48;i++) {
+          const p=(seed(i)+t*.94)%1, a=i*2.4+.46*p;
+          const r=w*(.24+1.24*p);
+          const px=Math.cos(a)*r,py=Math.sin(a)*r*.72;
+          g.globalAlpha=(1-p)*.44*bank;
+          const cloud=g.createRadialGradient(px,py,0,px,py,23+47*p);
+          cloud.addColorStop(0,i%2?'#e0a462':'#e9ca91');
+          cloud.addColorStop(1,'#e7ba8500');
+          circle(g,px,py,23+47*p,cloud);
+          g.fillStyle='#ffeeb0';
+          for (let k=0;k<4;k++) g.fillRect(px+38*seed(i+k),py-37*seed(i+k+47),2+k,2);
+        }
+        g.restore();
+      }
+      g.save();g.translate(cx,cy);g.rotate(-.39*bank*(1-rise)+.12*rise*bank);
+      g.scale(size,size);
+      apache(g,{x:0,y:0,width:w,height:h,age:rise*1.15},ship,s.time,reduced);
+      g.restore();
+    }
+    Entrance.nameplate(g,s,W,Math.max(D.HEIGHT*.59,y+h/2+96),smooth((t-.78)/.28),rotorWash);
+  }
+
   // Render the final pose at exactly the same location as the first live frame.
   function approach(g,s,shadow) {
     const t=s.clock, W=D.WIDTH, H=D.HEIGHT, x=W/2;
     const boss=D.BOSSES[s.waveSeed], ship=Stages.hull(boss.id);
     const {width:w,height:h,top}=window.IronGame.Campaign.geometry(boss.pattern);
     const y=top+Math.sin(1.15*1.6)*8;
+    if (boss.pattern==='longbow') {
+      Stages.draw(g,s);
+      longbow(g,s,shadow,ship,w,h,y);
+      return;
+    }
     const tank=boss.pattern==='cannon', sea=boss.pattern==='carrier';
     const impact=tank ? (1-smooth((t-2.52)/.65))*(.4+.6*Math.cos(t*8)**2)*4 :
       sea ? 7*Math.exp(-Math.abs(t-1.52)*3) : (t<2?0:10*Math.exp(-Math.abs(t-2.14)*4));
@@ -326,13 +390,14 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
     g.restore();
     const warning=!tank && !sea && t<2;
     const bonus=s.arrival.sheltered && t>=2 && t<3.08;
-    if (!warning && !bonus) {
+    if (warning) return;
+    if (!bonus) {
       const start=tank?.94:sea?2.02:3.1;
       const open=smooth((t-start)/.3);
       Entrance.nameplate(g,s,W,Math.min(H*.69,Math.max(H*.56,y+h/2+63)),open);
       return;
     }
-    const caption=warning?'BUNKER BUSTER  /  FIND COVER':'COVER  +1,000';
+    const caption='+1,000';
     const size=Math.min(22,W*.049), ty=D.cover(s.arrival).y<H*.48?H*.72:H*.25;
     g.save();
     g.globalAlpha=smooth(t/.18)*smooth((s.sector.intro-t)/.32);
@@ -340,7 +405,7 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
     g.textBaseline='middle';g.textAlign='center';
     const width=Math.min(W-12,g.measureText(caption).width+44);
     g.fillStyle='#030e20e8';g.fillRect(x-width/2,ty-size,width,size*2);
-    g.fillStyle=bonus?'#5cfbff':'#ff5c94';
+    g.fillStyle='#5cfbff';
     g.fillRect(x-width/2,ty-size,5,size*2);g.fillRect(x+width/2-5,ty-size,5,size*2);
     g.fillStyle='#fff';g.fillText(caption,x,ty,width-24);
     g.restore();
@@ -569,6 +634,14 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
       ray(g,x+k*(r+6),y,x+k*(r-9),y,3,'#ff1154');
       ray(g,x,y+k*(r+6),x,y+k*(r-9),3,'#ff1154');
     }
+    if (h.kind==='hellfire') {
+      // The quadratic path is identical to the traced missile and collision sweep.
+      g.save();g.setLineDash([6,7]);
+      g.beginPath();g.moveTo(h.x0,h.y0);
+      g.quadraticCurveTo((h.x0+x)/2+2*h.bend,(h.y0+y)/2-2*h.arc,x,y);
+      g.strokeStyle=h.launched?'#ff769360':'#ff95aaaa';g.lineWidth=2;g.stroke();
+      g.restore();
+    }
     if (!h.launched) {
       circle(g,h.x0,h.y0,4+9*lock,'#ff1965',2);
       circle(g,h.x0,h.y0,2+3*lock,'#fffbdb');
@@ -576,7 +649,7 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
       if (!reduced) for (let i=1;i<=16;i++) {
         const v=u-i*.009;
         if (v<=0) break;
-        const point=h.x0+(x-h.x0)*v;
+        const point=h.x0+(x-h.x0)*v+4*h.bend*v*(1-v);
         const altitude=h.y0+(y-h.y0)*v-4*h.arc*v*(1-v);
         const spread=i*(wet?.88:.37);
         g.globalAlpha=.86*(1-i/17);
@@ -587,7 +660,18 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
       g.translate(h.x,h.y);
       g.rotate(Math.atan2(h.y-h.lastY,h.x-h.lastX)-Math.PI/2);
       const sheet=Stages.hull('battery');
-      if (shell || !sheet) {
+      if (h.kind==='hellfire') {
+        g.fillStyle='#ff8125';
+        g.beginPath();g.moveTo(-4,-17);g.lineTo(0,-31);g.lineTo(4,-17);g.fill();
+        for (const side of [-1,1]) {
+          ray(g,0,-7,10*side,-16,4,'#a6abbc');
+          ray(g,0,6,8*side,2,3,'#b9c1d7');
+        }
+        g.fillStyle='#242534';g.fillRect(-4,-18,8,32);
+        g.fillStyle='#eee8af';g.fillRect(-3,-16,6,4);
+        g.fillStyle='#888f85';g.fillRect(-3,-11,2,21);
+        circle(g,0,14,4,'#fbcb98');
+      } else if (shell || !sheet) {
         circle(g,0,0,9,'#552031');circle(g,0,0,7,'#ff9b37');
       } else {
         const height=wet?69:55;
@@ -765,9 +849,6 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
       g.strokeStyle='white';g.lineWidth=3;
       g.beginPath();g.arc(cx,cy,r+6,-Math.PI/2,tau*(1-t/2)-Math.PI/2);g.stroke();
     }
-    g.fillStyle='#052038';g.fillRect(cx-31,cy-r-30,62,20);
-    g.fillStyle='#8afff5';g.font='bold 15px monospace';g.textAlign='center';
-    g.textBaseline='middle';g.fillText('SAFE',cx,cy-r-19);
     g.globalAlpha=1;
   }
   return {payload,submarine,stealth,apache,tank,signatures,title,remains,explode,shake,depart,fade,approach,fireball};

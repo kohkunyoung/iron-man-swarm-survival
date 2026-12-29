@@ -38,6 +38,16 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A}) {
     return item;
   }
   function points(s, amount) { s.score += amount; }
+  // Preserve the remaining health fraction when a wave meets P6 for the
+  // first time. Recollecting a lost upgrade never repairs a damaged unit.
+  const reinforced={fighter:610,heavy:1350,turret:805,train:950,gunboat:930};
+  function reinforce(s,e) {
+    const hull=reinforced[e.kind];
+    if (!hull || e.dead || e.armored || !e.initialHP) return;
+    const factor=Math.max(1,hull*s.difficulty.hp/e.initialHP);
+    e.hp*=factor;
+    e.armored=true;
+  }
   function pickup(s, item) {
     const {id,x,y}=item;
     if (!Object.hasOwn(D.ITEMS,id)) return false;
@@ -53,6 +63,7 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A}) {
       s.power++;
       message=s.power===D.SEEKER ? 'HOMING LASER!' : 'POWER UP  ×'+s.power;
       if (s.power===D.SEEKER) {
+        for (const e of s.enemies) reinforce(s,e);
         if (s.suit.id==='kizaru') s.shots=s.shots.filter(b=>b.kind!=='ray');
         A.playEvolution();
       }
@@ -162,8 +173,8 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A}) {
         drop(s,'SP',x,y+22);
         const core = boss.parts[3];
         // 파괴한 장비는 본체에도 손상을 남긴다. 코어에 직접 명중해야 격침된다.
-        hit(s, core, Math.min(core.max*.12, Math.max(0,core.hp-1)));
-        if (boss.parts.slice(0,3).every(p=>p.dead)) {
+        hit(s, core, Math.min(core.max*(t.index>3 ? .04 : .12), Math.max(0,core.hp-1)));
+        if (boss.parts.every(p=>p.part==='core' || p.dead)) {
           points(s, 7500);
           notice(s,'ALL PARTS  +7,500');
         }
@@ -183,5 +194,5 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A}) {
     } else if (t.cargo || t.ground) drop(s,t.cargo || 'SP',x,y+25);
   }
   return {clamp, distance, move, effect, label, notice, clear, drop, points, pickup,
-    drift, graze, damagePlayer, live, hit};
+    drift, graze, damagePlayer, live, hit, reinforce};
 })(window.IronGame);

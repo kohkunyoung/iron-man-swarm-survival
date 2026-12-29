@@ -16,7 +16,7 @@ class Handler(SimpleHTTPRequestHandler):
 
 INIT = """
 window.jetStarts=[];window.jetStops=0;
-window.rotors=0;window.crisis=0;window.skillsHeard=[];window.calls=[];window.titleStarts=0;window.titleStops=0;window.crashes=[];
+window.rotors=0;window.crisis=0;window.titleStarts=0;window.titleStops=0;window.crashes=[];
 window.printed=new Set();window.music=[];window.intros=[];
 const proto2d=CanvasRenderingContext2D.prototype;
 const fill=proto2d.fillText;
@@ -26,19 +26,6 @@ proto2d.fillText=function(value,...args) {
   return fill.call(this,value,...args);
 };
 if (window.AudioBufferSourceNode) {
-  // MP3 decoders handle encoder padding differently. Track the actual embedded
-  // sample through decodeAudioData and the source that starts playing it.
-  const voices=new WeakMap(), audioProto=BaseAudioContext.prototype, decode=audioProto.decodeAudioData;
-  audioProto.decodeAudioData=function(bytes,success,failure) {
-    const samples=window.IronGame?.Samples;
-    const key=['finger','blade','yasakani','red','violet','azure','domain'].find(k=>{
-      if(!samples?.[k] || Math.abs(samples[k].length*.75-bytes.byteLength)>2) return false;
-      const expected=atob(samples[k]);
-      return new Uint8Array(bytes).every((n,i)=>n===expected.charCodeAt(i));
-    });
-    if (!key) return decode.apply(this,arguments);
-    return decode.call(this,bytes,buffer=>{voices.set(buffer,key);success(buffer);},failure);
-  };
   const proto=AudioBufferSourceNode.prototype;
   for (const name of ['start','stop']) {
     const original=proto[name];
@@ -57,11 +44,6 @@ if (window.AudioBufferSourceNode) {
         else titleStops++;
       }
       if (name==='start' && this.loop && Math.abs(this.buffer?.duration-18)<.1) crisis++;
-      if (name==='start' && voices.has(this.buffer)) {
-        const key=voices.get(this.buffer);
-        if (key==='yasakani') calls.push(args[1]||0);
-        else skillsHeard.push(({finger:'Q',blade:'W'})[key]||key);
-      }
       if (name==='start' && this.buffer?.duration===2.24) crashes.push(this.buffer);
       return original.apply(this,args);
     };
@@ -102,6 +84,8 @@ def check_ui(page, url):
     assert run("readSave().selectedStage===1")
     if run('!!window.AudioBufferSourceNode'):
         assert run('titleStarts===1')
+    assert run("document.querySelector('.sky img').naturalWidth>500 && document.querySelector('h1 svg').clientWidth>240")
+    assert run("Object.keys(IronGame.Samples).every(k=>!['finger','blade','yasakani','red','violet','azure','domain'].includes(k))")
     run(LEGACY)
     page.reload()
     page.wait_for_function("Object.keys(IronGame.Stages.paths).every(k => IronGame.Stages.hull(k))")
@@ -242,26 +226,35 @@ def check_ui(page, url):
           C.advance(s,2.7);draw();
           if(!s.enemies.some(e=>e.model==='deck')) throw Error('Flight missing');
         }
-        C.advance(s,s.waveLength-s.clock+.06);
         if(id==='usa_abrams') {
-          C.advance(s,1.18);tick();
+          C.advance(s,s.sector.midAt-s.clock+1.46);tick();
           const name='AH-64D Apache Longbow';
-          if (!s.boss?.mid || !printed.has(name) || document.querySelector('#hud-boss').textContent!==name)
+          if (s.phase!=='approach' || s.boss || !printed.has(name) || document.querySelector('#hud-boss').textContent!==name)
             throw Error('Apache arrival');
-          s.boss.deck=['rockets'];
-          C.advance(s,.85);draw();
+          C.advance(s,1.1);draw();
+          C.advance(s,s.sector.intro-s.clock+.1);tick();
+          if (!s.boss?.mid || s.boss.def.name!==name) throw Error('Apache combat');
+          s.fire=6;s.player.safe=10;
+          s.boss.deck=['hellfire','rockets'];
+          C.advance(s,2.1);draw();
+          if (s.hazards.filter(h=>h.kind==='hellfire').length!==2) throw Error('Hellfire lock');
+          C.advance(s,.95);draw();
+          if (!s.hazards.every(h=>h.launched)) throw Error('Hellfire launch');
+          C.advance(s,1.62);draw();
           if (!s.hazards.some(h=>h.kind==='longbow')) throw Error('Rocket lock');
           const c=s.boss.parts[3];
           IronGame.Tactics.hit(s,c,c.max);IronGame.Tactics.hit(s,c,c.max);
           C.advance(s,.48);draw();
           if (s.phase!=='down' || !s.falling || s.defeated.length) throw Error('Apache crash');
-          C.advance(s,1.06);draw();
+          C.advance(s,2.48);draw();
+          if (s.phase!=='wave' || !s.enemies.length) throw Error('Army reinforcements');
         }
+        C.advance(s,s.waveLength-s.clock+.06);
         if(s.phase!=='approach' || s.boss || s.shots.length) throw Error('No entry '+id);
         C.advance(s,.77);tick();
         if(id==='usa_raider') {
           const c=D.cover(s.arrival);
-          if (c.r*2!==99 || !printed.has('SAFE')) throw Error('Cover marker');
+          if (c.r*2!==99 || printed.has('SAFE')) throw Error('Cover marker');
           IronGame.Tactics.move(s,c.x-s.player.x,c.y-s.player.y);
         }
         if(id==='usa_abrams') {
@@ -274,7 +267,7 @@ def check_ui(page, url):
           if(seconds>=s.sector.intro) break;
           C.advance(s,seconds-s.clock);draw();
         }
-        if(id==='usa_raider' && (!s.arrival.sheltered || !printed.has('COVER  +1,000'))) throw Error('Cover');
+        if(id==='usa_raider' && (!s.arrival.sheltered || !printed.has('+1,000'))) throw Error('Cover');
         if (s.clock<s.sector.intro-.4) { C.advance(s,s.sector.intro-s.clock-.4);draw(); }
         C.advance(s,s.sector.intro-s.clock+.06);
         if (s.boss?.def.id!==id) throw Error(id);
@@ -322,8 +315,8 @@ def check_ui(page, url):
     if page.evaluate("!!window.AudioBufferSourceNode"):
         assert run("intros.map(a=>a[0]).join()==='3.2,3.2,4,5.5' && intros[1][1]>.75"), run("intros")
         assert run("rotors===1"),run("rotors")
-        assert run("crisis===5"),run("crisis")
-        assert run("music.length===5 && music.every((d,i)=>Math.abs(d-[960/106,720/88,720/88,960/143,960/158][i])<.001)"), run("music")
+        assert run("crisis===6"),run("crisis")
+        assert run("music.length===6 && music.every((d,i)=>Math.abs(d-[960/106,960/106,720/88,720/88,960/143,960/158][i])<.001)"), run("music")
         page.wait_for_function("() => { tick(); return jetStarts.length>0; }", timeout=5000)
     page.tap("#btn-pause")
     t = run("s.clock")
@@ -474,9 +467,6 @@ def check_ui(page, url):
     assert run("s.ultimateShots>0 && s.ultimateShots<250 && s.shots.some(b=>b.kind==='star') && s.shots.every(b=>b.vy<0)")
     run("tick(116)")
     assert run("s.ultimateShots===250 && !s.ultimateTime")
-    if run("!!window.AudioBufferSourceNode"):
-        assert run("skillsHeard.includes('Q') && skillsHeard.includes('W')"),run("skillsHeard")
-        assert run("calls[0]===0 && calls[1]>.25 && calls[1]<.5"),run("calls")
     page.tap('#btn-pause')
     page.uncheck("#cinema-enabled")
     page.tap('#btn-resume')
@@ -545,8 +535,6 @@ def check_ui(page, url):
     assert run("s.ultimateShots===1 && IronGame.Abilities.domainPose(s).frame===2")
     run('tick(140)')
     assert run("s.ultimateShots===6 && !s.ultimateTime")
-    if run('!!window.AudioBufferSourceNode'):
-        assert run("['red','violet','azure','domain'].every(k=>skillsHeard.includes(k))"),run('skillsHeard')
     assert not errors, errors
     return errors
 

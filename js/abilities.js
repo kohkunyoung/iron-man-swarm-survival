@@ -7,10 +7,6 @@ window.IronGame.Abilities = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G}) 
       !s.wreck && !s.boss?.dead && s.sp>=skill.cost && !s.ultimateTime &&
       !s.skills.some(c=>c.id===skill.id);
   }
-  function call(s,key) {
-    s.callout={key,time:s.time};
-    A.speak(key);
-  }
   function ultimate(s) {
     const span=Math.max(900,Math.hypot(D.WIDTH,D.HEIGHT));
     s.ultimateTime=s.suit.id==='gojo' ? 4 : 3;
@@ -19,13 +15,8 @@ window.IronGame.Abilities = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G}) 
     s.ray=null;
     T.clear(s);
     T.effect(s,'wave',s.player.x,s.player.y,s.suit.color,span*.92,.62);
-    if (s.suit.id==='kizaru') {
-      G.area(s,s.player,span,275);
-      call(s,'yasakani');
-    } else {
-      call(s,'domain');
-      s.ultimateTick=1.38;
-    }
+    if (s.suit.id==='kizaru') G.area(s,s.player,span,275);
+    else s.ultimateTick=1.38;
     A.power();
     A[s.suit.id==='gojo' ? 'playDomainExpansion' : 'playKizaruWarp']();
     return true;
@@ -134,15 +125,16 @@ window.IronGame.Abilities = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G}) 
       }
       while (c.pulses<12 && c.elapsed>=.23+c.pulses*.2) {
         G.area(s,c,c.radius,135);
-        if (c.pulses%4===0) A.playHollowPurple();
+        if (c.pulses%4===0) A.playGojoBlue();
         c.pulses++;
       }
     } else if (!c.released && c.elapsed>=.32) {
       c.released=true;
       c.x=s.player.x;c.y=s.player.y-20;
-      G.beam(s,c,{x:c.x,y:-50},'#7befff',c.width,2560,.22);
-      T.effect(s,'wave',c.x,c.y,'#8bfaff',94,.34);
-      A.playGojoBlue();A.signature('azure');
+      // The custom discharge in Light.sorcery shares this locked channel.
+      G.beam(s,c,{x:c.x,y:-50},'#b752ff',c.width,2560,0);
+      T.effect(s,'wave',c.x,c.y,'#cb99ff',94,.34);
+      A.playHollowPurple();A.signature('purple');
     }
   }
   function domain(s,dt) {
@@ -170,7 +162,6 @@ window.IronGame.Abilities = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G}) 
       const c={id,duration,remaining:duration,elapsed:0};
       if (support) { c.hit=new Set(); c.angle=0; c.origin=fingertip(s,c); }
       s.skills.push(c);
-      call(s,support?'blade':'finger');
       A.lightSound(support?'draw':'charge');
     } else {
       const duration=id==='repel'?.68:id==='vortex'?2.72:.93;
@@ -178,7 +169,6 @@ window.IronGame.Abilities = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G}) 
       s.skills.push({id,remaining:duration,duration,elapsed:0,previous:0,pulses:0,
         x:s.player.x,y:id==='vortex'?y:s.player.y-20,
         radius:Math.min(D.WIDTH*.47,206),width:Math.min(D.WIDTH*.29,132)});
-      call(s,['red','violet','azure'][index]);
     }
     return true;
   }

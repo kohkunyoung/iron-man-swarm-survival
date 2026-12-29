@@ -8,6 +8,8 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Ren
     const ids = {
       saveNotice: 'save-notice',
       lobby: 'lobby',
+      logoChrome: 'chrome',
+      logoFire: 'fire',
       bestScore: 'best-score',
       btnSound: 'btn-sound',
       titleVolume: 'title-volume',
@@ -132,7 +134,8 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Ren
     write(); refreshStage(true);
   }
   function setupRoster() {
-    document.documentElement.style.setProperty('--title','url("'+Stages.paths.title+'")');
+    // Large, self-contained HTML builds can exceed CSS variable token limits.
+    document.querySelector('.sky img').src=Stages.paths.title;
     pilots.forEach((id,i)=>{
       const suit=D.SUITS[id];
       const b=document.createElement('button');
@@ -184,6 +187,8 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Ren
     actions.forEach((skill,i)=>{
       const b=skill.id==='ultimate'?dom.btnUltimate:[dom.btnSkill1,dom.btnSkill2,dom.btnSkill3][i];
       b.disabled=!Abilities.ready(s,i);
+      const charge=Math.min(100,Math.floor(100*s.sp/skill.cost))+'%';
+      if (b.style.getPropertyValue?.('--charge')!==charge) b.style.setProperty('--charge',charge);
       if (b.dataset.pilot!==s.suit.id) {
         b.dataset.pilot=s.suit.id;
         b.style.setProperty('--tone',skill.color);
@@ -210,15 +215,17 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Ren
     if (s.boss?.def.id==='usa_apache' && !s.boss.dead) A.rotor(true);
     if (s.phase==='approach') A.approach(s.waveSeed,s.clock);
     if (s.phase==='flyby') A.flyby(s.clock);
-    if (s.callout) A.speak(s.callout.key,s.time-s.callout.time);
     if (s.wreck) A.defeat(s.wreck.boss.def.id,s.wreck.age);
   }
   function result() {
     clearInput(); bank(); A.stopBgm();
+    dom.resultModal.classList.toggle('won',s.victory);
     dom.resultTitle.textContent=s.victory ? s.map.code+' MISSION CLEAR' : 'GAME OVER';
     dom.resultScore.textContent=digits(s.score);
-    dom.resultStats.innerHTML=[
-      ['Mission',s.map.country],['Bosses',s.defeated.length+' / '+s.map.bosses.length],['Kills',s.kills],['Parts destroyed',s.parts],
+    dom.resultStats.innerHTML='<div class="debrief">'+(s.victory?
+      (s.continues?'MISSION COMPLETE':s.misses?'ONE CREDIT CLEAR':'NO MISS CLEAR')+' &nbsp; · &nbsp; '+s.summary.rate+'% DESTROYED':
+      s.map.code+' &nbsp; / &nbsp; '+(s.sector?.title||s.map.zone))+'</div>'+[
+      ['Pilot',s.suit.call],['Mission',s.map.country],['Bosses',s.defeated.length+' / '+s.map.bosses.length],['Kills',s.kills],['Parts destroyed',s.parts],
       ['Grazes',s.grazes],['Skills used',s.uses],['Continues',s.continues],['Flight time',Math.floor(s.time)+'s']
     ].map(([label,n])=>'<div class="stat"><span>'+label+'</span><strong>'+n+'</strong></div>').join('');
     dom.resultModal.hidden=false;
@@ -256,9 +263,9 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Ren
         Object.entries(D.ITEMS).map(([id,v])=>row(id,v.name,v.info)).join('')+
         D.actions(suit).map(({cost,color,label,id,key},i)=>'<div class="row"><span class="badge" style="--tone:'+color+'">'+label+'</span><div>'+
           suit.skills[i]+'<small>'+cost+' SP'+(id==='ultimate'?' · '+key+' or Space':'')+'</small></div></div>').join('')+
-        (suit.id==='kizaru'?'<p>Build five parallel beams, then upgrade to a single guided beam. Q detonates ahead. W sweeps right to left, destroying regular enemies and damaging bosses. Ult fires 250 shots.</p>':'<p>Infinity slows nearby bullets by up to 25%. Q knocks enemies back. W pulls them into a damaging vortex. E pierces a wide lane. R slows the entire field and hits all enemies. At full power, five lasers track separate targets.</p>')+
+        (suit.id==='kizaru'?'<p>Build five parallel beams, then upgrade to a single guided beam that stops at the first target. Q detonates ahead. W sweeps right to left, destroying regular enemies and damaging bosses. Ult fires 250 shots.</p>':'<p>Infinity slows nearby bullets by up to 25%. Q knocks enemies back. W uses Blue to pull enemies into a vortex. E fires Hollow Purple straight ahead. R slows the entire field and hits all enemies. At full power, five seekers track enemies and stop on contact.</p>')+
         '<p>Destroy artillery or missile launchers before they fire. Dodge torpedoes and the Ford’s marked laser sweep. Avoid red lines and impact circles. Slip through the gaps in the F-47’s pulse rings. Reach the cyan circle for 1,000 points. When the B-21 vanishes in combat, dodge the bombs until its outline flickers back.</p>'+
-        '<p>Line up your shots with boss parts to disable attacks. Destroy all three for 7,500 points.</p>';
+        '<p>Hit anywhere on the hull. Target mounts to disable attacks. Stop Fujian’s launches by destroying its three catapults. Destroy every mount for 7,500 points.</p>';
     }
   }
   function openGuide(page) {

@@ -347,11 +347,11 @@ function breach(g,kind,x,u,span) {
   g.restore();
 }
 
-function nameplate(g,s,width,y,open) {
+function nameplate(g,s,width,y,open,sweep=breach) {
   if (open<=0) return;
   const kind=D.branch(s.waveSeed);
   const name=D.BOSSES[s.waveSeed].name;
-  const label=s.encounter===s.map.bosses.length-1?'FINAL BOSS':'BOSS  0'+(s.encounter+1);
+  const label=s.waveSeed===s.sector?.midboss?'MIDBOSS  //  '+s.sector.title:s.encounter===s.map.bosses.length-1?'FINAL BOSS':'BOSS  0'+(s.encounter+1);
   const u=clamp((s.clock-D.plateStart(s))/D.BREAK_TIME);
   if (u===1) return;
   g.save();g.translate(width/2,y);
@@ -367,7 +367,7 @@ function nameplate(g,s,width,y,open) {
   }
   if(x<edge+36 || s.reduced) plate(g,edge,name,label,profiles[kind][4],open);
   g.restore();
-  if (u>0 && !s.reduced) breach(g,kind,x,u,span);
+  if (u>0 && !s.reduced) sweep(g,kind,x,u,span);
   g.restore();
 }
 

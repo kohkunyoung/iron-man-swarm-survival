@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <div class="sky" aria-hidden="true"></div>
+  <div class="sky" aria-hidden="true"><img alt="" fetchpriority="high"></div>
   <div id="save-notice" role="alert" hidden>Storage unavailable. Progress lasts for this session only.</div>
   <main id="lobby">
     <header class="bar">
@@ -19,7 +19,32 @@
       <button class="audio" id="btn-sound" aria-label="Toggle sound"></button>
     </header>
     <div class="selection">
-      <h1 aria-label="ROSTER RIFT"></h1>
+      <h1 aria-label="ROSTER RIFT">
+        <svg viewBox="0 0 620 132" aria-hidden="true">
+          <defs>
+            <linearGradient id="chrome" x2="0" y2="1">
+              <stop stop-color="white"/><stop offset=".39" stop-color="#cbfaff"/><stop offset=".48" stop-color="#65bfee"/>
+              <stop offset=".50" stop-color="#18569d"/><stop offset=".68" stop-color="#72caff"/><stop offset=".95" stop-color="white"/>
+            </linearGradient>
+            <linearGradient id="fire" x2="0" y2="1">
+              <stop stop-color="#fffbc9"/><stop offset=".48" stop-color="#ffcc54"/><stop offset=".5" stop-color="#d03716"/><stop offset="1" stop-color="#ffbd33"/>
+            </linearGradient>
+          </defs>
+          <g stroke="#030d25" stroke-width="6" stroke-linejoin="round">
+            <path d="M5 14L184 37H418L615 12 542 94 325 108 293 129 279 108 69 94Z" fill="#e34022"/>
+            <path d="M8 26L97 41 86 64 27 51ZM610 25L534 44 533 66 592 48Z" fill="#ffa429"/>
+            <path d="M45 61L573 55 538 98 280 109 64 98Z" fill="#122451"/>
+          </g>
+          <g transform="translate(40 0) skewX(-12)" stroke-linejoin="round" paint-order="stroke fill" font-weight="1000" font-size="87" font-family="Arial Black, DejaVu Sans, sans-serif">
+            <text x="17" y="91" textLength="544" lengthAdjust="spacingAndGlyphs" fill="#072041" stroke="#031024" stroke-width="16">ROSTER RIFT</text>
+            <g stroke="#030a24" stroke-width="10">
+              <text x="17" y="84" textLength="320" lengthAdjust="spacingAndGlyphs" fill="url(#chrome)">ROSTER</text>
+              <text x="354" y="84" textLength="207" lengthAdjust="spacingAndGlyphs" fill="url(#fire)">RIFT</text>
+            </g>
+          </g>
+          <path fill="#fffdb7" d="M393 0L395 19 418 22 395 24 393 47 390 24 368 22 390 19Z"/>
+        </svg>
+      </h1>
       <h2 class="choose">PILOT SELECT</h2>
       <div class="picker pilots">
         <button id="pilot-prev" class="nav-arrow" aria-label="Previous pilot" aria-controls="suit-index"></button>
@@ -84,6 +109,7 @@
   </section>
   <section class="shade" id="result-modal" role="dialog" aria-modal="true" aria-label="Mission results" hidden>
     <div class="box">
+      <div class="insignia" aria-hidden="true">★</div>
       <h2 id="result-title"></h2>
       <strong id="result-score"></strong>
       <div id="result-stats"></div>

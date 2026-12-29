@@ -251,11 +251,11 @@ if (failures.length === 0) {
     const sub=D.CHAPTERS.find(c=>c.code==='USA').sectors[1].midboss;
     assert(sub==='usa_sub' && D.BOSSES[sub]?.pattern==='virginia' && !route.includes(sub), 'Missing separate Navy midboss');
     art.push('battery','infinity','flare','sunburst',mid,'techniques','usa_sub','usa_deck','usa_bomb','usa_impact');
-    for (const key of ['red','violet','azure','domain']) assert(IG.Samples[key]?.length>4000, 'Missing voice '+key);
-    for (const key of ['finger','blade','crisis']) assert(IG.Samples[key]?.length>10000, 'Missing clip '+key);
+    assert(IG.Samples.crisis?.length>10000, 'Missing boss music');
+    assert(!IG.Audio.speak && !['finger','blade','yasakani','red','violet','azure','domain'].some(k=>IG.Samples[k]),'Unexpected voice clip');
     art.push('interceptors','outlet','kizaruReaction','yasakani','usa_ocean','usa_harbor','usa_air','usa_sky','usa_stryker','usa_bradley',
       'usa_hornet','usa_burke','usa_raptor','usa_valkyrie','usa_cargo');
-    assert(IG.Samples.yasakani?.length>10000, 'Missing Japanese callout');
+    assert(assets.usa_units && fs.existsSync(path.join(ROOT,assets.usa_units)), 'Missing US unit atlas');
     assert(IG.Samples.flyby?.length>10000, 'Missing local flyby sound');
     assert(new Set(art.map(id => assets[id])).size === art.length, 'Expected unique WebP assets');
     for (const key of [...art, 'title']) {

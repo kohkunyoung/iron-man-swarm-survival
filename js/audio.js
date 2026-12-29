@@ -383,6 +383,18 @@ window.IronGame = window.IronGame || {};
   }
   function approach(id,offset) {
     if (!ctx || !unlocked || !bgmActive) return;
+    if (id==='usa_apache') {
+      // The loop continues into combat. Pause/resume restores the approach pitch.
+      rotor(true);
+      if (blades && offset<1.52) {
+        const ramp=.65+.35*offset/1.52;
+        blades.playbackRate.setValueAtTime(ramp,ctx.currentTime);
+        blades.playbackRate.linearRampToValueAtTime(1,ctx.currentTime+1.52-offset);
+        playNoise(.56,.22,'lowpass',350,2000,0);
+        playTone('triangle',79*ramp,79,1.52-offset,.14,0);
+      }
+      return;
+    }
     const key='entry_'+id;
     const map=window.IronGame.Data.CHAPTERS.find(ch=>ch.sectors);
     const span=map.sectors[map.bosses.indexOf(id)]?.intro;
@@ -468,37 +480,7 @@ window.IronGame = window.IronGame || {};
     syncBgm();
   }
 
-  // The line is part of the SFX mix. Resume from the skill clock after a pause.
-  var callout=null, blades=null;
-  function stopCallout(fade=false) {
-    if (!callout) return;
-    const {node,gain}=callout;
-    callout=null;
-    node.onended=()=>{node.disconnect();gain.disconnect();};
-    if (fade) mix(gain,0,.009);
-    node.stop(ctx.currentTime+(fade?.045:0));
-    mix(sfxGain,cfg.sfx*effectsLevel,.06);
-  }
-  function speak(key,offset=0) {
-    stopCallout(true);
-    const voice=banks[key];
-    if (!voice || offset>=voice.duration || !bgmActive || !unlocked) return;
-    const node=ctx.createBufferSource();
-    node.buffer=voice;
-    const gain=ctx.createGain();
-    callout={node,gain};
-    gain.gain.value=0;
-    mix(gain,2.65,.008);
-    node.connect(gain);gain.connect(sfxGain);
-    mix(sfxGain,cfg.sfx*effectsLevel*.46,.012);
-    node.onended=()=>{
-      node.disconnect();gain.disconnect();
-      if (node!==callout?.node) return;
-      callout=null;
-      mix(sfxGain,cfg.sfx*effectsLevel,.09);
-    };
-    node.start(0,offset);
-  }
+  var blades=null;
   function rotor(on) {
     if (blades) {
       blades.stop();blades.disconnect();blades=null;
@@ -510,10 +492,21 @@ window.IronGame = window.IronGame || {};
     blades.connect(sfxGain);blades.start();
   }
 
-  // Short attack cues share the effects volume and duck under pilot speech.
+  // Short attack cues share the effects volume.
   function signature(kind) {
     if (!canPlay('pattern-'+kind,100)) return;
     switch (kind) {
+      case 'emals':
+        playTone('sine',130,1870,.19,.14,0);
+        playNoise(.44,.21,'bandpass',4700,580,.06);
+        playTone('triangle',285,59,.32,.13,.085);
+        break;
+      case 'hellfire':
+        playNoise(.09,.36,'highpass',2300,370,0);
+        playTone('sine',174,48,.34,.21,0);
+        playNoise(.6,.43,'bandpass',610,4200,.035);
+        playTone('triangle',1140,305,.71,.09,.045);
+        break;
       case 'chain':
         for (let i=0;i<6;i++) {
           playNoise(.066,.17,'bandpass',3900,350,.054*i);
@@ -541,7 +534,7 @@ window.IronGame = window.IronGame || {};
         playNoise(.68,.34,'lowpass',6400,88,.045);
         playTone('sine',81,29,.52,.31,.084);
         break;
-      case 'azure':
+      case 'purple':
         playTone('sine',1930,204,.29,.16,.016);
         playNoise(.42,.22,'bandpass',7800,440,0);
         break;
@@ -613,7 +606,6 @@ window.IronGame = window.IronGame || {};
   }
   function stopBgm() {
     rotor(false);
-    stopCallout();
     bgmActive = false;
     stopApproach();
     stopDefeat();
@@ -694,7 +686,7 @@ window.IronGame = window.IronGame || {};
     playDeparture: playDeparture,
     playKizaruLaser: playKizaruLaser,
     playKizaruWarp: playKizaruWarp,
-    speak, signature, rotor,
+    signature, rotor,
     playGojoBlue: playGojoBlue,
     playGojoRed: playGojoRed,
     playHollowPurple: playHollowPurple,

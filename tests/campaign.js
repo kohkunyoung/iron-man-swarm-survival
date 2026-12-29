@@ -17,10 +17,33 @@ id => {
     if (down) held.add(code); else held.delete(code);
   }
   function tap(index) { const code='Key'+D.actions(s.suit)[index].key; key(code,true);key(code,false); }
+  // A telegraphed explosion stays dangerous even after its projectile vanishes.
+  // Evaluate the marked circle or beam at the time we'd reach this position.
+  function zoneRisk(h,t,px,py) {
+    if (!h.radius) return 0;
+    const impact=h.fired?0:Math.max(0,h.warn)+(h.ordnance?h.flight*(1-h.travel):0);
+    const elapsed=t-impact;
+    if (elapsed<-.15 || elapsed>h.life) return 0;
+    let distance;
+    if (h.line || h.kind==='carrier') {
+      let x=h.x1;
+      if (h.kind==='carrier') {
+        const u=T.clamp(1-(h.life-elapsed)/h.duration,0,1);
+        x=h.start+(h.end-h.start)*u*u*(3-2*u);
+      }
+      distance=IronGame.Arsenal.separation({x:h.x0,y:h.y0},{x,y:h.y1},{x:px,y:py});
+    } else distance=Math.hypot(h.x1-px,h.y1-py);
+    const clearance=distance-h.radius-D.CORE;
+    return clearance<5 && elapsed>=0 ? 20000-100*clearance : Math.max(0,22-clearance)*25;
+  }
   // Pick a keyboard direction by projecting nearby threats over the next 0.24 s.
   // Use only observations available on the current frame. Never modify the ship.
   function steer(x,y) {
     const threats=s.bullets.map(b=>[b.x,b.y,b.vx,b.vy,D.CORE+b.r+4]);
+    // A missile crossing the ship can hit before the marked blast.
+    for(const h of s.hazards) if(h.ordnance && h.launched && !h.fired && h.kind!=='shell') {
+      threats.push([h.x,h.y,(h.x-h.lastX)*120,(h.y-h.lastY)*120,D.CORE+12]);
+    }
     for(const e of s.enemies) if(!e.dead && !e.ground && T.distance(e,p)<175) {
       threats.push([e.x,e.y,0,e.kind==='fighter'?178:85,e.r*.77+D.CORE+9]);
     }
@@ -32,6 +55,7 @@ id => {
         const t=j*.03;
         if(p.safe>t) continue;
         const px=T.clamp(p.x+t*speed*dx,12,D.WIDTH-12),py=T.clamp(p.y+t*speed*dy,24,D.HEIGHT-23);
+        for (const h of s.hazards) danger+=zoneRisk(h,t,px,py)/(j*j);
         for (const [bx,by,vx,vy,r] of threats) {
           const a=bx+t*vx-px,b=by+t*vy-py;
           const u=(a*a+b*b)/(r*r);
@@ -70,7 +94,9 @@ id => {
         }
         for (const e of s.enemies) if (e.ground) ground.add(e.kind);
         for (const o of s.items) ammo.add(o.id);
-        const loot=s.items.find(o=>o.y>320 && (o.id==='SP' || s.power<s.suit.maxPower));
+        // Prioritize nearby capsules. Don't chase a bouncing item up into a boss.
+        const loot=s.items.filter(o=>o.y>D.HEIGHT*.43 && (o.id==='SP' || s.power<s.suit.maxPower))
+          .sort((a,b)=>T.distance(a,p)-T.distance(b,p))[0];
         const mark=s.enemies.find(e=>e.cargo && e.y>0 && e.y<p.y);
         const x=loot?.x??s.boss?.x??mark?.x??(D.WIDTH/2+115*Math.sin(s.time*1.3));
         const y=loot?.y??(D.HEIGHT-165);
@@ -98,7 +124,7 @@ id => {
     Math.random=random;
   }
   check(mids.size===2 && mids.has('usa_apache') && mids.has('usa_sub'),'미군 중간보스 누락');
-  check(visited.size===7 && summaries.size===7 && warnings.size===16,'7개국·16기함 누락');
+  check(visited.size===7 && summaries.size===7 && warnings.size===17 && warnings.has('usa_apache'),'7개국·16기함·아파치 소개 누락');
   check(hazards>=28,'국가별 기습 무기 누락 '+hazards);
   check(['turret','train','gunboat','heavy'].every(k=>ground.has(k)) && formations && parts && uses,'공격 및 보급 누락');
   check(ammo.size===2 && Object.keys(D.ITEMS).every(k=>ammo.has(k)),'캡슐 누락 '+Array.from(ammo));

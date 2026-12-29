@@ -8,8 +8,11 @@ for (const file of ['data','progression','audio','tactics','arsenal','abilities'
 }
 const {Data:D,Campaign:C,Progression:P}=IronGame;
 const report=[];
-for (const [selectedStage,map] of D.CHAPTERS.entries()) {
-  if (map.sectors) continue; // The US starts its first duel after just 12 seconds.
+const random=Math.random;
+function measure(selectedStage,map) {
+  // Replay the same random stream per map so path and fire jitter are repeatable.
+  let seed=1945;
+  Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
   const s=C.start(P.load({selectedStage,selectedSuit:'kizaru',difficulty:'standard'}));
   s.fire=s.player.safe=s.waveLength+1;
   const bullets=new Set();
@@ -27,4 +30,8 @@ for (const [selectedStage,map] of D.CHAPTERS.entries()) {
   report.push({mission:map.code,stars:map.stars,observed:bullets.size,peak,
     intervalSeconds:Number((boss.timer-before).toFixed(3))});
 }
+try {
+  // The US starts its first duel after just 12 seconds.
+  for (const [i,map] of D.CHAPTERS.entries()) if (!map.sectors) measure(i,map);
+} finally { Math.random=random; }
 console.table(report);

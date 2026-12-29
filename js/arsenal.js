@@ -17,19 +17,106 @@ window.IronGame.Arsenal = (function ({Data:D, Audio:A, Tactics:T}) {
     const u=T.clamp(((p.x-a.x)*dx+(p.y-a.y)*dy)/(dx*dx+dy*dy || 1),0,1);
     return Math.hypot(p.x-a.x-u*dx,p.y-a.y-u*dy);
   }
+  // 32 x 32 occupancy masks sampled from each sprite's alpha (BOX, cutoff
+  // 64/255, bit 0 on the left). No canvas readback, including on file://.
+  const hulls={
+    kor_aegis:[0x0,0x1ff000,0x1ff800,0x1ff800,0x3ffc00,0xe3ffc70,0x1f3ffcf8,0x1f3ffcf8,0x3fbffdfc,0x3ffffdfc,0x3ffffdfc,0x3ffffffc,0x3ffffffc,0x3ffffffc,0x3ffffffc,0x3ffffffc,0x3ffffffc,0x3ffffffc,0x3ffffffc,0x3ffffdfc,0x3ffffdfc,0x3fbffdfc,0x3fbffdfc,0x3fbffdf8,0x1f1ff8f8,0x1f1ff8f8,0xe1ff070,0xe0ff070,0x407e020,0x3c000,0x38000,0x18000],
+    kor_arsenal:[0x0,0x0,0x3ffff80,0x7ffffe0,0xffffff0,0x1ffffff8,0x3ffffffc,0x3ffffffc,0x3ffffffc,0x3ffffffc,0x7ffffffc,0x7ffffffe,0x7ffffffe,0x7ffffffe,0x7ffffffe,0x7ffffffe,0x7ffffffe,0x7ffffffe,0x7ffffffe,0x7ffffffc,0x3ffffffc,0x3ffffffc,0x3ffffff8,0x1ffffff8,0x1ffffff8,0xfffffe0,0x3ffffc0,0xffff00,0x7ffe00,0x1ff800,0x7e000,0x18000],
+    usa_abrams:[0x800600,0xdff600,0x7ffffc0,0xffffff0,0x1ffffff8,0x7ffffffe,0x7fffffff,0xffffffff,0xffffffff,0xffffffff,0xffffffff,0xffffffff,0xffffffff,0xffffffff,0xffffffff,0xffffffff,0xffffffff,0xffffffff,0xffffffff,0xffffffff,0xffffffff,0xffffffff,0xffffffff,0xffffffff,0xffffffff,0x7ffffffe,0x3ffffffc,0x1f83c1f8,0x3c000,0x3c000,0x3c000,0x3c000],
+    usa_ford:[0x0,0x1c0,0x1e0,0xc0,0x3f0,0x3e0,0x3f0,0x3f0,0x7f0,0x7ffff0,0x1fffff8,0x7fffff0,0x3ffffffc,0x3ffffffc,0x7ffffffe,0xffffffff,0xffffffff,0xffffffff,0x7ffffffe,0x3ffffffc,0x1ffffff8,0x1ffffff8,0x7ffffe0,0x3ffffc0,0x1ffff80,0xffff00,0x7fff00,0x7ffe00,0x3ffc00,0xff000,0x7e000,0x3c000],
+    jpn_izumo:[0x0,0x0,0xfffe00,0xffff00,0xffff00,0xffff00,0xffff00,0x1ffff00,0x1dffff38,0x1dffff78,0x3fffff7c,0x3fffff7c,0x3ffffffc,0x7ffffffc,0x7ffffffc,0x7ffffffc,0x7ffffffc,0x7ffffffc,0x7ffffffc,0x7ffffffc,0x7ffffffc,0x7ffffffc,0x3ffffffc,0x3ffffffc,0x1cffff78,0x1cffff38,0x8ffff30,0xffff00,0x7ffe00,0x7ffe00,0x3ffc00,0x0],
+    jpn_asev:[0x0,0x7ffe00,0x1ffff00,0x3ffff80,0x7ffffc0,0xfffffe0,0xffffff0,0x1ffffff8,0x1ffffff8,0x1ffffff8,0x1ffffff8,0x1ffffff8,0x1ffffff8,0x3ffffff8,0x3ffffff8,0x3ffffffc,0x3ffffffc,0x3ffffffc,0x1ffffff8,0x1ffffff8,0x1ffffff8,0xffffff0,0xffffff0,0xffffff0,0x7ffffe0,0x3ffffc0,0xffff00,0x7ffe00,0x1ff800,0xff000,0x3c000,0x18000],
+    chn_sichuan:[0x0,0x0,0x1ffff80,0x1ffff80,0x1ffff80,0x1ffff80,0x1ffff80,0x1dffffb8,0x3dffffbc,0x3dfffffc,0x3ffffffc,0x7ffffffc,0x7ffffffe,0x7ffffffe,0x7ffffffe,0x7ffffffe,0x7ffffffe,0x7ffffffe,0x7ffffffe,0x7ffffffe,0x7ffffffe,0x7ffffffe,0x7ffffffe,0x3ffffffc,0x3dffffbc,0x1dffffb8,0x19ffff98,0x9ffff90,0x1ffff80,0x1ffff80,0x0,0x0],
+    chn_fujian:[0x7ffe00,0x1ffffe0,0x7fffff0,0xffffff0,0xffffff8,0xffffff8,0xffffff8,0x3ffffffc,0x3ffffffc,0x1ffffff8,0x1ffffff8,0x1ffffff8,0x3ffffffc,0x3ffffffc,0x1ffffff8,0x1ffffff8,0xffffff0,0x1ffffffc,0x1ffffff8,0xffffff0,0x3ffffe0,0x3ffffc0,0x3ffff80,0xffff00,0xffff00,0x7ffe00,0x3ffc00,0x1ff800,0xff000,0x7e000,0x3c000,0x18000],
+    rus_nakhimov:[0x0,0x1ff800,0x3ff800,0x3ffc00,0x3ffc00,0x7ffe00,0x1e7ffe78,0x1f7ffef8,0x3f7ffef8,0x3f7ffefc,0x3ffffffc,0x3ffffffc,0x7ffffffc,0x7ffffffc,0x7ffffffc,0x7ffffffc,0x7ffffffc,0x7ffffffc,0x7ffffffc,0x7ffffffc,0x7ffffffc,0x7ffffffc,0x3ffffffc,0x3f7ffefc,0x1f7ffcf8,0x1e3ffc78,0xe1ff870,0xc1ff070,0xff000,0x7e000,0x3c000,0x18000],
+    rus_belgorod:[0x0,0x3c000,0x7e000,0x3ffc00,0x1ff800,0x1ff800,0xf1ff8f0,0x1fbffdf0,0x1fbffdf8,0x3ffffff8,0x3ffffffc,0x3ffffffc,0x3ffffffc,0x3ffffffc,0x3ffffffc,0x3ffffffc,0x3ffffffc,0x3ffffffc,0x3ffffffc,0x7ffffffc,0x7ffffffc,0x7ffffffc,0x3ffffffc,0x3ffffffc,0x3ffffff8,0x1ffffff8,0x1ffffff0,0xf7ffce0,0x3ffc00,0x1ff800,0xff000,0x0],
+    eur_pang:[0x0,0x0,0x7ffe00,0xffff00,0xffff00,0x1ffff80,0x1ffffe0,0x3ffffe0,0x3ffffe0,0x7ffffe0,0x7ffffe0,0xfffffe0,0xfffffe0,0x1ffffff0,0x3ffffff0,0x3ffffff0,0x3ffffff0,0x3ffffff0,0x3ffffff0,0x3ffffff0,0x3ffffff0,0x1ffffff0,0x1ffffff0,0x1ffffff0,0x1ffffff0,0xfffffe0,0x7ffffc0,0x3ffff80,0x1ffff00,0xffff00,0x7ffc00,0x0],
+    eur_fcas:[0x0,0x0,0x0,0x66000,0x6e000,0xff000,0xff000,0x201ff804,0x7c1ff83e,0x7fbffdfe,0x7ffffffe,0x7ffffffe,0x7ffffffe,0x3ffffffc,0x1ffffff8,0xffffff0,0xffffff0,0x7ffffe0,0x7ffffe0,0x6ffffe0,0x67ffe60,0x67ffc60,0x63ff840,0x1ff800,0xff000,0x7e000,0x7e000,0x3c000,0x3c000,0x18000,0x18000,0x0],
+    isr_saar:[0x0,0x0,0x1ff800,0x3ffc00,0x3ffc00,0x3ffc00,0x7ffc00,0x1f7ffef8,0x1f7ffef8,0x3f7ffff8,0x3ffffffc,0x3ffffffc,0x3ffffffc,0x3ffffffc,0x3ffffffc,0x3ffffffc,0x3ffffffc,0x3ffffffc,0x3ffffffc,0x3ffffffc,0x3ffffffc,0x3ffffdfc,0x3fbffdfc,0x1f3ffcf8,0x1f3ffcf8,0xe3ff870,0xe1ff870,0xff000,0x7e000,0x3c000,0x38000,0x0],
+    isr_ironbeam:[0x0,0x0,0x0,0x7ffffe0,0xffffff0,0x1ffffff0,0x3ffffff8,0x3ffffffc,0x7ffffffe,0x7ffffffe,0x7ffffffe,0x7ffffffe,0x7ffffffe,0x7ffffffe,0x7ffffffe,0x7ffffffe,0x7ffffffe,0x7ffffffe,0x7ffffffe,0x7ffffffe,0x7ffffffe,0x3ffffffc,0x3ffffffc,0x1ffffff8,0x1ffffff8,0xffffff0,0x3ffff80,0x7ffe00,0x1ff800,0x7e000,0x0,0x0],
+    usa_raider:[0x30000008,0x3800001c,0x7c0c603c,0x7e0ef07e,0xfe1ff8ff,0xff3ff9ff,0xffffffff,0xffffffff,0xffffffff,0x7ffffffe,0x3ffffffc,0x3ffffffc,0x1ffffff8,0x1ffffff8,0xffffff0,0x7ffffe0,0x7ffffe0,0x3ffffc0,0x1ffff80,0x1ffff80,0xffff00,0xbffc00,0x3ffc00,0x1ff800,0x1ff800,0xff000,0x7e000,0x7c000,0x3c000,0x38000,0x18000,0x10000],
+    usa_f47:[0x0,0x24000,0x66000,0x7e000,0x1ff800,0x3ffc00,0x7ffe00,0xffff00,0x7ffffe0,0x1ffffff8,0x3ffffffc,0x7ffffffe,0xffffffff,0x3ffffffc,0xffffff0,0x3ffffc0,0xffff00,0x7ffe00,0x3ffc00,0x1ff800,0xff000,0x7e000,0x7e000,0x3c000,0x3c000,0x3c000,0x18000,0x18000,0x18000,0x18000,0x0,0x0],
+    usa_apache:[0x0,0x38000,0x3c000,0x7ffe00,0x3ffc00,0x18000,0x18000,0x3c000,0x3c000,0x3c000,0x3c000,0x3ffc00,0x3ffc00,0x7ffe00,0xffff00,0xffff00,0x7ffe00,0xffff00,0x1ffffff8,0x1ffffff8,0xfeff7f0,0xfeff7f0,0xdffffb0,0x1eff780,0xff000,0xff000,0x7e000,0x7e000,0x3c000,0x18000,0x18000,0x18000],
+    usa_sub:[0x1a000,0x1ff000,0x1ff800,0x3ffffc0,0x3ffffc0,0x7ffe00,0x3ffc00,0x7ffe00,0x7ffe00,0xffff00,0xffff00,0xffff00,0xffff00,0xffff00,0xffff00,0x1ffff80,0x1ffff80,0x1ffff80,0x3ffffc0,0x7ffffffe,0x3ffff80,0x1ffff80,0x1ffff80,0x1ffff80,0x1ffff80,0xffff00,0xffff00,0xffff00,0x7ffe00,0x3ffc00,0x1ff800,0x7e000],
+  };
+  function hullContact(b,a,z,r) {
+    const w=b.width || (b.exposed?252:296), h=b.height || (b.exposed?178:210);
+    const left=b.x-w/2, top=b.y-h/2;
+    if (Math.min(a.y,z.y)>top+h+r || Math.max(a.y,z.y)<top-r ||
+        Math.min(a.x,z.x)>left+w+r || Math.max(a.x,z.x)<left-r) return;
+    const mask=hulls[b.def.id];
+    // Sample no farther apart than half a hull cell. The horizontal chord
+    // of the shot circle is checked against every overlapped sprite row.
+    const dx=z.x-a.x,dy=z.y-a.y, count=Math.max(1,Math.ceil(64*Math.max(Math.abs(dx)/w,Math.abs(dy)/h)));
+    for (let i=0;i<=count;i++) {
+      const u=i/count,x=a.x+dx*u,y=a.y+dy*u;
+      const bottom=Math.min(31,Math.floor((y+r-top)*32/h));
+      for (let j=Math.max(0,Math.floor((y-r-top)*32/h));j<=bottom;j++) {
+        const gap=Math.max(0,Math.abs(y-top-(j+.5)*h/32)-h/64);
+        const span=Math.sqrt(Math.max(0,r*r-gap*gap));
+        const lo=Math.max(0,Math.floor((x-left-span)*32/w)), hi=Math.min(31,Math.floor((x-left+span)*32/w));
+        if (lo<=hi && (mask[j] & (-1<<lo) & (0xffffffff>>>(31-hi)))) return {x,y,u};
+      }
+    }
+  }
+  // Resolve hull impacts to a mount in the shot's lane, otherwise to the
+  // main body. The body still blocks fire after every mount has broken.
+  function hullTarget(b,point) {
+    let target=b.parts[3],port=point,dist=Infinity;
+    for (const t of b.parts) if (!t.dead && t.index!==3) for (const o of t.ports) {
+      const dx=Math.abs(o.x-point.x);
+      if (dx<=t.r && dx<dist) { target=t;port=o;dist=dx; }
+    }
+    return {target,port,point};
+  }
+  function firstContact(s,targets,a,z,r,ignored) {
+    const dx=z.x-a.x,dy=z.y-a.y,len=dx*dx+dy*dy;
+    let contact,first=Infinity;
+    for (const t of targets) {
+      if (t.dead || ignored?.has(t)) continue;
+      for (const p of ports(t)) {
+        const x=a.x-p.x,y=a.y-p.y,c=x*x+y*y-(r+t.r)**2;
+        let u=0;
+        if (c>0) {
+          const d=x*dx+y*dy,disc=d*d-len*c;
+          if (d>=0 || disc<0) continue;
+          u=(-d-Math.sqrt(disc))/len;
+        }
+        if (u>1 || u>=first) continue;
+        first=u;
+        contact={target:t,port:p,point:{x:a.x+dx*u,y:a.y+dy*u}};
+      }
+    }
+    const b=s.boss;
+    if (b && targets.includes(b.parts[3]) && !b.dead) {
+      const p=hullContact(b,a,z,r);
+      if (p && p.u<first) return hullTarget(b,p);
+    }
+    return contact;
+  }
   function area(s, point, radius, amount, stun=0) {
     for (const t of T.live(s)) {
-      if (ports(t).some(p=>T.distance(p,point)<=radius+t.r)) {
+      if (ports(t).some(p=>T.distance(p,point)<=radius+t.r) ||
+          (t.part==='core' && hullContact(s.boss,point,point,radius))) {
         if (!t.part) t.stun = Math.max(t.stun,stun);
         T.hit(s,t,amount);
       }
     }
   }
   function beam(s, a, b, color, width, damage, life=.16) {
-    T.effect(s,'beam',a.x,a.y,color,width,life,{end:{x:b.x,y:b.y}});
-    for (const t of T.live(s)) {
+    if (life>0) T.effect(s,'beam',a.x,a.y,color,width,life,{end:{x:b.x,y:b.y}});
+    let struck=false;
+    const targets=T.live(s);
+    for (const t of targets) {
       const port=ports(t).find(p=>separation(a,b,p)<=t.r+width/2);
-      if (port) T.hit(s,t,damage,port);
+      if (port) {
+        T.hit(s,t,damage,port);
+        if (t.part) struck=true;
+      }
+    }
+    if (!struck && s.boss && targets.includes(s.boss.parts[3])) {
+      const p=hullContact(s.boss,a,b,width/2);
+      if (p) T.hit(s,s.boss.parts[3],damage,p);
     }
   }
   function shot(s, kind, x, y, vx, vy, color, amount, r, extra) {
@@ -61,7 +148,7 @@ window.IronGame.Arsenal = (function ({Data:D, Audio:A, Tactics:T}) {
       const dx=i*12;
       const color=i===0?'#c493ff':i%2?'#65caff':'#ff8157';
       shot(s,'seeker',x+dx,p.y-37+Math.abs(dx),0,-990,color,s.suit.damage*1.8,4,
-        {pierce:true,heading:0,lane:D.WIDTH*(.5+i*.198),trail:[]});
+        {pierce:false,heading:0,lane:D.WIDTH*(.5+i*.198),trail:[]});
     }
     A[s.suit.sound]();
   }
@@ -79,14 +166,21 @@ window.IronGame.Arsenal = (function ({Data:D, Audio:A, Tactics:T}) {
       const u=i/18;
       points.push({x:x+(tx-x)*u*u*(3-2*u),y:y+(ty-y)*u});
     }
-    if (lock) points.push({x:tx,y:-15});
-    s.ray={points,lock,port,width:19};
+    let contact=null;
+    for (let i=1;i<points.length;i++) {
+      contact=firstContact(s,targets,points[i-1],points[i],9.5);
+      if (contact) {
+        points.length=i;
+        points.push(contact.point);
+        break;
+      }
+    }
+    s.ray={points,lock,port:contact?.point,width:19};
     if (!fire) return;
-    for (const t of targets) {
-      const hit=ports(t).find(o=>points.some((p,i)=>i>0 && separation(points[i-1],p,o)<=t.r+s.ray.width/2));
-      if (!hit) continue;
-      T.hit(s,t,s.suit.damage*7.5,hit);
-      if (!s.reduced) T.effect(s,'spark',hit.x,hit.y,'#fff295',19,.13);
+    if (contact) {
+      const {target,point,port}=contact;
+      T.hit(s,target,s.suit.damage*7.5,port);
+      if (!s.reduced) T.effect(s,'spark',point.x,point.y,'#fff295',19,.13);
     }
     A.playKizaruLaser();
   }
@@ -130,10 +224,9 @@ window.IronGame.Arsenal = (function ({Data:D, Audio:A, Tactics:T}) {
       const last={x:b.x,y:b.y};
       b.x+=b.vx*dt; b.y+=b.vy*dt;
 
-      for (const t of targets) {
-        if (t.dead || b.hit.has(t)) continue;
-        const port=ports(t).find(p=>separation(last,b,p)<=t.r+b.r);
-        if (!port) continue;
+      const contact=firstContact(s,targets,last,b,b.r,b.hit);
+      if (contact) {
+        const {target:t,port,point}=contact;
         b.hit.add(t);
         T.hit(s,t,b.amount,port);
         if (b.kind==='repel') {
@@ -158,8 +251,8 @@ window.IronGame.Arsenal = (function ({Data:D, Audio:A, Tactics:T}) {
           if (b.kind==='blue') pull(s,b,88,14,dt);
           area(s,b,b.burst,b.amount*.2);
           T.effect(s,'burst',b.x,b.y,b.color,b.burst*.76,.23);
-        } else if (!s.reduced) T.effect(s,'spark',b.x,b.y,b.color,12,.13);
-        if (!b.pierce) return false;
+        } else if (!s.reduced) T.effect(s,'spark',point.x,point.y,b.color,12,.13);
+        if (!b.pierce || t.part) return false;
       }
       return b.x>-55 && b.x<W+55 && b.y>-64 && b.y<H+60 && b.age<3.6;
     });
