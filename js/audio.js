@@ -1,5 +1,5 @@
 /**
- * IRON MAN: SWARM SURVIVAL (아이언맨: 스웜 서바이벌)
+ * ROSTER RIFT
  * js/audio.js — 로컬 샘플과 실시간 신디사이저를 함께 사용하는 Web Audio 엔진
  *
  * 아이언맨 무장 효과음뿐 아니라 키자루(광속 레이저·팔척경 굴절음),
@@ -24,8 +24,6 @@ window.IronGame = window.IronGame || {};
   var unlocked = false;
   var bgmActive = false;
 
-  var coreCombo = 0;
-  var lastCoreTime = 0;
   var lastPlayMap = {};
 
   var noiseBuffer = null;
@@ -278,41 +276,14 @@ window.IronGame = window.IronGame || {};
     }
   }
 
-  function playCore() {
-    if (!canPlay('core', 34)) return;
-    var now = performance.now();
-    if (now - lastCoreTime < 650) {
-      coreCombo = Math.min(coreCombo + 1, 16);
-    } else {
-      coreCombo = 0;
-    }
-    lastCoreTime = now;
-    var baseFreq = 540 * Math.pow(1.055, coreCombo);
-    playTone('sine', baseFreq, baseFreq * 1.25, 0.075, 0.12, 0);
-  }
-
   function playCredit() {
     if (!canPlay('credit', 50)) return;
     playTone('sine', 1046.5, 1046.5, 0.06, 0.13, 0);
     playTone('sine', 1567.98, 1567.98, 0.10, 0.13, 0.055);
   }
 
-  function playPickupSpecial(kind) {
-    if (!canPlay('special', 80)) return;
-    if (kind === 'bomb') {
-      playExplosion(true);
-      playTone('sawtooth', 680, 120, 0.38, 0.18, 0);
-    } else if (kind === 'magnet') {
-      playTone('sine', 380, 1280, 0.28, 0.16, 0);
-      playTone('triangle', 520, 1640, 0.26, 0.12, 0.04);
-    } else {
-      playTone('sine', 523.25, 659.25, 0.12, 0.14, 0);
-      playTone('sine', 659.25, 1046.5, 0.18, 0.15, 0.09);
-    }
-  }
-
-  function playLevelUp() {
-    if (!canPlay('levelup', 120)) return;
+  function playPickup() {
+    if (!canPlay('pickup', 120)) return;
     var notes = [587.33, 739.99, 880.00, 1174.66];
     for (var i = 0; i < notes.length; i++) {
       playTone('triangle', notes[i], notes[i], 0.14, 0.15, i * 0.055);
@@ -334,19 +305,6 @@ window.IronGame = window.IronGame || {};
       playTone('sawtooth', 620, 410, 0.18, 0.16, i * 0.23);
       playTone('square', 310, 205, 0.18, 0.10, i * 0.23);
     }
-  }
-
-  function playRouletteTick(stepIndex) {
-    if (!canPlay('rtick', 25)) return;
-    var f = 680 + (stepIndex % 6) * 75;
-    playTone('triangle', f, f * 1.08, 0.04, 0.12, 0);
-  }
-
-  function playRouletteWin() {
-    if (!canPlay('rwin', 100)) return;
-    playTone('triangle', 587.33, 587.33, 0.10, 0.16, 0);
-    playTone('triangle', 880.00, 880.00, 0.12, 0.16, 0.08);
-    playTone('triangle', 1174.66, 1174.66, 0.26, 0.18, 0.16);
   }
 
   function playPlayerHit() {
@@ -379,15 +337,8 @@ window.IronGame = window.IronGame || {};
     }
   }
 
-  function playBeaconComplete() {
-    if (!canPlay('beacon', 150)) return;
-    [660, 988, 1320, 1760].forEach(function (f, i) {
-      playTone('sine', f, f, i === 3 ? 0.36 : 0.1, 0.17, i * 0.065);
-    });
-  }
-
   function playChainExplosion() {
-    if (!canPlay('cell', 60)) return;
+    if (!canPlay('detonate', 60)) return;
     playNoise(0.46, 0.42, 'lowpass', 4800, 110, 0.012);
     playTone('triangle', 920, 75, 0.105, 0.22, 0);
     playTone('sine', 162, 32, 0.47, 0.37, 0.025);
@@ -515,7 +466,6 @@ window.IronGame = window.IronGame || {};
     playDomainExpansion: playDomainExpansion,
     playLayerBreak: playLayerBreak,
     playEnemyLockOn: playEnemyLockOn,
-    playBeaconComplete: playBeaconComplete,
     playChainExplosion: playChainExplosion,
     startBgm: startBgm,
     stopBgm: stopBgm,
@@ -526,14 +476,9 @@ window.IronGame = window.IronGame || {};
     playEmp: playEmp,
     playHit: playHit,
     playExplosion: playExplosion,
-    playCore: playCore,
-    playCredit: playCredit,
-    playPickupSpecial: playPickupSpecial,
-    playLevelUp: playLevelUp,
+    playCredit: playCredit, playPickup: playPickup,
     playEvolution: playEvolution,
     playWarning: playWarning,
-    playRouletteTick: playRouletteTick,
-    playRouletteWin: playRouletteWin,
     playPlayerHit: playPlayerHit,
     playUiClick: playUiClick
   };

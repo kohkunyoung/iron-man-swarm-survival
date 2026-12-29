@@ -33,7 +33,7 @@ It checks:
 - Syntax validity of `js/data.js`, `js/audio.js`, `js/renderer.js`, and `js/game.js`.
 - Zero-build / `file://` compatibility (sequential script order, no `type="module"`, no external CDN assets).
 - 1:1 DOM ID contract between `index.html` and `cacheDomElements()` in `js/game.js` (zero missing or duplicate IDs).
-- `IronGame.Data` cross-references (suits, weapons, evolutions, modules, waves, events, multi-layer bosses, and `ironman_swarm_save_v1` save key).
+- `IronGame.Data` cross-references (roster, capsules, chapter route, boss definitions, local art paths, and `ironman_swarm_save_v1` save key).
 - Headless boot, lobby render, and 15-frame combat simulation across every character in `Data.SUITS`.
 
 ## 3. Handoff & Push

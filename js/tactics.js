@@ -1,142 +1,222 @@
-/* 시간과 방향을 사용하는 판정. 입력 직전의 위치와 실제 투사체 속도로만 회피를 인정한다. */
-window.IronGame.Tactics = (function (data) {
-  'use strict';
-
-  // 모든 부위의 요구 피해량 합은 보스 HP를 넘는다. 초반 조준 순서에 따라 남는 패턴이 달라진다.
-  var parts = [
-    { name: '좌측 포', effect: '미사일 폭격 차단', portion: 0.29, x: -1, y: 0 },
-    { name: '우측 포', effect: '레이저·부채꼴 포 차단', portion: 0.30, x: 1, y: 0 },
-    { name: '추진기', effect: '이동·돌진 속도 −35%', portion: 0.23, x: 0, y: -1 },
-    { name: '보호막', effect: '받는 피해 +15%', portion: 0.26, x: 0, y: 1 },
-    { name: '코어', effect: '치명타 피해 2배', portion: 0.27, x: 0, y: 0 }
-  ];
-
-  function clamp(value, low, high) {
-    return Math.max(low, Math.min(high, value));
-  }
-
-  function field(viewport) {
-    var cfg = data.FLIGHT;
-    var height = clamp(Math.round(cfg.width * viewport.height / viewport.width), 610, 980);
-    return { width: cfg.width, height: height, edge: cfg.width / 2 - cfg.margin,
-      top: cfg.top, bottom: height - cfg.bottom };
-  }
-
-  function contain(p, bounds) {
-    p.x = clamp(p.x, -bounds.edge, bounds.edge);
-    p.y = clamp(p.y, bounds.top, bounds.bottom);
-  }
-
-  // 한 편대가 같은 속도로 진입해야 선두와 양 날개의 대열이 유지된다.
-  function position(chapter, turn, index, count) {
-    var slot = index - (count - 1) / 2;
-    var side = turn % 2 ? -1 : 1;
-    var spread = Math.min(58, 286 / Math.max(1, count - 1));
-    var bias = Math.sin(turn * 2.1) * 20;
-    if (chapter === 0) {
-      return { x: slot * spread + bias, y: -26 - Math.abs(slot) * 38, sway: 14, phase: turn };
+'use strict';
+/* 공통 판정. 상태를 인수로 받아 브라우저와 규칙 테스트에서 같은 코드를 실행한다. */
+window.IronGame.Tactics = (function ({Data:D, Audio:A}) {
+  const {WIDTH:W, HEIGHT:H} = D;
+  const clamp = (n, min, max) => Math.max(min, Math.min(n, max));
+  const distance = (a, b) => Math.hypot(a.x-b.x, a.y-b.y);
+  function move(s, dx, dy) {
+    const p = s.player;
+    if (s.mode !== 'playing') return;
+    if (dx || dy) {
+      const length = Math.hypot(dx, dy);
+      p.dx = dx/length; p.dy = dy/length;
     }
-    if (chapter === 1) {
-      var column = index % 2 ? 1 : -1;
-      return { x: column * (turn % 3 === 0 ? 52 : 110) + bias,
-        y: -26 - Math.floor(index / 2) * 59, sway: 8, phase: turn };
-    }
-    if (chapter === 2) return { x: side * slot * spread, y: -34 - (index % 2) * 72, sway: 20, phase: turn };
-    if (chapter === 3) return { x: side * slot * spread * 0.66, y: -33 - index * 42, sway: 62, phase: turn };
-    if (chapter === 4) return { x: slot * spread, y: -32 - (turn + index * 2) % 5 * 36, sway: 18, phase: turn };
-    if (chapter === 6) return { x: side * Math.sin(index * 2.1) * 108, y: -40 - index * 40, sway: 48, phase: index };
-    return { x: slot * spread * 0.76, y: -25 - index * 28,
-      sway: side * 49, phase: index * 0.58 + turn };
+    p.x = clamp(p.x + dx, 12, W-12);
+    p.y = clamp(p.y + dy, 24, H-23);
   }
 
-  // 사격 자세의 손 위치를 기울어진 기체 좌표에서 전장 좌표로 옮긴다.
-  function muzzle(p, id, side) {
-    var arm = data.SUITS[id].arm;
-    var lift = arm.aim - side * p.lean * 0.25;
-    var x = side * (11 + Math.sin(lift) * arm.length) * (1 - Math.abs(p.lean) * 0.15);
-    var y = Math.cos(lift) * arm.length - 9;
-    var cos = Math.cos(p.lean), sin = Math.sin(p.lean);
-    return { x: p.x + x * cos - y * sin, y: p.y + y * cos + x * sin };
+  function effect(s, kind, x, y, color, size = 24, duration = .32, props) {
+    if (s.effects.length >= 160) s.effects.shift();
+    s.effects.push({kind, x, y, color, size, duration, life:duration, ...props});
   }
-
-  function partPosition(b, index) {
-    var part = parts[index], scale = b.radius * 0.82;
-    return { x: b.x + part.x * (b.span || scale), y: b.y + part.y * scale };
+  function label(s, text, x, y, color = '#ffe568') {
+    effect(s, 'label', clamp(x, 72, W-72), Math.max(36, y), color, 12, .83, {text});
   }
-
-  function nextPart(boss, start) {
-    for (var i = 0; i < parts.length; i++) {
-      var index = (start + i) % parts.length;
-      if (boss.parts[index] > 0) return index;
-    }
-    return -1;
+  function notice(s, text, color = '#ffe568') {
+    s.notice = {text, color, life:1.18};
   }
-
-  function inPath(x, y, dx, dy, r) {
-    var lengthSq = dx * dx + dy * dy;
-    var t = lengthSq ? Math.max(0, Math.min(1, -(x * dx + y * dy) / lengthSq)) : 0;
-    x += dx * t; y += dy * t;
-    return x * x + y * y <= r * r;
+  function clear(s, center, range) {
+    const before = s.bullets.length;
+    s.bullets = center ? s.bullets.filter(b => distance(b, center)>range) : [];
+    return before - s.bullets.length;
   }
+  function drop(s, id, x, y) {
+    const n = s.dropIndex++;
+    const medal = id === 'gold';
+    const item = {id, x:clamp(x,17,W-17), y:clamp(y,20,H-20), age:0, life:medal ? 6.8 : 10.5,
+      vx:(n%2 ? -1 : 1) * (medal ? 22 : 39+n%4*6), vy:medal ? 108 : 86+n%3*12};
+    s.items.push(item);
+    return item;
+  }
+  function points(s, amount) {
+    s.score += amount;
+    while (s.score >= D.EXTENDS[s.extendIndex]) {
+      s.extendIndex++;
+      drop(s, '1UP', W/2, 54);
+      notice(s, 'EXTEND  ·  1UP 출현');
+    }
+  }
+  function reward(s, amount) { s.credits += Math.round(amount*s.difficulty.reward); }
+  function bright(item) { return Math.cos(item.age * Math.PI * 2 / 1.16) > .38; }
 
-  function danger(s) {
-    var p = s.player;
-    if (p.invincibleTimer > 0 || s.perfectTime > 0 || s.domainTimer > 0) return false;
-    var t = data.PERFECT.window, r = data.PLAYER_BASE.hitRadius;
-    var i, dx, dy, a, b;
-    for (i = 0; i < s.projectilesPool.length; i++) {
-      var shot = s.projectilesPool[i];
-      if (!shot.active || !shot.isEnemy) continue;
-      dx = shot.x - p.x; dy = shot.y - p.y;
-      var step = Math.min(shot.life, t * (dx * dx + dy * dy <= p.infinityRadius * p.infinityRadius ? p.infinitySlow : 1));
-      if (dx * shot.vx + dy * shot.vy < 0 && inPath(dx, dy, shot.vx * step, shot.vy * step, r + shot.radius)) return true;
+  function pickup(s, item) {
+    const id = item.id, def = D.ITEMS[id];
+    if (id === 'gold') {
+      const shine = bright(item);
+      s.medal = shine ? Math.min(5,s.medal+1) : 0;
+      const rank = Math.max(0,s.medal-1);
+      const value = D.MEDALS[rank];
+      s.stage.chain = Math.max(s.stage.chain, s.medal);
+      s.bestChain = Math.max(s.bestChain, s.medal);
+      s.chain = shine ? s.chain + 1 : 0;
+      s.gold++;
+      points(s, value);
+      reward(s, [1,2,4,8,16][rank]);
+      label(s, (rank===4 ? 'CHAIN MAX! ' : '')+'+'+value, item.x,item.y);
+      A.playCredit();
+      return true;
     }
-    for (i = 0; i < s.zones.length; i++) {
-      var z = s.zones[i];
-      if (z.active && z.remaining <= t && inPath(z.x - p.x, z.y - p.y, 0, 0, z.radius + r)) return true;
-    }
-    for (i = 0; s.rails && i < s.rails.length; i++) {
-      var rail = s.rails[i];
-      if (rail.remaining > 0 && rail.remaining <= t &&
-          Math.abs(rail.x - p.x) <= rail.width * 0.5 + r) return true;
-    }
-    for (i = 0; i < s.bosses.length; i++) {
-      b = s.bosses[i];
-      if (!b.active) continue;
-      dx = b.x - p.x; dy = b.y - p.y;
-      var reach = r + b.radius;
-      if (b.stateName === 'chase') reach += b.speed * t;
-      if (b.stateName === 'spiral') reach += b.speed * (b.def.spiralMove || 0.48) * t;
-      if (dx * dx + dy * dy <= reach * reach) return true;
-      if (b.stateName === 'dashing' || b.stateName === 'dash_telegraph') {
-        var travel = b.def.dashSpeed * (b.stateName === 'dashing' ? Math.min(t, b.actionTimer) : Math.max(0, t - b.actionTimer));
-        if (!b.parts[2]) travel *= 0.65;
-        if (inPath(dx, dy, Math.cos(b.telegraphAngle) * travel, Math.sin(b.telegraphAngle) * travel, r + b.radius)) return true;
+    if (!def) return false;
+    let message = def.name;
+    if (id === 'P') {
+      if (s.power === 4) {
+        points(s,5000);
+        message = 'MAX BONUS +5,000';
+      } else {
+        s.power++;
+        message = s.power === 4 ? 'MAX POWER!' : 'POWER UP  ×'+s.power;
       }
-      if ((b.laserActive && b.laserHitCooldown <= t) || (b.stateName === 'laser_telegraph' && b.actionTimer <= t)) {
-        for (var j = 0; j < b.laserAngles.length; j++) {
-          a = b.laserAngles[j];
-          if (inPath(dx, dy, Math.cos(a) * b.laserLength, Math.sin(a) * b.laserLength, r + b.laserWidth * 0.5)) return true;
+    } else if (id === 'B') {
+      s.bombs = Math.min(5,s.bombs+1);
+      message = 'SMART BOMB  ×'+s.bombs;
+    } else if (id === '1UP') {
+      s.lives++;
+      message = '1UP  +1';
+    } else if (def.sub) {
+      s.rank = s.sub === id ? 2 : 1;
+      s.sub = id;
+      s.subTimer = 0;
+      message = s.rank === 2 ? def.sub+'  MAX' : def.name;
+    } else if (def.active) {
+      const i = s.slots.indexOf(null);
+      if (i < 0) return false; // 빈 슬롯이 생기면 다시 집을 수 있다.
+      s.slots[i] = id;
+      message = '['+(i ? 'R' : 'E')+'] '+(s.suit[id] || def.name);
+    }
+    notice(s, message, def.color);
+    effect(s, 'wave', item.x,item.y,def.color,54);
+    if (def.sub && s.rank===2 || id==='1UP') A.playEvolution();
+    else A.playPickup();
+    return true;
+  }
+  function drift(s, dt) {
+    // 점수로 새로 생긴 아이템은 다음 틱부터 움직인다.
+    const old = s.items;
+    s.items = [];
+    for (const item of old) {
+      item.life -= dt; item.age += dt;
+      item.x += item.vx*dt; item.y += item.vy*dt;
+      if (item.x < 16 || item.x > W-16) {
+        item.vx *= -1;
+        item.x = clamp(item.x,16,W-16);
+      }
+      if (item.id !== 'gold' && (item.y>H-17 || item.y<18)) {
+        item.vy *= -1;
+        item.y = clamp(item.y,18,H-17);
+      }
+      if (item.life <= 0 || item.y>H+10) {
+        if (item.id === 'gold') s.chain = s.medal = 0;
+      } else if (distance(s.player,item)>23 || !pickup(s,item)) s.items.push(item);
+    }
+  }
+
+  function graze(s, bullet) {
+    if (bullet.grazed) return;
+    bullet.grazed = true;
+    s.grazes++; s.chain++;
+    points(s,100);
+    s.special += 10;
+    if (s.special >= 100) {
+      s.special = 0; s.boost = 4;
+      notice(s,'GRAZE RUSH  ·  연사 가속','#71faff');
+    }
+    label(s,'GRAZE',s.player.x,s.player.y-22,'#71faff');
+    effect(s,'spark',bullet.x,bullet.y,'#aaffff',19,.21);
+    A.graze();
+  }
+
+  function damagePlayer(s) {
+    const p = s.player;
+    if (s.mode !== 'playing' || p.safe>0 || s.phase==='clear') return;
+    if (s.auto > 0 && window.IronGame.Abilities.bomb(s)) {
+      s.auto--; notice(s,'AUTO BOMB'); return;
+    }
+    A.playPlayerHit();
+    effect(s,'burst',p.x,p.y,'#ff6b28',68,.47);
+    clear(s,p,186);
+    s.power = Math.max(1, s.power-1);
+    s.chain = s.medal = 0;
+    s.stage.misses++; s.misses++;
+    if (!s.lives) { s.mode='result'; s.victory=false; return; }
+    s.lives--; p.x=W/2; p.y=H-52; p.safe=2.45; p.entry=.48;
+    p.roll=0;
+    notice(s,'RESTART  ·  예비기 ×'+s.lives,'#ff998b');
+  }
+  function live(s) {
+    if (!s.boss || s.boss.dead || s.boss.age < 1) return s.enemies.filter(e => !e.dead && e.y>0);
+    return s.enemies.concat(s.boss.parts).filter(e => !e.dead && e.y>0);
+  }
+
+  function hit(s, t, damage) {
+    if (!t || t.dead || (t.part && (!s.boss || s.boss.dead))) return;
+    t.hp -= damage;
+    t.flash = .055;
+    if (t.part === 'core' && !s.boss.exposed && t.hp <= t.max*.43) {
+      s.boss.exposed = true;
+      s.boss.shed = .62;
+      s.boss.timer = .42;
+      t.hp = Math.max(t.hp,t.max*.36);
+      effect(s,'burst',t.x,t.y,'#ffcf56',92,.6);
+      notice(s,'ARMOR BREAK  ·  코어 노출');
+      A.playLayerBreak();
+    }
+    if (t.hp > 0) return;
+    t.dead = true;
+    const {x,y} = t;
+    effect(s,'burst',x,y,'#ff8738',t.part ? 48 : t.r*1.8,.41);
+    if (t.part) {
+      const boss = s.boss;
+      A.playLayerBreak();
+      if (t.part === 'core') {
+        boss.dead = true;
+        s.kills++; s.stage.kills++;
+        s.defeated.push(boss.def.id);
+        points(s, 8500+s.chapter*2000);
+        reward(s, 16+s.chapter*3);
+        clear(s);
+        A.playChainExplosion();
+        for (let i=-2;i<=2;i++) effect(s,'burst',x+i*49,y-32+Math.cos(i*3)*24,'#ff9936',65,.55+.1*i);
+      } else {
+        s.parts++;
+        points(s, 2500);
+        t.ports.forEach(port => drop(s,'gold',port.x,port.y));
+        drop(s, ['U','W','F'][t.index], x, y+22);
+        const core = boss.parts[3];
+        // 파괴한 장비는 본체에도 손상을 남긴다. 코어에 직접 명중해야 격침된다.
+        hit(s, core, Math.min(core.max*.12, Math.max(0,core.hp-1)));
+        if (boss.parts.slice(0,3).every(p=>p.dead)) {
+          points(s, 7500);
+          if (boss.def.extend) drop(s,'1UP',boss.x,boss.y);
+          notice(s,'ALL PARTS  +7,500');
         }
       }
+      return;
     }
-    for (i = 0; i < s.enemiesPool.length; i++) {
-      var enemy = s.enemiesPool[i];
-      if (!enemy.active || enemy.stun > 0) continue;
-      dx = enemy.x - p.x; dy = enemy.y - p.y;
-      var speed = enemy.speed, windowSec = t;
-      a = enemy.angle;
-      if (enemy.chargeActive > 0 || enemy.chargeWarn > 0) {
-        a = enemy.chargeAngle;
-        windowSec = enemy.chargeActive > 0 ? Math.min(enemy.chargeActive, t) : Math.max(0, t - enemy.chargeWarn);
-        speed = data.ENEMIES.rusher.chargeSpeed * s.diff.enemySpeedMult;
-      } else if (enemy.aiming || enemy.type === 'sniper' || enemy.type === 'turret') continue;
-      if (dx * dx + dy * dy <= p.infinityRadius * p.infinityRadius) speed *= p.infinitySlow;
-      if (enemy.slowTimer > 0) speed *= p.hasHulkbuster ? p.hulkbusterSlow : 0.62;
-      if (inPath(dx, dy, Math.cos(a) * speed * windowSec, Math.sin(a) * speed * windowSec, r + enemy.radius)) return true;
+    s.kills++; s.stage.kills++;
+    A.playExplosion(t.kind==='heavy');
+    points(s,t.formation ? 120 : t.ground ? 350 : 850);
+    if (t.formation) {
+      if (++t.formation.kills === t.formation.count) {
+        s.formations++;
+        points(s, 1500);
+        label(s,'FORMATION BONUS',x,y);
+        drop(s, t.formation.prize, x, y);
+      }
+    } else {
+      if (t.ground || t.kind==='heavy') drop(s,'gold',x,y);
+      if (t.cargo) drop(s,t.cargo,x,y+25);
     }
-    return false;
   }
-  return { field: field, contain: contain, position: position, muzzle: muzzle, clamp: clamp,
-    parts: parts, partPosition: partPosition, nextPart: nextPart, danger: danger };
-})(window.IronGame.Data);
+  return {clamp, distance, move, effect, label, notice, clear, drop, points, reward, bright, pickup,
+    drift, graze, damagePlayer, live, hit};
+})(window.IronGame);

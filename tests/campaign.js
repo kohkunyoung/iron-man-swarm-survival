@@ -1,93 +1,84 @@
-// browser_smoke.py --campaign에서 사용한다. 실제 전투 루프에 일정한 이동 입력을 주고
-// 동일한 난수열로 보스, 상자, 각성, 무한 모드를 재현한다. 렌더링만 일부 프레임에서 생략한다.
-([id, branch]) => {
-  const { Data, Game, Renderer, Tactics } = IronGame;
-  const state = Game.getState(), p = state.player;
-  let seed = 31 + 17 * branch;
-  Math.random = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296;
-  const click = selector => document.querySelector(selector).click();
-  const check = (ok, msg) => {
-    if (!ok) throw Error(id + '/' + branch + ' ' + state.time.toFixed(2) + 's ' + msg);
-  };
-  const render = Renderer.renderGame;
-  let frames = 0;
-  Renderer.renderGame = (s, dt) => {
-    if (frames++ % 1200 === 0) render(s, dt);
-  };
-  tick();
-  document.querySelectorAll('#suit-index button')[Object.keys(Data.SUITS).indexOf(id)].click();
+// browser_smoke.py --campaign. 출격과 이동은 실제 입력으로 하고 그림만 간헐적으로 갱신한다.
+id => {
+  const {Game,Data:D,Renderer,Tactics:T}=IronGame;
+  const click=sel=>document.querySelector(sel).click();
+  document.querySelectorAll('#suit-index button')[Object.keys(D.SUITS).indexOf(id)].click();
   click('#btn-start-game');
-  if (state.mode === 'lobby') click('#btn-start-game');
-  check(state.suit.id === id, '선택한 슈트와 다름');
-  const old = readSave().records[id];
-  const priority = [state.suit.weapon, Data.WEAPONS[state.suit.weapon].evolveModule, 'booster_core',
-    'titanium_armor', 'missile', 'emp', 'barrier', 'arc_amplifier', 'jarvis_overclock',
-    'laser', 'repulsor', 'energy_recycler', 'nano_repair'];
-  const chapters = [0];
-  let sawRail = false, sawScroll = false, usedUltimate = false;
-  function choose() {
-    check(!/undefined|NaN/.test(document.querySelector('#levelup-cards').textContent), '강화 문구 오류');
-    const index = state.branchPending || state.currentCards[0].category === 'path' ? branch : priority
-      .map(key => state.currentCards.findIndex(c => c.id === key)).find(i => i >= 0) ?? 0;
-    click('[data-card-index="' + index + '"]');
+  const s=Game.getState(), p=s.player;
+  const check=(ok,msg)=>{
+    if (!ok) throw Error(id+' '+s.time.toFixed(2)+'s '+s.phase+' '+msg);
+  };
+  check(s.suit.id===id && s.bombs===2 && s.power===1 && s.lives===3,'초기 자원');
+  const render=Renderer.renderGame;
+  let frames=0;
+  Renderer.renderGame=state=>{ if (++frames%600===0) render(state); };
+  const held=new Set();
+  function key(code,down) {
+    if (held.has(code)===down) return;
+    document.dispatchEvent(new KeyboardEvent(down?'keydown':'keyup',{code,bubbles:true}));
+    if (down) held.add(code); else held.delete(code);
   }
-  function step() {
-    if (state.mode === 'levelup') return choose();
-    if (state.mode === 'roulette') {
-      click('#btn-roulette-skip');
-      click('#btn-roulette-close');
-      return;
+  function tap(code) { key(code,true);key(code,false); }
+  const visited=new Set(), warnings=new Set(), summaries=new Set(), ground=new Set();
+  const ammo=new Set();
+  function clearLoop() {
+    for(let i=0;i<60*900 && s.mode==='playing';i++){
+      visited.add(s.map.art);
+      if (s.phase==='warning') warnings.add(s.waveSeed);
+      if (s.phase==='clear') {
+        summaries.add(s.chapter);
+        check(s.summary.rate<=100 && s.summary.credits>0,'정산');
+      }
+      for (const e of s.enemies) if (e.ground) ground.add(e.kind);
+      for (const o of s.items) ammo.add(o.id);
+      const loot=s.items.find(o=>o.y>260 && (o.id==='1UP' || o.id==='B' || o.id==='P' && s.power<4 ||
+        (!s.sub || s.rank<2 && o.id===s.sub) && D.ITEMS[o.id]?.sub ||
+        D.ITEMS[o.id]?.active && s.slots.includes(null)));
+      const x=loot?.x??(s.boss?s.boss.x:210+116*Math.sin(s.time*1.3)), y=loot?.y??580;
+      if (!p.safe && s.bullets.some(t=>T.distance(t,p)<28)) tap(p.cool?'KeyQ':'KeyX');
+      if (s.boss?.age>1.1) {
+        if (s.slots[0]) tap('KeyE');
+        if (s.slots[1]) tap('KeyR');
+      }
+      key('ArrowLeft',p.x>x+4); key('ArrowRight',p.x<x-4);
+      key('ArrowUp',p.y>y+5); key('ArrowDown',p.y<y-5);
+      tick();
+      check(p.x>=12 && p.x<=408 && p.y>=24 && p.y<=717 && Number.isFinite(s.score),'좌표·점수');
     }
-    check(state.mode === 'playing', '전투가 진행되지 않음');
-    const angle = Math.atan2(state.field.height * 0.72 - p.y, 120 * Math.sin(state.time * 1.05) - p.x);
-    Object.assign(state.joystick, { active: true, dx: Math.cos(angle), dy: Math.sin(angle) });
-    if (!p.dashCooldown && Tactics.danger(state)) click('#btn-dash');
-    if (state.charge >= 100 && !state.overdrive) {
-      const next = Data.EVENTS.find(e => e.time > state.time && e.type === 'boss');
-      if (!next || next.time - state.time > 13 || state.focusBoss) click('#btn-overdrive');
-    }
-    if (state.awakeCharge >= 100 && state.focusBoss) click('#btn-awaken');
-    tick(1, 1000 / 30);
-    check(Number.isFinite(p.x + p.y + p.hp), '좌표 또는 HP 오류');
-    check(Math.abs(p.x) <= state.field.edge && p.y >= state.field.top && p.y <= state.field.bottom,
-      '플레이어가 전장을 벗어남');
-    if (state.scroll > state.field.height) sawScroll = true;
-    if (state.rails.length && state.chapter === 1) sawRail = true;
-    if (state.overdrive > 0) usedUltimate = true;
-    if (state.chapter !== chapters.at(-1)) chapters.push(state.chapter);
   }
-  for (let i = 0; i < 31000 && state.mode !== 'result'; i++) step();
-  check(state.mode === 'result' && state.victoryAchieved, '최종 보스 미격파');
-  check(sawScroll && sawRail && usedUltimate, '스크롤·레일·궁극기 미확인');
-  check(chapters.join() === '0,1,2,3,4,5,6', '전장 전환 오류 ' + chapters);
-  check(state.branch === state.kit.branches[branch][0], '전용 특화 누락');
-  check(new Set(state.runStats.bossTimes.map(b => b.id)).size === 17 && state.runStats.bossTimes.length === 18, '보스 누락');
-  check(state.cores.length === 2 && state.links.length > 0 && state.runStats.peak > 0, '흡수·시너지·화력 누락');
-  check(state.weapons[0].path === IronGame.Arsenal.variants(id, state.suit.weapon)[branch], '최종 진화 누락');
-  check(state.weapons[0].evolved, '전용 무기 미진화');
-  check(state.awakeUsed && state.runStats.parts > 0, '각성 또는 부위 파괴 누락');
-  check(state.runStats.twins === 2, '트윈 보스 카운트 오류');
-  const clearTime = Math.floor(state.time);
-  const first = readSave();
-  check(first.records[id].total === old.total + state.runStats.kills, '처치 정산 오류');
-  click('#btn-endless');
-  check(state.endless && state.chapter !== 6, '무한 모드 전장 미전환');
-  const next = state.nextEndlessBossTime;
-  for (let i = 0; state.time < next + 1 && i < 3500 && state.mode !== 'result'; i++) step();
-  check(state.time >= next && state.nextEndlessBossTime === next + 60, '무한 모드 보스 누락');
-  // 정산 확인용으로 무한 모드에서만 치명적인 착탄을 재현한다.
-  for (let i = 0; i < 40 && state.mode !== 'result'; i++) {
-    if (state.mode !== 'playing') { step(); continue; }
-    p.invincibleTimer = 0;
-    Object.assign(state.zones[0], { active: true, remaining: 0, damage: 5000, x: p.x, y: p.y, radius: 1000 });
+  clearLoop();
+  check(s.mode==='result' && s.victory && s.cleared===1 && s.defeated.at(-1)==='nexus','1CC 실패');
+  check(visited.size===7 && summaries.size===7 && warnings.size===17 && new Set(s.defeated).size===17,'전장·보스 누락');
+  check(ground.size===3 && s.formations && s.parts && s.uses && s.bombsUsed && s.gold,'공격 및 보급 누락');
+  check(Object.keys(D.ITEMS).every(k=>ammo.has(k)),'캡슐 누락 '+Array.from(ammo));
+  const first=readSave();
+  check(first.records[id].total===s.kills && first.records[id].wins===1 && first.credits===s.credits,'첫 정산');
+  check(first.bestScore===s.score && document.querySelector('#result-title').textContent.includes('1CC'),'기록');
+  const stats=[id,Math.round(s.time)+'s',s.kills+' kills',s.parts+' parts',s.uses+' skills',s.misses+' misses'];
+  const speed=s.speed;
+  click('#btn-loop');
+  check(s.loop===2 && !s.chapter && s.speed>speed && s.mode==='playing','고속 2주차 진입');
+  for (const code of held) key(code,false);
+  if (id==='gojo') {
+    clearLoop();
+    check(s.victory && s.cleared===2 && s.defeated.length===34,'2-ALL 실패');
+    check(document.querySelector('#result-title').textContent==='2-ALL','2-ALL 결과');
+    check(readSave().records[id].loop===2 && readSave().records[id].wins===1,'루프 기록');
+    stats.push('2-ALL '+Math.round(s.time)+'s');
+    click('#btn-loop');
+    check(s.loop===3 && s.mode==='playing','3주차 재출격');
+    for (const code of held) key(code,false);
+  }
+  tick(150);
+  check(s.enemies.length>0 && s.scroll>0,'루프 편대');
+  // 루프 재개 확인 후에만 남은 잔기를 소진시켜 저장 중복을 검사한다.
+  for (let i=0;i<16 && s.mode==='playing';i++) {
+    p.safe=0;
+    s.bullets.push({x:p.x,y:p.y,vx:0,vy:0,r:4});
     tick();
   }
-  check(state.mode === 'result', '무한 모드 정산 누락');
-  const last = readSave();
-  const run = state.runStats;
-  check(last.records[id].total === old.total + run.kills, '무한 모드 처치 중복');
-  check(last.records[id].wins === old.wins + 1, '무한 모드 승리 중복');
-  check(new Set(last.achievements).size === last.achievements.length, '업적 중복');
-  check(!/NaN|undefined/.test(document.querySelector('#result-modal').innerHTML), '결과 문구 오류');
-  return [id, state.branch, clearTime + 's', run.kills + ' kills', run.parts + ' parts', 'OK'].join(' ');
+  const end=readSave();
+  check(s.mode==='result' && !s.victory && end.records[id].total===s.kills,'루프 종료');
+  check(end.records[id].wins===1 && end.credits===s.credits,'정산 중복');
+  return stats.join(' ')+' 1CC / LOOP OK';
 }

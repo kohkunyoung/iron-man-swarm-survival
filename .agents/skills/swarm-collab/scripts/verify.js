@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * IRON MAN: SWARM SURVIVAL — Antigravity <-> Codex(GPT) Shared Contract Verifier
+ * ROSTER RIFT — Antigravity <-> Codex(GPT) Shared Contract Verifier
  * Zero external dependencies. Run via: node .agents/skills/swarm-collab/scripts/verify.js
  */
 'use strict';
@@ -11,8 +11,8 @@ const vm = require('vm');
 
 const ROOT = path.resolve(__dirname, '../../../..');
 const SCRIPTS = [
-  'js/data.js', 'js/progression.js', 'js/icons.js', 'js/arsenal.js', 'js/cards.js', 'js/tactics.js',
-  'js/samples.js', 'js/audio.js', 'js/abilities.js', 'js/stages.js', 'js/effects.js', 'js/renderer.js', 'js/game.js'
+  'js/data.js', 'js/progression.js', 'js/samples.js', 'js/audio.js', 'js/tactics.js',
+  'js/arsenal.js', 'js/abilities.js', 'js/campaign.js', 'js/stages.js', 'js/renderer.js', 'js/game.js'
 ];
 const failures = [];
 
@@ -43,6 +43,9 @@ const html = fs.readFileSync(htmlPath, 'utf8');
 assert(!/type\s*=\s*["']module["']/i.test(html), 'index.html must not use type="module" (breaks file:// execution)');
 assert(!/<(?:script|link|img|audio)\b[^>]*(?:src|href)\s*=\s*["']https?:\/\//i.test(html), 'index.html must not depend on external http(s) assets/CDNs');
 
+const tags = [...html.matchAll(/<script\s+src="([^"]+)"/g)].map(m => m[1]);
+assert(tags.join() === SCRIPTS.join(), 'Unexpected scripts or load order');
+assert(!/url\(\s*['"]?https?:/.test(fs.readFileSync(path.join(ROOT, 'style.css'), 'utf8')), 'Remote CSS asset');
 let lastPos = -1;
 for (const rel of SCRIPTS) {
   const pos = html.indexOf('src="' + rel + '"');
@@ -65,6 +68,8 @@ if (cacheStart >= 0 && cacheEnd > cacheStart) {
   const block = gameCode.slice(cacheStart, cacheEnd);
   mappedIds = [...block.matchAll(/:\s*['"]([^'"]+)['"]/g)].map(m => m[1]);
   const htmlIdSet = new Set(htmlIds);
+  assert(mappedIds.length === new Set(mappedIds).size, 'Duplicate DOM mapping');
+  for (const id of htmlIds) assert(mappedIds.includes(id), 'Unbound DOM ID ' + id);
   const missingDomIds = mappedIds.filter(id => !htmlIdSet.has(id));
   assert(missingDomIds.length === 0, 'DOM IDs used in cacheDomElements() but missing from index.html: ' + missingDomIds.join(', '));
 }
@@ -137,7 +142,7 @@ if (failures.length === 0) {
       getBoundingClientRect: () => ({ left: 0, top: 0, width: 390, height: 844 }),
       getContext: () => makeMockCtx(),
       addEventListener: (ev, fn) => { (listeners[ev] = listeners[ev] || []).push(fn); },
-      removeEventListener() {},
+      removeEventListener() {}, focus() {},
       click: () => (listeners.click || []).forEach(fn => fn({ currentTarget: el, target: el, preventDefault() {}, stopPropagation() {}, detail: 1 })),
       appendChild: c => { children.push(c); return c; },
       contains: () => true,
@@ -203,7 +208,7 @@ if (failures.length === 0) {
       if (rel === 'js/game.js') {
         const data = sandbox.IronGame.Data;
         storage[data.CONFIG.saveKey] = JSON.stringify({ unlockedSuits: Object.keys(data.SUITS) });
-        elements['shop-modal'].classList.add('hidden');
+        elements['shop-modal'].hidden = true;
       }
       vm.runInContext(sources[rel], sandbox, { filename: rel });
     }
@@ -218,29 +223,26 @@ if (failures.length === 0) {
     const D = IG.Data;
     assert(D.CONFIG && D.CONFIG.saveKey === 'ironman_swarm_save_v1', 'Data.CONFIG.saveKey must remain ironman_swarm_save_v1');
 
-    for (const [sid, s] of Object.entries(D.SUITS || {})) {
-      assert(!!D.WEAPONS[s.weapon], 'SUITS.' + sid + '.weapon references unknown weapon: ' + s.weapon);
+    assert(Object.keys(D.SUITS).length === 3, 'Incomplete roster');
+    for (const suit of Object.values(D.SUITS)) {
+      assert(suit.shot && suit.U && suit.W && suit.bomb && IG.Audio[suit.sound], 'Invalid weapon set ' + suit.id);
     }
-    for (const [wid, w] of Object.entries(D.WEAPONS || {})) {
-      assert(!!D.EVOLUTIONS[w.evolveId], 'WEAPONS.' + wid + '.evolveId references unknown evolution: ' + w.evolveId);
-      assert(!!D.MODULES[w.evolveModule], 'WEAPONS.' + wid + '.evolveModule references unknown module: ' + w.evolveModule);
+    for (const id of 'PMLSEUWFB'.split('').concat('1UP')) {
+      const item = D.ITEMS[id];
+      assert(item && item.color && item.name, 'Missing capsule ' + id);
     }
-    for (const [bid, b] of Object.entries(D.BOSSES || {})) {
-      if ((b.layers || 1) > 1) {
-        assert(Array.isArray(b.layerNames) && b.layerNames.length >= b.layers, 'BOSSES.' + bid + ' missing layerNames for ' + b.layers + ' layers');
-        assert(Array.isArray(b.patternsByLayer) && b.patternsByLayer.length >= b.layers, 'BOSSES.' + bid + ' missing patternsByLayer for ' + b.layers + ' layers');
-      }
+    const route = D.CHAPTERS.flatMap(ch => ch.bosses);
+    assert(D.CHAPTERS.length === 7 && route.length === 17 && new Set(route).size === 17, 'Campaign incomplete');
+    assert(route.at(-1) === 'nexus', 'Final boss must be nexus');
+    for (const id of route) assert(D.BOSSES[id]?.hp > 0 && D.BOSSES[id].pattern, 'Invalid boss ' + id);
+    const assets = IG.Stages.paths;
+    const art = route.concat(D.CHAPTERS.map(c => c.art),
+      Object.keys(D.SUITS).flatMap(id => [id + 'Flight',id + 'Portrait']));
+    assert(new Set(art.map(id => assets[id])).size === 30, 'Expected 30 unique WebP assets');
+    for (const key of [...art, 'title']) {
+      const src = assets[key];
+      assert(src && src.startsWith('art/') && fs.existsSync(path.join(ROOT,src)), 'Missing local art ' + key);
     }
-    for (const wv of (D.WAVES || [])) {
-      for (const ek of Object.keys(wv.weights || {})) {
-        assert(!!D.ENEMIES[ek], 'WAVES weight references unknown enemy: ' + ek);
-      }
-    }
-    for (const ev of (D.EVENTS || [])) {
-      if (ev.type === 'boss') assert(!!D.BOSSES[ev.bossId], 'EVENTS.' + ev.id + ' references unknown boss: ' + ev.bossId);
-      if (ev.type === 'rush') assert(!!D.ENEMIES[ev.ringEnemy], 'EVENTS.' + ev.id + ' references unknown enemy: ' + ev.ringEnemy);
-    }
-
     // Smoke-run lobby + 15 frames of combat per suit
     try {
       nowMs += 16;
@@ -255,7 +257,7 @@ if (failures.length === 0) {
           nowMs += 33;
           rafCb(nowMs);
         }
-        assert(state.time > 0 && state.weapons[0].id === D.SUITS[sid].weapon, 'Combat smoke failed for ' + sid);
+        assert(state.time > 0 && state.shots.length > 0 && state.lives === 3 && state.bombs === 2 && state.slots.length === 2, 'Combat smoke failed for ' + sid);
         elements['btn-pause'].click();
         elements['btn-pause-lobby'].click();
       }
