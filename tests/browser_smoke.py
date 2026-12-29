@@ -1,4 +1,4 @@
-"""브라우저 DOM과 게임 입력을 함께 확인한다. Python Playwright 필요."""
+"""브라우저 DOM과 게임 입력, 전체 폭 채움을 함께 확인한다. Python Playwright 필요."""
 from argparse import ArgumentParser
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -29,9 +29,9 @@ window.readSave = () => JSON.parse(localStorage.getItem('ironman_swarm_save_v1')
 
 LEGACY = """
 localStorage.setItem('ironman_swarm_save_v1', JSON.stringify({
-  credits:1000, bestTime:92, bestKills:81, bestScore:12700, selectedSuit:'gojo',
+  credits:1000, bestTime:92, bestKills:81, bestScore:12700, selectedSuit:'interceptor',
   muted:true, unlockedSuits:{patriot:true}, upgrades:{damage:2,magnet:2},
-  records:{gojo:{total:430,points:[1,0,0]}}
+  records:{gojo:{total:430}}
 }));
 """
 
@@ -48,21 +48,26 @@ def check_ui(page, url):
     page.wait_for_function("Object.keys(IronGame.Stages.paths).every(k => IronGame.Stages.hull(k))")
     run("""() => {
       const {Stages,Data} = IronGame;
-      const canvas=document.createElement('canvas');
-      canvas.width=420;canvas.height=740;
-      const g=canvas.getContext('2d',{willReadFrequently:true});
-      for (const map of Data.CHAPTERS) for (const scroll of [0,455,1077]) {
-        Stages.draw(g,{map,scroll,reduced:true});
-        for (let y=0;y<740;y+=72) {
-          const row=g.getImageData(0,y,420,1).data;
-          if (new Set(new Uint32Array(row.buffer)).size<8) throw Error('전장 공백 '+map.art);
+      for (const width of [420, 960]) {
+        const canvas=document.createElement('canvas');
+        canvas.width=width;canvas.height=740;
+        const g=canvas.getContext('2d',{willReadFrequently:true});
+        for (const map of Data.CHAPTERS) for (const scroll of [0,455,1077]) {
+          Stages.draw(g,{map,scroll,reduced:true});
+          for (let y=0;y<740;y+=72) {
+            const row=g.getImageData(0,y,width,1).data;
+            if (new Set(new Uint32Array(row.buffer)).size<8) throw Error('전장 공백 '+map.art+' '+width);
+          }
         }
       }
       for (const id of Object.keys(Data.SUITS)) {
         const sheet=Stages.hull(id+'Flight');
         if (sheet.width!==528 || sheet.height!==264) throw Error('비행 시트 크기');
+        const canvas=document.createElement('canvas');
+        canvas.width=264;canvas.height=264;
+        const g=canvas.getContext('2d',{willReadFrequently:true});
         for (const x of [0,264]) {
-          g.clearRect(0,0,420,740);
+          g.clearRect(0,0,264,264);
           g.drawImage(sheet,x,0,264,264,0,0,264,264);
           const alpha=(x,y)=>g.getImageData(x,y,1,1).data[3];
           if (alpha(132,132)<220 || alpha(0,0)) throw Error('후면 비행 정렬 '+id);
@@ -70,28 +75,32 @@ def check_ui(page, url):
       }
     }""")
     assert run("readSave().records.gojo.total===430 && readSave().bestScore===12700")
-    assert run("readSave().upgrades.sub===2 && readSave().muted")
-    assert page.locator('#suit-index button[aria-pressed=true]').inner_text().find("고죠") >= 0
+    assert run("readSave().credits===1000 && readSave().upgrades.damage===2 && readSave().muted")
+    assert page.locator('#suit-index button').count() == 2
+    assert page.locator('#suit-index button[aria-pressed=true]').inner_text().find("키자루") >= 0
     for w, h in [(320, 568), (390, 844), (1280, 720), (360, 640)]:
         page.set_viewport_size({"width": w, "height": h})
         assert run("document.body.scrollWidth<=innerWidth+1")
         assert run("document.querySelector('#btn-start-game').getBoundingClientRect().bottom<=innerHeight")
-    page.tap("#btn-open-shop")
-    page.tap('[data-buy="power"]')
-    assert run("readSave().credits===750 && readSave().upgrades.power===1")
-    page.tap('[data-tab="lab"]')
-    page.tap('[data-buy="1"]')
-    assert run("readSave().records.gojo.points.join()==='1,1,0'")
-    page.tap('[data-tab="guide"]')
-    assert "무량공처" in page.locator('#shop-content').inner_text()
-    page.tap('#btn-close-shop')
-    page.tap('#suit-index button:nth-child(2)')
+    page.tap("#btn-help")
+    assert page.locator('button[data-buy]').count() == 0
+    assert "팔척경공옥" in page.locator('#guide-content').inner_text()
+    assert "아크 배리어" not in page.locator('#guide-content').inner_text()
+    page.tap('[data-tab="records"]')
+    assert "순수 실력 모드" in page.locator('#guide-content').inner_text()
+    page.tap('#btn-close-guide')
+    page.tap('#suit-index button:nth-child(1)')
     page.tap('#btn-start-game')
     run("window.s=IronGame.Game.getState(); tick(3)")
-    assert run("s.suit.id==='kizaru' && s.lives===3 && s.bombs===2 && s.power===2")
+    assert run("s.suit.id==='kizaru' && s.lives===3 && s.bombs===2 && s.power===1")
+    for w, h in [(1280, 720), (390, 844), (360, 640)]:
+        page.set_viewport_size({"width": w, "height": h})
+        box = page.locator("#game-canvas").bounding_box()
+        assert abs(box["x"]) < 1 and abs(box["width"] - w) < 1, f"양옆 여백 발생: {w}x{h} -> {box}"
     assert run("document.querySelector('#btn-bomb').getBoundingClientRect().bottom<=innerHeight+1")
     # 트래킹은 손을 댄 위치로 점프하지 않고 프레임 전에도 CSS 픽셀의 변위만큼 움직인다.
     canvas = page.locator("#game-canvas").bounding_box()
+    dims = run("[IronGame.Data.WIDTH, IronGame.Data.HEIGHT]")
     start = run("[s.player.x,s.player.y]")
     page.mouse.move(canvas["x"]+34, canvas["y"]+68)
     page.mouse.down()
@@ -99,8 +108,8 @@ def check_ui(page, url):
     page.mouse.move(canvas["x"]+72, canvas["y"]+36)
     page.mouse.up()
     end = run("[s.player.x,s.player.y]")
-    assert abs((end[0]-start[0])*canvas["width"]/420-38*1.15) < 1.5
-    assert abs((end[1]-start[1])*canvas["height"]/740+32*1.15) < 1.5
+    assert abs((end[0]-start[0])*canvas["width"]/dims[0]-38*1.15) < 1.5
+    assert abs((end[1]-start[1])*canvas["height"]/dims[1]+32*1.15) < 1.5
     page.keyboard.down("Shift")
     page.keyboard.down("ArrowLeft")
     run("tick(12)")
@@ -108,7 +117,7 @@ def check_ui(page, url):
     page.keyboard.up("Shift")
     assert abs(end[0]-run("s.player.x")-24.6) < .01
     run("""() => {
-      for (const id of ['P','P','L','L','U','F']) IronGame.Tactics.drop(s,id,s.player.x,s.player.y);
+      for (const id of ['P','P','P','L','L','U','F']) IronGame.Tactics.drop(s,id,s.player.x,s.player.y);
       tick(2);
     }""")
     assert run("s.power===4 && s.sub==='L' && s.rank===2 && s.slots.join()==='U,F'")
@@ -188,7 +197,7 @@ def main():
             browser = getattr(playwright, args.engine).launch(executable_path=args.executable)
             page = browser.new_page(viewport={"width": 360, "height": 640}, has_touch=True)
             check_ui(page, url)
-            print(args.engine, "UI·저장·입력·캡슐·봄·잔기·부위·재출격 통과", flush=True)
+            print(args.engine, "UI·전체폭·저장·입력·캡슐·봄·잔기·부위·재출격 통과", flush=True)
             if args.campaign:
                 test = (ROOT / "tests/campaign.js").read_text()
                 for suit in page.evaluate("Object.keys(IronGame.Data.SUITS)"):

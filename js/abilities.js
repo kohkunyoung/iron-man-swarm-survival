@@ -1,12 +1,11 @@
 'use strict';
 /* 액티브 캡슐과 봄은 서로 다른 자원을 쓴다. 모든 예약 동작은 게임 시간으로 처리한다. */
 window.IronGame.Abilities = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G}) {
-  const W=D.WIDTH, H=D.HEIGHT;
   const available = s => s.mode==='playing' && s.phase!=='clear';
   function dash(s) {
     const p=s.player;
     if (!available(s) || p.cool>0) return false;
-    p.cool=1.7*(1-.08*s.talents[1]);
+    p.cool=1.7;
     p.safe=Math.max(p.safe,.32);
     p.roll=.21;
     p.rollX=p.dx; p.rollY=p.dy;
@@ -16,6 +15,7 @@ window.IronGame.Abilities = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G}) 
   }
   function bomb(s) {
     if (!available(s) || s.bombs<=0 || s.bombTime>0) return false;
+    const span=Math.max(900,Math.hypot(D.WIDTH,D.HEIGHT));
     s.bombs--;
     s.bombsUsed++;
     s.bombTime=s.suit.id==='gojo' ? 4 : 3;
@@ -23,55 +23,52 @@ window.IronGame.Abilities = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G}) 
     s.ultimateShots=0; s.bombTick=0;
     s.cutin=s.cutIns ? .7 : 0;
     T.clear(s);
-    T.effect(s,'wave',s.player.x,s.player.y,s.suit.color,830,.62);
-    G.area(s,s.player,900,s.scale*275);
+    T.effect(s,'wave',s.player.x,s.player.y,s.suit.color,span*.92,.62);
+    G.area(s,s.player,span,s.scale*275);
     T.notice(s,s.suit.bomb,s.suit.color);
     A.power();
-    A[{interceptor:'playOverdrive', kizaru:'playKizaruWarp', gojo:'playDomainExpansion'}[s.suit.id]]();
+    A[s.suit.id==='gojo' ? 'playDomainExpansion' : 'playKizaruWarp']();
     return true;
   }
 
-  function purple(s, power, duration) {
-    G.shot(s,'purple',s.player.x,s.player.y-28,0,-345/duration,'#bb58ff',power,58,{pierce:true});
+  function purple(s, power) {
+    G.shot(s,'purple',s.player.x,s.player.y-28,0,-345,'#bb58ff',power,58,{pierce:true});
     A.playHollowPurple();
   }
   function use(s,index) {
     const id=s.slots[index];
     if (!available(s) || !id) return false;
-    const length=1+.1*s.mods.active+.10*s.talents[2];
-    const force=s.scale*(1+.1*s.mods.active);
+    const force=s.scale;
     const p=s.player;
-    const timer={U:1.86,W:8,F:3.2}[id]*length;
+    const timer={U:1.86,W:8,F:3.2}[id];
     const skill={id,remaining:timer,life:timer,delay:0,step:0,force,x:p.x,y:Math.max(84,p.y-194)};
     s.slots[index]=null;
     s.uses++;
     T.notice(s,s.suit[id] || '특이점 · 극저온 빙결',D.ITEMS[id].color);
     if (id==='U' && s.suit.id==='gojo') {
-      purple(s,force*1680,length);
+      purple(s,force*1680);
     } else {
       s.skills.push(skill);
       if (id==='F') A.playGojoBlue();
       else if (id==='W') A.playEvolution();
-      else if (s.suit.id==='kizaru') A.playKizaruWarp();
-      else A.playUnibeam();
+      else A.playKizaruWarp();
     }
     return true;
   }
 
-  function formation(s,skill) {
-    const p=s.player, gojo=s.suit.id==='gojo', light=s.suit.id==='kizaru';
-    const count=light || gojo ? 2 : 5;
+  function formation(s) {
+    const p=s.player, light=s.suit.id==='kizaru';
     const points=[];
-    for (let i=0;i<count;i++) {
-      const a=i*Math.PI*2/count+s.time*2.7;
-      const x=p.x+(light ? (i ? 64 : -64) : Math.cos(a)*(gojo?85:62));
-      const y=p.y+(light ? 14 : Math.sin(a)*(gojo?85:38));
+    for (let i=0;i<2;i++) {
+      const a=i*Math.PI+s.time*2.7;
+      const x=p.x+(light ? (i ? 64 : -64) : Math.cos(a)*85);
+      const y=p.y+(light ? 14 : Math.sin(a)*85);
       points.push({x,y,i});
     }
     return points;
   }
   function wingmen(s,skill) {
-    const gojo=s.suit.id==='gojo', light=s.suit.id==='kizaru';
+    const gojo=s.suit.id==='gojo';
     skill.delay+=gojo ? .62 : .23;
     for (const c of formation(s,skill)) {
       const aim=G.near(s,c);
@@ -82,20 +79,13 @@ window.IronGame.Abilities = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G}) 
         G.area(s,center,90,skill.force*137,.33);
         T.effect(s,'burst',center.x,center.y,color,95,.42);
         if (c.i) A.playGojoRed(); else A.playGojoBlue();
-      } else if (light) {
-        G.beam(s,c,aim || {x:c.x,y:0},s.suit.color,6,skill.force*52);
       } else {
-        G.shot(s,'bolt',c.x,c.y,0,-590,s.suit.color,skill.force*21,4,{home:13});
+        G.beam(s,c,aim || {x:c.x,y:0},s.suit.color,6,skill.force*52);
       }
     }
   }
   function overcharge(s,c) {
-    const p=s.player;
-    if (s.suit.id==='interceptor') {
-      c.delay+=.094;
-      G.beam(s,p,{x:p.x,y:-14},'#5dffff',48,c.force*92,.13);
-      return;
-    }
+    const W=D.WIDTH, p=s.player;
     c.delay+=.25;
     const side=c.step%2 ? 1 : -1;
     const aim=G.near(s,{x:p.x,y:156}) || {x:p.x,y:p.y-192};
@@ -109,6 +99,7 @@ window.IronGame.Abilities = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G}) 
     A.playKizaruLaser();
   }
   function update(s,dt) {
+    const span=Math.max(900,Math.hypot(D.WIDTH,D.HEIGHT));
     s.cutin=Math.max(0,s.cutin-dt);
     if (s.bombTime>0) {
       s.bombTime=Math.max(0,s.bombTime-dt);
@@ -126,22 +117,11 @@ window.IronGame.Abilities = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G}) 
         }
         if (s.bombTime===0) T.clear(s);
       } else if (s.bombTick<=0) {
-        if (s.suit.id==='interceptor') {
-          s.bombTick+=.23;
-          for (let i=0;i<8;i++) {
-            const x=26+i*52;
-            G.shot(s,'missile',x,H+5,0,-680,'#ff8c34',s.scale*39,5,{home:6,burst:42});
-            T.effect(s,'burst',x,70+(i*97+s.ultimateShots*17)%(H-190),'#ff922a',46,.35);
-          }
-          s.ultimateShots+=8;
-          A.playMissile();
-        } else {
-          s.bombTick+=.4;
-          G.area(s,s.player,900,s.scale*154,.48);
-          T.effect(s,'wave',s.player.x,s.player.y,'#9973ff',560,.62);
-        }
+        s.bombTick+=.4;
+        G.area(s,s.player,span,s.scale*154,.48);
+        T.effect(s,'wave',s.player.x,s.player.y,'#9973ff',span*.62,.62);
       }
-      if (!s.bombTime && s.suit.id==='gojo') purple(s,s.scale*755,1);
+      if (!s.bombTime && s.suit.id==='gojo') purple(s,s.scale*755);
     }
     s.skills=s.skills.filter(c=>{
       c.remaining-=dt; c.delay-=dt;

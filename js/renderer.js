@@ -1,7 +1,7 @@
-/* 420 × 740 정수 픽셀 버퍼. 적탄과 판정점은 모든 아군 효과 위에 그린다. */
+/* 화면 비율에 맞춘 정수 픽셀 버퍼. 적탄과 판정점은 모든 아군 효과 위에 그린다. */
 'use strict';
 window.IronGame.Renderer = (function ({Data:D, Stages, Tactics:T, Arsenal:G, Abilities:Skills}) {
-  const {WIDTH:W,HEIGHT:H}=D, tau=Math.PI*2;
+  const tau=Math.PI*2;
   const round=Math.round, sin=Math.sin, cos=Math.cos;
   let g;
   const sprites={};
@@ -33,8 +33,35 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Tactics:T, Arsenal:G, Abi
     });
     return tile;
   }
+  function resize(canvas,state) {
+    const rect=canvas.getBoundingClientRect?.();
+    const cw=rect?.width || 0, ch=rect?.height || 0;
+    const oldW=D.WIDTH, oldH=D.HEIGHT;
+    if (cw>0 && ch>0) {
+      const aspect=cw/ch;
+      if (aspect>=D.BASE_WIDTH/D.BASE_HEIGHT) {
+        D.HEIGHT=D.BASE_HEIGHT;
+        D.WIDTH=Math.min(1680,Math.max(D.BASE_WIDTH,round(D.BASE_HEIGHT*aspect)));
+      } else {
+        D.WIDTH=D.BASE_WIDTH;
+        D.HEIGHT=Math.min(940,Math.max(D.BASE_HEIGHT,round(D.BASE_WIDTH/aspect)));
+      }
+    } else {
+      D.WIDTH=D.BASE_WIDTH;
+      D.HEIGHT=D.BASE_HEIGHT;
+    }
+    if (canvas.width!==D.WIDTH || canvas.height!==D.HEIGHT) {
+      canvas.width=D.WIDTH;
+      canvas.height=D.HEIGHT;
+      if (g) g.imageSmoothingEnabled=false;
+    }
+    if (state?.player && (oldW!==D.WIDTH || oldH!==D.HEIGHT)) {
+      state.player.x=T.clamp(state.player.x*D.WIDTH/oldW,12,D.WIDTH-12);
+      state.player.y=T.clamp(state.player.y*D.HEIGHT/oldH,24,D.HEIGHT-23);
+    }
+  }
   function init(canvas) {
-    canvas.width=W; canvas.height=H;
+    canvas.width=D.WIDTH; canvas.height=D.HEIGHT;
     g=canvas.getContext('2d',{alpha:false});
     g.imageSmoothingEnabled=false;
     sprites.fighter=bake('fighter',['#201238','#504677','#8179af','#d5e9f9','#ff235a','#fff77a']);
@@ -67,6 +94,7 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Tactics:T, Arsenal:G, Abi
     g.strokeText(value,round(x),round(y)); g.fillStyle=color; g.fillText(value,round(x),round(y));
   }
   function panel(y,height,c) {
+    const W=D.WIDTH;
     rect(0,y,W,height,'#07051bee');
     for (const yy of [y,y+height-3]) {
       rect(0,yy,W,3,c);
@@ -116,7 +144,6 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Tactics:T, Arsenal:G, Abi
     const ship=Stages.hull(b.def.id);
     const w=b.exposed ? 242 : 294, h=b.exposed ? 166 : 200;
     if (ship) {
-      // 코어 노출 시 선체 외피를 좌우로 분리해 날린다.
       if (b.shed>0) {
         g.save(); g.globalAlpha=b.shed/.62;
         for (const sign of [-1,1]) {
@@ -192,11 +219,6 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Tactics:T, Arsenal:G, Abi
     pilot(s,p.x,p.y,66,attack && !p.entry && !p.roll,p.roll);
     g.globalAlpha=1;
     if (p.safe>0) ring(p.x,p.y,30+sin(s.time*13)*2,'#88edffcd',1.5);
-    if (s.sub==='S') for (const o of G.barrier(s)) {
-      g.beginPath(); g.arc(p.x,p.y,54,o.a-.28,o.a+.28);
-      g.lineWidth=5; g.strokeStyle=s.rank===2?'#34ff9a':'#3fc586'; g.stroke();
-      star(o.x,o.y,6,'#58ffa1');
-    }
   }
   function projectile(b) {
     const {x,y,color:c,r}=b;
@@ -296,41 +318,39 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Tactics:T, Arsenal:G, Abi
         if (s.suit.id==='gojo') ring(s.player.x,s.player.y,85,'#77ccff');
         for (const o of Skills.formation(s,skill)) {
           if (s.suit.id==='gojo') disc(o.x,o.y,11,o.i?'#ff2857':'#39aaff');
-          else pilot(s,o.x,o.y,s.suit.id==='kizaru'?52:30,true);
+          else pilot(s,o.x,o.y,52,true);
         }
       }
     }
-    if (s.bombTime>0 && s.suit.id==='interceptor') for (let i=0;i<8;i++) {
-      pilot(s,26+i*52,H-48+sin(i+s.time*9)*14,42,true);
-    }
   }
   function overlay(s) {
+    const W=D.WIDTH, H=D.HEIGHT, cx=W/2;
     if (s.phase==='clear') {
       const r=s.summary;
       panel(217,249,'#ffc635');
-      text('STAGE '+(s.chapter+1)+' CLEAR',210,255,33,'#ffe95c');
+      text('STAGE '+(s.chapter+1)+' CLEAR',cx,255,33,'#ffe95c');
       for (const [i,line] of ['격추율      '+r.rate+'%', '골드바 최대 체인    ×'+r.chain,
-        '노미스 보너스    +'+r.bonus].entries()) text(line,210,302+31*i,17,'#fff');
-      text('+'+r.score+' PTS   +'+r.credits+' CR',210,417,21,'#6dfcff');
+        '노미스 보너스    +'+r.bonus].entries()) text(line,cx,302+31*i,17,'#fff');
+      text('STAGE BONUS  +'+r.score+' PTS',cx,417,21,'#6dfcff');
     } else if (s.phase==='warning') {
       const hue=Math.floor(s.time*6)%2?'#ff365a':'#ff9c40';
       panel(250,108,hue);
-      text('WARNING',210,286,38,hue);
-      text('// HUGE BATTLESHIP APPROACHING',210,330,17,'#fff1c1');
+      text('WARNING',cx,286,38,hue);
+      text('// HUGE BATTLESHIP APPROACHING',cx,330,17,'#fff1c1');
     } else if (s.mission>0) {
       const y=255;
       panel(y,100,'#64deff');
-      text('STAGE '+(s.chapter+1)+' — MISSION START!',210,y+32,24,'#ffe662');
-      text(s.map.name,210,y+68,18,'#f9ffff');
+      text('STAGE '+(s.chapter+1)+' — MISSION START!',cx,y+32,24,'#ffe662');
+      text(s.map.name,cx,y+68,18,'#f9ffff');
     } else if (s.boss) {
-      text(s.boss.def.name+(s.boss.exposed?'  /  OVERHEAT':''),W/2,15,14,s.boss.exposed?'#ff9473':'#fffecd');
+      text(s.boss.def.name+(s.boss.exposed?'  /  OVERHEAT':''),cx,15,14,s.boss.exposed?'#ff9473':'#fffecd');
     }
     if (s.cutin>0) {
-      const art=Stages.hull(s.suit.id+'Portrait');
+      const art=Stages.hull(s.suit.id+'Portrait'), left=Math.max(0,cx-210);
       panel(54,98,s.suit.color);
-      if (art) g.drawImage(art,0,36,art.width,166,0,57,156,92);
-      text(s.suit.bomb,288,107,17,s.suit.color);
-    } else if (s.notice && s.phase!=='clear') text(s.notice.text,210,H-21,16,s.notice.color);
+      if (art) g.drawImage(art,0,36,art.width,166,left,57,156,92);
+      text(s.suit.bomb,left+288,107,17,s.suit.color);
+    } else if (s.notice && s.phase!=='clear') text(s.notice.text,cx,H-21,16,s.notice.color);
   }
   function drawEnemyDangerForeground(s) {
     for (const b of s.bullets) {
@@ -346,12 +366,14 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Tactics:T, Arsenal:G, Abi
     disc(p.x,p.y,D.CORE,'#5cfff6'); disc(p.x,p.y,3,'#fff');
   }
   function renderGame(s) {
+    const W=D.WIDTH, H=D.HEIGHT;
     Stages.draw(g,s);
     if (s.bombTime>0 && s.suit.id==='gojo') {
+      const cx=W/2, cy=H*.33, reach=Math.ceil(Math.hypot(W,H)*.76);
       rect(0,0,W,H,'#050013dd');
       for (let i=0;i<96;i++) {
-        const r=(s.time*316+i*77)%558;
-        line(210+r*sin(i),245+r*cos(i),210+r*1.12*sin(i),245+r*1.12*cos(i),1,'#9dd4ff95');
+        const r=(s.time*316+i*77)%reach;
+        line(cx+r*sin(i),cy+r*cos(i),cx+r*1.12*sin(i),cy+r*1.12*cos(i),1,'#9dd4ff95');
       }
     }
     for (const e of s.enemies) if (e.ground) enemy(e,s);
@@ -372,5 +394,5 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Tactics:T, Arsenal:G, Abi
     overlay(s);
     drawEnemyDangerForeground(s);
   }
-  return {init,renderGame};
+  return {init,resize,renderGame};
 })(window.IronGame);

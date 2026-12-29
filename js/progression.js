@@ -1,12 +1,9 @@
-/* 저장소 I/O는 game.js에서만 한다. 알려지지 않은 필드는 그대로 보존한다. */
+/* 저장소 I/O는 game.js에서만 한다. 기존 저장 키의 하위 호환 필드는 보존하되 영구 스탯 강화는 사용하지 않는다. */
 window.IronGame.Progression = (function (D) {
   'use strict';
   const number = n => Number.isFinite(+n) && +n >= 0 ? +n : 0;
   const integer = n => Math.floor(number(n));
   const map = o => o && typeof o === 'object' && !Array.isArray(o) ? o : {};
-  const thresholds = [100, 400, 900, 1800, 3600, 7200];
-  const talents = ['주포 위력 +6%', '롤 대기 −8%', '전술 지속 +10%'];
-  const remaining = r => thresholds.filter(n => r.total >= n).length - r.points.reduce((a,b) => a+b, 0);
 
   function load(raw) {
     const s = map(raw);
@@ -24,38 +21,23 @@ window.IronGame.Progression = (function (D) {
     for (const [key, fallback] of [['music',70],['sfx',85],['opacity',86]]) {
       s[key] = Number.isFinite(s[key]) ? Math.min(100, Math.max(key === 'opacity' ? 20 : 0, Math.round(s[key]))) : fallback;
     }
-    s.upgrades = map(s.upgrades);
-    for (const u of D.SHOP_UPGRADES) {
-      s.upgrades[u.id] = Math.min(u.costs.length, integer(s.upgrades[u.id] ?? s.upgrades[u.old]));
-    }
+    const oldUpgrades = map(s.upgrades);
+    s.upgrades = {};
+    for (const k of Object.keys(oldUpgrades)) s.upgrades[k] = integer(oldUpgrades[k]);
     s.records = map(s.records);
     for (const id of s.unlockedSuits) {
       const r = s.records[id] = map(s.records[id]);
       for (const k of ['kills','total','wins','score','loop']) r[k] = integer(r[k]);
       r.time = number(r.time);
-      const original = Array.isArray(r.points) ? r.points : [];
-      r.points = [0,0,0];
-      r.points.forEach((_, i) => { r.points[i] = Math.min(remaining(r), 2, integer(original[i])); });
       s.bestScore = Math.max(s.bestScore, r.score);
     }
     return s;
   }
 
-  function purchase(save, id) {
-    const def = D.SHOP_UPGRADES.find(u => u.id === id);
-    const cost = def && def.costs[save.upgrades[id]];
-    if (!cost || cost > save.credits) return false;
-    save.credits -= cost;
-    save.upgrades[id]++;
-    return true;
-  }
-
-  // 스테이지 정산, 루프 재개, 패배나 중도 복귀가 겹쳐도 출격당 한 번만 누적.
+  // 스테이지 정산, 루프 재개, 패배나 중도 복귀가 겹쳐도 출격당 한 번만 누적한다.
   function bank(s, save) {
     const r = save.records[s.suit.id];
-    save.credits += s.credits - s.paid;
     r.total += s.kills - s.counted;
-    s.paid = s.credits;
     s.counted = s.kills;
     save.bestTime = Math.max(save.bestTime, s.time);
     save.bestKills = Math.max(save.bestKills, s.kills);
@@ -66,5 +48,5 @@ window.IronGame.Progression = (function (D) {
     if (s.cleared > 0 && !s.winRecorded) { r.wins++; s.winRecorded = true; }
     r.loop = Math.max(r.loop, s.cleared);
   }
-  return { load, bank, purchase, remaining, thresholds, talents };
+  return { load, bank };
 })(window.IronGame.Data);

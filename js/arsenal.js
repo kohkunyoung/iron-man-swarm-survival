@@ -1,8 +1,6 @@
 'use strict';
 /* 아군 사격. 포구에서 그려지는 궤적과 충돌 검사는 같은 선분을 쓴다. */
 window.IronGame.Arsenal = (function ({Data:D, Audio:A, Tactics:T}) {
-  const {WIDTH:W, HEIGHT:H} = D;
-  const tau = 2*Math.PI;
   function ports(t) { return t.ports || [t]; }
   function near(s, point, range = 1200, omit) {
     let best = null;
@@ -49,52 +47,32 @@ window.IronGame.Arsenal = (function ({Data:D, Audio:A, Tactics:T}) {
   function main(s) {
     const p=s.player, suit=s.suit, power=s.power;
     const k=suit.id==='kizaru', g=suit.id==='gojo';
-    const amount=suit.damage*s.scale*(1+.08*s.mods.damage+.06*s.talents[0])*(1+(power-1)*.13);
+    const amount=suit.damage*s.scale*(1+(power-1)*.13);
     s.volley++;
     const red=g && s.volley%3===0;
     const color=g ? red ? '#ff3d71' : '#4197ff' : suit.color;
-    const kind=g ? red ? 'red' : 'blue' : k ? 'ray' : 'bolt';
-    const fire=(x,y,vx,ratio,size)=>shot(s,kind,x,y,vx,k ? -1120 : g ? -770 : -910,color,
+    const kind=g ? red ? 'red' : 'blue' : 'ray';
+    const fire=(x,y,vx,ratio,size)=>shot(s,kind,x,y,vx,k ? -1120 : -770,color,
       amount*ratio,size,{pierce:k, burst:g ? red ? 44 : 30 : 0});
     const lines = [[0],[-6,6],[-12,0,12],[-17,-6,6,17]][power-1];
     for (const offset of lines) fire(p.x+offset,p.y-18,offset*1.45,power===1 ? 1 : .67,g ? 7 : 4);
     for (const o of options(s)) {
       if (power===1 && s.volley%3) continue;
-      if (suit.id==='interceptor' && s.volley%6===0) {
-        shot(s,'bolt',o.x,o.y,o.side*120,-488,'#7bfdff',amount*1.25,4,{home:9,burst:29});
-      }
       fire(o.x,o.y,-o.side*13,.33+power*.04,3);
       if (power>=3) fire(o.x,o.y,o.side*95,.29,3);
       if (power===4) fire(o.x,o.y,o.side*178,.24,3);
     }
     A[red ? 'playGojoRed' : suit.sound]();
   }
-  function barrier(s) {
-    return Array.from({length:s.rank===2 ? 4 : 3},(_,i)=>{
-      const a = s.time*4.9+i*tau/(s.rank===2 ? 4 : 3);
-      return {x:s.player.x+Math.cos(a)*54,y:s.player.y+Math.sin(a)*54,a};
-    });
-  }
   function secondary(s,dt) {
     if (!s.sub) return;
     const p=s.player, id=s.sub, color=D.ITEMS[id].color;
     const evolved=s.rank===2;
-    const power=s.scale*(1+.12*s.mods.sub);
-    const towers = id==='S' ? barrier(s) : [];
-    if (id==='S' && evolved) {
-      s.bullets=s.bullets.filter(b=>{
-        if (!towers.some(o=>T.distance(o,b)<17)) return true;
-        T.effect(s,'spark',b.x,b.y,color,22,.2);
-        shot(s,'bolt',b.x,b.y,-b.vx,-Math.max(480,Math.abs(b.vy)),color,90*power,5,{home:8});
-        return false;
-      });
-    }
+    const power=s.scale;
     s.subTimer -= dt;
     if (s.subTimer>0) return;
-    s.subTimer += {M:.69,L:.74,E:1.58,S:.105}[id]*(1-.05*s.mods.sub);
-    if (id==='S') {
-      for (const o of towers) area(s,o,19,(evolved ? 58 : 34)*power);
-    } else if (id==='M') {
+    s.subTimer += {M:.69,L:.74,E:1.58}[id];
+    if (id==='M') {
       for (const dir of [-1,1]) for (let i=0;i<(evolved?4:1);i++) {
         shot(s,'missile',p.x+dir*17,p.y-i*9,dir*(140+i*96),-405,color,power*45,5,{home:8,burst:34});
       }
@@ -143,6 +121,7 @@ window.IronGame.Arsenal = (function ({Data:D, Audio:A, Tactics:T}) {
     }
   }
   function fly(s,dt) {
+    const W=D.WIDTH, H=D.HEIGHT;
     const targets=T.live(s);
     s.shots=s.shots.filter(b=>{
       b.age+=dt;
@@ -181,5 +160,5 @@ window.IronGame.Arsenal = (function ({Data:D, Audio:A, Tactics:T}) {
     secondary(s,dt);
     fly(s,dt);
   }
-  return {near,area,beam,shot,pull,barrier,options,update,separation};
+  return {near,area,beam,shot,pull,options,update,separation};
 })(window.IronGame);

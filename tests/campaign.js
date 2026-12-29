@@ -27,14 +27,14 @@ id => {
       if (s.phase==='warning') warnings.add(s.waveSeed);
       if (s.phase==='clear') {
         summaries.add(s.chapter);
-        check(s.summary.rate<=100 && s.summary.credits>0,'정산');
+        check(s.summary.rate<=100 && s.summary.score>0,'정산');
       }
       for (const e of s.enemies) if (e.ground) ground.add(e.kind);
       for (const o of s.items) ammo.add(o.id);
       const loot=s.items.find(o=>o.y>260 && (o.id==='1UP' || o.id==='B' || o.id==='P' && s.power<4 ||
         (!s.sub || s.rank<2 && o.id===s.sub) && D.ITEMS[o.id]?.sub ||
         D.ITEMS[o.id]?.active && s.slots.includes(null)));
-      const x=loot?.x??(s.boss?s.boss.x:210+116*Math.sin(s.time*1.3)), y=loot?.y??580;
+      const x=loot?.x??(s.boss?s.boss.x:D.WIDTH/2+116*Math.sin(s.time*1.3)), y=loot?.y??(D.HEIGHT-160);
       if (!p.safe && s.bullets.some(t=>T.distance(t,p)<28)) tap(p.cool?'KeyQ':'KeyX');
       if (s.boss?.age>1.1) {
         if (s.slots[0]) tap('KeyE');
@@ -43,7 +43,7 @@ id => {
       key('ArrowLeft',p.x>x+4); key('ArrowRight',p.x<x-4);
       key('ArrowUp',p.y>y+5); key('ArrowDown',p.y<y-5);
       tick();
-      check(p.x>=12 && p.x<=408 && p.y>=24 && p.y<=717 && Number.isFinite(s.score),'좌표·점수');
+      check(p.x>=12 && p.x<=D.WIDTH-12 && p.y>=24 && p.y<=D.HEIGHT-23 && Number.isFinite(s.score),'좌표·점수');
     }
   }
   clearLoop();
@@ -52,7 +52,7 @@ id => {
   check(ground.size===3 && s.formations && s.parts && s.uses && s.bombsUsed && s.gold,'공격 및 보급 누락');
   check(Object.keys(D.ITEMS).every(k=>ammo.has(k)),'캡슐 누락 '+Array.from(ammo));
   const first=readSave();
-  check(first.records[id].total===s.kills && first.records[id].wins===1 && first.credits===s.credits,'첫 정산');
+  check(first.records[id].total===s.kills && first.records[id].wins===1,'첫 정산');
   check(first.bestScore===s.score && document.querySelector('#result-title').textContent.includes('1CC'),'기록');
   const stats=[id,Math.round(s.time)+'s',s.kills+' kills',s.parts+' parts',s.uses+' skills',s.misses+' misses'];
   const speed=s.speed;
@@ -79,6 +79,6 @@ id => {
   }
   const end=readSave();
   check(s.mode==='result' && !s.victory && end.records[id].total===s.kills,'루프 종료');
-  check(end.records[id].wins===1 && end.credits===s.credits,'정산 중복');
+  check(end.records[id].wins===1,'정산 중복');
   return stats.join(' ')+' 1CC / LOOP OK';
 }

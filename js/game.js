@@ -2,26 +2,21 @@
 'use strict';
 window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Renderer, Campaign, Abilities, Tactics:T, Audio:A}) {
   const dom={}, keys=new Set(), pilots=Object.keys(D.SUITS);
-  let s={mode:'lobby'}, save, blocked=false, last=null, drag=null, tab='', focusBeforeShop;
+  let s={mode:'lobby'}, save, blocked=false, last=null, drag=null, tab='guide', focusBeforeGuide;
   let savedStage=0, lastStage=-1;
   function cacheDomElements() {
     const ids = {
       saveNotice: 'save-notice',
       lobby: 'lobby',
       bestScore: 'best-score',
-      credits: 'credits',
       btnSound: 'btn-sound',
       suitIndex: 'suit-index',
       shotName: 'shot-name',
       bombName: 'bomb-name',
       btnDifficulty: 'btn-difficulty',
       btnStartGame: 'btn-start-game',
-      btnOpenShop: 'btn-open-shop',
       btnHelp: 'btn-help',
       battle: 'battle',
-      pilotArt: 'pilot-art',
-      pilotName: 'pilot-name',
-      route: 'route',
       hudScore: 'hud-score',
       hudBest: 'hud-best',
       hudStage: 'hud-stage',
@@ -37,12 +32,10 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Renderer, Camp
       btnSkill1: 'btn-skill-1',
       btnSkill2: 'btn-skill-2',
       btnBomb: 'btn-bomb',
-      quickGuide: 'quick-guide',
-      shopModal: 'shop-modal',
-      shopCredits: 'shop-credits',
-      btnCloseShop: 'btn-close-shop',
-      labNav: 'lab-nav',
-      shopContent: 'shop-content',
+      guideModal: 'guide-modal',
+      btnCloseGuide: 'btn-close-guide',
+      guideNav: 'guide-nav',
+      guideContent: 'guide-content',
       pauseModal: 'pause-modal',
       pauseLoadout: 'pause-loadout',
       musicLevel: 'music-level',
@@ -97,7 +90,6 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Renderer, Camp
     write();
   }
   function digits(n) { return String(n).padStart(8,'0'); }
-  function score(v) { return v.toLocaleString('en-US'); }
   function badge(id) {
     return '<span class="badge" style="--tone:'+D.ITEMS[id].color+'">'+id+'</span>';
   }
@@ -108,7 +100,6 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Renderer, Camp
     dom.lobby.hidden=false;
     dom.battle.hidden=dom.pauseModal.hidden=dom.resultModal.hidden=true;
     dom.bestScore.textContent=digits(save.bestScore);
-    dom.credits.textContent=score(save.credits);
     dom.btnDifficulty.textContent=D.DIFFICULTIES[save.difficulty].name+' ›';
     const suit=D.SUITS[save.selectedSuit];
     dom.shotName.textContent=suit.shot;
@@ -139,6 +130,9 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Renderer, Camp
   function clearInput() { keys.clear(); drag=null; last=null; }
   function start(loop) {
     A.unlock(); clearInput();
+    dom.lobby.hidden=dom.resultModal.hidden=dom.pauseModal.hidden=true;
+    dom.battle.hidden=false;
+    Renderer.resize(dom.gameCanvas,loop ? s : null);
     if (loop) {
       if (!Campaign.nextLoop(s)) return;
     } else {
@@ -146,12 +140,6 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Renderer, Camp
       savedStage=0;
     }
     lastStage=-1;
-    dom.lobby.hidden=dom.resultModal.hidden=dom.pauseModal.hidden=true;
-    dom.battle.hidden=false;
-    dom.pilotName.style.setProperty('--tone',s.suit.color);
-    dom.pilotName.textContent=s.suit.name;
-    dom.pilotArt.src=Stages.paths[s.suit.id+'Portrait'];
-    dom.quickGuide.innerHTML=Object.entries(D.ITEMS).map(([id,v])=>'<p>'+badge(id)+' '+v.name+'</p>').join('');
     A.startBgm();
     hud();
     Renderer.renderGame(s);
@@ -163,7 +151,6 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Renderer, Camp
   function hud() {
     if (lastStage!==s.chapter) {
       lastStage=s.chapter;
-      dom.route.innerHTML=D.CHAPTERS.map((m,i)=>'<div class="'+(i===s.chapter?'current':'')+'">0'+(i+1)+'  '+m.name+'</div>').join('');
       dom.hudStage.textContent='STAGE '+(s.loop===1?'':s.loop+'-')+(s.chapter+1);
     }
     function set(el,value) { if (el.textContent!==value) el.textContent=value; }
@@ -175,7 +162,7 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Renderer, Camp
     set(dom.hudPower,'POWER '+(s.power===4?'MAX':s.power));
     set(dom.hudSub,s.sub ? '['+s.sub+'] '+(s.rank===2?'MAX':'Ⅰ') : 'SUB –');
     dom.hudSub.style.color=s.sub?D.ITEMS[s.sub].color:'#99a1c3';
-    set(dom.hudBombs,'💣 ×'+s.bombs+(s.auto?' A'+s.auto:''));
+    set(dom.hudBombs,'💣 ×'+s.bombs);
     const lock=s.phase==='clear';
     dom.btnBomb.disabled=lock || !s.bombs || s.bombTime>0;
     dom.btnDash.disabled=lock || s.player.cool>0;
@@ -211,51 +198,48 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Renderer, Camp
     dom.resultScore.textContent=digits(s.score);
     dom.resultStats.innerHTML=[
       ['도달 스테이지',s.loop+'-'+(s.chapter+1)],['격추 수',s.kills],['보스 부위 파괴',s.parts],
-      ['그레이즈',s.grazes],['골드바 최대 체인','×'+s.bestChain],['스타크 크레딧','+'+s.credits+' CR']
+      ['그레이즈',s.grazes],['골드바 최대 체인','×'+s.bestChain],['비행 시간',Math.floor(s.time)+'초']
     ].map(([label,n])=>'<div class="stat"><span>'+label+'</span><strong>'+n+'</strong></div>').join('');
     dom.btnLoop.hidden=!s.victory;
     dom.btnLoop.textContent=(s.loop+1)+'주차 도전 ▶';
     dom.resultModal.hidden=false;
     (s.victory?dom.btnLoop:dom.btnRetry).focus();
   }
-  function paintShop() {
-    const suit=D.SUITS[save.selectedSuit], r=save.records[suit.id];
-    dom.shopCredits.textContent=score(save.credits);
-    for (const b of dom.labNav.children) b.classList.toggle('current',b.dataset.tab===tab);
-    const row=(id,name,desc,button='')=>'<div class="row">'+badge(id)+'<div>'+name+'<small>'+desc+'</small></div>'+button+'</div>';
-    const buy=(key,text,disabled)=>'<button data-buy="'+key+'" '+(disabled?'disabled':'')+'>'+text+'</button>';
-    if (tab==='tune') {
-      dom.shopContent.innerHTML=D.SHOP_UPGRADES.map(u=>{
-        const n=save.upgrades[u.id], cost=u.costs[n];
-        return row(u.icon,u.name+' <em>'+n+'/'+u.costs.length+'</em>',u.desc,buy(u.id,cost?cost+' CR':'MAX',!cost||save.credits<cost));
-      }).join('');
-    } else if (tab==='lab') {
-      const points=P.remaining(r);
-      dom.shopContent.innerHTML='<h3>'+suit.name+' · '+points+' PT</h3><p>누적 격추 '+r.total+'기 · 완주 '+r.wins+'회 · 최고 '+digits(r.score)+'<br>'+
-        '숙련 포인트 지급 기준 · '+P.thresholds.join(' / ')+'기</p>'+
-        P.talents.map((name,i)=>row(['P','S','W'][i],name,r.points[i]+' / 2',buy(i,'1 PT',!points||r.points[i]>=2))).join('')+
-        '<p>전체 최고 격추 '+save.bestKills+'기 · 최장 비행 '+Math.floor(save.bestTime)+'초</p>';
+  function paintGuide() {
+    const suit=D.SUITS[save.selectedSuit];
+    for (const b of dom.guideNav.children) b.classList.toggle('current',b.dataset.tab===tab);
+    const row=(id,name,desc)=>'<div class="row">'+badge(id)+'<div>'+name+'<small>'+desc+'</small></div></div>';
+    if (tab==='records') {
+      dom.guideContent.innerHTML='<h3>전체 최고 전적 · 순수 실력 모드</h3>'+
+        '<p>최고 점수 '+digits(save.bestScore)+' · 최다 격추 '+save.bestKills+'기 · 최장 비행 '+Math.floor(save.bestTime)+'초</p>'+
+        pilots.map(id=>{
+          const p=D.SUITS[id], r=save.records[id];
+          const bestLoop=r.loop>1 ? r.loop+'-ALL' : r.wins>0 ? '1CC' : '미완주';
+          return '<div class="row"><span class="badge" style="--tone:'+p.color+'">'+(id==='kizaru'?'K':'G')+'</span><div>'+
+            p.name+' <em>'+bestLoop+'</em><small>최고 '+digits(r.score)+' · 누적 격추 '+r.total+'기 · 완주 '+r.wins+'회 · 최장 '+Math.floor(r.time)+'초</small></div></div>';
+        }).join('')+
+        '<p>영구 스탯 강화 없이 모든 출격이 동일한 조건(예비기 3 · 봄 2 · 파워 1)에서 시작합니다.</p>';
     } else {
-      dom.shopContent.innerHTML='<h3>'+suit.name+' · '+suit.shot+'</h3><p>자동 사격 · 드래그 또는 WASD / 방향키 이동 · Shift 정밀 이동 · X 배럴 롤 · Q / Space 봄 · E / R 전술 · Esc 일시정지</p>'+
+      dom.guideContent.innerHTML='<h3>'+suit.name+' · '+suit.shot+'</h3><p>자동 사격 · 드래그 또는 WASD / 방향키 이동 · Shift 정밀 이동 · X 배럴 롤 · Q / Space 봄 · E / R 전술 · Esc 일시정지</p>'+
         '<p>중앙의 하늘색 점만 보호하세요. 적탄을 10번 스치면 4초 동안 연사가 빨라집니다. 예비기 0에서 한 번 더 맞으면 종료됩니다.</p>'+
-        '<p>같은 서브 무기를 두 번 주우면 진화합니다. 다른 종류를 주우면 교체됩니다. 전술 슬롯이 가득 차면 먼저 하나 사용하세요.</p>'+
+        '<p>같은 원거리 서브 무기를 두 번 주우면 진화합니다. 다른 종류를 주우면 교체됩니다. 전술 슬롯이 가득 차면 먼저 하나 사용하세요.</p>'+
         Object.entries(D.ITEMS).map(([id,v])=>row(id,v.name,id==='B'?suit.bomb+' · '+v.info:suit[id]||v.info)).join('')+
         '<p>황금 골드바가 빛날 때 연속으로 주우면 200 → 500 → 1,000 → 2,000 → 5,000점으로 오릅니다. 놓치면 초기화됩니다.</p>'+
         '<p>보스의 좌우 포, 추진기와 중앙 코어의 정면에서 쏘세요. 드레드노트와 프라임 센티널의 보조 장비를 전부 부수면 1UP이 나옵니다.</p>';
     }
   }
-  function openShop(page) {
-    focusBeforeShop=document.activeElement;
-    tab=page; paintShop();
-    dom.shopModal.hidden=false; dom.shopContent.scrollTop=0;
+  function openGuide(page) {
+    focusBeforeGuide=document.activeElement;
+    tab=page; paintGuide();
+    dom.guideModal.hidden=false; dom.guideContent.scrollTop=0;
     dom.lobby.inert=true;
-    dom.btnCloseShop.focus();
+    dom.btnCloseGuide.focus();
   }
-  function closeShop() {
-    dom.shopModal.hidden=true;
+  function closeGuide() {
+    dom.guideModal.hidden=true;
     dom.lobby.inert=false;
     showLobby();
-    focusBeforeShop?.focus();
+    focusBeforeGuide?.focus();
   }
   function settings() {
     for (const [el,key] of [[dom.musicLevel,'music'],[dom.sfxLevel,'sfx'],[dom.fxOpacity,'opacity'],
@@ -276,9 +260,8 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Renderer, Camp
     dom.btnPauseLobby.addEventListener('click',showLobby);
     dom.btnPause.addEventListener('click',pause);
     dom.btnResume.addEventListener('click',resume);
-    dom.btnOpenShop.addEventListener('click',()=>openShop('tune'));
-    dom.btnHelp.addEventListener('click',()=>openShop('guide'));
-    dom.btnCloseShop.addEventListener('click',closeShop);
+    dom.btnHelp.addEventListener('click',()=>openGuide('guide'));
+    dom.btnCloseGuide.addEventListener('click',closeGuide);
     dom.btnSound.addEventListener('click',()=>{
       save.muted=A.toggleMute(); dom.mute.checked=save.muted;
       applyOptions(); write(); A.playUiClick();
@@ -288,21 +271,14 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Renderer, Camp
       save.difficulty=choices[(choices.indexOf(save.difficulty)+1)%choices.length];
       write(); showLobby();
     });
-    for (const b of dom.labNav.children) b.addEventListener('click',()=>{
-      tab=b.dataset.tab; paintShop(); dom.shopContent.scrollTop=0;
+    for (const b of dom.guideNav.children) b.addEventListener('click',()=>{
+      tab=b.dataset.tab; paintGuide(); dom.guideContent.scrollTop=0;
     });
-    dom.shopContent.addEventListener('click',e=>{
-      const b=e.target.closest('button[data-buy]');
-      if (!b || b.disabled) return;
-      const key=b.dataset.buy;
-      if (tab==='tune') {
-        if (!P.purchase(save,key)) return;
-      } else if (tab==='lab') {
-        const r=save.records[save.selectedSuit];
-        if (!P.remaining(r) || !(r.points[key]<2)) return;
-        r.points[key]++;
-      } else return;
-      A.playPickup(); write(); paintShop();
+    window.addEventListener('resize',()=>{
+      if (!dom.battle.hidden) {
+        Renderer.resize(dom.gameCanvas,s);
+        if (s.player) Renderer.renderGame(s);
+      }
     });
     document.addEventListener('visibilitychange',()=>{ if (document.hidden) pause(); });
     window.addEventListener('blur',pause);
@@ -333,8 +309,8 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Renderer, Camp
     window.addEventListener('keydown',e=>{
       if (e.ctrlKey || e.altKey || e.metaKey) return;
       const code=e.code;
-      if (!dom.shopModal.hidden) {
-        if (code==='Escape') closeShop();
+      if (!dom.guideModal.hidden) {
+        if (code==='Escape') closeGuide();
         return;
       }
       if (s.mode==='lobby' && ['ArrowLeft','ArrowRight'].includes(code)) {

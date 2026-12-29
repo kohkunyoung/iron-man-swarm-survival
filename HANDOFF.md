@@ -2,36 +2,42 @@
 
 ## 현재 최신 상태
 
-**v7.0.0**은 픽셀 원화와 드롭 캡슐을 쓰는 아케이드 종스크롤 슈팅이다. 7개 스테이지, 보스 17종, 캐릭터 3명, 난이도 3개를 제공한다. 마지막 넥서스를 격파하면 1CC 결과에서 고속 2주차를 선택하고 클리어할 때마다 다음 주차로 진행한다. 단일 캠페인으로 통합했다.
+**v7.1.0**은 상점 영구 강화 없이 순수 실력(피지컬)만으로 돌파하는 풀스크린 아케이드 종스크롤 슈팅이다. 7개 스테이지, 보스 17종, 캐릭터 2명(`kizaru`, `gojo`), 원거리 서브 화기 3종(`M`, `L`, `E`), 난이도 3개를 제공하며, 전투 화면(`#game-canvas`)이 모바일과 PC 와이드 화면 모두에서 좌우 빈 여백 없이 화면 전체 폭을 채운다.
 
-기준 커밋은 `b93cf9e`다. 원격 main의 v6.0.5는 v6.0.4 타이틀과 보스 내구도 상향을 포함한다. 보스의 이전 기본 내구도와 비공개 표시를 유지했다. 실행법은 [README.md](README.md), 수치는 [GDD.md](GDD.md), 검증은 [TODO.md](TODO.md)에 있다.
+직전 기준 커밋은 `3ae3736` (`[Codex] 로스터 리프트를 픽셀 아케이드 종스크롤 슈팅으로 전면 개편`)이다. 실행법은 [README.md](README.md), 수치는 [GDD.md](GDD.md), 검증은 [TODO.md](TODO.md)에 있다.
 
-## [Codex] v7.0.0 인계
+## [Antigravity] v7.1.0 인계 (순수 피지컬 모드 · 아이언맨/배리어 삭제 · 좌우 여백 제거)
 
-### 게임과 렌더링
+### 이번 작업 핵심 변경
 
-- `index.html`에서 `js/`의 일반 스크립트를 data → progression → samples → audio → tactics → arsenal → abilities → campaign → stages → renderer → game 순으로 읽는다. 공개 객체는 `window.IronGame`이다. 외부 요청이나 빌드가 필요 없다.
-- `Data.SUITS`에는 interceptor, kizaru, gojo가 있다. `Data.ITEMS`에서 P, M/L/S/E, U/W/F, B, 1UP을 정의한다. 골드바의 내부 ID는 `gold`다. `Data.MEDALS`, `Data.EXTENDS`, `Data.CHAPTERS`, `Data.BOSSES`, `Data.SHOP_UPGRADES`가 점수, 보급, 전장, 보스와 강화의 원본이다.
-- `Game.getState()`는 현재 상태를 반환한다. 로비 복귀나 새 출격 시 객체가 바뀌므로 다시 호출한다. `mode`는 lobby / playing / paused / result다. `phase`는 wave / warning / boss / salvage / clear다. `chapter`는 0부터, `loop`는 1부터 시작한다.
-- `Campaign.start(save)`, `Campaign.advance(state, seconds, input)`, `Campaign.nextLoop(state)`가 브라우저와 규칙 테스트에서 같은 전투를 진행한다. 시간은 초 단위다. 420 × 740 논리 좌표를 사용한다. 상대 드래그에는 캔버스의 실제 표시 크기를 반영한다.
-- `Tactics`에서 드롭·획득·피격·처치와 보상을 처리한다. `Arsenal`은 주포, 호위기, 서브 화기와 아군 선분 판정을 담당한다. `Abilities.use(s, 0|1)`, `bomb(s)`, `dash(s)`는 상태를 검사한 후 즉시 발동한다.
-- `s.boss.parts`의 순서는 left / right / engine / core다. 추진기 두 위치는 `ports`에 있고 한 내구도를 공유한다. `dead`인 부위는 탄을 발사하지 않는다. 마지막 코어 격파 후에만 다음 편대 구간이나 정산으로 넘어간다.
-- `Stages.paths`는 기존 WebP 파일 30개와 `art/title.png`를 연결한다. 비행 시트는 528 × 264로 좌측이 비행, 우측이 공격이다. 초상화는 280 × 424다. `Stages.hull`은 디코딩 전 빈 그림을 사용하지 않는다. 전장 타일 상단의 13% 혼합 영역은 클립을 유지한다.
-- `Renderer.renderGame`의 마지막 호출은 `drawEnemyDangerForeground`다. 적탄과 코어를 최상단에 둔다. 사운드 샘플은 `js/samples.js`를 그대로 읽고 경보 시 `Audio.setBgmIntensity`로 보스 트랙을 전환한다.
+1. **상점 강화 기능 전면 삭제 (순수 실력 아케이드 전환):**
+   - `Data.SHOP_UPGRADES`, `Progression.purchase` / `talents` / `remaining` / `thresholds`, `Tactics.reward`, 오토 봄(`s.auto`), 주포·서브·전술·배럴 롤 영구 스탯 배율을 모두 제거했다. 모든 출격은 `lives: 3`, `bombs: 2`, `power: 1` 고정 조건으로 시작한다.
+   - 로비와 결과 화면의 `CR` 재화 표시 및 `#btn-open-shop` / `#shop-modal`을 제거하고, `#btn-help`로 여는 읽기 전용 **도감 · 파일럿 전적 모달**(`#guide-modal`, `#btn-close-guide`, `#guide-nav`, `#guide-content`)로 대체했다.
+2. **아이언맨(`interceptor`) 삭제:**
+   - `Data.SUITS`에서 `interceptor`를 제거해 `kizaru`, `gojo` 2인 로스터로 구성하고 `Data.DEFAULT_SUIT`를 `'kizaru'`로 변경했다.
+   - `Stages.paths`와 `art/`에서 `interceptor-portrait.webp`, `interceptor-flight.webp`를 삭제해 고유 WebP 에셋 수는 **28개**(전장 7 + 보스 17 + 파일럿 2×2)다.
+   - 기존 저장 데이터에 `selectedSuit: 'interceptor'`가 남아 있어도 `Progression.load`가 자동으로 `'kizaru'`로 안전하게 이관한다.
+3. **회전 배리어(`S`) 서브 기술 삭제:**
+   - `Data.ITEMS`에서 `S`(`아크 배리어` / `하이퍼 플라즈마 실드`), `Arsenal.barrier`, `Renderer`의 회전 호 렌더링을 제거하고 `Campaign.deploy`의 서브 보급 순환을 `'MLE'[s.index % 3]`으로 조정했다.
+4. **전투 화면 좌우 빈 여백 완전 제거 (Full-Width Playfield):**
+   - `#battle`의 좌우 `<aside>` 패널(`pilot-art`, `pilot-name`, `route`, `quick-guide`)과 `.cabinet`의 고정 좁은 폭(`--field`) 제한을 제거해 `#game-canvas`가 항상 뷰포트 전체 폭(`100vw`)을 채운다.
+   - `Renderer.resize(canvas, state)`가 실제 캔버스 표시 비율에 맞춰 `Data.WIDTH`(420~1680)와 `Data.HEIGHT`(740~940)를 정수로 갱신하며, `Tactics` / `Arsenal` / `Abilities` / `Campaign` / `Renderer` 모두 고정 상수가 아닌 실시간 `Data.WIDTH`, `Data.HEIGHT`를 참조한다(Node 단위 테스트에서는 기본 `420 × 740` 유지).
+   - `Stages.draw`는 폭이 560px을 넘을 때 중앙 타일을 기준으로 좌우 대칭(미러링) 타일링을 수행해 픽셀 밀도 왜곡이나 경계선 이음새 없이 와이드 화면 전체를 채운다.
 
 ### DOM과 저장 계약
 
-- HTML ID 54개 모두 `js/game.js`의 `cacheDomElements()`에 한 번씩 연결한다. 전투 표시는 `hud-score`, `hud-best`, `hud-stage`, `hud-lives`, `hud-chain`, `hud-graze`, `hud-power`, `hud-sub`, `hud-bombs`다. 동작 버튼은 `btn-dash`, `btn-skill-1`, `btn-skill-2`, `btn-bomb`, `btn-pause`다. 후속 주차 버튼은 `btn-loop`다. 이전 성장과 보급 선택 창 및 수동 조준은 제거했다.
-- 저장 키는 `ironman_swarm_save_v1`이다. `Progression.load`가 credits, bestTime, bestKills, bestScore, records, difficulty, selectedSuit, 음량·표시 옵션을 이관한다. 이전 highScore와 hiScore도 최고 점수에 반영한다. 기존 미사용 필드는 보존하고 현재 세 캐릭터는 모두 해금한다.
-- 구매 이관은 startCredit → power, maxHp → bombs, damage → damage, magnet → sub, cooldown → active, moveSpeed → auto다. 새 키에 값이 없을 때만 이전 단계를 읽고 강화별 상한을 적용한다. 연구소의 캐릭터별 points는 주포, 롤, 전술 순서다.
-- `Progression.bank`는 `paid`와 `counted`로 출격 내 차액만 더하고 `winRecorded`로 여러 주차를 완주해도 승리를 출격당 한 번만 센다. `records[id].loop`는 최고 완주 주차다.
+- HTML ID **47개** 모두 `js/game.js`의 `cacheDomElements()`와 1:1 일치한다(`COLLAB_VERIFY_OK {"scripts":11,"htmlDomIds":47,"boundDomIds":47}`).
+- 신규/변경 DOM ID: `guide-modal`, `btn-close-guide`, `guide-nav`, `guide-content`.
+- 제거된 DOM ID: `credits`, `btn-open-shop`, `pilot-art`, `pilot-name`, `route`, `quick-guide`, `shop-modal`, `shop-credits`, `btn-close-shop`, `lab-nav`, `shop-content`.
+- 저장 키 `ironman_swarm_save_v1`의 기존 하위 호환 필드(`credits`, `bestTime`, `bestKills`, `muted`, `upgrades`, `unlockedSuits`, `selectedSuit`, `difficulty`)는 `Progression.load`에서 손실 없이 보존된다.
 
-### 검증과 다음 작업
+### 다음 작업자(Codex / Antigravity) 참고 사항
 
-공유 검증, Node 16개, 브라우저 3종, 세 캐릭터의 1CC와 고죠 2-ALL을 통과했다. 재현 명령과 실기기 확인 범위는 [TODO.md](TODO.md)에 있다. 다음 작업은 [AGENTS.md](AGENTS.md)에 따라 원격 상태를 확인한 뒤 시작한다.
+- 사용자가 **국가별 스테이지 선택 기능 + 국가별 현존·개발 중 실전 무기 기반 잡몹/중간 기습 공격/중간보스/최종보스 구성**을 차기 업데이트로 기획 중이다(이번 커밋에서는 사용자 지시에 따라 코드 미적용, 구상안만 전달).
+- 화면 폭이 동적으로 변하므로 신규 적 패턴이나 UI 오버레이를 추가할 때는 `210`이나 `420`을 하드코딩하지 말고 반드시 `D.WIDTH / 2`, `D.WIDTH`, `D.HEIGHT`를 실시간으로 읽어야 한다.
 
-### 이전 인계 요약
+## 이전 인계 요약
 
-- v6.0.5 `b93cf9e`에서 보스 기본 내구도를 2배로 변경하고 표시를 숨겼다.
-- v6.0.4 `24045ae`에서 표시 제목을 ROSTER RIFT로 바꿨다.
-- v6.0.3 `cd3157e`에서 전투용 후면 비행 자세를 도입했다. 이전 인계 원문은 기준 커밋의 HANDOFF.md에 있다.
+- v7.0.0 `3ae3736` (`[Codex]`): 픽셀 원화 30종과 캡슐 드롭 기반 아케이드 종스크롤 슈팅으로 전면 개편.
+- v6.0.5 `b93cf9e`: 보스 기본 내구도 2배 상향 및 체력 수치 비공개 처리.
+- v6.0.4 `24045ae`: 표시 제목을 `ROSTER RIFT`로 변경.

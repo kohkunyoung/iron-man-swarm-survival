@@ -1,7 +1,6 @@
 'use strict';
 /* 공통 판정. 상태를 인수로 받아 브라우저와 규칙 테스트에서 같은 코드를 실행한다. */
 window.IronGame.Tactics = (function ({Data:D, Audio:A}) {
-  const {WIDTH:W, HEIGHT:H} = D;
   const clamp = (n, min, max) => Math.max(min, Math.min(n, max));
   const distance = (a, b) => Math.hypot(a.x-b.x, a.y-b.y);
   function move(s, dx, dy) {
@@ -11,8 +10,8 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A}) {
       const length = Math.hypot(dx, dy);
       p.dx = dx/length; p.dy = dy/length;
     }
-    p.x = clamp(p.x + dx, 12, W-12);
-    p.y = clamp(p.y + dy, 24, H-23);
+    p.x = clamp(p.x + dx, 12, D.WIDTH-12);
+    p.y = clamp(p.y + dy, 24, D.HEIGHT-23);
   }
 
   function effect(s, kind, x, y, color, size = 24, duration = .32, props) {
@@ -20,7 +19,7 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A}) {
     s.effects.push({kind, x, y, color, size, duration, life:duration, ...props});
   }
   function label(s, text, x, y, color = '#ffe568') {
-    effect(s, 'label', clamp(x, 72, W-72), Math.max(36, y), color, 12, .83, {text});
+    effect(s, 'label', clamp(x, 72, D.WIDTH-72), Math.max(36, y), color, 12, .83, {text});
   }
   function notice(s, text, color = '#ffe568') {
     s.notice = {text, color, life:1.18};
@@ -33,7 +32,7 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A}) {
   function drop(s, id, x, y) {
     const n = s.dropIndex++;
     const medal = id === 'gold';
-    const item = {id, x:clamp(x,17,W-17), y:clamp(y,20,H-20), age:0, life:medal ? 6.8 : 10.5,
+    const item = {id, x:clamp(x,17,D.WIDTH-17), y:clamp(y,20,D.HEIGHT-20), age:0, life:medal ? 6.8 : 10.5,
       vx:(n%2 ? -1 : 1) * (medal ? 22 : 39+n%4*6), vy:medal ? 108 : 86+n%3*12};
     s.items.push(item);
     return item;
@@ -42,11 +41,10 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A}) {
     s.score += amount;
     while (s.score >= D.EXTENDS[s.extendIndex]) {
       s.extendIndex++;
-      drop(s, '1UP', W/2, 54);
+      drop(s, '1UP', D.WIDTH/2, 54);
       notice(s, 'EXTEND  ·  1UP 출현');
     }
   }
-  function reward(s, amount) { s.credits += Math.round(amount*s.difficulty.reward); }
   function bright(item) { return Math.cos(item.age * Math.PI * 2 / 1.16) > .38; }
 
   function pickup(s, item) {
@@ -61,7 +59,6 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A}) {
       s.chain = shine ? s.chain + 1 : 0;
       s.gold++;
       points(s, value);
-      reward(s, [1,2,4,8,16][rank]);
       label(s, (rank===4 ? 'CHAIN MAX! ' : '')+'+'+value, item.x,item.y);
       A.playCredit();
       return true;
@@ -89,7 +86,7 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A}) {
       message = s.rank === 2 ? def.sub+'  MAX' : def.name;
     } else if (def.active) {
       const i = s.slots.indexOf(null);
-      if (i < 0) return false; // 빈 슬롯이 생기면 다시 집을 수 있다.
+      if (i < 0) return false;
       s.slots[i] = id;
       message = '['+(i ? 'R' : 'E')+'] '+(s.suit[id] || def.name);
     }
@@ -100,7 +97,7 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A}) {
     return true;
   }
   function drift(s, dt) {
-    // 점수로 새로 생긴 아이템은 다음 틱부터 움직인다.
+    const W = D.WIDTH, H = D.HEIGHT;
     const old = s.items;
     s.items = [];
     for (const item of old) {
@@ -138,9 +135,6 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A}) {
   function damagePlayer(s) {
     const p = s.player;
     if (s.mode !== 'playing' || p.safe>0 || s.phase==='clear') return;
-    if (s.auto > 0 && window.IronGame.Abilities.bomb(s)) {
-      s.auto--; notice(s,'AUTO BOMB'); return;
-    }
     A.playPlayerHit();
     effect(s,'burst',p.x,p.y,'#ff6b28',68,.47);
     clear(s,p,186);
@@ -148,7 +142,7 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A}) {
     s.chain = s.medal = 0;
     s.stage.misses++; s.misses++;
     if (!s.lives) { s.mode='result'; s.victory=false; return; }
-    s.lives--; p.x=W/2; p.y=H-52; p.safe=2.45; p.entry=.48;
+    s.lives--; p.x=D.WIDTH/2; p.y=D.HEIGHT-52; p.safe=2.45; p.entry=.48;
     p.roll=0;
     notice(s,'RESTART  ·  예비기 ×'+s.lives,'#ff998b');
   }
@@ -182,7 +176,6 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A}) {
         s.kills++; s.stage.kills++;
         s.defeated.push(boss.def.id);
         points(s, 8500+s.chapter*2000);
-        reward(s, 16+s.chapter*3);
         clear(s);
         A.playChainExplosion();
         for (let i=-2;i<=2;i++) effect(s,'burst',x+i*49,y-32+Math.cos(i*3)*24,'#ff9936',65,.55+.1*i);
@@ -217,6 +210,6 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A}) {
       if (t.cargo) drop(s,t.cargo,x,y+25);
     }
   }
-  return {clamp, distance, move, effect, label, notice, clear, drop, points, reward, bright, pickup,
+  return {clamp, distance, move, effect, label, notice, clear, drop, points, bright, pickup,
     drift, graze, damagePlayer, live, hit};
 })(window.IronGame);

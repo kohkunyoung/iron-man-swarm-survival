@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#080924">
-  <meta name="description" content="로스터 리프트. 세 명의 파일럿으로 일곱 전장을 돌파하는 아케이드 종스크롤 슈팅">
+  <meta name="description" content="로스터 리프트. 두 명의 파일럿으로 일곱 전장을 순수 실력으로 돌파하는 아케이드 종스크롤 슈팅">
   <title>ROSTER RIFT · 로스터 리프트</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="style.css">
@@ -15,7 +15,6 @@
   <main id="lobby">
     <header class="bar">
       <span>HI-SCORE <strong id="best-score"></strong></span>
-      <span class="balance"><i></i><b id="credits"></b> CR</span>
       <button class="audio" id="btn-sound" aria-label="사운드 전환"></button>
     </header>
     <div class="selection">
@@ -29,18 +28,11 @@
       <div class="menu">
         <button id="btn-difficulty" aria-label="난이도 변경"></button>
         <button id="btn-start-game" class="primary"><span>▶</span> 출격 <small>START</small></button>
-        <button id="btn-open-shop">격납고</button>
+        <button id="btn-help">도감 · 전적</button>
       </div>
-      <button id="btn-help" class="hint">조작법 · 아이템 도감</button>
     </div>
   </main>
   <main id="battle" hidden>
-    <aside class="dossier">
-      <div class="mini-title"></div>
-      <div class="profile"><img id="pilot-art" alt=""><b id="pilot-name"></b></div>
-      <h3>STAGE ROUTE</h3>
-      <div id="route"></div>
-    </aside>
     <div class="cabinet">
       <div class="hud">
         <span>1UP SCORE<b id="hud-score"></b></span>
@@ -60,21 +52,14 @@
         <button id="btn-bomb" class="action"><b>B</b><small>BOMB</small></button>
       </div>
     </div>
-    <aside class="manual">
-      <h3>CONTROLS</h3>
-      <p><kbd>WASD</kbd> 이동</p><p><kbd>SHIFT</kbd> 정밀 비행</p>
-      <p><kbd>X</kbd> 배럴 롤</p><p><kbd>Q</kbd> 스마트 봄</p>
-      <p><kbd>E</kbd> <kbd>R</kbd> 전술 스킬</p><p><kbd>ESC</kbd> 일시정지</p>
-      <h3>CAPSULES</h3><div id="quick-guide"></div>
-    </aside>
   </main>
-  <section class="shade" id="shop-modal" role="dialog" aria-modal="true" aria-label="격납고" hidden>
+  <section class="shade" id="guide-modal" role="dialog" aria-modal="true" aria-label="도감 및 전적" hidden>
     <div class="box shop">
-      <header><h2>격납고</h2><span class="balance"><i></i><b id="shop-credits"></b> CR</span><button id="btn-close-shop" aria-label="닫기">×</button></header>
-      <nav id="lab-nav">
-        <button data-tab="tune">정비소</button><button data-tab="lab">연구소</button><button data-tab="guide">도감</button>
+      <header><h2>도감 · 파일럿 전적</h2><button id="btn-close-guide" aria-label="닫기">×</button></header>
+      <nav id="guide-nav">
+        <button data-tab="guide">조작 · 도감</button><button data-tab="records">파일럿 전적</button>
       </nav>
-      <div id="shop-content"></div>
+      <div id="guide-content"></div>
     </div>
   </section>
   <section class="shade" id="pause-modal" role="dialog" aria-modal="true" aria-label="일시정지" hidden>

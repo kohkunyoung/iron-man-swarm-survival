@@ -7,7 +7,7 @@ for (const file of ['data','progression','audio','tactics','arsenal','abilities'
   require('../js/'+file+'.js');
 }
 const {Data:D,Progression:P,Tactics:T,Campaign:C,Arsenal:G,Abilities:A}=IronGame;
-const fresh=(selectedSuit='interceptor',upgrades={})=>C.start(P.load({selectedSuit,upgrades}));
+const fresh=(selectedSuit='kizaru')=>C.start(P.load({selectedSuit}));
 const get=(s,id,age=0)=>T.pickup(s,{id,age,x:123,y:222});
 function target(s,x=210,y=200) {
   const t=C.spawn(s,'heavy',x,y);
@@ -25,26 +25,24 @@ function bullet(s,dx,dy=0,vx=0,vy=0) {
   s.bullets.push({x:s.player.x+dx,y:s.player.y+dy,vx,vy,r:4});
 }
 
-test('저장 키와 이전 구매, 설정, 해금 목록 및 캐릭터 기록을 이어받는다',()=>{
+test('저장 키 하위 호환 보존, 아이언맨 제거 이관, 상점 강화 없는 순수 실력 초기 조건',()=>{
   assert.equal(D.CONFIG.saveKey,'ironman_swarm_save_v1');
-  const save=P.load({credits:950,bestKills:123,bestTime:221.2,highScore:500,selectedSuit:'gone',
+  assert.deepEqual(Object.keys(D.SUITS),['kizaru','gojo']);
+  assert.ok(!('SHOP_UPGRADES' in D) && !('S' in D.ITEMS));
+  const save=P.load({credits:950,bestKills:123,bestTime:221.2,highScore:500,selectedSuit:'interceptor',
     difficulty:'overload',muted:true,cutIns:false,music:39,opacity:55,sfx:44,reducedEffects:true,
     upgrades:{magnet:4,damage:5,cooldown:2,startCredit:5,moveSpeed:3,maxHp:2},
-    records:{gojo:{total:1200,points:[2,0,1],wins:3,other:true}}});
-  assert.equal(save.selectedSuit,'interceptor');
-  assert.deepEqual(save.unlockedSuits,Object.keys(D.SUITS));
+    records:{gojo:{total:1200,wins:3,other:true}}});
+  assert.equal(save.selectedSuit,'kizaru');
+  assert.deepEqual(save.unlockedSuits,['kizaru','gojo']);
   assert.equal(save.bestScore,500);
+  assert.equal(save.credits,950);
+  assert.equal(save.upgrades.damage,5);
   assert.ok(save.muted && save.reducedEffects && !save.cutIns && save.records.gojo.other);
   assert.deepEqual([save.bestKills,save.bestTime,save.music,save.opacity,save.sfx],[123,221.2,39,55,44]);
-  assert.equal(P.remaining(save.records.gojo),0);
-  assert.equal(P.purchase(save,'power'),false);
-  assert.equal(P.purchase(save,'bombs'),false);
-  save.credits+=10;
-  assert.equal(P.purchase(save,'bombs'),true);
   const s=C.start(P.load(JSON.parse(JSON.stringify(save))));
-  assert.deepEqual([s.lives,s.power,s.bombs,s.mods.sub,s.auto,s.mods.active],[3,4,5,4,3,2]);
+  assert.deepEqual([s.lives,s.power,s.bombs],[3,1,2]);
   assert.equal(s.difficulty,D.DIFFICULTIES.overload);
-  assert.equal(save.credits,0);
   assert.equal(P.load({records:[],credits:-1}).credits,0);
 });
 
@@ -95,7 +93,7 @@ test('정밀 이동과 배럴 롤은 범위를 지키며 정지 중 시간이 �
   C.advance(s,.1);
   assert.ok(s.player.x>start+70 && s.player.safe>0);
   T.move(s,1000,-1000);
-  assert.deepEqual([s.player.x,s.player.y],[408,24]);
+  assert.deepEqual([s.player.x,s.player.y],[D.WIDTH-12,24]);
   s.mode='paused';
   const time=s.time;
   C.advance(s,5);
@@ -118,19 +116,21 @@ test('P는 주포·호위기 탄 수와 위력을 올리며 최대에서 5000점
   assert.deepEqual([s.power,s.score],[4,5000]);
 });
 
-test('캡슐은 벽에서 튕기고, 같은 서브 캡슐은 진화, 교체 시 초기화',()=>{
+test('원거리 서브 캡슐(M/L/E) 벽 반사·진화·교체 및 회전 배리어(S) 비활성화',()=>{
   const s=fresh();
+  assert.equal(get(s,'S'),false);
   const cap=T.drop(s,'M',400,700);
   cap.vx=100; cap.vy=180;
   T.drift(s,.22);
   assert.ok(cap.vx<0 && cap.vy<0);
-  for (const id of 'MLSE') {
+  for (const id of 'MLE') {
     get(s,id);
     assert.equal(s.rank,1); assert.equal(s.sub,id);
     get(s,'P'); get(s,id);
     assert.equal(s.rank,2);
   }
 });
+
 test('발키리 다연장 유도와 융단 폭격, 광자 격자와 연쇄',()=>{
   const s=fresh();
   const e=target(s,210,s.player.y-190);
@@ -143,14 +143,9 @@ test('발키리 다연장 유도와 융단 폭격, 광자 격자와 연쇄',()=>
   assert.ok(e.hp<health);
 });
 
-test('회전 절단, 강화 실드 반사, EMP 마비·소거·압축탄',()=>{
+test('EMP 방전 충격파 마비와 진화 감응 폭풍 탄막 소거·중력 압축탄',()=>{
   const s=fresh();
-  const e=target(s,s.player.x+54,s.player.y);
-  get(s,'S');G.update(s,.01);
-  assert.ok(e.hp<100000);
-  e.y-=92;
-  get(s,'S');bullet(s,54);G.update(s,.01);
-  assert.ok(!s.bullets.length && s.shots.some(b=>b.home && b.vy<0));
+  const e=target(s,s.player.x+54,s.player.y-92);
   get(s,'E');get(s,'E');bullet(s,104);bullet(s,0,-310);G.update(s,.01);
   assert.ok(e.stun>1 && s.shots.some(b=>b.kind==='gravity'));
   assert.equal(s.bullets.length,1);
@@ -172,7 +167,7 @@ test('전술 슬롯 2칸을 독립적으로 사용한다. 가득 차면 캡슐 �
   assert.ok(e.stun>2 && s.skills.every(f=>f.id!=='F'));
 });
 
-test('캐릭터별 U 관통 빔, 벽면 굴절, 탄막 소거와 W 편대',()=>{
+test('키자루·고죠 캐릭터별 U 오버차지, 벽면 굴절, 탄막 소거와 W 편대',()=>{
   for (const id of Object.keys(D.SUITS)) {
     const s=fresh(id);
     const t=target(s);
@@ -180,8 +175,7 @@ test('캐릭터별 U 관통 빔, 벽면 굴절, 탄막 소거와 W 편대',()=>{
     bullet(s,0,-50);
     A.use(s,0);A.use(s,1);A.update(s,.01);G.update(s,.01);
     const wing=s.skills.find(k=>k.id==='W');
-    assert.equal(A.formation(s,wing).length,id==='interceptor'?5:2);
-    if (id==='interceptor') assert.ok(s.effects.some(e=>e.kind==='beam' && e.size===48));
+    assert.equal(A.formation(s,wing).length,2);
     if (id==='kizaru') {
       assert.ok(s.effects.some(e=>e.kind==='slash'));
       assert.ok(s.effects.some(e=>e.end?.x===0) && s.effects.some(e=>e.end?.x===D.WIDTH));
@@ -196,7 +190,7 @@ test('캐릭터별 U 관통 빔, 벽면 굴절, 탄막 소거와 W 편대',()=>{
   }
 });
 
-test('B 5개 상한, 전 화면 소거·무적, 하우스 파티, 250발, 무량공처',()=>{
+test('B 5개 상한, 전 화면 소거·무적, 팔척경공옥 250발과 무량공처',()=>{
   for (const id of Object.keys(D.SUITS)) {
     const s=fresh(id);
     for (let i=0;i<5;i++) get(s,'B');
@@ -209,28 +203,33 @@ test('B 5개 상한, 전 화면 소거·무적, 하우스 파티, 250발, 무량
     C.advance(s,3.12);
     assert.ok(!s.bombTime);
     if (id==='kizaru') assert.equal(s.ultimateShots,250);
-    if (id==='interceptor') assert.ok(s.ultimateShots>=100);
     if (id==='gojo') assert.ok(s.shots.some(b=>b.kind==='purple'));
   }
 });
 
-test('오토 봄은 재고와 출격별 방어 횟수를 각각 소모한다',()=>{
-  const s=fresh('gojo',{auto:1});
-  s.player.safe=0;
-  T.damagePlayer(s);
-  assert.deepEqual([s.auto,s.bombs,s.lives],[0,1,3]);
-  C.advance(s,4.5);
-  T.damagePlayer(s);
-  assert.equal(s.lives,2);
+test('오토 봄 없이 봄을 보유해도 피격 시 즉시 잔기가 소모되며 확장 폭에서도 벽 굴절이 정확하다',()=>{
+  D.WIDTH=840;
+  try {
+    const s=fresh('kizaru');
+    assert.equal(s.player.x,420);
+    T.move(s,1000,0);
+    assert.equal(s.player.x,828);
+    get(s,'U'); A.use(s,0); A.update(s,.01);
+    assert.ok(s.effects.some(e=>e.end?.x===0) && s.effects.some(e=>e.end?.x===840));
+    s.player.safe=0;
+    T.damagePlayer(s);
+    assert.deepEqual([s.bombs,s.lives],[2,2]);
+  } finally {
+    D.WIDTH=D.BASE_WIDTH;
+  }
 });
 
-test('골드바 5단 보상과 놓침·어두운 획득 시 초기화',()=>{
+test('골드바 5단 점수 보상과 놓침·어두운 획득 시 초기화',()=>{
   const s=fresh();
-  for (const [i,value] of [200,500,1000,2000,5000].entries()) {
-    const old=s.score, credits=s.credits;
+  for (const value of [200,500,1000,2000,5000]) {
+    const old=s.score;
     get(s,'gold');
     assert.equal(s.score-old,value);
-    assert.equal(s.credits-credits,2**i);
   }
   assert.equal(s.stage.chain,5);assert.equal(s.bestChain,5);
   get(s,'gold',.58); assert.equal(s.medal,0);
@@ -290,10 +289,9 @@ test('7개 전장과 17종, 자동 정산, 1CC 이후 루프 증가와 중복 �
   assert.equal(s.summary.rate,100);
   C.advance(s,4);
   P.bank(s,save);
-  const prev=save.credits, v=s.speed;
+  const v=s.speed;
   assert.ok(s.victory && s.cleared===1 && C.nextLoop(s));
   assert.ok(s.loop===2 && s.chapter===0 && s.speed>v);
   P.bank(s,save);
-  assert.equal(save.credits,prev);
-  assert.equal(save.records.interceptor.wins,1);
+  assert.equal(save.records.kizaru.wins,1);
 });

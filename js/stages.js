@@ -1,4 +1,4 @@
-/* 일곱 전장의 바닥과 보스 기체. 로컬 이미지의 디코딩이 끝나기 전에도 게임은 진행된다. */
+/* 일곱 전장의 바닥과 보스 기체. 화면 폭이 넓어도 좌우 빈틈이나 이음새 없이 타일을 확장한다. */
 window.IronGame.Stages = (function () {
   'use strict';
 
@@ -13,7 +13,6 @@ window.IronGame.Stages = (function () {
     nexus: 'art/nexus.webp',
     rush_carrier: 'art/assault.webp', inquisitor: 'art/twins.webp',
     vanguard: 'art/wing.webp', commander: 'art/tank.webp', sentinel: 'art/eye.webp',
-    interceptorPortrait: 'art/interceptor-portrait.webp', interceptorFlight: 'art/interceptor-flight.webp',
     kizaruPortrait: 'art/kizaru-portrait.webp', kizaruFlight: 'art/kizaru-flight.webp',
     gojoPortrait: 'art/gojo-portrait.webp', gojoFlight: 'art/gojo-flight.webp'
   };
@@ -55,7 +54,6 @@ window.IronGame.Stages = (function () {
 
   function hull(id) {
     var sprite = images[id];
-    // naturalWidth is available as soon as the header is parsed, before drawImage has pixels.
     return sprite && sprite.complete && sprite.naturalWidth ? sprite : null;
   }
 
@@ -67,19 +65,36 @@ window.IronGame.Stages = (function () {
   }
 
   function draw(g,state) {
-    const {WIDTH:w, HEIGHT:h}=window.IronGame.Data;
+    const D=window.IronGame.Data;
+    const w=g.canvas?.width || D.WIDTH, h=g.canvas?.height || D.HEIGHT;
     const image=surface(state.map.art);
     g.fillStyle='#080e24';
     g.fillRect(0,0,w,h);
     if (image) {
-      const height=Math.round(w*image.height/image.width);
-      const offset=Math.floor(state.scroll%height);
-      for (let y=offset-height;y<h;y+=height) g.drawImage(image,0,y,w,height);
+      const colW=w<=560 ? w : Math.round(Math.min(540,Math.max(420,h*.62)));
+      const colH=Math.round(colW*image.height/image.width);
+      const offset=Math.floor(state.scroll%colH);
+      const centerX=Math.round((w-colW)/2);
+      const firstK=-Math.ceil(centerX/colW), lastK=Math.ceil((w-centerX)/colW)-1;
+      for (let k=firstK;k<=lastK;k++) {
+        const x=centerX+k*colW, flip=Math.abs(k)%2===1;
+        for (let y=offset-colH;y<h;y+=colH) {
+          if (!flip) g.drawImage(image,x,y,colW,colH);
+          else {
+            g.save();
+            g.translate(x+colW,0);
+            g.scale(-1,1);
+            g.drawImage(image,0,y,colW,colH);
+            g.restore();
+          }
+        }
+      }
     }
     g.fillStyle=state.boss?'#03051a88':'#04051c52';
     g.fillRect(0,0,w,h);
     if (state.reduced) return;
-    for (let i=0;i<41;i++) {
+    const stars=Math.max(41,Math.round(41*w/420));
+    for (let i=0;i<stars;i++) {
       const x=(i*121)%w, y=(i*89+state.scroll*(1.36+i%3))%(h+12);
       g.fillStyle=['#83cffc70','#ffc55396','#cfffff46'][i%3];
       g.fillRect(x,Math.floor(y)-9,1,i%4===0 ? 9:2);

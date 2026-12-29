@@ -204,11 +204,10 @@ if (failures.length === 0) {
   vm.createContext(sandbox);
   try {
     for (const rel of SCRIPTS) {
-      // The game reads storage once at boot. Unlock the roster before loading game.js.
       if (rel === 'js/game.js') {
         const data = sandbox.IronGame.Data;
         storage[data.CONFIG.saveKey] = JSON.stringify({ unlockedSuits: Object.keys(data.SUITS) });
-        elements['shop-modal'].hidden = true;
+        elements['guide-modal'].hidden = true;
       }
       vm.runInContext(sources[rel], sandbox, { filename: rel });
     }
@@ -222,12 +221,13 @@ if (failures.length === 0) {
   if (IG.Data && IG.Game && failures.length === 0) {
     const D = IG.Data;
     assert(D.CONFIG && D.CONFIG.saveKey === 'ironman_swarm_save_v1', 'Data.CONFIG.saveKey must remain ironman_swarm_save_v1');
-
-    assert(Object.keys(D.SUITS).length === 3, 'Incomplete roster');
+    assert(!('SHOP_UPGRADES' in D), 'SHOP_UPGRADES must be removed in pure-skill mode');
+    assert(Object.keys(D.SUITS).join(',') === 'kizaru,gojo', 'Roster must contain strictly kizaru and gojo');
     for (const suit of Object.values(D.SUITS)) {
       assert(suit.shot && suit.U && suit.W && suit.bomb && IG.Audio[suit.sound], 'Invalid weapon set ' + suit.id);
     }
-    for (const id of 'PMLSEUWFB'.split('').concat('1UP')) {
+    assert(!('S' in D.ITEMS), 'Orbiting barrier capsule S must be removed');
+    for (const id of 'PMLEUWFB'.split('').concat('1UP')) {
       const item = D.ITEMS[id];
       assert(item && item.color && item.name, 'Missing capsule ' + id);
     }
@@ -238,7 +238,7 @@ if (failures.length === 0) {
     const assets = IG.Stages.paths;
     const art = route.concat(D.CHAPTERS.map(c => c.art),
       Object.keys(D.SUITS).flatMap(id => [id + 'Flight',id + 'Portrait']));
-    assert(new Set(art.map(id => assets[id])).size === 30, 'Expected 30 unique WebP assets');
+    assert(new Set(art.map(id => assets[id])).size === 28, 'Expected 28 unique WebP assets');
     for (const key of [...art, 'title']) {
       const src = assets[key];
       assert(src && src.startsWith('art/') && fs.existsSync(path.join(ROOT,src)), 'Missing local art ' + key);
@@ -257,7 +257,7 @@ if (failures.length === 0) {
           nowMs += 33;
           rafCb(nowMs);
         }
-        assert(state.time > 0 && state.shots.length > 0 && state.lives === 3 && state.bombs === 2 && state.slots.length === 2, 'Combat smoke failed for ' + sid);
+        assert(state.time > 0 && state.shots.length > 0 && state.lives === 3 && state.bombs === 2 && state.power === 1 && state.slots.length === 2, 'Combat smoke failed for ' + sid);
         elements['btn-pause'].click();
         elements['btn-pause-lobby'].click();
       }
