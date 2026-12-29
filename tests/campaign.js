@@ -46,48 +46,58 @@ id => {
     key('ArrowUp',move[1]<0);key('ArrowDown',move[1]>0);
   }
   const visited=new Set(), warnings=new Set(), summaries=new Set(), ground=new Set();
-  const ammo=new Set();
+  const ammo=new Set(), mids=new Set();
+  // Seed the test replay only. Actual sorties shuffle independently.
+  const random=Math.random;
+  let seed=id==='gojo'?73:29;
+  Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
   let kills=0,parts=0,hazards=0,misses=0,totalTime=0,uses=0,formations=0,score=0;
-  for (const [chapter,map] of D.CHAPTERS.entries()) {
-    click('#stage-index button[data-stage="'+chapter+'"]');
-    click('#btn-start-game');
-    s=Game.getState(); p=s.player;
-    check(Array.from(document.querySelectorAll('.action b'),el=>el.textContent).join('/')==='Q/W/Ult','공통 기술명');
-    check(s.suit.id===id && !s.sp && s.power===1 && s.lives===3 && s.map===map,'초기 자원');
-    for(let i=0;i<60*300 && s.mode==='playing';i++){
-      check(s.chapter===chapter && s.map===map,'국가 자동 전환');
-      visited.add(s.map.code);
-      if (['warning','approach','flyby'].includes(s.phase)) warnings.add(s.waveSeed);
-      if (s.phase==='clear') {
-        summaries.add(s.chapter);
-        check(s.summary.rate<=100 && s.summary.score>0,'정산');
+  try {
+    for (const [chapter,map] of D.CHAPTERS.entries()) {
+      click('#stage-index button[data-stage="'+chapter+'"]');
+      click('#btn-start-game');
+      s=Game.getState(); p=s.player;
+      check(Array.from(document.querySelectorAll('.action b'),el=>el.textContent).join('/')==='Q/W/Ult','공통 기술명');
+      check(s.suit.id===id && !s.sp && s.power===1 && s.lives===3 && s.map===map,'초기 자원');
+      for(let i=0;i<60*300 && s.mode==='playing';i++){
+        check(s.chapter===chapter && s.map===map,'국가 자동 전환');
+        visited.add(s.map.code);
+        if (s.boss?.mid) mids.add(s.boss.def.id);
+        if (['warning','approach','flyby'].includes(s.phase)) warnings.add(s.waveSeed);
+        if (s.phase==='clear') {
+          summaries.add(s.chapter);
+          check(s.summary.rate<=100 && s.summary.score>0,'정산');
+        }
+        for (const e of s.enemies) if (e.ground) ground.add(e.kind);
+        for (const o of s.items) ammo.add(o.id);
+        const loot=s.items.find(o=>o.y>320 && (o.id==='SP' || s.power<s.suit.maxPower));
+        const mark=s.enemies.find(e=>e.cargo && e.y>0 && e.y<p.y);
+        const x=loot?.x??s.boss?.x??mark?.x??(D.WIDTH/2+115*Math.sin(s.time*1.3));
+        const y=loot?.y??(D.HEIGHT-165);
+        if(s.boss?.age>1.1) {
+          if(s.sp>=40 && !s.ultimateTime) tap(2);
+          else if(s.sp>=20 && !s.skills.length) tap(1);
+          else if(s.sp>=10 && !s.skills.some(c=>c.id==='strike')) tap(0);
+        }
+        steer(x,y);
+        tick();
+        check(p.x>=12 && p.x<=D.WIDTH-12 && p.y>=24 && p.y<=D.HEIGHT-23 && Number.isFinite(s.score),'좌표·점수');
       }
-      for (const e of s.enemies) if (e.ground) ground.add(e.kind);
-      for (const o of s.items) ammo.add(o.id);
-      const loot=s.items.find(o=>o.y>320 && (o.id==='SP' || s.power<s.suit.maxPower));
-      const mark=s.enemies.find(e=>e.cargo && e.y>0 && e.y<p.y);
-      const x=loot?.x??s.boss?.x??mark?.x??(D.WIDTH/2+115*Math.sin(s.time*1.3));
-      const y=loot?.y??(D.HEIGHT-165);
-      if(s.boss?.age>1.1) {
-        if(s.sp>=40 && !s.ultimateTime) tap(2);
-        else if(s.sp>=20 && !s.skills.length) tap(1);
-        else if(s.sp>=10 && !s.skills.some(c=>c.id==='strike')) tap(0);
-      }
-      steer(x,y);
-      tick();
-      check(p.x>=12 && p.x<=D.WIDTH-12 && p.y>=24 && p.y<=D.HEIGHT-23 && Number.isFinite(s.score),'좌표·점수');
+      for (const code of held) key(code,false);
+      check(s.mode==='result' && s.victory && s.settlements===1 && s.defeated.join()===map.bosses.join(),
+        map.code+' 단독 임무 실패, 파괴 '+s.defeated+' 잔기 '+s.lives);
+      check(document.querySelector('#result-title').textContent===map.code+' MISSION CLEAR','임무 종료');
+      kills+=s.kills; parts+=s.parts; misses+=s.misses; hazards+=s.hazardCount;
+      totalTime+=s.time; uses+=s.uses; formations+=s.formations; score=Math.max(score,s.score);
+      const save=readSave();
+      check(save.records[id].total===kills && save.records[id].wins===chapter+1 && save.bestScore===score,'저장');
+      click('#btn-result-lobby');
     }
-    for (const code of held) key(code,false);
-    check(s.mode==='result' && s.victory && s.settlements===1 && s.defeated.join()===map.bosses.join(),
-      map.code+' 단독 임무 실패, 파괴 '+s.defeated+' 잔기 '+s.lives);
-    check(document.querySelector('#result-title').textContent===map.code+' MISSION CLEAR','임무 종료');
-    kills+=s.kills; parts+=s.parts; misses+=s.misses; hazards+=s.hazardCount;
-    totalTime+=s.time; uses+=s.uses; formations+=s.formations; score=Math.max(score,s.score);
-    const save=readSave();
-    check(save.records[id].total===kills && save.records[id].wins===chapter+1 && save.bestScore===score,'저장');
-    click('#btn-result-lobby');
+  } finally {
+    Renderer.renderGame=render;
+    Math.random=random;
   }
-  Renderer.renderGame=render;
+  check(mids.size===1 && mids.has('usa_apache'),'아파치 누락');
   check(visited.size===7 && summaries.size===7 && warnings.size===16,'7개국·16기함 누락');
   check(hazards>=28,'국가별 기습 무기 누락 '+hazards);
   check(['turret','train','gunboat','heavy'].every(k=>ground.has(k)) && formations && parts && uses,'공격 및 보급 누락');

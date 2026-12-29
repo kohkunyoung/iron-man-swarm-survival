@@ -318,8 +318,9 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
       if (t<3.26) bunker(g,s);
       if (ship && t>=2.72) {
         const u=smooth((t-2.72)/2.78), cy=-h*.6+(y+h*.6)*u;
-        shadow(boss.id,ship,x+7,cy+44+95*(1-u),w,h,.76*u);
-        g.drawImage(ship,x-w/2,cy-h/2,w,h);
+        const phase=sat((t-3.41)/1.18);
+        shadow(boss.id,ship,x+7,cy+44+95*(1-u),w,h,.76*u*phase);
+        materialize(g,ship,x,cy,w,h,phase,s.reduced);
       }
     }
     g.restore();
@@ -398,6 +399,128 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
     g.restore();
   }
 
+  // Use the bomber alpha mask as the interference contour. CPU work is
+  // limited to thin image slices, with no per-frame readback of the stage.
+  let outline;
+  function materialize(g,ship,x,y,w,h,u,reduced) {
+    const left=x-w/2, top=y-h/2;
+    if (u<=0) return;
+    g.save();
+    if (u>=1 || reduced) {
+      g.globalAlpha=smooth(u);
+      g.drawImage(ship,left,top,w,h);
+      g.restore();
+      return;
+    }
+    if (!outline) {
+      outline=document.createElement('canvas');
+      outline.width=ship.width;outline.height=ship.height;
+      const c=outline.getContext('2d');
+      c.drawImage(ship,0,0);
+      c.globalCompositeOperation='source-in';
+      c.fillStyle='#50f6ff';c.fillRect(0,0,ship.width,ship.height);
+      c.globalCompositeOperation='destination-out';
+      c.drawImage(ship,0,5);
+    }
+    const beat=Math.floor(u*24), noise=(1-u)*Math.min(1,u*9);
+    g.globalAlpha=.11+.75*u;
+    g.drawImage(ship,left,top,w,h);
+    g.globalAlpha=Math.min(1,noise*2);
+    g.drawImage(outline,left-3,top+1,w,h);
+    for (let i=0;i<28;i++) {
+      const k=seed(i+beat*19),sy=ship.height*i/28,dy=top+i*h/28;
+      const dx=noise*(k-.5)*(i%3?28:94);
+      g.globalAlpha=noise*(k+.25)*.74;
+      g.drawImage(ship,0,sy,ship.width,ship.height/28,left+dx,dy,w,h/28+1);
+      if (k<.66) continue;
+      g.fillStyle=i%3?'#8fffff':'#ba88ff';
+      g.fillRect(left+w*seed(beat+2*i)+dx,dy,w*(.025+.26*seed(i)),1+i%2);
+    }
+    g.restore();
+  }
+  function stealth(g,b,ship,reduced) {
+    const t=b.cloak.age;
+    if (t<.5) {
+      const u=smooth(t/.5), w=b.width*(1-.35*u), h=b.height*(1-.35*u);
+      materialize(g,ship,b.x,b.y-(b.y+b.height)*u,w,h,1-u,reduced);
+    } else if (t>2.84) {
+      const u=sat((t-2.84)/.81);
+      materialize(g,ship,b.x,b.y-(1-u)*22,b.width,b.height,u,reduced);
+    }
+  }
+  function apache(g,b,ship,t,reduced,fall=0) {
+    const {x,y,width:w,height:h}=b, u=sat(fall/1.38);
+    if (u>=1) return;
+    const rise=sat(b.age/1.16);
+    g.save();
+    g.translate(x+26*u,y+130*u*u);
+    if (!reduced) g.rotate(u*u*3.3);
+    g.scale(1-u*.46,1-u*.46);
+    g.globalAlpha=1-smooth((u-.6)/.4);
+    if (!reduced) {
+      for (let i=0;i<23;i++) {
+        const a=i*2.4, v=(t*.88+seed(i))%1, r=(.28+.65*v)*w;
+        const dx=Math.cos(a)*r,dy=Math.sin(a)*r*.73+27;
+        g.fillStyle='rgba(255,184,106,'+(.24*(1-v)*(1-.62*rise))+')';
+        circle(g,dx,dy,5+14*v,g.fillStyle);
+      }
+    }
+    g.drawImage(ship,-w/2,-h/2,w,h);
+    // The radar dome sits above the spinning rotor, at the sprite's center.
+    g.save();
+    const phase=13*(t-.325*fall*u);
+    g.rotate(phase);
+    for (let i=0;i<4;i++) {
+      g.rotate(Math.PI/2);
+      const len=w*.91;
+      if (!reduced) for (let j=1;j<=5;j++) {
+        g.beginPath();g.arc(0,0,len*.91,-j*.106,-j*.106+.105);
+        g.strokeStyle='rgba(194,206,185,'+(.15-j*.023)+')';g.lineWidth=17;g.stroke();
+      }
+      ray(g,0,0,len,-4,7,'#0e1428ba');
+      ray(g,0,-2,len,-6,2,'#91a48fd0');
+      ray(g,len*.92,-3,len,-4,4,'#ffcc46');
+    }
+    g.restore();
+    g.drawImage(ship,208,346,96,70,-w*.094,-h*.05,w*.188,h*.091);
+    g.restore();
+    if (fall) {
+      g.save();g.translate(x+25*u,y+90*u*u);
+      for (const i of [-1,1]) {
+        g.save();g.translate(42*i,-38*u);
+        blast(g,fall-(i+1)*.14,53,false,reduced);
+        g.restore();
+      }
+      blast(g,fall-.7,115,false,reduced);
+      g.restore();
+    }
+  }
+  function tank(g,b,ship,shadow=false) {
+    const {pivotX,pivotY,angle,k,x,y,recoil}=window.IronGame.Campaign.tankGun(b);
+    // Reuse the hull armor below the turret to cover the stowed barrel.
+    g.save();g.translate(pivotX,pivotY);g.scale(k,k);
+    g.drawImage(ship,0,0,254,324,-126,-207,254,324);
+    g.drawImage(ship,86,231,19,93,-15,24,31,93);
+    g.rotate(-angle);
+    g.beginPath();
+    g.moveTo(-18,-4);g.lineTo(18,-4);g.lineTo(12,58);g.lineTo(12,186);
+    g.lineTo(-12,186);g.lineTo(-12,58);g.closePath();g.clip();
+    const kick=b.kick||0;
+    g.drawImage(ship,108,203,36,190,-18,-4,36,190-recoil);
+    g.restore();
+    if (kick && !shadow) {
+      const age=1-kick/.32;
+      g.save();g.translate(x,y);g.rotate(-angle);
+      g.globalAlpha=1-age;
+      g.drawImage(fireball(Math.floor(age*18)),-41,-25,82,82);
+      for (let j=0;j<7;j++) {
+        const a=j*.9;
+        ray(g,0,0,Math.cos(a)*35,Math.sin(a)*24+15,3,'#fff392');
+      }
+      g.restore();
+    }
+  }
+
   function bomb(g,x,y,h) {
     const art=Stages.hull('usa_bomb');
     const tail=g.createLinearGradient(x,y-h*1.9,x,y);
@@ -428,6 +551,11 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
   function rupture(g,h,t,reduced) {
     const {x0:x,y0:y,x1:xx,y1:yy,radius:r}=h;
     const fault=h.kind==='fault';
+    if (h.stem) {
+      ray(g,h.stem.x,h.stem.y,x,y,h.fired?16:4,h.fired?'#ff8328':'#ff1460');
+      ray(g,h.stem.x,h.stem.y,x,y,h.fired?7:1,'white');
+      if (h.fired) circle(g,x,y,24*(1-t),'#fffbb9');
+    }
     if (!h.fired) {
       ray(g,x,y,xx,yy,2*r,'#ff00582e');
       g.setLineDash([10,6]);g.lineDashOffset=-t*55;
@@ -562,5 +690,5 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
     g.textBaseline='middle';g.fillText('SAFE',cx,cy-r-19);
     g.globalAlpha=1;
   }
-  return {signatures,title,remains,explode,shake,depart,fade,approach,fireball};
+  return {stealth,apache,tank,signatures,title,remains,explode,shake,depart,fade,approach,fireball};
 })(window.IronGame);

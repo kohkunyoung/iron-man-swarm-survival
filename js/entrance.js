@@ -89,12 +89,12 @@ function drawSky(sky, t) {
 function drawFlyby(shipShadow, t) {
   if (t < .52 || t > 2.19) return;
   const progress = clamp((t - .52) / 1.67);
-  const span = Math.max(652, Math.min(1140, W * 1.16));
-  const x = mix(W + span * .45, -span * .48, progress);
-  const opacity = Math.min(smooth(progress * 9), smooth((1 - progress) * 8));
+  // The nose points along the pilot's course, from below the camera to the horizon.
+  const span=mix(Math.max(620,W*1.46),W*.78,progress);
+  const y=mix(H+span*.27,-span*.29,progress);
   ctx.save();
-  ctx.globalAlpha = opacity * .87;
-  center(shipShadow, x, 310, span, Math.PI/2);
+  ctx.globalAlpha=.88*Math.min(smooth(progress*8),smooth((1-progress)*8));
+  center(shipShadow,W/2,y,span,Math.PI);
   ctx.restore();
 }
 
@@ -380,7 +380,7 @@ function draw(g,s) {
   const portrait = s.suit.id === 'kizaru' && Stages.hull('kizaruReaction');
   if (!boss || !sky || !pilot) { Stages.draw(ctx,s); return; }
   if (!shadow) shadow = matte(boss);
-  const pass = pulse(t, 1.43, 8.8);
+  const pass = pulse(t, 1.02, 8.8);
   const brake = pulse(t, 4.74, 9.7);
   const intensity = s.reduced ? 0 : pass * 7 + brake * 9;
   ctx.save();

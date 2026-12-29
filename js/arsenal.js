@@ -35,8 +35,42 @@ window.IronGame.Arsenal = (function ({Data:D, Audio:A, Tactics:T}) {
   function shot(s, kind, x, y, vx, vy, color, amount, r, extra) {
     s.shots.push({kind,x,y,vx,vy,color,amount,r,age:0,hit:new Set(),...extra});
   }
+  // Assign the five barrels across the visible front. Keep the lock while
+  // the target moves, then reacquire a live port without turning back at the pilot.
+  function seek(b,targets,dt) {
+    const available=t=>!t.dead && !b.hit.has(t);
+    if (!b.lock || !available(b.lock) || !targets.includes(b.lock) || b.port.y>=b.y) {
+      b.lock=null;
+      let best=Infinity;
+      for (const t of targets) if (available(t)) for (const o of ports(t)) {
+        if (o.y<0 || o.y>=b.y-6 || o.x<0 || o.x>D.WIDTH) continue;
+        const score=Math.abs(o.x-b.lane)*1.35+Math.abs(o.x-b.x)*.23+(b.y-o.y)*.42;
+        if (score<best) { best=score; b.lock=t; b.port=o; }
+      }
+    }
+    const aim=b.lock ? Math.atan2(b.port.x-b.x,b.y-b.port.y) : 0;
+    b.heading+=T.clamp(aim-b.heading,-dt*8,dt*8);
+    b.vx=990*Math.sin(b.heading);b.vy=-990*Math.cos(b.heading);
+    b.trail.push({x:b.x,y:b.y});
+    if (b.trail.length>16) b.trail.shift();
+  }
+  function homing(s) {
+    const p=s.player, x=T.clamp(p.x,28,D.WIDTH-28);
+    const gold=s.suit.id==='kizaru';
+    // Gojo trades splash for piercing. Keep the 20% impact bonus on direct hits.
+    const amount=s.suit.damage*1.5*(gold?1:1.2);
+    for (let i=-2;i<=2;i++) {
+      const dx=i*12;
+      const color=gold?s.suit.color:i===0?'#c493ff':i%2?'#65caff':'#ff8157';
+      const y=p.y-37+Math.abs(dx);
+      shot(s,'seeker',x+dx,y,0,-990,color,amount,4,
+        {pierce:true,heading:0,lane:D.WIDTH*(.5+i*.198),trail:[]});
+    }
+    A[s.suit.sound]();
+  }
   function main(s) {
     const {player:p,suit,power}=s;
+    if (power===D.SEEKER) return homing(s);
     if (suit.id==='kizaru') {
       // Keep every muzzle on the field, including at the edges on touch screens.
       const span=12*(power-1), x=T.clamp(p.x,span/2+4,D.WIDTH-span/2-4);
@@ -53,9 +87,9 @@ window.IronGame.Arsenal = (function ({Data:D, Audio:A, Tactics:T}) {
       return;
     }
     const red=++s.volley%3===0;
-    const amount=suit.damage*[1.3,2.45,3.85,5.4][power-1];
+    const amount=suit.damage*[1.3,2.45,3.85,5.4,6.5][power-1];
     shot(s,red?'red':'blue',p.x,p.y-18,0,-770,red?'#ff7e39':'#4197ff',amount,
-      [7,10,13,17][power-1],{burst:red?44:30});
+      [7,10,13,17,20][power-1],{burst:red?44:30});
     A[red?'playGojoRed':suit.sound]();
   }
   function pull(s,c,r,strength,dt) {
@@ -70,6 +104,7 @@ window.IronGame.Arsenal = (function ({Data:D, Audio:A, Tactics:T}) {
     const targets=T.live(s);
     s.shots=s.shots.filter(b=>{
       b.age+=dt;
+      if (b.kind==='seeker') seek(b,targets,dt);
       const last={x:b.x,y:b.y};
       b.x+=b.vx*dt; b.y+=b.vy*dt;
       if (b.kind==='purple') T.clear(s,b,b.r+6);

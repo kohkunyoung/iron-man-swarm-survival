@@ -225,7 +225,7 @@ if (failures.length === 0) {
     assert(!('SHOP_UPGRADES' in D), 'SHOP_UPGRADES must be removed in pure-skill mode');
     assert(D.SUITS.kizaru && D.SUITS.gojo, 'Missing core pilots');
     for (const suit of Object.values(D.SUITS)) {
-      assert(suit.shot && suit.maxPower>=4 && suit.skills.length===3 && IG.Audio[suit.sound], 'Invalid weapon set ' + suit.id);
+      assert(suit.shot && suit.maxPower===D.SEEKER && D.SEEKER===6 && suit.skills.length===3 && IG.Audio[suit.sound], 'Invalid weapon set ' + suit.id);
     }
     assert(D.SKILLS.map(k=>k.label).join('/')==='Q/W/Ult', 'Expected Q/W/Ult actions');
     assert(Object.keys(D.ITEMS).join(',')==='P,SP', 'Only P and SP may drop');
@@ -245,7 +245,9 @@ if (failures.length === 0) {
     const assets = IG.Stages.paths;
     const art = route.concat(D.CHAPTERS.map(c => c.art),
       Object.keys(D.SUITS).flatMap(id => [id + 'Flight',id + 'Portrait']));
-    art.push('techniques','usa_sub','usa_deck','usa_bomb','usa_impact');
+    const mid = D.CHAPTERS.find(c=>c.code==='USA').sectors[0].midboss;
+    assert(mid==='usa_apache' && D.BOSSES[mid]?.pattern==='longbow' && !route.includes(mid), 'Missing separate Army midboss');
+    art.push(mid,'techniques','usa_sub','usa_deck','usa_bomb','usa_impact');
     for (const key of ['finger','blade','crisis']) assert(IG.Samples[key]?.length>10000, 'Missing clip '+key);
     art.push('interceptors','outlet','kizaruReaction','yasakani','usa_ocean','usa_harbor','usa_air','usa_sky','usa_stryker','usa_bradley',
       'usa_hornet','usa_burke','usa_raptor','usa_valkyrie','usa_cargo');

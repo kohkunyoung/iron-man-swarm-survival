@@ -1,4 +1,4 @@
-/* 7개국 실존 지형과 16종 현존·차세대 기함 원화. 화면 폭이 넓어도 좌우 빈틈 없이 타일을 확장한다. */
+/* 7개국 실존 지형과 기함 16종 및 아파치 원화. 화면 폭이 넓어도 좌우 빈틈 없이 타일을 확장한다. */
 window.IronGame.Stages = (function () {
   'use strict';
 
@@ -10,7 +10,7 @@ window.IronGame.Stages = (function () {
     kor: 'art/kor.webp', usa: 'art/usa.webp', jpn: 'art/jpn.webp',
     chn: 'art/chn.webp', rus: 'art/rus.webp', eur: 'art/eur.webp', isr: 'art/isr.webp',
     kor_aegis: 'art/kor_aegis.webp', kor_arsenal: 'art/kor_arsenal.webp',
-    usa_abrams: 'art/usa_abrams.webp', usa_f47: 'art/usa_f47.webp',
+    usa_apache:'art/usa_apache.webp', usa_abrams: 'art/usa_abrams.webp', usa_f47: 'art/usa_f47.webp',
     usa_harbor: 'art/usa_harbor.webp', usa_air: 'art/usa_air.webp', usa_sky: 'art/usa_sky.webp',
     usa_stryker: 'art/usa_stryker.webp', usa_bradley: 'art/usa_bradley.webp',
     usa_burke: 'art/usa_burke.webp', usa_hornet: 'art/usa_hornet.webp',

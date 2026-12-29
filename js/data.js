@@ -1,17 +1,18 @@
-/* ROSTER RIFT 8.0 · 7개국 실존·개발 무기 전장 및 스테이지 선택 데이터. */
+/* ROSTER RIFT 8.1 · 7개국 실존·개발 무기 전장 및 스테이지 선택 데이터. */
 window.IronGame = window.IronGame || {};
 window.IronGame.Data = (function () {
   'use strict';
+  const SEEKER=6;
   const SUITS = {
     kizaru: {
       id: 'kizaru', name: 'Kizaru', call: 'KIZARU', trait:'Light', color: '#ffdf45',
-      shot:'Parallel Lasers', maxPower:5,
+      shot:'Parallel Lasers', maxPower:SEEKER,
       skills:['Finger Laser', 'Ama no Murakumo', 'Yasakani no Magatama'],
       sound: 'playKizaruLaser', interval: .125, damage: 46
     },
     gojo: {
       id: 'gojo', name: 'Satoru Gojo', call: 'SATORU GOJO', trait:'Infinity', color: '#bf96ff',
-      shot: 'Blue & Red', maxPower:4, skills: ['Hollow Purple', 'Infinity · Blue & Red', 'Unlimited Void'],
+      shot: 'Blue & Red', maxPower:SEEKER, skills: ['Hollow Purple', 'Infinity · Blue & Red', 'Unlimited Void'],
       sound: 'playGojoBlue', interval: .165, damage: 61
     }
   };
@@ -21,10 +22,10 @@ window.IronGame.Data = (function () {
     {id:'ultimate', key:'E', label:'Ult', cost:40, color:'#ffdc64'}
   ];
   const ITEMS = {
-    P: {name:'Power Up', color:'#ffbc3b', info:'Upgrade your main gun. Kizaru adds a laser up to five. Gojo fires wider shots. Worth 5,000 points at max power.'},
+    P: {name:'Power Up', color:'#ffbc3b', info:'Reach power 5, then collect one more P for homing lasers. Extra P capsules are worth 5,000 points each.'},
     SP: {name:'Skill Points', color:'#40f3ff', amount:10, info:'Bank 10 SP. Tap a skill below or press its key to spend points.'}
   };
-  // 국가별 중간보스(현용 주력 기함/폭격기) · 최종보스(전략 플랫폼/차세대 개발 병기) 16종
+  // 국가별 중간보스(현용 주력 기함/폭격기) · 최종보스(전략 플랫폼/차세대 개발 병기) 16종 + 전술 중간보스 1종
   const roster = [
     ['kor_aegis', 'ROKS Jeongjo the Great', 6200, 'fan', 'KVLS · CIWS'],
     ['kor_arsenal', 'Arsenal Ship', 13800, 'salvo', 'Hyunmoo-V VLS · Cheongwang Laser'],
@@ -41,7 +42,8 @@ window.IronGame.Data = (function () {
     ['isr_saar', 'Saar 6 Corvette', 6200, 'fan', 'C-Dome · Gabriel V'],
     ['isr_ironbeam', 'Iron Beam / Arrow 3', 13800, 'collapse', 'Iron Beam 450 · Arrow 3'],
     ['usa_raider', 'B-21 Raider', 12000, 'pincer', 'Deep Strike · Clear the impact zones.'],
-    ['usa_f47', 'F-47', 20500, 'sentinel', 'Split Sky · Event Horizon · Nightfall']
+    ['usa_f47', 'F-47', 20500, 'sentinel', 'Split Sky · Event Horizon · Nightfall'],
+    ['usa_apache','AH-64D Apache Longbow',5800,'longbow','Rocket pods · Chain gun']
   ];
   const BOSSES = {};
   roster.forEach(([id, name, hp, pattern, arms], index) => {
@@ -68,7 +70,7 @@ window.IronGame.Data = (function () {
     art, speed, stars, ground, units, hazard, hazardName, bosses
   }));
   CHAPTERS[1].sectors = [
-    {art:'usa', intro:3.2, name:'Nevada Base', title:'ARMY', duration:12},
+    {art:'usa', intro:3.2, name:'Nevada Base', title:'ARMY', duration:12, midboss:'usa_apache'},
     {art:'usa_harbor', intro:4.0, name:'Pacific Harbor', title:'NAVY', duration:22},
     {art:'usa_air', intro:5.5, name:'Above the Clouds', title:'AIR FORCE', duration:12},
     {art:'usa_sky', name:'Stratosphere', title:'FINAL', duration:9}
@@ -92,10 +94,10 @@ window.IronGame.Data = (function () {
       const y=Math.max(r+40,Math.min(this.HEIGHT-r-12,a.v*this.HEIGHT));
       return {x,y,r};
     },
-    META: {title: 'ROSTER RIFT', version: '8.0.0'}, CONFIG: {saveKey:'ironman_swarm_save_v1'},
+    META: {title: 'ROSTER RIFT', version: '8.1.0'}, CONFIG: {saveKey:'ironman_swarm_save_v1'},
     AUDIO: {master: .80, music: .84, sfx: .82},
     BASE_WIDTH: 420, BASE_HEIGHT: 740, WIDTH: 420, HEIGHT: 740, CORE: 5.5, GRAZE: 24, TRACKING: 1.15,
-    SUITS, ITEMS, SKILLS, THREAT:'#ff1460', CHAPTERS, BOSSES,
+    SEEKER, INFINITY_RADIUS:105, SUITS, ITEMS, SKILLS, THREAT:'#ff1460', CHAPTERS, BOSSES,
     DEFAULT_SUIT: 'kizaru', DEFAULT_STAGE: 0, DEFAULT_DIFFICULTY: 'standard',
     DIFFICULTIES: {
       standard: {name: 'STANDARD', speed: 1, hp: 1.15},

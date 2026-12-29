@@ -171,12 +171,12 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Ren
     function set(el,value) { if (el.textContent!==value) el.textContent=value; }
     set(dom.hudStage,s.map.code+' '+(s.encounter+1)+'/'+s.map.bosses.length);
     const showBoss=['approach','warning','flyby','boss'].includes(s.phase) || s.wreck;
-    set(dom.hudBoss,showBoss?D.BOSSES[s.waveSeed].name:'');
+    set(dom.hudBoss,showBoss?(s.boss?.def||D.BOSSES[s.waveSeed]).name:'');
     set(dom.hudScore,digits(s.score));
     set(dom.hudBest,digits(Math.max(s.score,save.bestScore)));
     set(dom.hudLives,'✈ × '+s.lives);
     set(dom.hudGraze,'GRAZE '+s.grazes);
-    set(dom.hudPower,'PWR '+(s.power>=s.suit.maxPower?'MAX':s.power+'/'+s.suit.maxPower));
+    set(dom.hudPower,s.power===D.SEEKER?'HOMING':'PWR '+s.power+'/'+(D.SEEKER-1));
     set(dom.hudSp,s.sp+' SP');
     [dom.btnSkill1,dom.btnSkill2,dom.btnUltimate].forEach((b,i)=>{
       const skill=D.SKILLS[i];
@@ -195,7 +195,7 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Ren
   function pause() {
     if (s.mode!=='playing') return;
     s.mode='paused'; clearInput(); A.stopBgm();
-    dom.pauseLoadout.textContent=s.suit.name+' · '+s.map.name+' · '+s.difficulty.name+' / POWER '+s.power+' · '+s.sp+' SP / '+
+    dom.pauseLoadout.textContent=s.suit.name+' · '+s.map.name+' · '+s.difficulty.name+' / '+(s.power===D.SEEKER?'HOMING':'POWER '+s.power)+' · '+s.sp+' SP / '+
       D.SKILLS.map(({cost,label},i)=>label+' '+s.suit.skills[i]+' ('+cost+')').join(' · ');
     dom.pauseModal.hidden=false;
     dom.btnResume.focus();
@@ -204,6 +204,7 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Ren
     if (s.mode!=='paused') return;
     dom.pauseModal.hidden=true;
     s.mode='playing'; clearInput(); A.unlock(); A.startBgm();
+    if (s.boss?.mid && !s.boss.dead) A.rotor(true);
     if (s.phase==='approach') A.approach(s.waveSeed,s.clock);
     if (s.phase==='flyby') A.flyby(s.clock);
     if (s.callout) A.speak(s.callout.key,s.time-s.callout.time);
@@ -229,7 +230,10 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Ren
       dom.guideContent.innerHTML='<h3>Mission select</h3>'+
         '<p>Swipe to pick a country. Stars show mission difficulty out of five. Your run ends after its last boss. The combat mode adjusts enemy fire and armor.</p>'+
         D.CHAPTERS.map(ch=>{
-          const route=ch.bosses.map(id=>D.BOSSES[id].name).join(' → ');
+          const route=ch.bosses.flatMap((id,i)=>{
+            const mid=ch.sectors?.[i].midboss;
+            return mid?[mid,id]:[id];
+          }).map(id=>D.BOSSES[id].name).join(' → ');
           return '<div class="row"><span class="badge" data-stars="'+ch.stars+'">'+ch.code+'</span><div>'+
             ch.country+' · '+ch.stars+'/5 · '+ch.zone+' <em>'+route+'</em>'+
             '<small>Units &nbsp; '+ch.units+' / Threat &nbsp; '+ch.hazardName+'</small></div></div>';
@@ -249,8 +253,8 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Ren
         Object.entries(D.ITEMS).map(([id,v])=>row(id,v.name,v.info)).join('')+
         D.SKILLS.map(({cost,color,label},i)=>'<div class="row"><span class="badge" style="--tone:'+color+'">'+label+'</span><div>'+
           suit.skills[i]+'<small>'+cost+' SP'+(i===2?' · E or Space':'')+'</small></div></div>').join('')+
-        (suit.id==='kizaru'?'<p>Stack up to five parallel beams. Q detonates ahead. W sweeps right to left, destroying regular enemies and damaging bosses. Ult fires 250 shots.</p>':'')+
-        '<p>Dodge the Ford’s marked laser sweep. Avoid red lines and impact circles. Slip through the gaps in the F-47’s pulse rings. Enter the cyan circle before the B-21 strike for 1,000 points.</p>'+
+        (suit.id==='kizaru'?'<p>Stack up to five parallel beams. Q detonates ahead. W sweeps right to left, destroying regular enemies and damaging bosses. Ult fires 250 shots.</p>':'<p>Infinity slows bullets near Gojo by up to 25%. Keep moving to dodge beams and blasts.</p>')+
+        '<p>Dodge the Ford’s marked laser sweep. Avoid red lines and impact circles. Slip through the gaps in the F-47’s pulse rings. Reach the cyan circle for 1,000 points. When the B-21 vanishes in combat, dodge the bombs until its outline flickers back.</p>'+
         '<p>Line up your shots with boss parts to disable attacks. Destroy all three for 7,500 points.</p>';
     }
   }
@@ -299,6 +303,7 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Ren
       if (!Campaign.continueRun(s)) return;
       dom.resultModal.hidden=true;
       clearInput(); A.unlock(); A.startBgm(); A.playEvolution();
+      if (s.boss?.mid && !s.boss.dead) A.rotor(true);
       hud(); Renderer.renderGame(s);
     });
     dom.btnResultLobby.addEventListener('click',showLobby);

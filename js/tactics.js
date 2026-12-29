@@ -22,7 +22,10 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A}) {
   }
   function clear(s, center, range) {
     const before = s.bullets.length;
-    if (!center && s.hazards) s.hazards = [];
+    if (!center && s.hazards) {
+      s.hazards = [];
+      if (s.boss?.cloak) s.boss.cloak.cancelled=true;
+    }
     s.bullets = center ? s.bullets.filter(b => distance(b, center)>range) : [];
     return before - s.bullets.length;
   }
@@ -48,7 +51,8 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A}) {
       message='MAX BONUS +5,000';
     } else {
       s.power++;
-      message=s.power>=s.suit.maxPower ? 'MAX POWER!' : 'POWER UP  ×'+s.power;
+      message=s.power===D.SEEKER ? 'HOMING LASER!' : 'POWER UP  ×'+s.power;
+      if (s.power===D.SEEKER) A.playEvolution();
     }
     label(s,message,x,y-18,def.color);
     effect(s,'wave',x,y,def.color,54);
@@ -97,12 +101,12 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A}) {
     notice(s,'RESTART  ·  LIVES ×'+s.lives,'#ff998b');
   }
   function live(s) {
-    if (!s.boss || s.boss.dead || s.boss.age < 1) return s.enemies.filter(e => !e.dead && e.y>0);
+    if (!s.boss || s.boss.dead || s.boss.cloak || s.boss.age < 1) return s.enemies.filter(e => !e.dead && e.y>0);
     return s.enemies.concat(s.boss.parts).filter(e => !e.dead && e.y>0);
   }
 
   function hit(s, t, damage, port) {
-    if (damage<=0 || !t || t.dead || (t.part && (!s.boss || s.boss.dead))) return;
+    if (damage<=0 || !t || t.dead || (t.part && (!s.boss || s.boss.dead || s.boss.cloak))) return;
     t.hp -= damage;
     t.flash = D.HIT_TIME;
     if (t.part) t.hitPort=port;
@@ -126,6 +130,16 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A}) {
       if (t.part === 'core') {
         boss.dead = true;
         s.kills++; s.stage.kills++;
+        if (boss.mid) {
+          clear(s);
+          s.midDefeated=true;
+          s.player.safe=Math.max(s.player.safe,1.6);
+          points(s,4500);
+          drop(s,'P',x-25,y);drop(s,'SP',x+25,y);
+          A.rotor(false);
+          A.playChainExplosion();
+          return;
+        }
         s.defeated.push(boss.def.id);
         points(s, 8500+s.chapter*2000);
         clear(s);

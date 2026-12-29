@@ -220,5 +220,16 @@ window.IronGame.Synthesis=(function() {
       }
     });
   }
-  return {title,defeat,sector,approach};
+  function rotor(ctx) {
+    // Sixteen blade passes per second, slightly staggered between channels.
+    return render(ctx,2,true,(layer,air,tone)=>{
+      layer(0,2,.082,0,t=>Math.sin(tau*79*t)+.27*Math.sin(tau*416*t));
+      for (let i=0;i<32;i++) {
+        const at=i/16, pan=.27*Math.sin(tau*at);
+        tone(at,.082,i%4?.094:.14,pan,121,52,2);
+        air(at,.082,.14,pan,1320,110,.006);
+      }
+    });
+  }
+  return {title,defeat,sector,approach,rotor};
 })();

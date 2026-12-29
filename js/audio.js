@@ -469,44 +469,118 @@ window.IronGame = window.IronGame || {};
   }
 
   // The line is part of the SFX mix. Resume from the skill clock after a pause.
-  var callout=null;
-  function stopCallout() {
+  var callout=null, blades=null;
+  function stopCallout(fade=false) {
     if (!callout) return;
-    callout.onended=null;
-    callout.stop();callout.disconnect();callout=null;
+    const {node,gain}=callout;
+    callout=null;
+    node.onended=()=>{node.disconnect();gain.disconnect();};
+    if (fade) mix(gain,0,.009);
+    node.stop(ctx.currentTime+(fade?.045:0));
     mix(sfxGain,cfg.sfx*effectsLevel,.06);
   }
   function speak(key,offset=0) {
-    stopCallout();
+    stopCallout(true);
     const voice=banks[key];
     if (!voice || offset>=voice.duration || !bgmActive || !unlocked) return;
-    const node=callout=ctx.createBufferSource();
+    const node=ctx.createBufferSource();
     node.buffer=voice;
     const gain=ctx.createGain();
-    gain.gain.value=key==='yasakani'?3.25:2.1;
+    callout={node,gain};
+    gain.gain.value=0;
+    mix(gain,2.65,.008);
     node.connect(gain);gain.connect(sfxGain);
-    mix(sfxGain,cfg.sfx*effectsLevel*.54,.012);
+    mix(sfxGain,cfg.sfx*effectsLevel*.46,.012);
     node.onended=()=>{
-      if (node!==callout) return;
+      node.disconnect();gain.disconnect();
+      if (node!==callout?.node) return;
       callout=null;
       mix(sfxGain,cfg.sfx*effectsLevel,.09);
     };
     node.start(0,offset);
   }
+  function rotor(on) {
+    if (blades) {
+      blades.stop();blades.disconnect();blades=null;
+    }
+    if (!on || !ctx || !unlocked || !bgmActive) return;
+    banks.rotor=banks.rotor || window.IronGame.Synthesis.rotor(ctx);
+    blades=ctx.createBufferSource();
+    blades.buffer=banks.rotor;blades.loop=true;
+    blades.connect(sfxGain);blades.start();
+  }
+
+  // Short attack cues share the effects volume and duck under pilot speech.
   function signature(kind) {
-    if (!canPlay('signature',110)) return;
-    if (kind==='split') {
-      playTone('sawtooth',1380,90,.48,.12,0);
-      playNoise(.46,.29,'bandpass',7800,360,0);
-    } else if (kind==='pulse') {
-      playTone('sine',560,60,.43,.28,0);
-      playTone('triangle',1360,180,.33,.12,.05);
-    } else {
-      playTone('sine',kind==='fault'?96:194,32,.47,.4,0);
-      playNoise(.46,.46,'lowpass',kind==='meteor'?8200:3800,110,.01);
+    if (!canPlay('pattern-'+kind,100)) return;
+    switch (kind) {
+      case 'chain':
+        for (let i=0;i<6;i++) {
+          playNoise(.066,.17,'bandpass',3900,350,.054*i);
+          playTone('triangle',174,62,.068,.14,.054*i);
+        }
+        break;
+      case 'rocket':
+      case 'catapult':
+      case 'escort':
+        playNoise(.55,.24,'bandpass',470,kind==='rocket'?4200:8200,0);
+        playTone('triangle',kind==='escort'?230:95,1120,.44,.085,0);
+        playNoise(.39,.18,'lowpass',2300,95,.12);
+        break;
+      case 'barrage':
+      case 'curtain':
+      case 'broadside':
+      case 'pincer':
+        for (let i=0;i<3;i++) {
+          playTone('triangle',kind==='curtain'?590:kind==='pincer'?1120:380,82,.17,.14,.084*i);
+          playNoise(.16,.19,'bandpass',kind==='broadside'?1240:4600,320,.084*i);
+        }
+        break;
+      case 'vanish':
+        playNoise(.52,.19,'bandpass',5200,130,0);
+        playTone('sine',1500,68,.46,.135,0);
+        break;
+      case 'glitch':
+        for (let i=0;i<7;i++) {
+          const t=i*.066+(i%2)*.024;
+          playNoise(.041,.19,'highpass',1200,6400,t);
+          playTone('square',310+(i%3)*370,170,.035,.048,t);
+        }
+        playTone('sine',80,260,.55,.16,0);
+        break;
+      case 'split':
+        playTone('sawtooth',1380,90,.48,.12,0);
+        playNoise(.46,.29,'bandpass',7800,360,0);
+        break;
+      case 'pulse':
+        playTone('sine',560,60,.43,.28,0);
+        playTone('triangle',1360,180,.33,.12,.05);
+        break;
+      case 'bomb':
+        playNoise(.39,.4,'lowpass',2600,58,0);
+        playTone('sine',106,31,.45,.29,.02);
+        break;
+      case 'meteor':
+        playTone('triangle',680,34,.27,.15,0);
+        playNoise(.44,.37,'lowpass',8400,110,.04);
+        break;
+      case 'shrapnel':
+      case 'cannon':
+      case 'fault':
+        playTone('sine',kind==='fault'?101:155,31,.53,.41,0);
+        playNoise(.4,.46,'lowpass',5200,90,.01);
+        playNoise(.17,.21,'highpass',kind==='shrapnel'?3600:1900,440,.08);
+        if (kind==='cannon') for (let i=1;i<6;i++) {
+          playNoise(.057,.11,'bandpass',1600,360,.032*i);
+        }
+        if (kind==='fault') for (let i=0;i<4;i++) {
+          playNoise(.18,.28,'bandpass',1200,130,.105*i+.1);
+        }
+        break;
     }
   }
   function stopBgm() {
+    rotor(false);
     stopCallout();
     bgmActive = false;
     stopApproach();
@@ -588,7 +662,7 @@ window.IronGame = window.IronGame || {};
     playDeparture: playDeparture,
     playKizaruLaser: playKizaruLaser,
     playKizaruWarp: playKizaruWarp,
-    speak, signature,
+    speak, signature, rotor,
     playGojoBlue: playGojoBlue,
     playGojoRed: playGojoRed,
     playHollowPurple: playHollowPurple,

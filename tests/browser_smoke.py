@@ -16,7 +16,7 @@ class Handler(SimpleHTTPRequestHandler):
 
 INIT = """
 window.jetStarts=[];window.jetStops=0;
-window.crisis=0;window.skillsHeard=[];window.calls=[];window.titleStarts=0;window.titleStops=0;window.crashes=[];
+window.rotors=0;window.crisis=0;window.skillsHeard=[];window.calls=[];window.titleStarts=0;window.titleStops=0;window.crashes=[];
 window.printed=new Set();window.music=[];window.intros=[];
 const proto2d=CanvasRenderingContext2D.prototype;
 const fill=proto2d.fillText;
@@ -26,12 +26,26 @@ proto2d.fillText=function(value,...args) {
   return fill.call(this,value,...args);
 };
 if (window.AudioBufferSourceNode) {
+  // MP3 decoders handle encoder padding differently. Track the actual embedded
+  // sample through decodeAudioData and the source that starts playing it.
+  const voices=new WeakMap(), audioProto=BaseAudioContext.prototype, decode=audioProto.decodeAudioData;
+  audioProto.decodeAudioData=function(bytes,success,failure) {
+    const samples=window.IronGame?.Samples;
+    const key=['finger','blade','yasakani'].find(k=>{
+      if(!samples?.[k] || Math.abs(samples[k].length*.75-bytes.byteLength)>2) return false;
+      const expected=atob(samples[k]);
+      return new Uint8Array(bytes).every((n,i)=>n===expected.charCodeAt(i));
+    });
+    if (!key) return decode.apply(this,arguments);
+    return decode.call(this,bytes,buffer=>{voices.set(buffer,key);success(buffer);},failure);
+  };
   const proto=AudioBufferSourceNode.prototype;
   for (const name of ['start','stop']) {
     const original=proto[name];
     proto[name]=function(...args) {
       if (name==='start' && this.buffer?.sampleRate===24000 && this.buffer.numberOfChannels===2) {
-        if (this.loop && this.buffer.duration!==16) music.push(this.buffer.duration);
+        if (this.loop && this.buffer.duration===2) rotors++;
+        else if (this.loop && this.buffer.duration!==16) music.push(this.buffer.duration);
         if (!this.loop && [3.2,4,5.5].includes(this.buffer.duration)) intros.push([this.buffer.duration,args[1]||0]);
       }
       if (this.buffer?.numberOfChannels===2 && Math.abs(this.buffer.duration-7.2)<.1) {
@@ -43,12 +57,11 @@ if (window.AudioBufferSourceNode) {
         else titleStops++;
       }
       if (name==='start' && this.loop && Math.abs(this.buffer?.duration-18)<.1) crisis++;
-      if (name==='start' && this.buffer?.numberOfChannels===1 && !this.loop) {
-        if (Math.abs(this.buffer.duration-1.47)<.07) skillsHeard.push('Q');
-        if (Math.abs(this.buffer.duration-1.91)<.07) skillsHeard.push('W');
+      if (name==='start' && voices.has(this.buffer)) {
+        const key=voices.get(this.buffer);
+        if (key==='yasakani') calls.push(args[1]||0);
+        else skillsHeard.push(key==='finger'?'Q':'W');
       }
-      if (name==='start' && this.buffer?.numberOfChannels===1 && Math.abs(this.buffer.duration-2.94)<.08)
-        calls.push(args[1]||0);
       if (name==='start' && this.buffer?.duration===2.24) crashes.push(this.buffer);
       return original.apply(this,args);
     };
@@ -178,7 +191,7 @@ def check_ui(page, url):
     assert "Yasakani no Magatama" in page.locator('#guide-content').inner_text()
     page.tap('[data-tab="theaters"]')
     theaters_text = page.locator('#guide-content').inner_text()
-    assert "F-47" in theaters_text and "M1A2" in theaters_text
+    assert "F-47" in theaters_text and "M1A2" in theaters_text and "AH-64D Apache" in theaters_text
     assert "Arsenal Ship" in theaters_text and "B-21 Raider" in theaters_text and "Iron Beam" in theaters_text
     page.tap('[data-tab="records"]')
     assert "Career records" in page.locator('#guide-content').inner_text()
@@ -219,6 +232,20 @@ def check_ui(page, url):
           if(!s.enemies.some(e=>e.model==='deck')) throw Error('Flight missing');
         }
         C.advance(s,s.waveLength-s.clock+.06);
+        if(id==='usa_abrams') {
+          C.advance(s,1.18);tick();
+          const name='AH-64D Apache Longbow';
+          if (!s.boss?.mid || !printed.has(name) || document.querySelector('#hud-boss').textContent!==name)
+            throw Error('Apache arrival');
+          s.boss.deck=['rockets'];
+          C.advance(s,.85);draw();
+          if (!s.hazards.some(h=>h.kind==='longbow')) throw Error('Rocket lock');
+          const c=s.boss.parts[3];
+          IronGame.Tactics.hit(s,c,c.max);IronGame.Tactics.hit(s,c,c.max);
+          C.advance(s,.48);draw();
+          if (s.phase!=='down' || !s.falling || s.defeated.length) throw Error('Apache crash');
+          C.advance(s,1.06);draw();
+        }
         if(s.phase!=='approach' || s.boss || s.shots.length) throw Error('No entry '+id);
         C.advance(s,.77);tick();
         if(id==='usa_raider') {
@@ -240,6 +267,8 @@ def check_ui(page, url):
         if (s.clock<s.sector.intro-.4) { C.advance(s,s.sector.intro-s.clock-.4);draw(); }
         C.advance(s,s.sector.intro-s.clock+.06);
         if (s.boss?.def.id!==id) throw Error(id);
+        s.fire=10;s.player.safe=30;
+        s.boss.deck={usa_abrams:['cannon','fault'],usa_ford:['reactor'],usa_raider:['pincer','ghost']}[id];
         tick();
         if (!printed.has(s.boss.def.name) || document.querySelector('#hud-boss').textContent!==s.boss.def.name)
           throw Error('Missing boss name '+id);
@@ -250,10 +279,17 @@ def check_ui(page, url):
           if (!s.hazards.some(h=>h.kind==='carrier' && h.fired)) throw Error('Missing reactor beam');
         }
         if (id!=='usa_ford') {
-          C.advance(s,3.6);draw();
+          C.advance(s,id==='usa_abrams'?3.6:3.84);draw();
           if (!printed.has(id==='usa_abrams'?'FAULT LINE':'DEEP STRIKE')) throw Error('No signature '+id);
           C.advance(s,1);draw();
           if (!s.hazards.some(h=>h.signature && h.fired)) throw Error('No active hazard '+id);
+          if(id==='usa_raider') {
+            if(!s.boss.cloak || !printed.has('SIGNAL LOST')) throw Error('No stealth flight');
+            C.advance(s,1.4);draw();
+            if(!s.boss.cloak || !printed.has('RADAR CONTACT')) throw Error('No reentry');
+            C.advance(s,.82);draw();
+            if(s.boss.cloak) throw Error('Still cloaked');
+          }
         }
         const c=s.boss.parts[3];
         IronGame.Tactics.hit(s,c,c.max);
@@ -274,6 +310,7 @@ def check_ui(page, url):
     run("IronGame.Campaign.advance(s,1.24);tick()")
     if page.evaluate("!!window.AudioBufferSourceNode"):
         assert run("intros.map(a=>a[0]).join()==='3.2,3.2,4,5.5' && intros[1][1]>.75"), run("intros")
+        assert run("rotors===1"),run("rotors")
         assert run("crisis===4"),run("crisis")
         assert run("music.length===4 && music.every((d,i)=>Math.abs(d-[960/106,720/88,960/143,960/158][i])<.001)"), run("music")
         page.wait_for_function("() => { tick(); return jetStarts.length>0; }", timeout=5000)
@@ -295,7 +332,8 @@ def check_ui(page, url):
     assert page.locator('#hud-boss').inner_text()=='F-47' and run("printed.has('F-47')")
     assert run("s.boss.def.id==='usa_f47' && s.boss.width>IronGame.Data.WIDTH*.89 && s.phase==='boss'")
     run('''() => {
-      s.player.safe=30;
+      s.player.safe=30;s.fire=15;
+      s.boss.deck=['split','pulse','meteor','escort','barrage'];
       for (let j=0;j<44;j++) {
         IronGame.Campaign.advance(s,.25);
         IronGame.Renderer.renderGame(s);
@@ -340,6 +378,16 @@ def check_ui(page, url):
     for w, h in [(320, 568), (1280, 720), (390, 844), (360, 640)]:
         page.set_viewport_size({"width": w, "height": h})
         assert run("Array.from(document.querySelectorAll('.action')).every(b=>b.scrollWidth<=b.clientWidth+1 && b.scrollHeight<=b.clientHeight+1)")
+        if w==320:
+            assert run("""() => {
+              const el=document.querySelector('#hud-boss'), prev=el.textContent;
+              try {
+                return Object.values(IronGame.Data.BOSSES).every(b=>{
+                  el.textContent=b.name;
+                  return el.scrollWidth<=el.clientWidth+1;
+                });
+              } finally {el.textContent=prev;}
+            }""")
         box = page.locator("#game-canvas").bounding_box()
         assert abs(box["x"]) < 1 and abs(box["width"] - w) < 1, f"양옆 여백 발생: {w}x{h} -> {box}"
     assert run("document.querySelector('#btn-ultimate').getBoundingClientRect().bottom<=innerHeight+1")
@@ -421,6 +469,9 @@ def check_ui(page, url):
     assert run("s.uses===4 && s.ultimateTime>0 && !s.cutin")
     run("""() => {
       tick(221);
+      IronGame.Tactics.drop(s,'P',s.player.x,s.player.y);
+      tick(2);
+      if (s.power!==6 || document.querySelector('#hud-power').textContent!=='HOMING') throw Error('Homing HUD');
       s.player.safe=0;
       s.bullets=[{x:s.player.x+20,y:s.player.y,vx:0,vy:0,r:4}];
       const grazes=s.grazes; tick(2);
@@ -428,7 +479,7 @@ def check_ui(page, url):
       s.bullets.push({x:s.player.x,y:s.player.y,vx:0,vy:0,r:4});
       tick();
     }""")
-    assert run("s.lives===2 && s.power===4 && s.player.safe>2")
+    assert run("s.lives===2 && s.power===5 && s.player.safe>2")
     run("""() => {
       const b=IronGame.Campaign.spawnBoss(s);
       b.age=1.2; IronGame.Campaign.locate(b);
