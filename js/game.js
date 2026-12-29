@@ -206,7 +206,7 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Ren
     s.mode='playing'; clearInput(); A.unlock(); A.startBgm();
     if (s.phase==='approach') A.approach(s.waveSeed,s.clock);
     if (s.phase==='flyby') A.flyby(s.clock);
-    if (s.ultimateTime && s.suit.id==='kizaru') A.yasakani(3-s.ultimateTime);
+    if (s.callout) A.speak(s.callout.key,s.time-s.callout.time);
     if (s.wreck) A.defeat(s.wreck.boss.def.id,s.wreck.age);
   }
   function result() {
@@ -245,12 +245,12 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Ren
         '<p>Every sortie starts with three spare lives, 0 SP and power level one.</p>';
     } else {
       dom.guideContent.innerHTML='<h3>'+suit.name+' · '+suit.shot+'</h3><p>Drag to move. Fire is automatic. Tap a skill when you have enough SP. Continue after a defeat to resume the current mission.</p>'+
-        '<p>Protect the cyan dot. Graze bullets for 100 points each. A hit with no spare lives ends the run.</p>'+
+        '<p>Only the center of your pilot takes a hit. Graze bullets for 100 points each. A hit with no spare lives ends the run.</p>'+
         Object.entries(D.ITEMS).map(([id,v])=>row(id,v.name,v.info)).join('')+
         D.SKILLS.map(({cost,color,label},i)=>'<div class="row"><span class="badge" style="--tone:'+color+'">'+label+'</span><div>'+
           suit.skills[i]+'<small>'+cost+' SP'+(i===2?' · E or Space':'')+'</small></div></div>').join('')+
         (suit.id==='kizaru'?'<p>Stack up to five parallel beams. Q detonates ahead. W sweeps right to left, destroying regular enemies and damaging bosses. Ult fires 250 shots.</p>':'')+
-        '<p>Dodge the Ford’s marked laser sweep. Move away from warning lines before impact. Enter the cyan circle before the B-21 strike for 1,000 points.</p>'+
+        '<p>Dodge the Ford’s marked laser sweep. Avoid red lines and impact circles. Slip through the gaps in the F-47’s pulse rings. Enter the cyan circle before the B-21 strike for 1,000 points.</p>'+
         '<p>Line up your shots with boss parts to disable attacks. Destroy all three for 7,500 points.</p>';
     }
   }

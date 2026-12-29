@@ -2,11 +2,19 @@
 
 ## 현재 최신 상태
 
-**v7.9.0** · 직전 기준은 `f58d67f`다. 7개국과 파일럿 2명, 보스 16종, 게임용 WebP 42개와 타이틀 PNG 1개를 사용한다. [README.md](README.md)에 실행법, [GDD.md](GDD.md)에 패턴과 수치, [TODO.md](TODO.md)에 검증 절차를 기록했다.
+**v8.0.0** · 직전 기준은 `17a32a5`다. 7개국과 파일럿 2명, 보스 16종, 게임용 WebP 47개와 타이틀 PNG 1개를 사용한다. [README.md](README.md)에 실행법, [GDD.md](GDD.md)에 패턴과 수치, [TODO.md](TODO.md)에 검증 절차를 기록했다.
 
 **사용자 작업 우선순위**는 키자루와 미국 전장이다. 다음 변경도 이 조합을 먼저 구현하고 확인한다. 다른 파일럿과 국가로의 확장은 별도 요청에 맞춘다. 기존 저장의 캐릭터와 첫 출격 국가 선택은 보존한다.
 
-**연출 작업 방식**은 사용자 요청에 따라 주요 연출마다 별도의 콘셉트 아트를 먼저 그린 뒤 게임에 적용한다. 이번 [보스 명판 시안](docs/break-contact.webp)을 참고한다.
+**연출 작업 방식**은 사용자 요청에 따라 주요 연출마다 별도의 콘셉트 아트를 먼저 그린 뒤 게임에 적용한다. [보스 필살기 시안](docs/signatures.webp)과 [명판 시안](docs/break-contact.webp)을 참고한다.
+
+## [Codex] v8.0.0 미국 외해 교전, 보스 필살기 및 키자루 후면 난사
+
+- 미국 해군 구간은 22초다. `Campaign.deployUSA` 내부에서 `sub`와 `airWing`을 처리한다. `sub`의 세 포트는 한 적의 내구도를 공유한다. 함재기 전용 모델은 `deck`이다.
+- `Campaign`의 `signature`와 `USScenes.signatures`가 `s.hazards`의 같은 좌표와 시계를 사용한다. 포드는 기존 `Light.reactor`를 사용한다. `b.heldTime`은 조준 종료 후 기체 위치가 튀는 것을 방지한다. `Stages.paths`에 `usa_bomb`, `usa_impact`, `usa_sub`, `usa_deck`, `techniques`를 추가했다.
+- `Abilities.cinema`의 `sheet`를 읽어 1.04초부터 `techniques.webp`의 후면을 사용한다. 손끝은 1774×887 시트의 (1378,119), (1569,119)다. Q와 W는 `Light.pose`에서 그린다. 파란 점 표시만 제거했다.
+- `Audio.setSector(key,mode)`가 전장과 전투곡을 함께 전환한다. `Samples.crisis`는 미국 전용 루프다. `Audio.yasakani`를 `Audio.speak(key,offset)`으로 교체했다. `s.callout`의 시작 시각과 키(`finger`, `blade`, `yasakani`)를 이용해 재개한다.
+- 기존 스크립트 16개, DOM 49개, 저장 계약을 유지했다. 모바일 실기기에서 대사와 전투곡의 음량, 탄막 회피 난이도를 확인할 필요가 있다.
 
 ## [Codex] v7.9.0 보스 명판 퇴장, 해군 항로, 어깨 사격과 일본어 기술명
 

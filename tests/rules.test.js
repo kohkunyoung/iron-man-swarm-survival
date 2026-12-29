@@ -269,8 +269,9 @@ test('황금빛 발사점이 하단에서 한 바퀴 돌고 전방으로 50회 5
     for (const [j,b] of s.shots.entries()) {
       const pose=(cutIns?A.cinema:A.lightPose)(s,1.04+.031*Math.floor(j/5));
       if (cutIns) {
-        assert.deepEqual([pose.sx,pose.sy],[640,578]);
-        assert.ok(Math.abs((b.x-pose.x)/pose.k-(j%2?386:199))<1e-6);
+        assert.equal(pose.sheet,'techniques');
+        assert.deepEqual([pose.sx,pose.sy],[1200,82]);
+        assert.ok(Math.abs((b.x-pose.x)/pose.k-(j%2?369:178))<1e-6);
       }
       assert.equal(b.x,pose.lights[j%2].x);
       assert.equal(b.y,pose.lights[j%2].y);
@@ -392,7 +393,7 @@ test('F-47은 상단에서 사격하고 편대를 호출한다',()=>{
     drones ||= s.enemies.some(e=>e.launched && e.model==='valkyrie');
     barrage ||= b.phase===3 && s.bullets.length>=9;
     assert.ok(Math.abs(b.x-x)<10 && Math.abs(b.y-y)<3 && b.y<D.HEIGHT*.4);
-    assert.equal(s.hazards.length,0);
+    assert.ok(s.hazards.every(h=>h.signature && ['split','pulse','meteor'].includes(h.kind)));
   }
   assert.ok(drones && barrage && b.phase===3);
 });
@@ -615,4 +616,60 @@ test('보스 명판의 4가지 퇴장 시각과 효과음은 일시정지 후에
     }
     assert.deepEqual(calls,[0,1,2,3]);
   } finally { IronGame.Audio.breach=old; }
+});
+
+test('외해로 나간 뒤 대형 잠수함, 함재기 3개 편대, 포드 순으로 교전한다',()=>{
+  const s=usaEncounter(1);
+  s.fire=60;s.player.safe=60;
+  C.advance(s,11.6);
+  assert.ok(s.enemies.every(e=>!['sub','deck'].includes(e.model)));
+  C.advance(s,2.4);
+  const sub=s.enemies.find(e=>e.model==='sub');
+  assert.ok(sub.ground && sub.hp>2000 && sub.ports[2].y>sub.y);
+  assert.ok(s.bullets.some(b=>Math.abs(b.x-sub.x)<80 && b.y>sub.y));
+  const count=s.stage.spawned;
+  T.hit(s,sub,sub.hp);
+  assert.ok(s.items.some(i=>i.id==='SP'));
+  const waves=new Set();
+  for(let i=0;i<31;i++) {
+    C.advance(s,.25);
+    for(const e of s.enemies) if(e.model==='deck') waves.add(e.formation);
+  }
+  assert.equal(waves.size,3); assert.equal(s.stage.spawned-count,15);
+  C.advance(s,.4);
+  assert.equal(s.phase,'approach'); assert.equal(s.waveSeed,'usa_ford');
+  assert.equal(s.enemies.length,0);
+});
+test('필살기는 예고가 끝날 때 판정하며 비행 중인 광선과 폭격도 Ult로 취소할 수 있다',()=>{
+  for (const [i,round,kind,count] of [[0,1,'fault',3],[2,1,'bomb',6],[3,0,'split',5],[3,4,'meteor',3]]) {
+    for (const dodge of [false,true]) {
+      const s=usaEncounter(i), b=boss(s,s.waveSeed);
+      b.round=round;s.player.safe=0;s.fire=3;
+      C.salvo(s,b);
+      assert.equal(s.hazards.length,count);
+      const h=s.hazards.find(o=>o.line ? o.x1===D.WIDTH/2 : true);
+      assert.equal(h.kind,kind);
+      s.player.x=dodge?12:h.x1;
+      s.player.y=dodge?D.HEIGHT-15:h.line?h.y1-30:h.y1;
+      if (dodge && kind==='split') s.player.x=D.WIDTH*.35;
+      C.advance(s,h.warn-.04); assert.equal(s.lives,3);
+      s.mode='paused';const warn=h.warn;C.advance(s,.2);assert.equal(h.warn,warn);
+      s.mode='playing';C.advance(s,.08);assert.equal(s.lives,dodge?3:2,kind);
+      s.sp=40;assert.ok(A.use(s,2));assert.ok(!s.hazards.length && !s.bullets.length);
+    }
+  }
+});
+test('F-47은 세 종류를 순회하고 전기장 고리에는 회피할 틈이 있다',()=>{
+  const s=usaEncounter(3),b=boss(s,s.waveSeed);
+  s.fire=30;s.player.safe=30;
+  const seen=new Set();
+  for(let j=0;j<140;j++) {
+    C.advance(s,.1);
+    for(const h of s.hazards) seen.add(h.kind);
+  }
+  assert.deepEqual([...seen],['split','pulse','meteor']);
+  T.clear(s);s.enemies=[];b.round=2;C.salvo(s,b);
+  const gap=s.hazards[0].gap;
+  C.advance(s,.8);
+  assert.ok(s.bullets.length>60 && s.bullets.every(o=>Math.abs(Math.atan2(o.vy,o.vx)-gap)>.19));
 });

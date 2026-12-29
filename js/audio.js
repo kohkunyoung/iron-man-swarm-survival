@@ -299,6 +299,7 @@ window.IronGame = window.IronGame || {};
     if (mode !== 'normal' && mode !== 'intense') return intensity;
     if (mode !== intensity) {
       intensity = mode;
+      if (bgmActive && unlocked) syncSector();
       transition();
     }
     return intensity;
@@ -347,31 +348,33 @@ window.IronGame = window.IronGame || {};
     jet.start(0,offset);
   }
 
-  function setSector(key) {
+  function setSector(key,mode=intensity) {
+    intensity=mode;
     sectorKey=key;
     syncBgm();
   }
   function transition() {
     mix(stems.flight, !sectorKey && intensity==='normal' ? 1 : 0, .18);
     mix(stems.boss, !sectorKey && intensity==='intense' ? 1 : 0, .18);
-    if (sectorTrack) mix(sectorTrack.bus,intensity==='intense'?.83:1,.18);
+    if (sectorTrack) mix(sectorTrack.bus,sectorTrack.key==='crisis'?1.15:1,.14);
   }
   function syncSector() {
-    if ((sectorTrack?.key || null)===sectorKey) return;
-    // Prepare the next loop before fading the previous one on slower devices.
-    if (sectorKey && !banks[sectorKey]) banks[sectorKey]=window.IronGame.Synthesis.sector(ctx,sectorKey);
+    // Switch on the approach cue. Until MP3 decoding completes, keep the field loop.
+    const key=sectorKey && intensity==='intense' && banks.crisis ? 'crisis' : sectorKey;
+    if ((sectorTrack?.key || null)===key) return;
+    if (key && !banks[key]) banks[key]=window.IronGame.Synthesis.sector(ctx,key);
     if (sectorTrack) {
       mix(sectorTrack.bus,0,.14);
       sectorTrack.track.stop(ctx.currentTime+.82);
       sectorTrack=null;
     }
-    if (sectorKey) {
+    if (key) {
       var track=ctx.createBufferSource(), bus=ctx.createGain();
-      track.buffer=banks[sectorKey]; track.loop=true;
+      track.buffer=banks[key]; track.loop=true;
       track.connect(bus); bus.connect(bgmGain); bus.gain.value=0;
       track.onended=function(){ track.disconnect(); bus.disconnect(); };
       track.start();
-      sectorTrack={key:sectorKey,track,bus};
+      sectorTrack={key,track,bus};
     }
     transition();
   }
@@ -473,14 +476,14 @@ window.IronGame = window.IronGame || {};
     callout.stop();callout.disconnect();callout=null;
     mix(sfxGain,cfg.sfx*effectsLevel,.06);
   }
-  function yasakani(offset=0) {
+  function speak(key,offset=0) {
     stopCallout();
-    const voice=banks.yasakani;
+    const voice=banks[key];
     if (!voice || offset>=voice.duration || !bgmActive || !unlocked) return;
     const node=callout=ctx.createBufferSource();
     node.buffer=voice;
     const gain=ctx.createGain();
-    gain.gain.value=2.3;
+    gain.gain.value=key==='yasakani'?3.25:2.1;
     node.connect(gain);gain.connect(sfxGain);
     mix(sfxGain,cfg.sfx*effectsLevel*.54,.012);
     node.onended=()=>{
@@ -489,6 +492,19 @@ window.IronGame = window.IronGame || {};
       mix(sfxGain,cfg.sfx*effectsLevel,.09);
     };
     node.start(0,offset);
+  }
+  function signature(kind) {
+    if (!canPlay('signature',110)) return;
+    if (kind==='split') {
+      playTone('sawtooth',1380,90,.48,.12,0);
+      playNoise(.46,.29,'bandpass',7800,360,0);
+    } else if (kind==='pulse') {
+      playTone('sine',560,60,.43,.28,0);
+      playTone('triangle',1360,180,.33,.12,.05);
+    } else {
+      playTone('sine',kind==='fault'?96:194,32,.47,.4,0);
+      playNoise(.46,.46,'lowpass',kind==='meteor'?8200:3800,110,.01);
+    }
   }
   function stopBgm() {
     stopCallout();
@@ -572,7 +588,7 @@ window.IronGame = window.IronGame || {};
     playDeparture: playDeparture,
     playKizaruLaser: playKizaruLaser,
     playKizaruWarp: playKizaruWarp,
-    yasakani,
+    speak, signature,
     playGojoBlue: playGojoBlue,
     playGojoRed: playGojoRed,
     playHollowPurple: playHollowPurple,

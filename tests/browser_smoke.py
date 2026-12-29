@@ -16,7 +16,7 @@ class Handler(SimpleHTTPRequestHandler):
 
 INIT = """
 window.jetStarts=[];window.jetStops=0;
-window.calls=[];window.titleStarts=0;window.titleStops=0;window.crashes=[];
+window.crisis=0;window.skillsHeard=[];window.calls=[];window.titleStarts=0;window.titleStops=0;window.crashes=[];
 window.printed=new Set();window.music=[];window.intros=[];
 const proto2d=CanvasRenderingContext2D.prototype;
 const fill=proto2d.fillText;
@@ -42,7 +42,12 @@ if (window.AudioBufferSourceNode) {
         if (name==='start') titleStarts++;
         else titleStops++;
       }
-      if (name==='start' && this.buffer?.numberOfChannels===1 && Math.abs(this.buffer.duration-1.96)<.09)
+      if (name==='start' && this.loop && Math.abs(this.buffer?.duration-18)<.1) crisis++;
+      if (name==='start' && this.buffer?.numberOfChannels===1 && !this.loop) {
+        if (Math.abs(this.buffer.duration-1.47)<.07) skillsHeard.push('Q');
+        if (Math.abs(this.buffer.duration-1.91)<.07) skillsHeard.push('W');
+      }
+      if (name==='start' && this.buffer?.numberOfChannels===1 && Math.abs(this.buffer.duration-2.94)<.08)
         calls.push(args[1]||0);
       if (name==='start' && this.buffer?.duration===2.24) crashes.push(this.buffer);
       return original.apply(this,args);
@@ -208,6 +213,10 @@ def check_ui(page, url):
         if (id==='usa_ford') {
           C.advance(s,8.8);draw();
           C.advance(s,2.22);draw();
+          C.advance(s,2.05);draw();
+          if(!s.enemies.some(e=>e.model==='sub')) throw Error('Sub missing');
+          C.advance(s,2.7);draw();
+          if(!s.enemies.some(e=>e.model==='deck')) throw Error('Flight missing');
         }
         C.advance(s,s.waveLength-s.clock+.06);
         if(s.phase!=='approach' || s.boss || s.shots.length) throw Error('No entry '+id);
@@ -240,6 +249,12 @@ def check_ui(page, url):
           C.advance(s,1.15);tick();
           if (!s.hazards.some(h=>h.kind==='carrier' && h.fired)) throw Error('Missing reactor beam');
         }
+        if (id!=='usa_ford') {
+          C.advance(s,3.6);draw();
+          if (!printed.has(id==='usa_abrams'?'FAULT LINE':'DEEP STRIKE')) throw Error('No signature '+id);
+          C.advance(s,1);draw();
+          if (!s.hazards.some(h=>h.signature && h.fired)) throw Error('No active hazard '+id);
+        }
         const c=s.boss.parts[3];
         IronGame.Tactics.hit(s,c,c.max);
         IronGame.Tactics.hit(s,c,c.max);
@@ -250,7 +265,7 @@ def check_ui(page, url):
         C.advance(s,.02);draw();
         if(s.phase!=='wave' || !dark()) throw Error('Map swap');
       }
-      IronGame.Campaign.advance(s,.6);tick();
+      s.player.safe=120;IronGame.Campaign.advance(s,.6);tick();
       if (!['ARMY','NAVY','AIR FORCE','FINAL'].every(t=>printed.has(t))) throw Error('Missing titles');
       IronGame.Campaign.advance(s,8.44);tick();
     }""")
@@ -259,6 +274,7 @@ def check_ui(page, url):
     run("IronGame.Campaign.advance(s,1.24);tick()")
     if page.evaluate("!!window.AudioBufferSourceNode"):
         assert run("intros.map(a=>a[0]).join()==='3.2,3.2,4,5.5' && intros[1][1]>.75"), run("intros")
+        assert run("crisis===4"),run("crisis")
         assert run("music.length===4 && music.every((d,i)=>Math.abs(d-[960/106,720/88,960/143,960/158][i])<.001)"), run("music")
         page.wait_for_function("() => { tick(); return jetStarts.length>0; }", timeout=5000)
     page.tap("#btn-pause")
@@ -279,6 +295,12 @@ def check_ui(page, url):
     assert page.locator('#hud-boss').inner_text()=='F-47' and run("printed.has('F-47')")
     assert run("s.boss.def.id==='usa_f47' && s.boss.width>IronGame.Data.WIDTH*.89 && s.phase==='boss'")
     run('''() => {
+      s.player.safe=30;
+      for (let j=0;j<44;j++) {
+        IronGame.Campaign.advance(s,.25);
+        IronGame.Renderer.renderGame(s);
+      }
+      if (!['SPLIT SKY','EVENT HORIZON','NIGHTFALL'].every(t=>printed.has(t))) throw Error('F-47 signatures');
       const c=s.boss.parts[3];
       IronGame.Tactics.hit(s,c,c.max);IronGame.Tactics.hit(s,c,c.max);
       IronGame.Campaign.advance(s,.78);tick();
@@ -358,7 +380,7 @@ def check_ui(page, url):
       }
       s.bullets=[];
     }""")
-    # Collect the six animation phases, including the sustained crossed-arm pose.
+    # The charge faces the viewer and the barrage faces the enemies.
     run('''() => {
       window.poses=new Set();
       const draw=IronGame.Abilities.cinema;
@@ -390,6 +412,7 @@ def check_ui(page, url):
     run("tick(116)")
     assert run("s.ultimateShots===250 && !s.ultimateTime")
     if run("!!window.AudioBufferSourceNode"):
+        assert run("skillsHeard.includes('Q') && skillsHeard.includes('W')"),run("skillsHeard")
         assert run("calls[0]===0 && calls[1]>.25 && calls[1]<.5"),run("calls")
     page.tap('#btn-pause')
     page.uncheck("#cinema-enabled")

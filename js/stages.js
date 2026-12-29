@@ -3,6 +3,8 @@ window.IronGame.Stages = (function () {
   'use strict';
 
   var paths = {
+    techniques:'art/techniques.webp', usa_bomb:'art/usa_bomb.webp', usa_impact:'art/usa_impact.webp',
+    usa_sub:'art/usa_sub.webp', usa_deck:'art/usa_deck.webp',
     interceptors:'art/interceptors.webp', outlet:'art/usa_outlet.webp',
     title: 'art/title.png', yasakani:'art/yasakani.webp', usa_ocean:'art/usa_ocean.webp',
     kor: 'art/kor.webp', usa: 'art/usa.webp', jpn: 'art/jpn.webp',

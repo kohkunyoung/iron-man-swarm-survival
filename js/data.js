@@ -1,4 +1,4 @@
-/* ROSTER RIFT 7.9 · 7개국 실존·개발 무기 전장 및 스테이지 선택 데이터. */
+/* ROSTER RIFT 8.0 · 7개국 실존·개발 무기 전장 및 스테이지 선택 데이터. */
 window.IronGame = window.IronGame || {};
 window.IronGame.Data = (function () {
   'use strict';
@@ -28,7 +28,7 @@ window.IronGame.Data = (function () {
   const roster = [
     ['kor_aegis', 'ROKS Jeongjo the Great', 6200, 'fan', 'KVLS · CIWS'],
     ['kor_arsenal', 'Arsenal Ship', 13800, 'salvo', 'Hyunmoo-V VLS · Cheongwang Laser'],
-    ['usa_abrams', 'M1A2 Abrams SEPv3', 8000, 'cannon', 'Break the tracks. Dodge the cannon.'],
+    ['usa_abrams', 'M1A2 Abrams SEPv3', 8000, 'cannon', 'Fault Line · Dodge the three ruptures.'],
     ['usa_ford', 'USS Gerald R. Ford', 11000, 'carrier', 'Dodge the reactor beam. Destroy the catapults.'],
     ['jpn_izumo', 'JS Izumo', 6200, 'fan', 'F-35B Flight Deck · Phalanx'],
     ['jpn_asev', 'Aegis System Equipped Vessel', 13800, 'salvo', 'Twin Railguns · HVGP'],
@@ -40,8 +40,8 @@ window.IronGame.Data = (function () {
     ['eur_fcas', 'FCAS Command Aircraft', 13800, 'scissor', 'Remote Carriers · Rheinmetall Laser'],
     ['isr_saar', 'Saar 6 Corvette', 6200, 'fan', 'C-Dome · Gabriel V'],
     ['isr_ironbeam', 'Iron Beam / Arrow 3', 13800, 'collapse', 'Iron Beam 450 · Arrow 3'],
-    ['usa_raider', 'B-21 Raider', 12000, 'pincer', 'Watch the shadow. Evade the crossfire.'],
-    ['usa_f47', 'F-47', 20500, 'sentinel', 'Targeted volleys · Drone escort · Heavy barrage']
+    ['usa_raider', 'B-21 Raider', 12000, 'pincer', 'Deep Strike · Clear the impact zones.'],
+    ['usa_f47', 'F-47', 20500, 'sentinel', 'Split Sky · Event Horizon · Nightfall']
   ];
   const BOSSES = {};
   roster.forEach(([id, name, hp, pattern, arms], index) => {
@@ -52,7 +52,7 @@ window.IronGame.Data = (function () {
     ['KOR', 'South Korea', 'Yellow Sea Patrol', 'kor', 110, 1, 'gunboat',
       'KF-21 Boramae · KUS-FC', 'hyunmoo', 'Hyunmoo-V · HyCORE', ['kor_aegis', 'kor_arsenal']],
     ['USA', 'United States', 'Combined Arms', 'usa', 104, 5, 'turret',
-      'Stryker · Bradley · Arleigh Burke · F/A-18E · F-22A · XQ-58A', 'arrw', 'AGM-183A ARRW', ['usa_abrams', 'usa_ford', 'usa_raider', 'usa_f47']],
+      'Stryker · Bradley · Arleigh Burke · Attack sub · F/A-18E · F-22A · XQ-58A', 'arrw', 'AGM-183A ARRW', ['usa_abrams', 'usa_ford', 'usa_raider', 'usa_f47']],
     ['JPN', 'Japan', 'Tokyo Bay Naval Base', 'jpn', 102, 2, 'gunboat',
       'F-2A · GCAP · Mogami', 'railgun', 'ATLA Railgun', ['jpn_izumo', 'jpn_asev']],
     ['CHN', 'China', 'South China Sea Outpost', 'chn', 106, 3, 'gunboat',
@@ -69,7 +69,7 @@ window.IronGame.Data = (function () {
   }));
   CHAPTERS[1].sectors = [
     {art:'usa', intro:3.2, name:'Nevada Base', title:'ARMY', duration:12},
-    {art:'usa_harbor', intro:4.0, name:'Pacific Harbor', title:'NAVY', duration:12},
+    {art:'usa_harbor', intro:4.0, name:'Pacific Harbor', title:'NAVY', duration:22},
     {art:'usa_air', intro:5.5, name:'Above the Clouds', title:'AIR FORCE', duration:12},
     {art:'usa_sky', name:'Stratosphere', title:'FINAL', duration:9}
   ];
@@ -92,7 +92,7 @@ window.IronGame.Data = (function () {
       const y=Math.max(r+40,Math.min(this.HEIGHT-r-12,a.v*this.HEIGHT));
       return {x,y,r};
     },
-    META: {title: 'ROSTER RIFT', version: '7.9.0'}, CONFIG: {saveKey:'ironman_swarm_save_v1'},
+    META: {title: 'ROSTER RIFT', version: '8.0.0'}, CONFIG: {saveKey:'ironman_swarm_save_v1'},
     AUDIO: {master: .80, music: .84, sfx: .82},
     BASE_WIDTH: 420, BASE_HEIGHT: 740, WIDTH: 420, HEIGHT: 740, CORE: 5.5, GRAZE: 24, TRACKING: 1.15,
     SUITS, ITEMS, SKILLS, THREAT:'#ff1460', CHAPTERS, BOSSES,

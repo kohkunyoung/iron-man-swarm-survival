@@ -175,9 +175,9 @@ window.IronGame.Light=(function({Data:D,Stages,Abilities:Skills,USScenes:US}) {
   }
 
   function cinematic(g,s) {
-    const sheet=Stages.hull('yasakani');
-    if (!sheet) return false;
     const p=Skills.cinema(s);
+    const sheet=Stages.hull(p.sheet);
+    if (!sheet) return false;
     const {i,t,at,x,y,k,sw,sh,sx,sy,recovery,lights}=p;
     const cx=x+sw*k/2, h=y+sh*k;
     const fade=sat(t/.07)*(1-recovery);
@@ -243,5 +243,34 @@ window.IronGame.Light=(function({Data:D,Stages,Abilities:Skills,USScenes:US}) {
   function skill(g,s,c) {
     if (c.id==='strike') laser(g,s,c); else sword(g,s,c);
   }
-  return {skill,cinematic,reactor};
+  // The two new poses stay at the controllable pilot, never in a separate cut-in.
+  function pose(g,s) {
+    if (s.suit.id!=='kizaru' || !s.skills.length || s.ultimateTime) return false;
+    const c=s.skills[s.skills.length-1], sheet=Stages.hull('techniques');
+    if (!sheet || c.elapsed>.87) return false;
+    const blade=c.id==='support', t=c.elapsed;
+    const k=.08+(s.reduced?0:.063*Math.sin(Math.PI*t/.87));
+    const hand=Skills.fingertip(s,{});
+    g.save();
+    g.imageSmoothingEnabled=true;
+    if (blade) {
+      // Follow the sweeping light with the torso, settling into the left follow-through.
+      const swing=s.reduced?0:.18*Math.cos(c.angle);
+      g.translate(hand.x,hand.y);
+      g.rotate(swing);
+      g.scale(k,k);
+      // Keep the wrist at the sword pivot. The light blade replaces the ink
+      // blade during the sweep, leaving the painted blade in the final pose.
+      if (t<.64) {
+        g.beginPath();g.rect(-280,-17,620,780);g.clip();
+      }
+      g.drawImage(sheet,590,0,570,887,-255,-160,570,887);
+    } else {
+      g.drawImage(sheet,0,0,494,887,hand.x-426*k,hand.y-30*k,494*k,887*k);
+      if (t<.42) glint(g,hand.x,hand.y,6+9*Math.sin(t*7),t*4);
+    }
+    g.restore();
+    return true;
+  }
+  return {skill,cinematic,reactor,pose};
 })(window.IronGame);

@@ -245,6 +245,8 @@ if (failures.length === 0) {
     const assets = IG.Stages.paths;
     const art = route.concat(D.CHAPTERS.map(c => c.art),
       Object.keys(D.SUITS).flatMap(id => [id + 'Flight',id + 'Portrait']));
+    art.push('techniques','usa_sub','usa_deck','usa_bomb','usa_impact');
+    for (const key of ['finger','blade','crisis']) assert(IG.Samples[key]?.length>10000, 'Missing clip '+key);
     art.push('interceptors','outlet','kizaruReaction','yasakani','usa_ocean','usa_harbor','usa_air','usa_sky','usa_stryker','usa_bradley',
       'usa_hornet','usa_burke','usa_raptor','usa_valkyrie','usa_cargo');
     assert(IG.Samples.yasakani?.length>10000, 'Missing Japanese callout');

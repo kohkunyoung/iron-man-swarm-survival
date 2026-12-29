@@ -7,6 +7,10 @@ window.IronGame.Abilities = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G}) 
       !s.wreck && !s.boss?.dead && s.sp>=skill.cost && !s.ultimateTime &&
       !s.skills.some(c=>c.id===skill.id);
   }
+  function call(s,key) {
+    s.callout={key,time:s.time};
+    A.speak(key);
+  }
   function ultimate(s) {
     const span=Math.max(900,Math.hypot(D.WIDTH,D.HEIGHT));
     s.ultimateTime=s.suit.id==='gojo' ? 4 : 3;
@@ -16,7 +20,7 @@ window.IronGame.Abilities = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G}) 
     T.clear(s);
     T.effect(s,'wave',s.player.x,s.player.y,s.suit.color,span*.92,.62);
     G.area(s,s.player,span,275);
-    if (s.suit.id==='kizaru') A.yasakani();
+    if (s.suit.id==='kizaru') call(s,'yasakani');
     A.power();
     A[s.suit.id==='gojo' ? 'playDomainExpansion' : 'playKizaruWarp']();
     return true;
@@ -52,7 +56,7 @@ window.IronGame.Abilities = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G}) 
   const frames=[
     [0,78,0,468,575], [.2,618,0,520,578],
     [.39,16,578,478,676,246,639,453,648],
-    [.67,...crossed], [.85,...crossed], [1.04,...crossed]
+    [.67,...crossed], [.85,...crossed], [1.04,1200,82,546,805,1378,119,1569,119]
   ];
   function cinema(s,t=3-s.ultimateTime) {
     let i=0;
@@ -70,7 +74,7 @@ window.IronGame.Abilities = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G}) 
     const base=s.player.y+D.PILOT_SIZE/2;
     const y=base+(D.HEIGHT*.953+hover-base)*dock-sh*k;
     const lights=lx?[{x:x+(lx-sx)*k,y:y+(ly-sy)*k},{x:x+(rx-sx)*k,y:y+(ry-sy)*k}]:[];
-    return {i,t,at,sx,sy,sw,sh,x,y,k,lights,recovery};
+    return {i,t,at,sx,sy,sw,sh,x,y,k,lights,recovery,sheet:i===5?'techniques':'yasakani'};
   }
   function barrage(s) {
     const t=3-s.ultimateTime;
@@ -113,6 +117,7 @@ window.IronGame.Abilities = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G}) 
       const c={id,duration,remaining:duration,elapsed:0};
       if (support) { c.hit=new Set(); c.angle=0; c.origin=fingertip(s,c); }
       s.skills.push(c);
+      call(s,support?'blade':'finger');
       A.lightSound(support?'draw':'charge');
     } else {
       s.skills.push({id,remaining:support?8:1.86,delay:0});
