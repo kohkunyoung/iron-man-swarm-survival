@@ -272,10 +272,10 @@ test('X 위치 사격으로 기함 좌우 무장·추진기를 개별 봉인하�
   assert.ok(b.dead && !s.bullets.length);
 });
 
-test('선택 국가부터 7개국 14종 기함 순회 정산, 1CC 이후 루프 증가와 중복 정산 방지',()=>{
+test('선택 국가부터 7개국 16종 기함 순회 정산, 1CC 이후 루프 증가와 중복 정산 방지',()=>{
   const s=fresh('kizaru',3), save=P.load({selectedStage:3});
   assert.equal(D.CHAPTERS.length,7);
-  assert.equal(new Set(D.CHAPTERS.flatMap(c=>c.bosses)).size,14);
+  assert.equal(new Set(D.CHAPTERS.flatMap(c=>c.bosses)).size,16);
   assert.equal(D.BOSSES.kor_aegis.hp,6200);
   assert.equal(D.BOSSES.isr_ironbeam.hp,216000);
   // 시작 국가가 CHN(3)일 때 마지막 7번째 전장은 JPN(2)이다.
@@ -293,4 +293,126 @@ test('선택 국가부터 7개국 14종 기함 순회 정산, 1CC 이후 루프 
   assert.ok(s.loop===2 && s.chapter===3 && s.speed>v);
   P.bank(s,save);
   assert.equal(save.records.kizaru.wins,1);
+});
+
+function usaEncounter(index,cutIns=true) {
+  const s=fresh('kizaru',1);
+  s.cutIns=cutIns;
+  for (let i=0;i<index;i++) {
+    const b=C.spawnBoss(s);
+    T.hit(s,b.parts[3],1e9); T.hit(s,b.parts[3],1e9);
+    C.advance(s,1.12);
+  }
+  return s;
+}
+
+test('미국 첫 출격과 순회 중 내구도, 전장 4개와 보급·공격 모델',()=>{
+  const models=new Set();
+  const route=D.CHAPTERS[1].bosses;
+  assert.deepEqual(route,['usa_abrams','usa_ford','usa_raider','usa_f47']);
+  for (let i=0;i<4;i++) {
+    const s=usaEncounter(i);
+    assert.equal(s.waveSeed,route[i]);
+    assert.equal(s.sector.art,['usa','usa_harbor','usa_air','usa_sky'][i]);
+    assert.ok(s.speed>fresh().speed);
+    s.player.safe=25;
+    for (let j=0;j<75;j++) {
+      C.advance(s,.1);
+      for(const e of s.enemies) {
+        models.add(e.model);
+        if (i===3 && e.model==='cargo') assert.equal(e.cargo,'B');
+      }
+    }
+    assert.equal(s.hazardCount,1);
+    const b=C.spawnBoss(s);
+    assert.ok(Number.isFinite(b.parts[3].hp) && b.def.hp===s.sector.floor);
+    s.startStage=0; s.scale=D.STAGE_SCALES[1];
+    assert.equal(C.spawnBoss(s).def.hp,D.BOSSES[route[i]].hp);
+  }
+  assert.deepEqual([...models].sort(),['bradley','burke','cargo','hornet','raptor','stryker','valkyrie']);
+});
+
+test('주포 예고 후 발사, 포드 사출대 및 B-21 교차탄의 개별 봉인',()=>{
+  const s=usaEncounter(0);
+  const b=boss(s,s.waveSeed);
+  C.salvo(s,b);
+  assert.equal(s.hazards[0].kind,'cannon');
+  C.advance(s,.91);
+  assert.equal(s.hazards[0].fired,false);
+  C.advance(s,.07);
+  assert.ok(s.hazards[0].fired && s.bullets.filter(t=>Math.hypot(t.vx,t.vy)>500).length===6);
+  const sea=usaEncounter(1);
+  const carrier=boss(sea,sea.waveSeed);
+  T.hit(sea,carrier.parts[0],1e6);
+  C.salvo(sea,carrier);
+  assert.ok(!sea.enemies.some(e=>e.launched));
+  C.salvo(sea,carrier);
+  assert.ok(sea.enemies.some(e=>e.model==='hornet' && e.side===1 && e.launched));
+  const air=usaEncounter(2);
+  const wing=boss(air,air.waveSeed);
+  C.salvo(air,wing);
+  assert.equal(air.hazards.length,2);
+  T.hit(air,wing.parts[1],1e6);
+  C.advance(air,.81);
+  assert.equal(air.hazards.length,1);
+  assert.equal(air.bullets.filter(t=>t.kind==='cross').length,9);
+});
+
+test('F-47 그림자 연출에서 전투·입력·보급 시간 정지 및 전투 인계, 컷인 끄기',()=>{
+  for (const cutIns of [true,false]) {
+    const s=usaEncounter(3,cutIns);
+    s.player.safe=30;
+    C.advance(s,9.2);
+    if (cutIns) {
+      assert.equal(s.phase,'flyby');
+      assert.ok(!s.boss && !s.hazards.length && !s.shots.length && !s.bullets.length && !s.enemies.length);
+      s.slots[0]='U';
+      assert.ok(!A.bomb(s) && !A.dash(s) && !A.use(s,0));
+      const item=T.drop(s,'B',60,40), p={...s.player};
+      T.move(s,32,11);
+      const t=s.clock;
+      s.mode='paused'; C.advance(s,2); assert.equal(s.clock,t);
+      s.mode='playing'; C.advance(s,6.8,{x:1,y:0});
+      assert.deepEqual(s.player,p);
+      assert.equal(item.age,0);
+      assert.equal(s.phase,'flyby');
+      C.advance(s,.24);
+    } else {
+      assert.equal(s.phase,'warning');
+      C.advance(s,2.1);
+    }
+    assert.equal(s.phase,'boss');
+    assert.equal(s.boss.def.id,'usa_f47');
+    assert.ok(s.boss.width>=D.WIDTH*.9);
+  }
+});
+
+test('F-47 직선 돌진과 호위기 출격, 시차 교차 예고, 폭탄 소거 및 미국 정산',()=>{
+  const s=usaEncounter(3);
+  const b=boss(s,s.waveSeed), core=b.parts[3];
+  s.player.safe=5;
+  C.salvo(s,b);
+  assert.equal(b.phase,1);
+  C.advance(s,.9);
+  assert.ok(b.dashing && !T.live(s).includes(core));
+  C.advance(s,.61);
+  assert.ok(!b.dashing && T.live(s).includes(core));
+  T.hit(s,core,core.max*.3);
+  C.salvo(s,b);
+  assert.equal(b.phase,2);
+  assert.equal(s.enemies.filter(e=>e.launched && e.model==='valkyrie').length,2);
+  T.hit(s,core,core.max*.39);
+  C.salvo(s,b);
+  assert.equal(b.phase,3);
+  const [first,second]=s.hazards;
+  assert.ok(first.x0===second.x1 && second.warn-first.warn>.57);
+  assert.ok(A.bomb(s));
+  assert.ok(!s.bullets.length && !s.hazards.length);
+  T.hit(s,core,1e9); C.advance(s,3.2);
+  assert.equal(s.phase,'clear');
+  assert.deepEqual(s.defeated,D.CHAPTERS[1].bosses);
+  C.advance(s,4);
+  assert.equal(s.map.code,'JPN');
+  assert.equal(s.sector,undefined);
+  assert.equal(s.speed,1);
 });

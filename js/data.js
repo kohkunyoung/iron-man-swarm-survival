@@ -1,4 +1,4 @@
-/* ROSTER RIFT 7.2 · 7개국 실존·개발 무기 전장 및 스테이지 선택 데이터. */
+/* ROSTER RIFT 7.3 · 7개국 실존·개발 무기 전장 및 스테이지 선택 데이터. */
 window.IronGame = window.IronGame || {};
 window.IronGame.Data = (function () {
   'use strict';
@@ -25,12 +25,12 @@ window.IronGame.Data = (function () {
     B: { name: '스마트 봄', color: '#ffcf34', info: '폭탄 +1 · 최대 5개 · 사용 시 무적과 전체 적탄 소거' },
     '1UP': { name: '익스텐드', color: '#ff8ecb', info: '예비기 +1 · 20만, 60만, 120만 점 또는 지정 기함 부위 전멸' }
   };
-  // 국가별 중간보스(현용 주력 기함/폭격기) · 최종보스(전략 플랫폼/차세대 개발 병기) 14종
+  // 국가별 중간보스(현용 주력 기함/폭격기) · 최종보스(전략 플랫폼/차세대 개발 병기) 16종
   const roster = [
     ['kor_aegis', '정조대왕함 이지스 구축함', 6200, 'fan', 'KVLS 수직발사관 · CIWS'],
     ['kor_arsenal', '한국형 합동화력함', 13800, 'salvo', '현무-V VLS · 천광 레이저'],
-    ['usa_raider', 'B-21 레이더 스텔스 폭격기', 21500, 'scissor', '회전 무장창 · HELIOS 포드'],
-    ['usa_ford', '제럴드 R. 포드 슈퍼캐리어', 34000, 'cross', 'EMALS 드론단 · SeaRAM'],
+    ['usa_abrams', 'M1A2 에이브럼스 SEPv3', 19200, 'cannon', '궤도 파괴로 감속 · 주포 조준선 이탈'],
+    ['usa_ford', 'USS 제럴드 R. 포드', 26400, 'carrier', '좌우 사출대 파괴로 함재기 출격 차단'],
     ['jpn_izumo', '이즈모급 경항모 개장형', 42000, 'fan', 'F-35B 갑판 · 팔랑크스'],
     ['jpn_asev', '차세대 이지스 탑재함 ASEV', 57200, 'salvo', '쌍열 전자기 레일건 · HVGP'],
     ['chn_sichuan', '076형 쓰촨 드론강습함', 68000, 'cross', 'EMALS 사출기 · GJ-21 편대'],
@@ -40,7 +40,9 @@ window.IronGame.Data = (function () {
     ['eur_pang', '차세대 핵추진 항모 PANG', 128000, 'cross', '아스터-30 · 라팔 M 편대'],
     ['eur_fcas', 'FCAS 6세대 합동지휘기', 148000, 'scissor', '원격 캐리어 · 라인메탈 레이저'],
     ['isr_saar', '사르 6급 C-Dome 초계함', 168000, 'fan', 'C-Dome · 가브리엘 V'],
-    ['isr_ironbeam', '아이언 빔 · 애로우-3 요새', 216000, 'collapse', '아이언 빔 450 · 애로우-3']
+    ['isr_ironbeam', '아이언 빔 · 애로우-3 요새', 216000, 'collapse', '아이언 빔 450 · 애로우-3'],
+    ['usa_raider', 'B-21 레이더', 28800, 'pincer', '날개 그림자 경보 · 교차 탄막'],
+    ['usa_f47', 'F-47', 49200, 'intercept', '고속 돌파 · 무인기 호위 · 교차 돌진']
   ];
   const BOSSES = {};
   roster.forEach(([id, name, hp, pattern, arms], index) => {
@@ -54,8 +56,8 @@ window.IronGame.Data = (function () {
   const CHAPTERS = [
     ['KOR', '대한민국', '서해 초계 방공선', 'kor', 110, 1, 'gunboat',
       'KF-21 보라매 · 가오리-X 무인기', 'hyunmoo', '현무-V · HyCORE 극초음속 미사일', ['kor_aegis', 'kor_arsenal']],
-    ['USA', '미국', '네바다 51구역 성층권', 'usa', 104, 2.4, 'turret',
-      'F-22A 랩터 · XQ-58A 발키리', 'arrw', 'AGM-183A ARRW 극초음속 활공탄', ['usa_raider', 'usa_ford']],
+    ['USA', '미국', '육·해·공 연속전', 'usa', 104, 2.4, 'turret',
+      '스트라이커 · 브래들리 · 알레이 버크 · F/A-18E · F-22A · XQ-58A', 'arrw', 'AGM-183A ARRW 극초음속 활공탄', ['usa_abrams', 'usa_ford', 'usa_raider', 'usa_f47']],
     ['JPN', '일본', '도쿄만 야간 해상 기지', 'jpn', 102, 4.3, 'gunboat',
       'F-2A · GCAP 스텔스기 · 모가미급', 'railgun', 'ATLA 함재 전자기 레일건', ['jpn_izumo', 'jpn_asev']],
     ['CHN', '중국', '남중국해 인공섬 요새', 'chn', 106, 6.5, 'gunboat',
@@ -70,8 +72,16 @@ window.IronGame.Data = (function () {
     code, country, zone, name: code + ' ' + country + ' · ' + zone,
     art, speed, scale, ground, units, hazard, hazardName, bosses
   }));
+  // 진행 단계의 중간/최종 내구도에 배율을 적용한다. 다른 국가의 편대 시드는 유지한다.
+  CHAPTERS[1].sectors = [
+    {art:'usa', name:'네바다 기지', duration:12, hp:.8, floor:8000},
+    {art:'usa_harbor', name:'태평양 군항', duration:12, hp:1, floor:11000},
+    {art:'usa_air', name:'구름 위 방공선', duration:12, hp:.75, floor:12000},
+    {art:'usa_sky', name:'성층권', duration:9, hp:1.2, floor:20500}
+  ];
   return {
-    META: {title: 'ROSTER RIFT', version: '7.2.0'}, CONFIG: {saveKey:'ironman_swarm_save_v1'},
+    FLYBY_DURATION:7.2,
+    META: {title: 'ROSTER RIFT', version: '7.3.0'}, CONFIG: {saveKey:'ironman_swarm_save_v1'},
     AUDIO: {master: .80, music: .84, sfx: .82},
     BASE_WIDTH: 420, BASE_HEIGHT: 740, WIDTH: 420, HEIGHT: 740, CORE: 5.5, GRAZE: 24, TRACKING: 1.15,
     SUITS, ITEMS, CHAPTERS, BOSSES, STAGE_SCALES, STEP_HP,

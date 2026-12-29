@@ -1,7 +1,7 @@
 'use strict';
 /* 액티브 캡슐과 봄은 서로 다른 자원을 쓴다. 모든 예약 동작은 게임 시간으로 처리한다. */
 window.IronGame.Abilities = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G}) {
-  const available = s => s.mode==='playing' && s.phase!=='clear';
+  const available = s => s.mode==='playing' && s.phase!=='clear' && s.phase!=='flyby';
   function dash(s) {
     const p=s.player;
     if (!available(s) || p.cool>0) return false;

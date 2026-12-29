@@ -25,7 +25,7 @@ id => {
   function clearLoop() {
     for(let i=0;i<60*900 && s.mode==='playing';i++){
       visited.add(s.map.code);
-      if (s.phase==='warning') warnings.add(s.waveSeed);
+      if (s.phase==='warning' || s.phase==='flyby') warnings.add(s.waveSeed);
       if (s.phase==='clear') {
         summaries.add(s.chapter);
         check(s.summary.rate<=100 && s.summary.score>0,'정산');
@@ -49,9 +49,9 @@ id => {
   }
   clearLoop();
   check(s.mode==='result' && s.victory && s.cleared===1 && s.defeated.at(-1)==='isr_ironbeam','1CC 실패');
-  check(visited.size===7 && summaries.size===7 && warnings.size===14 && new Set(s.defeated).size===14,'7개국·14기함 누락');
+  check(visited.size===7 && summaries.size===7 && warnings.size===16 && new Set(s.defeated).size===16,'7개국·16기함 누락');
   check(s.hazardCount>=28,'국가별 기습 무기 누락 '+s.hazardCount);
-  check(ground.size===3 && s.formations && s.parts && s.uses && s.bombsUsed && s.gold,'공격 및 보급 누락');
+  check(['turret','train','gunboat','heavy'].every(k=>ground.has(k)) && s.formations && s.parts && s.uses && s.bombsUsed && s.gold,'공격 및 보급 누락');
   check(Object.keys(D.ITEMS).every(k=>ammo.has(k)),'캡슐 누락 '+Array.from(ammo));
   const first=readSave();
   check(first.records[id].total===s.kills && first.records[id].wins===1,'첫 정산');
@@ -63,7 +63,7 @@ id => {
   for (const code of held) key(code,false);
   if (id==='gojo') {
     clearLoop();
-    check(s.victory && s.cleared===2 && s.defeated.length===28,'2-ALL 실패');
+    check(s.victory && s.cleared===2 && s.defeated.length===32,'2-ALL 실패');
     check(document.querySelector('#result-title').textContent==='2-ALL','2-ALL 결과');
     check(readSave().records[id].loop===2 && readSave().records[id].wins===1,'루프 기록');
     stats.push('2-ALL '+Math.round(s.time)+'s');

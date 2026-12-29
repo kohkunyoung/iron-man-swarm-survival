@@ -384,6 +384,26 @@ window.IronGame = window.IronGame || {};
     clip.start();
   }
 
+  // 게임 시계와 비행음의 차이가 커진 경우에만 오프셋을 맞춰 다시 시작한다.
+  var jet = null, jetStart = 0, flying = false;
+  function stopFlyby() {
+    if (jet) { jet.stop(); jet.disconnect(); jet=null; }
+    flying=false;
+    syncBgm();
+  }
+  function flyby(offset) {
+    if (!ctx || !unlocked || !bgmActive) return;
+    if (!flying) { flying=true; syncBgm(); }
+    if (!banks.flyby || offset>=banks.flyby.duration) return;
+    if (jet && Math.abs(ctx.currentTime-jetStart-offset)<.16) return;
+    if (jet) { jet.stop(); jet.disconnect(); }
+    jet=ctx.createBufferSource();
+    jet.buffer=banks.flyby;
+    jet.connect(sfxGain);
+    jetStart=ctx.currentTime-offset;
+    jet.start(0,offset);
+  }
+
   function transition() {
     mix(stems.flight, intensity === 'normal' ? 1 : 0, 0.24);
     mix(stems.boss, intensity === 'intense' ? 1 : 0, 0.24);
@@ -402,7 +422,7 @@ window.IronGame = window.IronGame || {};
       });
       transition();
     }
-    mix(bgmGain, enabled ? cfg.music * musicLevel : 0, enabled ? 0.05 : 0.008);
+    mix(bgmGain, enabled ? cfg.music * musicLevel * (flying ? .18 : 1) : 0, enabled ? 0.05 : 0.008);
   }
 
   function levels(music, effects) {
@@ -424,7 +444,7 @@ window.IronGame = window.IronGame || {};
 
   function stopBgm() {
     bgmActive = false;
-    syncBgm();
+    stopFlyby();
   }
 
   function setMuted(nextMuted) {
@@ -448,6 +468,7 @@ window.IronGame = window.IronGame || {};
   }
 
   window.IronGame.Audio = {
+    flyby: flyby, stopFlyby: stopFlyby,
     levels: levels, graze: graze,
     power: function () { sample('power', 0.98); },
     unlock: unlock,

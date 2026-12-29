@@ -1,4 +1,4 @@
-/* 7개국 실존 지형과 14종 현존·차세대 기함 원화. 화면 폭이 넓어도 좌우 빈틈 없이 타일을 확장한다. */
+/* 7개국 실존 지형과 16종 현존·차세대 기함 원화. 화면 폭이 넓어도 좌우 빈틈 없이 타일을 확장한다. */
 window.IronGame.Stages = (function () {
   'use strict';
 
@@ -7,6 +7,12 @@ window.IronGame.Stages = (function () {
     kor: 'art/kor.webp', usa: 'art/usa.webp', jpn: 'art/jpn.webp',
     chn: 'art/chn.webp', rus: 'art/rus.webp', eur: 'art/eur.webp', isr: 'art/isr.webp',
     kor_aegis: 'art/kor_aegis.webp', kor_arsenal: 'art/kor_arsenal.webp',
+    usa_abrams: 'art/usa_abrams.webp', usa_f47: 'art/usa_f47.webp',
+    usa_harbor: 'art/usa_harbor.webp', usa_air: 'art/usa_air.webp', usa_sky: 'art/usa_sky.webp',
+    usa_stryker: 'art/usa_stryker.webp', usa_bradley: 'art/usa_bradley.webp',
+    usa_burke: 'art/usa_burke.webp', usa_hornet: 'art/usa_hornet.webp',
+    usa_raptor: 'art/usa_raptor.webp', usa_valkyrie: 'art/usa_valkyrie.webp',
+    usa_cargo: 'art/usa_cargo.webp', kizaruReaction: 'art/kizaru-reaction.webp',
     usa_raider: 'art/usa_raider.webp', usa_ford: 'art/usa_ford.webp',
     jpn_izumo: 'art/jpn_izumo.webp', jpn_asev: 'art/jpn_asev.webp',
     chn_sichuan: 'art/chn_sichuan.webp', chn_fujian: 'art/chn_fujian.webp',
@@ -67,10 +73,17 @@ window.IronGame.Stages = (function () {
   function draw(g,state) {
     const D=window.IronGame.Data;
     const w=g.canvas?.width || D.WIDTH, h=g.canvas?.height || D.HEIGHT;
-    const image=surface(state.map.art);
+    const key=state.sector?.art || state.map.art;
+    const sky=key==='usa_sky' && hull(key);
+    const image=sky ? null : surface(key);
     g.fillStyle='#080e24';
     g.fillRect(0,0,w,h);
-    if (image) {
+    if (sky) {
+      // 성층권 지평선은 하나만 남기고 구름 위를 천천히 이동한다.
+      const scale=Math.max(w/sky.width, (h+92)/sky.height);
+      const dw=Math.ceil(sky.width*scale), dh=Math.ceil(sky.height*scale);
+      g.drawImage(sky,Math.floor((w-dw)/2),Math.floor((h-dh)*.58+24*Math.sin(state.scroll*.002)),dw,dh);
+    } else if (image) {
       const colW=w<=560 ? w : Math.round(Math.min(540,Math.max(420,h*.62)));
       const colH=Math.round(colW*image.height/image.width);
       const offset=Math.floor(state.scroll%colH);

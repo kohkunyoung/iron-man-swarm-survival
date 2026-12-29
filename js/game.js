@@ -113,7 +113,7 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Renderer, Camp
     });
     const map=D.CHAPTERS[save.selectedStage];
     const finalBoss=D.BOSSES[map.bosses.at(-1)].name;
-    dom.stageBrief.textContent='['+map.code+' '+map.country+'] '+map.hazardName+' · '+finalBoss;
+    dom.stageBrief.textContent=map.sectors ? '[USA 미국 · 최고난도] M1A2 → 포드 → B-21 → F-47' : '['+map.code+' '+map.country+'] '+map.hazardName+' · '+finalBoss;
     D.CHAPTERS.forEach((_,i)=>{
       const button=dom.stageIndex.children[i];
       if (button) button.setAttribute('aria-pressed',String(i===save.selectedStage));
@@ -187,7 +187,7 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Renderer, Camp
     set(dom.hudSub,s.sub ? '['+s.sub+'] '+(s.rank===2?'MAX':'Ⅰ') : 'SUB –');
     dom.hudSub.style.color=s.sub?D.ITEMS[s.sub].color:'#99a1c3';
     set(dom.hudBombs,'💣 ×'+s.bombs);
-    const lock=s.phase==='clear';
+    const lock=s.phase==='clear' || s.phase==='flyby';
     dom.btnBomb.disabled=lock || !s.bombs || s.bombTime>0;
     dom.btnDash.disabled=lock || s.player.cool>0;
     set(dom.btnDash.firstElementChild,s.player.cool>0 ? s.player.cool.toFixed(1) : '↻');
@@ -215,6 +215,7 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Renderer, Camp
     if (s.mode!=='paused') return;
     dom.pauseModal.hidden=true;
     s.mode='playing'; clearInput(); A.unlock(); A.startBgm();
+    if (s.phase==='flyby') A.flyby(s.clock);
   }
   function result() {
     clearInput(); bank(); A.stopBgm();
@@ -238,9 +239,9 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Renderer, Camp
       dom.guideContent.innerHTML='<h3>7개국 전장 및 현존·개발 중 실전 병기</h3>'+
         '<p>로비에서 원하는 출격 국가를 선택하면 해당 국가부터 7개국 전장을 순회 돌파합니다.</p>'+
         D.CHAPTERS.map(ch=>{
-          const [mid,fin]=ch.bosses.map(id=>D.BOSSES[id].name);
+          const route=ch.bosses.map(id=>D.BOSSES[id].name).join(' → ');
           return '<div class="row"><span class="badge" style="--tone:#67ecff">'+ch.code+'</span><div>'+
-            ch.country+' · '+ch.zone+' <em>'+mid+' → '+fin+'</em>'+
+            ch.country+' · '+ch.zone+' <em>'+route+'</em>'+
             '<small>편대: '+ch.units+' / 기습 무기: '+ch.hazardName+'</small></div></div>';
         }).join('');
     } else if (tab==='records') {

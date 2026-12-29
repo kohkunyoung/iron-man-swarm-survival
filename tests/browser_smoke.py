@@ -15,6 +15,20 @@ class Handler(SimpleHTTPRequestHandler):
 
 
 INIT = """
+window.jetStarts=[];window.jetStops=0;
+if (window.AudioBufferSourceNode) {
+  const proto=AudioBufferSourceNode.prototype;
+  for (const name of ['start','stop']) {
+    const original=proto[name];
+    proto[name]=function(...args) {
+      if (this.buffer?.numberOfChannels===2 && Math.abs(this.buffer.duration-7.2)<.1) {
+        if (name==='start') jetStarts.push(args[1]||0);
+        else jetStops++;
+      }
+      return original.apply(this,args);
+    };
+  }
+}
 const nativeFrame = window.requestAnimationFrame.bind(window);
 window.requestAnimationFrame = fn => {
   if (fn.name === 'mainLoop') window.frame = fn;
@@ -88,10 +102,53 @@ def check_ui(page, url):
     assert "팔척경공옥" in page.locator('#guide-content').inner_text()
     page.tap('[data-tab="theaters"]')
     theaters_text = page.locator('#guide-content').inner_text()
+    assert "F-47" in theaters_text and "M1A2" in theaters_text
     assert "한국형 합동화력함" in theaters_text and "B-21 레이더" in theaters_text and "아이언 빔" in theaters_text
     page.tap('[data-tab="records"]')
     assert "순수 실력 모드" in page.locator('#guide-content').inner_text()
     page.tap('#btn-close-guide')
+    # 미국 첫 출격에서 실제 네 구간을 순회해 컷인과 사운드의 일시정지/재개를 확인한다.
+    page.tap('#stage-index button[data-stage="1"]')
+    assert 'F-47' in page.locator('#stage-brief').inner_text()
+    page.tap('#btn-sound')
+    page.tap('#btn-start-game')
+    run("""() => {
+      window.s=IronGame.Game.getState();
+      s.player.safe=120;
+      for (const id of ['usa_abrams','usa_ford','usa_raider']) {
+        IronGame.Campaign.advance(s,15.8);
+        if (s.boss?.def.id!==id) throw Error(id);
+        tick();
+        const c=s.boss.parts[3];
+        IronGame.Tactics.hit(s,c,c.max);
+        IronGame.Tactics.hit(s,c,c.max);
+        IronGame.Campaign.advance(s,1.1);
+      }
+      IronGame.Campaign.advance(s,9.04);tick();
+    }""")
+    assert run("s.phase==='flyby' && !s.boss && s.suit.id==='kizaru'")
+    assert page.locator("#btn-bomb").is_disabled()
+    run("IronGame.Campaign.advance(s,1.24);tick()")
+    if page.evaluate("!!window.AudioBufferSourceNode"):
+        page.wait_for_function("() => { tick(); return jetStarts.length>0; }", timeout=5000)
+    page.tap("#btn-pause")
+    t = run("s.clock")
+    run("tick(12)")
+    assert run("s.clock") == t
+    page.tap("#btn-resume")
+    if page.evaluate("!!window.AudioBufferSourceNode"):
+        assert abs(run("jetStarts.at(-1)")-t)<.02 and run("jetStops>0")
+    for t in [2.2, 2.55, 3.10, 4.74, 5.7]:
+        run("t => { IronGame.Campaign.advance(s,t-s.clock);tick() }", t)
+        assert run("s.phase==='flyby' && !s.shots.length && !s.bullets.length")
+    page.set_viewport_size({"width": 1280, "height": 720})
+    run("tick()")
+    page.set_viewport_size({"width": 360, "height": 640})
+    run("IronGame.Campaign.advance(s,1.6);tick()")
+    assert run("s.boss.def.id==='usa_f47' && s.boss.width>IronGame.Data.WIDTH*.89 && s.phase==='boss'")
+    page.tap("#btn-pause")
+    page.tap("#btn-pause-lobby")
+    page.tap('#btn-sound')
     # 스테이지 선택 테스트: 러시아(4번) 직접 선택 출격 확인 후 한국(0번) 재선택
     page.tap('#stage-index button[data-stage="4"]')
     assert "RUS" in page.locator('#stage-brief').inner_text()
@@ -209,7 +266,7 @@ def main():
             browser = getattr(playwright, args.engine).launch(executable_path=args.executable)
             page = browser.new_page(viewport={"width": 360, "height": 640}, has_touch=True)
             check_ui(page, url)
-            print(args.engine, "UI·스테이지선택·전체폭·저장·기습무기·캡슐·봄·잔기·부위 통과", flush=True)
+            print(args.engine, "UI·미국 4구간·F-47 연출·스테이지선택·전체폭·저장·기습무기·캡슐·봄·잔기·부위 통과", flush=True)
             if args.campaign:
                 test = (ROOT / "tests/campaign.js").read_text()
                 for suit in page.evaluate("Object.keys(IronGame.Data.SUITS)"):

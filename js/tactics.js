@@ -5,7 +5,7 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A}) {
   const distance = (a, b) => Math.hypot(a.x-b.x, a.y-b.y);
   function move(s, dx, dy) {
     const p = s.player;
-    if (s.mode !== 'playing') return;
+    if (s.mode !== 'playing' || s.phase==='flyby') return;
     if (dx || dy) {
       const length = Math.hypot(dx, dy);
       p.dx = dx/length; p.dy = dy/length;
@@ -135,7 +135,7 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A}) {
 
   function damagePlayer(s) {
     const p = s.player;
-    if (s.mode !== 'playing' || p.safe>0 || s.phase==='clear') return;
+    if (s.mode !== 'playing' || p.safe>0 || s.phase==='clear' || s.phase==='flyby') return;
     A.playPlayerHit();
     effect(s,'burst',p.x,p.y,'#ff6b28',68,.47);
     clear(s,p,186);
@@ -148,7 +148,7 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A}) {
     notice(s,'RESTART  ·  예비기 ×'+s.lives,'#ff998b');
   }
   function live(s) {
-    if (!s.boss || s.boss.dead || s.boss.age < 1) return s.enemies.filter(e => !e.dead && e.y>0);
+    if (!s.boss || s.boss.dead || s.boss.dashing || s.boss.age < 1) return s.enemies.filter(e => !e.dead && e.y>0);
     return s.enemies.concat(s.boss.parts).filter(e => !e.dead && e.y>0);
   }
 
