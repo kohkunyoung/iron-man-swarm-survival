@@ -374,6 +374,7 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
     dom.reviewModal.hidden=true;
     dom.lobby.inert=false;
     dom.btnReview.focus();
+    applyUpdate();
   }
   function seek(delta) {
     if (s.mode!=='playing' || !s.review) return;
@@ -439,6 +440,7 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
     dom.countryModal.hidden=true;
     dom.lobby.inert=false;
     dom.btnMissions.focus();
+    applyUpdate();
   }
   function settings() {
     for (const [el,key] of [[dom.titleVolume,'music'],[dom.musicLevel,'music'],[dom.sfxLevel,'sfx'],[dom.fxOpacity,'opacity'],
@@ -618,6 +620,7 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
   }
 
   function mainLoop(now) {
+    if (suspended) return;
     if (s.mode==='lobby' && !dom.globe.hidden) Globe.tick(now);
     if (s.mode==='playing') {
       const dt=last===null ? 1/60 : T.clamp((now-last)/1000,0,.1);
@@ -632,10 +635,14 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
   }
   // Hosted pages check their own release marker. Do not evict a live
   // run, a review, a dialog or an in-memory save if storage was denied.
-  let available=null, checking=false;
+  let available=null, checking=false, suspended=false, install=null;
+  function safeLobby() {
+    return s.mode==='lobby' && !document.hidden && !blocked &&
+      dom.countryModal.hidden && dom.reviewModal.hidden;
+  }
   function applyUpdate() {
-    if (!available || s.mode!=='lobby' || document.hidden || blocked ||
-        !dom.countryModal.hidden || !dom.reviewModal.hidden) return;
+    if (install) install();
+    if (!available || !safeLobby()) return;
     const url=new URL(window.location.href);
     if (url.searchParams.get('v')===available) return;
     url.searchParams.set('v',available);
@@ -652,10 +659,7 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
       const response=await fetch(url,{cache:'no-store',mode:'same-origin',redirect:'error'});
       if (!response.ok) return;
       const next=(await response.text()).match(/<meta name="roster-version" content="(\d+\.\d+\.\d+)"/)?.[1];
-      if (!next || next===D.META.version) return;
-      const base=D.META.version.split('.').map(Number);
-      const delta=next.split('.').map((v,i)=>+v-base[i]).find(Boolean);
-      if (delta>0) { available=next;applyUpdate(); }
+      if (window.IronGame.Portable.newer(next,D.META.version)) { available=next;applyUpdate(); }
     } catch { /* A lost connection must not interrupt a sortie. */ }
     finally { checking=false; }
   }
@@ -664,12 +668,22 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
   Renderer.init(dom.gameCanvas);
   setupRoster(); settings(); menu(); controls();
   showLobby();
-  if (/^https?:$/.test(window.location?.protocol) && document.querySelector('script[src*="js/data.js"]')) {
+  if (window.location?.protocol==='file:' && !blocked) {
+    document.title=D.META.title+' · v'+D.META.version;
+    const base=JSON.parse(document.querySelector('[data-rr-base]').textContent);
+    install=window.IronGame.Portable.start(D.META.version,base,safeLobby,()=>{
+      suspended=true;
+      dom.lobby.inert=true;
+      A.title(false); A.setMuted(true);
+    });
+  } else if (window.location?.protocol==='about:' && window.RRImages) {
+    install=window.parent.IronGame.Portable.apply;
+  } else if (/^https?:$/.test(window.location?.protocol) && document.querySelector('script[src*="js/data.js"]')) {
     document.addEventListener('visibilitychange',checkRelease);
     window.addEventListener('online',checkRelease);
     window.setInterval(checkRelease,60000);
     checkRelease();
   }
   requestAnimationFrame(mainLoop);
-  return { getState:()=>s };
+  return { getState:()=>s, safeLobby };
 })(window.IronGame);

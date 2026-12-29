@@ -119,7 +119,9 @@ window.IronGame.Stages = (function () {
     gojoPortrait: 'art/gojo-portrait.webp', gojoFlight: 'art/gojo-flight.webp'
   };
   const D=window.IronGame.Data;
-  if (/^https?:$/.test(window.location?.protocol)) {
+  if (window.RRImages) {
+    for (const key in paths) paths[key]=window.RRImages[paths[key]] || paths[key];
+  } else if (/^https?:$/.test(window.location?.protocol)) {
     for (const key in paths) if (paths[key].startsWith('art/')) paths[key]+='?v='+D.META.version;
   }
   const images=Object.create(null), sprites=new Map(), surfaces=new Map();

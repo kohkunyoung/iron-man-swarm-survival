@@ -388,6 +388,7 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
       g.save();g.translate(7,distance);g.globalAlpha=.5;
       US.tank(g,b,silhouette(ship),true);g.restore();
     } else if (!submarine) shadow(ship,x+7,y+distance,w,h,wing?.76:carrier?.31:.5);
+    if (b.def.id==='usa_apache') US.rotorShade(g,x+7,y+distance,w,time,.22,0);
     if (carrier) {
       for (let i=0;i<84;i++) {
         const t=(time*.76+i*.618)%1;

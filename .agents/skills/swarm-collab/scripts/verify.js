@@ -8,11 +8,12 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const {createHash} = require('node:crypto');
 
 const ROOT = path.resolve(__dirname, '../../../..');
 const SCRIPTS = [
   'js/data.js', 'js/missions.js', 'js/atlas.js', 'js/progression.js', 'js/samples.js', 'js/synthesis.js', 'js/audio.js', 'js/tactics.js',
-  'js/arsenal.js', 'js/roster.js', 'js/abilities.js', 'js/operations.js', 'js/onslaught.js', 'js/formations.js', 'js/campaign.js', 'js/stages.js', 'js/entrance.js', 'js/us-scenes.js', 'js/light.js', 'js/world-art.js', 'js/roster-art.js', 'js/renderer.js', 'js/selection.js', 'js/globe.js', 'js/game.js'
+  'js/arsenal.js', 'js/roster.js', 'js/abilities.js', 'js/operations.js', 'js/onslaught.js', 'js/formations.js', 'js/campaign.js', 'js/stages.js', 'js/entrance.js', 'js/us-scenes.js', 'js/light.js', 'js/world-art.js', 'js/roster-art.js', 'js/renderer.js', 'js/selection.js', 'js/globe.js', 'js/portable.js', 'js/game.js'
 ];
 const failures = [];
 
@@ -56,6 +57,19 @@ for (const rel of SCRIPTS) {
   const pos = html.indexOf('src="' + rel + '?v='+version+'"');
   assert(pos > lastPos, 'Script load order broken in index.html for ' + rel);
   lastPos = pos;
+}
+
+// An old digest would leave all previously downloaded clients on the last release.
+const release=JSON.parse(fs.readFileSync(path.join(ROOT,'release.json'),'utf8'));
+const baseline=JSON.parse(html.match(/<script type="application\/json" data-rr-base>(.*?)<\/script>/)[1]);
+const shipped=['index.html','style.css','fonts/arcade.css',...SCRIPTS,
+  ...[...sources['js/stages.js'].matchAll(/'(art\/[^']+?\.webp)'/g)].map(m=>m[1])];
+assert(release.version===version && Object.keys(release.files).length===shipped.length,
+  'Stale portable manifest. Run python3 tools/release.py');
+for (const name of shipped) {
+  const hash=createHash('sha256').update(fs.readFileSync(path.join(ROOT,name))).digest('hex');
+  assert(hash===release.files[name] && (name==='index.html' || baseline[name]===hash),
+    'Portable file mismatch '+name+'. Run python3 tools/release.py');
 }
 
 const htmlIds = [...html.matchAll(/\bid="([^"]+)"/g)].map(m => m[1]);

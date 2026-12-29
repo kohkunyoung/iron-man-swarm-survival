@@ -366,43 +366,71 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
       g.fillRect(0,0,D.WIDTH,D.HEIGHT);
     }
   }
+  // The projection leads the fuselage. The shadow and real blades stay
+  // phase-locked, including after a pause or a change of playback speed.
+  function rotorShade(g,x,y,w,t,opacity,tilt) {
+    g.save();g.translate(x,y);g.scale(1,1-.19*tilt);
+    g.rotate(t*13);g.globalAlpha*=opacity;
+    const span=w*.91;
+    for (let blade=0;blade<4;blade++) {
+      g.rotate(tau/4);
+      for (let j=3;j>0;j--) {
+        g.beginPath();g.arc(0,0,span*.79,-.19*j,-.19*j+.19);
+        g.lineWidth=span*.4;g.strokeStyle=['','#07041826','#07041819','#0704180b'][j];g.stroke();
+      }
+      g.beginPath();g.moveTo(0,-4);g.lineTo(span*.24,-8);
+      g.lineTo(span,-9);g.lineTo(span,2);g.lineTo(span*.28,6);g.lineTo(0,4);
+      g.closePath();g.fillStyle='#090516';g.fill();
+    }
+    circle(g,0,0,w*.096,'#090516');g.restore();
+  }
+
   function longbow(g,s,shadow,ship,w,h,y) {
     const t=s.clock, W=D.WIDTH, x=W/2, reduced=s.reduced;
-    const rise=smooth((t-.34)/1.22), brake=smooth((t-1.35)/1.16);
-    const bank=reduced?0:1-brake;
-    const size=1+.49*bank;
-    const cx=x+bank*(1-rise)*W*.33;
-    const cy=y-(1-rise)*(h+y)+bank*42;
-    const groundY=cy+18+bank*111;
+    const sweep=smooth(t/1.14), approach=smooth((t-.88)/1.56);
+    const settle=smooth((t-1.65)/1.35), bank=reduced?0:1-settle;
+    const scale=1+.30*bank, drift=(1-approach)*bank;
+    const angle=-.18*drift+.09*approach*bank;
+    const cx=x+W*.18*drift, cy=y-(y+h*.74)*(1-approach)+bank*54;
+    const sx=x+7+W*.21*bank*(1-sweep)-bank*27*sweep;
+    const sy=y+18+(reduced?0:105*(1-settle))-(y+245)*(1-sweep);
+    const size=1+.24*bank;
     if (ship) {
-      // The rotor shadow passes over the runway just ahead of the airframe.
-      shadow(ship,cx+7,groundY,w*size,h*size,.5);
+      const dark=smooth(t/.42);
       if (!reduced) {
-        g.save();g.translate(cx+7,groundY);
-        for (let i=0;i<4;i++) {
-          const a=i*tau/4+s.time*13;
-          ray(g,0,0,w*.91*size*Math.cos(a),w*.91*size*Math.sin(a),8,'#100d2166');
-        }
-        for (let i=0;i<48;i++) {
-          const p=(seed(i)+t*.94)%1, a=i*2.4+.46*p;
-          const r=w*(.24+1.24*p);
-          const px=Math.cos(a)*r,py=Math.sin(a)*r*.72;
-          g.globalAlpha=(1-p)*.44*bank;
-          const cloud=g.createRadialGradient(px,py,0,px,py,23+47*p);
-          cloud.addColorStop(0,i%2?'#e0a462':'#e9ca91');
+        // Warm dust catches the projected blades over the dark Nevada runway.
+        const pool=g.createRadialGradient(sx,sy,9,sx,sy,w*1.42);
+        pool.addColorStop(0,'#ffc2717a');pool.addColorStop(.64,'#ffa94c47');pool.addColorStop(1,'#d5743300');
+        g.save();g.globalAlpha=bank*dark;circle(g,sx,sy,w*1.42,pool);g.restore();
+      }
+      g.save();g.translate(sx,sy);g.rotate(angle);
+      shadow(ship,0,0,w*size,h*size,(.50+.21*bank)*smooth((t-.20)/.62));
+      g.restore();
+      rotorShade(g,sx,sy,w*size,s.time+angle/13,dark*(.22+.64*(1-settle)),bank);
+      if (!reduced) {
+        g.save();g.translate(sx,sy);
+        const strength=smooth((t-.45)/.98)*(1-settle);
+        for (let i=0;i<43;i++) {
+          const p=(seed(i)+t*.82)%1,a=i*2.4+.52*p;
+          const r=w*(.32+1.14*p),px=Math.cos(a)*r,py=Math.sin(a)*r*.69;
+          g.globalAlpha=Math.sin(p*Math.PI)*.51*strength;
+          const cloud=g.createRadialGradient(px,py,0,px,py,22+48*p);
+          cloud.addColorStop(0,i%2?'#e0a462':'#ffe2a7');
           cloud.addColorStop(1,'#e7ba8500');
-          circle(g,px,py,23+47*p,cloud);
-          g.fillStyle='#ffeeb0';
-          for (let k=0;k<4;k++) g.fillRect(px+38*seed(i+k),py-37*seed(i+k+47),2+k,2);
+          circle(g,px,py,22+48*p,cloud);
+          ray(g,px,py,px+Math.cos(a)*13,py+Math.sin(a)*9,2,'#fff1b3');
         }
         g.restore();
       }
-      g.save();g.translate(cx,cy);g.rotate(-.39*bank*(1-rise)+.12*rise*bank);
-      g.scale(size,size);
-      apache(g,{x:0,y:0,width:w,height:h,age:rise*1.15},ship,s.time,reduced);
-      g.restore();
+      if (approach>0) {
+        g.save();g.translate(cx,cy);g.rotate(angle);
+        g.scale(scale,scale);
+        g.globalAlpha=smooth((t-.88)/1.20);
+        apache(g,{x:0,y:0,width:w,height:h,age:approach*1.15},ship,s.time,reduced);
+        g.restore();
+      }
     }
-    Entrance.nameplate(g,s,W,Math.max(D.HEIGHT*.59,y+h/2+96),smooth((t-.78)/.28));
+    Entrance.nameplate(g,s,W,Math.max(D.HEIGHT*.59,y+h/2+96),smooth((t-1.12)/.30));
   }
 
   // Render the final pose at exactly the same location as the first live frame.
@@ -590,7 +618,7 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
     g.translate(x+26*u,y+130*u*u);
     if (!reduced) g.rotate(u*u*3.3);
     g.scale(1-u*.46,1-u*.46);
-    g.globalAlpha=1-smooth((u-.6)/.4);
+    g.globalAlpha*=1-smooth((u-.6)/.4);
     if (!reduced) {
       for (let i=0;i<23;i++) {
         const a=i*2.4, v=(t*.88+seed(i))%1, r=(.28+.65*v)*w;
@@ -1108,5 +1136,5 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
     }
     g.globalAlpha=1;
   }
-  return {whiteout,payload,submarine,stealth,apache,tank,signatures,title,remains,explode,shake,depart,fade,approach,fireball};
+  return {whiteout,payload,submarine,stealth,apache,rotorShade,tank,signatures,title,remains,explode,shake,depart,fade,approach,fireball};
 })(window.IronGame);

@@ -266,12 +266,33 @@ def check_ui(page, url):
           if(!s.enemies.some(e=>e.model==='deck')) throw Error('Flight missing');
         }
         if(id==='usa_abrams') {
-          C.advance(s,s.sector.midAt-s.clock+1.46);tick();
+          await artReady('usa_apache');
+          C.advance(s,s.sector.midAt-s.clock+.72);tick();
+          const apache=IronGame.Stages.hull('usa_apache');
+          const stage=document.querySelector('#game-canvas').getContext('2d');
+          const image=stage.drawImage,fill=stage.fill;
+          const alphas=[];
+          let blades=0;
+          stage.drawImage=function(src,...args) {
+            if(src===apache) alphas.push(this.globalAlpha);
+            return image.call(this,src,...args);
+          };
+          stage.fill=function(...args) {
+            if (this.fillStyle==='#090516') blades++;
+            return fill.call(this,...args);
+          };
+          draw();
+          if (alphas.length || blades<4 || s.boss) throw Error('Shadow must lead the Apache');
+          C.advance(s,.74);tick();
+          if (!(alphas[0]>0 && alphas[0]<.9)) throw Error('Apache reveal opacity');
+          alphas.length=0;
           await hear('mid');
           const name='AH-64D Apache Longbow';
           if (s.phase!=='approach' || s.boss || !printed.has(name) || document.querySelector('#hud-boss').textContent!==name)
             throw Error('Apache arrival');
           C.advance(s,1.1);draw();
+          stage.drawImage=image;stage.fill=fill;
+          if (alphas[0]!==1 || s.player.safe<=0) throw Error('Apache final pose');
           C.advance(s,s.sector.intro-s.clock+.1);tick();
           if (!s.boss?.mid || s.boss.def.name!==name) throw Error('Apache combat');
           s.fire=6;s.player.safe=10;
