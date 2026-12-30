@@ -192,6 +192,11 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A}) {
   function damagePlayer(s) {
     const p = s.player;
     if (s.review || s.passage || s.boss?.turnCut || s.strike || s.mirror || returning(s) || s.stasis>0 || s.hitStop?.terminal || s.mode !== 'playing' || p.safe>0 || s.phase==='clear' || s.phase==='approach' || s.phase==='flyby' || s.phase==='depart' || s.wreck?.age<.10) return;
+    if (s.reserveShield) {
+      s.reserveShield=false;p.shield=p.safe=1.68;
+      clear(s,p,143);effect(s,'wave',p.x,p.y,'#59faff',168,.48);
+      A.playLayerBreak();return;
+    }
     s.skills=s.skills.filter(c=>!s.suit.tech && (c.id!=='lance' || c.released));
     A.playPlayerHit();
     A.fall(s.suit.id,!s.lives,s.pace);
@@ -205,6 +210,7 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A}) {
     clear(s,p,186);
     s.ray=null;
     s.power = Math.max(1, s.power-1);
+    if(s.earth)s.reflected=false;
     s.stage.misses++; s.misses++;
     if (s.chain) s.chain=null;
     if (!s.lives) { s.victory=false; return; }
@@ -265,7 +271,7 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A}) {
   // Isolate combat rolls from route/formation randomness. Scripted collapse,
   // equipment break damage and executions call hit() directly and never roll.
   function strike(s,t,damage,port,point) {
-    if (s.review || damage<=0 || !t || t.dead || t.cloak || (t.part && (s.boss?.dead || s.boss?.turnCut || s.boss?.cloak))) return;
+    if (s.review || damage<=0 || !t || t.civilian || t.dead || t.cloak || (t.part && (s.boss?.dead || s.boss?.turnCut || s.boss?.cloak))) return;
     s.critSeed=(Math.imul(s.critSeed,1664525)+1013904223)>>>0;
     const focus=s.suit.id==='shanks' && s.skills.some(c=>c.id==='haki' && c.elapsed>=.24);
     const critical=s.critSeed<(focus?.36:D.CRIT_CHANCE)*4294967296;
@@ -275,22 +281,31 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A}) {
     const b=s.boss;
     if (!t.part || !b || b.dead || s.map.code!=='USA' || t.hp>=before) return;
     b.supplyDamage=(b.supplyDamage||0)+(before-Math.max(0,t.hp))/b.parts[3].max;
-    b.nextSupply??=.15+Math.random()*.07;
+    const roll=()=>s.earth?((s.dropSeed=(Math.imul(s.dropSeed,1664525)+1013904223)>>>0)/4294967296):Math.random();
+    b.nextSupply??=.15+roll()*.07;
     if (b.supplyDamage<b.nextSupply) return;
     const at=point||port||t;
-    const power=s.power<s.suit.maxPower && (b.lastPower===undefined?Math.random()<.48:!b.lastPower);
+    const power=s.power<s.suit.maxPower && (b.lastPower===undefined?roll()<.48:!b.lastPower);
     drop(s,power?'P':'SP',at.x,at.y);
     b.lastPower=power;
     b.supplyCount=(b.supplyCount||0)+1;
     const threshold=(b.mid?[.55]:[.42,.73])[b.supplyCount-1];
-    b.nextSupply=threshold===undefined?Infinity:threshold+Math.random()*.09;
+    b.nextSupply=threshold===undefined?Infinity:threshold+roll()*.09;
   }
   function hit(s,t,damage,port,point,critical=false) {
-    if (damage<=0 || !t || t.dead || t.cloak || (t.part && (!s.boss || s.boss.dead || s.boss.turnCut || s.boss.cloak))) return;
+    if (damage<=0 || !t || t.civilian || t.dead || t.cloak || (t.part && (!s.boss || s.boss.dead || s.boss.turnCut || s.boss.cloak))) return;
     const before=t.hp;
     t.hp -= damage;
     t.flash = D.HIT_TIME;
     if (t.part) t.hitPort=port;
+    // Earth engagements shed weapon packs. The mechanical rescue frame
+    // survives. Never pass this damage through the legacy hull kill path.
+    if (t.part && s.earthHit) {
+      const dealt=s.earthHit(t,damage,before,point||port||t);
+      impact(s,t,dealt,point||port||t,critical);
+      if(critical && dealt>0)s.criticals++;
+      return;
+    }
     if (t.part === 'core' && !s.boss.exposed && t.hp <= t.max*.43) {
       s.boss.exposed = true;
       s.boss.shed = .62;
@@ -412,7 +427,9 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A}) {
       s.hazards=s.hazards.filter(h=>h.reflector!==t);
       A.signature('separate');
     }
-    s.kills++; s.stage.kills++;
+    if(!s.earth || (t.path!=='wreck' && t.path!=='pad')){
+      s.kills++;s.stage.kills++;
+    }
     A.playExplosion(t.kind==='heavy' || t.kind==='train',t.kind==='gunboat' || t.model==='burke' || D.medium(D.HULLS[t.hull])==='sea');
 
     if (t.orbital) {

@@ -31,6 +31,13 @@ window.IronGame.Light=(function({Data:D,Stages,Abilities:Skills,USScenes:US}) {
   function laser(g,s,c) {
     const t=c.elapsed,p=Skills.fingertip(s,c);
     g.save();g.globalCompositeOperation='lighter';
+    if (c.reflected && t<.52) {
+      for(const r of [0,1,2]) {
+        const theta=r*2*Math.PI/3+(s.reduced?0:t*8);
+        const dist=21-13*sat(t/.27);
+        ring(g,p.x+Math.cos(theta)*dist,p.y+Math.sin(theta)*dist,4,2,'#84fbff');
+      }
+    }
     if (t<.46) {
       const u=Math.min(1,t/.27);
       if (!s.reduced) for (let j=0;j<22;j++) {
@@ -45,6 +52,7 @@ window.IronGame.Light=(function({Data:D,Stages,Abilities:Skills,USScenes:US}) {
     const v=sat((t-.34)/.74);
     if (t<.52) {
       const w=1+16*(1-sat((t-.27)/.25));
+      if(c.reflected)stroke(g,p.x,p.y,x,y,w*2.56,'#55faff95');
       stroke(g,p.x,p.y,x,y,w*2,'#ff811960');
       stroke(g,p.x,p.y,x,y,w*.5,'#fff8bf');
       if (!s.reduced) {
@@ -55,7 +63,7 @@ window.IronGame.Light=(function({Data:D,Stages,Abilities:Skills,USScenes:US}) {
             const u=i/60, offset=side*w*Math.sin(u*Math.PI)*Math.sin(u*22-t*64);
             g.lineTo(p.x+(x-p.x)*u+offset,p.y+(y-p.y)*u);
           }
-          g.strokeStyle='#ffaa27';g.lineWidth=2.5;g.stroke();
+          g.strokeStyle=c.reflected?'#81fff1':'#ffaa27';g.lineWidth=2.5;g.stroke();
         }
         glint(g,p.x,p.y,w*2.3,t*4);
       }

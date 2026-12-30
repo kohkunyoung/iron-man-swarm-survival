@@ -20,6 +20,7 @@ window.IronGame.Arsenal = (function ({Data:D, Audio:A, Tactics:T}) {
   // 32 x 32 occupancy masks sampled from each sprite's alpha (BOX, cutoff
   // 64/255, bit 0 on the left). No canvas readback, including on file://.
   const hulls={
+    felon:[0xc00300,0xce7300,0x6e7600,0x7ffe00,0xffff00,0x3ffffc0,0x7ffffc0,0x7ffffe0,0x3ffffffc,0x7ffffffe,0xffffffff,0xffffffff,0x3ffffffc,0x1ffffff8,0xffffff0,0x7ffffe0,0x1ffffc0,0xffff00,0x7ffe00,0x7ffe00,0x3ffc00,0x1ff800,0x1ff800,0xff000,0x7e000,0x7c000,0x3c000,0x3c000,0x3c000,0x18000,0x18000,0x18000],
     trident:[0x466200,0x6ff600,0x3ffc00,0x3ffc00,0xffff00,0xffff00,0xffff00,0x7ffffe0,0x1ffffff8,0x7ffffffe,0x7ffffffe,0xffffffff,0xffffffff,0x7ffffffe,0x3ffffffc,0xffffff0,0x7ffffe0,0x3ffffc0,0x1ffff80,0xffff00,0x7ffe00,0x3ffc00,0x3ffc00,0x1ff800,0xff000,0x3c000,0x3c000,0x18000,0x18000,0x18000,0x18000,0x0],
     link_rafale:[0x0,0x18000,0x18000,0x18000,0x7e000,0xff000,0x1ff800,0xfffe00,0xffffffff,0xffffffff,0xffffffff,0xffffffff,0xffffffff,0x5ffffffa,0xffffff0,0xffffff0,0xffffff0,0x3ffffc0,0x3ffffc0,0x3bffdc0,0xbffd00,0x1ff800,0xff000,0x7e000,0x3c000,0x3c000,0x3c000,0x3c000,0x18000,0x18000,0x18000,0x0],
     link_hornet:[0x200200,0x700600,0x37ec00,0x3ffc00,0x1ff800,0x1ff800,0x1ff800,0x1ff800,0x7ffffe0,0xffffffff,0xffffffff,0xffffffff,0xffffffff,0x9ffffff9,0x8ffffff1,0xbffffd0,0xbffffd0,0x36fffc0,0x36ff6c0,0x6fe600,0x7e000,0x7e000,0x7c000,0x3c000,0x3c000,0x3c000,0x3c000,0x3c000,0x18000,0x18000,0x18000,0x0],
@@ -211,23 +212,70 @@ window.IronGame.Arsenal = (function ({Data:D, Audio:A, Tactics:T}) {
     return {x:T.clamp(s.player.x+(D.reversed(s)?-52:52)*scale,2,D.WIDTH-2),
       y:Math.max(1,s.player.y-120*scale)};
   }
+  // For populated corridors the displayed cutter and its damage sweep must
+  // make the same detour. Test the full segments including their round edges.
+  function clearLane(crew,a,b,r) {
+    for(const c of crew) {
+      if(c.depart===1)continue;
+      const rr=c.r+r;
+      if(c.y-(c.half||0)-rr>Math.max(a.y,b.y)||c.y+(c.half||0)+rr<Math.min(a.y,b.y)||
+        c.x-rr>Math.max(a.x,b.x)||c.x+rr<Math.min(a.x,b.x))continue;
+      if(c.half){
+        // Distance between an upright hull capsule and the weapon segment.
+        const low={x:c.x,y:c.y-c.half},high={x:c.x,y:c.y+c.half};
+        const u=b.x!==a.x?(c.x-a.x)/(b.x-a.x):-1;
+        if(u>=0 && u<=1 && Math.abs(a.y+u*(b.y-a.y)-c.y)<=c.half)return false;
+        if(Math.min(separation(a,b,low),separation(a,b,high),separation(low,high,a),separation(low,high,b))<rr)return false;
+      } else if(separation(a,b,c)<rr)return false;
+    }
+    return true;
+  }
+  function rescuePath(crew,tip,end,padding) {
+    // A vertical tangent at the fingertip, then bank around either side
+    // of the cradle. No safe path means no shot. Try a different target.
+    if (!clearLane(crew,tip,tip,padding)||!clearLane(crew,end,end,padding))return;
+    const sign=end.x<tip.x?-1:1;
+    for(const bend of [0,46,-46,111,-111,173,-173]) {
+      const points=[tip];
+      for(let i=1;i<=18;i++) {
+        const u=i/18,v=u*(1-u);
+        const x=tip.x+(end.x-tip.x)*(3-2*u)*u*u+16*v*v*bend*sign;
+        if(x<1||x>D.WIDTH-1)break;
+        const next={x,y:tip.y+(end.y-tip.y)*u};
+        if(!clearLane(crew,points[i-1],next,padding))break;
+        points.push(next);
+      }
+      if(points.length===19)return points;
+    }
+  }
   // One curved light column. Damage samples the displayed centerline each firing tick.
   function guided(s,fire) {
     const x=s.player.x,y=s.player.y-23, targets=T.live(s);
     const tip=s.map.code==='USA'?flightTip(s):{x,y};
-    let best=Infinity, lock=null, port=null;
+    const salvage=s.earth && s.id==='brace',width=salvage?10:23;
+    const crew=s.earth && s.protected.length?s.protected:null;
+    let best=Infinity, lock=null, port=null,points;
     for (const t of targets) for (const o of ports(t)) {
       if (o.y>=y-15 || o.y<0 || o.x<0 || o.x>D.WIDTH) continue;
       const price=Math.hypot(o.x-x,(y-o.y)*.62)-(t===s.ray?.lock?67:0);
-      if (price<best) {best=price;lock=t;port=o;}
+      if (price>=best)continue;
+      if(crew) {
+        const path=rescuePath(crew,tip,o,width*.9);
+        if(!path)continue;
+        points=path;
+      }
+      best=price;lock=t;port=o;
     }
-    const tx=port?.x??tip.x,ty=port?.y??-15,points=[tip];
-    for(let i=1;i<=18;i++) {
-      const u=i/18;
-      const blend=u*u*(3-2*u);
-      points.push({x:tip.x+(tx-tip.x)*blend,y:tip.y+(ty-tip.y)*u});
+    if(crew && !lock){s.ray=null;return;}
+    if(!points){
+      const tx=port?.x??tip.x,ty=port?.y??-15;
+      points=[tip];
+      for(let i=1;i<=18;i++) {
+        const u=i/18;
+        const blend=u*u*(3-2*u);
+        points.push({x:tip.x+(tx-tip.x)*blend,y:tip.y+(ty-tip.y)*u});
+      }
     }
-    const width=23;
     let contact=null;
     for (let i=1;i<points.length;i++) {
       contact=firstContact(s,targets,points[i-1],points[i],width/2);
@@ -237,7 +285,7 @@ window.IronGame.Arsenal = (function ({Data:D, Audio:A, Tactics:T}) {
         break;
       }
     }
-    s.ray={points,lock,port:contact?.point,width};
+    s.ray={points,lock:crew && contact?contact.target:lock,port:contact?.point,width};
     if (!fire) return;
     if (contact) {
       const {target,point,port}=contact;
@@ -289,6 +337,7 @@ window.IronGame.Arsenal = (function ({Data:D, Audio:A, Tactics:T}) {
       const last={x:b.x,y:b.y};
       b.x+=b.vx*dt; b.y+=b.vy*dt;
 
+      if (s.earth && s.protected.length && !clearLane(s.protected,last,b,b.r+3))return false;
       const contact=firstContact(s,targets,last,b,b.r,b.hit);
       if (contact) {
         const {target:t,port,point}=contact;
@@ -349,5 +398,5 @@ window.IronGame.Arsenal = (function ({Data:D, Audio:A, Tactics:T}) {
     }
     fly(s,dt);
   }
-  return {near,area,beam,purple,shot,pull,update,fly,separation,hullMask};
+  return {near,area,beam,purple,shot,pull,update,fly,guided,separation,hullMask};
 })(window.IronGame);

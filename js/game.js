@@ -7,7 +7,7 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
   const editing=window.location?.search==='?edit=1';
   const saveKey=D.CONFIG.saveKey+(editing?'_edit':'');
   const usa=D.CHAPTERS.findIndex(ch=>ch.code==='USA');
-  const titles=['titleA','titleB','titleC','title'];
+  const titles=['eCover','titleA','titleB','titleC','title'];
   const seal='<span class="seal"><i aria-hidden="true"></i>SOON</span>';
   // Availability is independent of the convoy role and the legacy save registry.
   const deployable=id=>!!D.SUITS[id] && D.CAMPAIGN_PILOTS.includes(id);
@@ -17,15 +17,29 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
     const layers=[document.querySelector('.sky img'),document.querySelector('.sky .alternate')];
     if (rotate) { save.cover=(save.cover+1)%titles.length; write(); }
     const scene=mission?'orbit':titles[save.cover];
-    layers[front^1].onload=null;
+    layers[front^1].onload=layers[front^1].onerror=null;
     if (layers[front].dataset.scene===scene) return;
     const next=layers[front^1];
     next.dataset.scene=scene;
     next.onload=()=>{
       if (next.dataset.scene!==scene) return;
-      layers[front].classList.remove('visible');
+      // Launch into an already exposed scene. Only subsequent changes
+      // crossfade, so the first frame is never an 850 ms blank hold.
+      next.classList.toggle('first-light',!layers[front].dataset.scene);
+      layers[front].classList.remove('visible','first-light');
       next.classList.add('visible');
       front^=1;
+    };
+    next.onerror=()=>{
+      if(next.dataset.scene!==scene)return;
+      // When a partial update is missing this piece, keep the last
+      // cover on screen. The story loader will retry its own assets.
+      delete next.dataset.scene;next.onerror=null;next.onload=null;
+      if(!layers[front].dataset.scene && scene!=='title'){
+        next.dataset.scene='title';
+        next.onload=()=>{next.classList.add('visible');front^=1;};
+        next.src=Stages.paths.title;
+      }
     };
     next.src=Stages.paths[scene];
   }
@@ -52,6 +66,7 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
       missionName: 'mission-name',
       pilotPages: 'pilot-pages',
       btnPilotConfirm: 'btn-pilot-confirm',
+      earth:'earth',earthCanvas:'earth-canvas',btnEarth:'btn-earth',
       btnChangePilot: 'btn-change-pilot',
       pilotPrev: 'pilot-prev',
       suitIndex: 'suit-index',
@@ -137,6 +152,7 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
       catch { blocked=true; }
     }
     dom.saveNotice.hidden=!blocked;
+    return !blocked;
   }
   function load() {
     let raw={};
@@ -184,6 +200,7 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
     dom.pilotStep.hidden=mission;
     dom.missionStep.hidden=dom.globe.hidden=!mission;
     dom.lobby.classList.toggle('map-open',mission);
+    lobbyStat(mission);
     titleAt=0;
     background(mission);
     const map=D.CHAPTERS[country];
@@ -219,11 +236,20 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
     dom.btnRain.textContent=enabled?'Rain · On':'Rain · Auto';
     dom.btnRain.setAttribute('aria-pressed',String(enabled));
   }
+  function lobbyStat(archive) {
+    const {EarthStory:N}=window.IronGame;
+    const entry=save.earth?.[pilot+'-'+save.difficulty];
+    const cursor=N.lookup[entry?.at];
+    const latest=entry?.started && cursor;
+    const text=cursor?.kind==='ticket'?'CLEARED':latest?'CH  '+N.number(cursor.ch):'NEW';
+    dom.bestClear.textContent=archive?bestTime():deployable(pilot)?text:'SOON';
+  }
   function refreshPilot(animate=false) {
-    dom.bestClear.textContent=bestTime();
+    lobbyStat(!dom.missionStep.hidden);
     const suit=D.PILOTS[pilot];
     dom.btnPilotConfirm.disabled=!deployable(pilot);
-    dom.btnPilotConfirm.innerHTML=dom.btnPilotConfirm.disabled?seal:'Select pilot <span aria-hidden="true">❯</span>';
+    dom.btnEarth.disabled=dom.btnPilotConfirm.disabled;
+    dom.btnPilotConfirm.innerHTML=dom.btnPilotConfirm.disabled?seal:'<small>ARCHIVE</small>Second Flash';
     pilotPicker.show(pilots.indexOf(suit.id),animate);
     dom.pilotPages.innerHTML=pilots.map(id=>'<i class="'+(id===suit.id?'selected':'')+'"></i>').join('');
     dom.btnChangePilot.innerHTML='<span aria-hidden="true">❮</span><img alt="" src="'+Stages.paths[suit.id+'Portrait']+'"><strong>'+suit.call+'</strong><small>Change</small>';
@@ -527,6 +553,7 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
   // simulation, ability inputs and music on hold until the same frame.
   let interrupted=false, readyTime=0;
   function interrupt() {
+    if(s.mode==='earth')return window.IronGame.Earth.interrupt();
     if (s.mode!=='playing' || s.hitStop?.terminal) return;
     interrupted=!s.review && ['wave','boss','warning','passage','reentry'].includes(s.phase);
     pause();
@@ -762,6 +789,17 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
       if (!dom.btnStartGame.contains(e.target)) prime();
       if (e.target.closest('button:enabled, .source-zip')) A.playUiClick();
     },true);
+    dom.btnEarth.addEventListener('click',()=>{
+      if(s.mode!=='lobby'||!deployable(pilot)||suspended)return;
+      clearInput();save.selectedSuit=pilot;write();
+      A.unlock();A.title(false);A.stopBgm();
+      s={mode:'earth'};dom.lobby.hidden=true;dom.earth.hidden=false;
+      window.IronGame.Earth.open(dom.earth,dom.earthCanvas,save,write,()=>{
+        dom.earth.hidden=true;
+        D.WIDTH=D.BASE_WIDTH;D.HEIGHT=D.BASE_HEIGHT;
+        clearInput();applyOptions();showLobby();
+      });
+    });
     dom.btnPilotConfirm.addEventListener('click',()=>showStep(true));
     dom.btnChangePilot.addEventListener('click',()=>showStep(false));
     dom.loadBack.addEventListener('click',cancelLaunch);
@@ -862,7 +900,7 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
   }
   function controls() {
     window.addEventListener('keydown',e=>{
-      if (e.ctrlKey || e.altKey || e.metaKey) return;
+      if (s.mode==='earth' || e.ctrlKey || e.altKey || e.metaKey) return;
       const code=e.code;
       if (pendingLaunch) {
         if (code==='Escape') cancelLaunch();
@@ -884,7 +922,7 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
       }
       if (s.mode==='lobby' && code==='Enter' && (e.target===document.body || dom.suitIndex.contains(e.target))) {
         e.preventDefault();
-        if (!e.repeat) dom.missionStep.hidden ? showStep(true) : start();
+        if (!e.repeat) dom.missionStep.hidden ? dom.btnEarth.click() : start();
         return;
       }
       if (s.mode==='lobby' && code==='Escape' && !dom.missionStep.hidden) {showStep(false);return;}
@@ -925,6 +963,7 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
   }
 
   function mainLoop(now) {
+    if (s.mode==='earth') window.IronGame.Earth.tick(now);
     if (suspended) return;
     if (s.mode==='lobby' && !dom.globe.hidden) Globe.tick(now);
     if (s.mode==='lobby' && !dom.pilotStep.hidden && !document.hidden && !save.reducedEffects) {

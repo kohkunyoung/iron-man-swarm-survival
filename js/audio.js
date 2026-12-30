@@ -22,6 +22,9 @@ window.IronGame = window.IronGame || {};
   var pendingResume = false;
   var masterGain = null;
   var sfxGain = null;
+  // Dialogue rides the main mix directly. Duck only the effects return so
+  // the effects slider, warnings and the legacy campaign keep their levels.
+  var radioGain = null;
   var bgmGain = null;
   var muted = false;
   var unlocked = false;
@@ -56,7 +59,9 @@ window.IronGame = window.IronGame || {};
       limiter.connect(ctx.destination);
       prepareSamples();
 
-      sfxGain.connect(masterGain);
+      radioGain=ctx.createGain();
+      sfxGain.connect(radioGain);
+      radioGain.connect(masterGain);
       defeatMix=ctx.createGain();
       bgmGain.connect(defeatMix);defeatMix.connect(masterGain);
 
@@ -633,8 +638,8 @@ window.IronGame = window.IronGame || {};
   function stopApproach() {
     if (arrivalSound) { arrivalSound.stop(); arrivalSound.disconnect(); arrivalSound=null; }
   }
-  function approach(id,offset,pace=1) {
-    if (!ctx || !unlocked || !bgmActive) return;
+  function approach(id,offset,pace=1,cinema=false) {
+    if (!ctx || !unlocked || (!bgmActive && !cinema)) return;
     if (id==='usa_apache') {
       // The loop continues into combat. Pause/resume restores the approach pitch.
       rotor(true);
@@ -655,7 +660,8 @@ window.IronGame = window.IronGame || {};
       stopApproach();
       const cue=(at,key,gain,pitch)=>{
         const t=at-offset;
-        foley(key,gain,pitch*pace,Math.max(0,t/pace),Math.max(0,-t*pitch),'approach');
+        const trim=cinema && at<11.7?(at>=10.9?.27:.64):1;
+        foley(key,gain*trim,pitch*pace,Math.max(0,t/pace),Math.max(0,-t*pitch),'approach');
       };
       cue(0,'gust',.47,.59);
       for (const [i,t] of [1.84,2.96,4.08].entries()) {
@@ -681,6 +687,10 @@ window.IronGame = window.IronGame || {};
         cue(t,'plate',hard?.41:.22,hard?.68:1.16);
         cue(t+.058,'steel',hard?.22:.11,1.49);
         if(hard)cue(t,'depth',.27,.77);
+      }
+      if(cinema){
+        cue(10.01,'plate',.32,.91);cue(10.085,'steel',.22,1.17);
+        for(let j=0;j<6;j++)cue(10.9+j*.091,'skin',.12+.05*(j%2),1.8-j*.1);
       }
       cue(11.89,'beam',.49,1.08);cue(12.32,'gust',.51,.46);
       cue(12.74,'crush',.54,.68);
@@ -1465,6 +1475,8 @@ window.IronGame = window.IronGame || {};
   }
 
   window.IronGame.Audio = {
+    // Both campaigns share the gesture-unlocked context, level controls and limiter.
+    filmBus:()=>ctx && ({ctx,masterGain,sfxGain,radioGain,playNoise,playTone,foley,silence}),
     overdrive, strike, breach, identify, scroll,
     critical() {
       if (!canPlay('critical',157)) return;

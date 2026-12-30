@@ -1,8 +1,35 @@
 # ROSTER RIFT · 로스터 리프트
 
-**v10.1.2 · 제3차 세계대전 〈두 번째 섬광〉**　구조등을 켠 뒤 두 번째 발사를 보고한 사람은 당신입니다. 참전을 결정한 나라들이 이 보고를 믿었습니다. 규슈 앞바다에서 저궤도까지 사라진 한 프레임을 쫓아, 두 번째 보복을 막으세요.
+**v11.0.0 · Enemy of Earth 〈지구의 적〉**
 
-[바로 플레이](https://roster-rift.geonyeonggo6.chatgpt.site/?v=10.1.2) · [한국어 원화 서사집](https://roster-rift.geonyeonggo6.chatgpt.site/SecondFlash-KR.html) · [합체부터 첫 교전까지 19.8초](https://roster-rift.geonyeonggo6.chatgpt.site/Trident.mp4) · [이전 버전 플레이 영상](https://roster-rift.geonyeonggo6.chatgpt.site/SecondFlash.mp4) · [스포일러 포함 5막 원안](docs/SECOND-FLASH.md)
+2049년, 화성의 마지막 전차가 지하에 멈췄습니다. 지구에서 발전기 한 대를 빌려 오면 아홉 도시의 펌프를 다시 돌릴 수 있습니다. 그런데 지구에 도착한 순간, 세 나라가 서로를 향해 미사일을 발사합니다.
+
+[바로 플레이](https://roster-rift.geonyeonggo6.chatgpt.site/?v=11.0.0) · [실제 게임 장면 1분 52초](https://roster-rift.geonyeonggo6.chatgpt.site/EnemyOfEarth.mp4) · [소스 ZIP](https://codeload.github.com/kohkunyoung/iron-man-swarm-survival/zip/refs/heads/main)
+
+## 첫 비행
+
+1. 파일럿을 선택하고 금색 **Enemy of Earth** 버튼을 누르세요. **Options**에서 난이도와 음량을 고를 수 있습니다. 대사, 자막, 무전은 영어입니다.
+2. **Begin story**를 누르면 화성에서 시작합니다. 첫 임무 안내에서 **Fly**를 누르세요. 비행 중 화면을 드래그하면 손가락을 따라 움직입니다.
+3. 멈춘 차량에 다가가 견인선을 걸고, 푸른 표시가 있는 위쪽 정거장으로 천천히 끌어 주세요. 객차가 도착할 때까지 기다리면 됩니다. 선이 풀리면 다시 다가가세요.
+4. 방으로 돌아오면 벽 스위치를 누르세요. 전력을 내어 줄 때처럼 직접 결정해야 하는 순간에는 다음 대사가 자동으로 넘어가지 않습니다.
+
+## 전투와 기록
+
+- 적에게 접근하면 주포가 자동으로 발사됩니다. 붉은 탄을 피하고, **P**로 주포를 강화하세요. **P10**에서 첫 표적에서 멈추는 유도 광선으로 바뀝니다. **SP**는 150까지 모입니다.
+- 왼쪽 아래 **Q / W / E / Ult**를 누르세요. 키자루는 **W**로 탄을 베어 다음 **Q**의 위력을 50% 높일 수 있습니다. 보스 무장이 열린 **OPEN** 구간에 맞춰 보세요. 호위 임무에서는 보호할 대상과 목표 문구부터 확인하세요.
+- 키보드는 방향키로 이동, Shift로 정밀 이동, Q·W·E·R로 기술을 사용합니다. P 또는 Esc로 일시정지합니다.
+- **Options → Manual text**로 대사를 천천히 읽을 수 있습니다. **Flight log**에서 이미 받은 교신을 듣거나 서면 기록을 다시 읽으세요. **English voices**로 음성만 조절할 수 있습니다.
+- **Save & exit → Continue**는 현재 장면이나 비행의 시작점부터 이어집니다. 저장은 파일럿과 난이도별로 분리됩니다. 브라우저가 저장소 사용을 차단하면 현재 탭에서만 유지됩니다. **Chapters**에서 지난 임무를 다시 플레이해도 본편 진행은 유지됩니다.
+- 15개 장에 22개 비행이 있습니다. 엔딩 뒤 탑승권의 **Replay story**에서 새 공격 경로와 초기 장비로 재도전할 수 있습니다. 재도전 기록은 메뉴로 돌아오거나 탭을 닫으면 사라집니다.
+
+지하 도시와 국제 위기, 인물의 대화 및 임무는 창작입니다. 실존 인물과의 교신은 극중 서면 기록으로만 등장합니다. 영문 대사에는 합성 음성을 사용했습니다. 과거의 작전은 파일럿 화면에서 **Second Flash**를 누르면 이어갈 수 있습니다.
+
+
+## 보관 캠페인 〈두 번째 섬광〉
+
+**제3차 세계대전 〈두 번째 섬광〉**　구조등을 켠 뒤 두 번째 발사를 보고한 사람은 당신입니다. 참전을 결정한 나라들이 이 보고를 믿었습니다. 규슈 앞바다에서 저궤도까지 사라진 한 프레임을 쫓아, 두 번째 보복을 막으세요.
+
+[바로 플레이](https://roster-rift.geonyeonggo6.chatgpt.site/?v=11.0.0) · [한국어 원화 서사집](https://roster-rift.geonyeonggo6.chatgpt.site/SecondFlash-KR.html) · [합체부터 첫 교전까지 19.8초](https://roster-rift.geonyeonggo6.chatgpt.site/Trident.mp4) · [이전 버전 플레이 영상](https://roster-rift.geonyeonggo6.chatgpt.site/SecondFlash.mp4) · [스포일러 포함 5막 원안](docs/SECOND-FLASH.md)
 
 **랜턴은 구조선단 호송대장의 호출부호입니다.** 출격할 때 선택한 캐릭터가 끝까지 그 역할을 맡습니다. 현재 공개한 캐릭터는 키자루이며 다른 여섯 명의 잠금은 유지합니다. 무전과 메뉴는 영어로 표시합니다.
 
@@ -24,11 +51,11 @@
 
 실행 ZIP은 압축을 풀고 `Roster-Rift.html` 하나를 브라우저에서 여세요. 소스 ZIP을 받았다면 폴더 구조를 유지하고 `index.html`을 여세요. 두 버전 모두 첫 실행부터 오프라인에서 플레이할 수 있습니다. 로컬 HTML 실행을 차단하는 앱에서는 브라우저로 웹판을 여세요.
 
-처음 열면 **SYSTEM START**가 표시됩니다. **START**를 누르면 전장과 날씨, 준비된 이미지 묶음의 비율을 확인할 수 있습니다. 로딩 중에는 전투 시계가 멈춰 있습니다. 파일이 열리지 않거나 15초 이상 걸리면 **Retry**로 다시 시도하세요. **Main menu**로 돌아가도 출격 순번은 바뀌지 않습니다.
+**Second Flash**를 선택하면 **SYSTEM START**가 표시됩니다. **START**를 누르면 전장과 날씨, 준비된 이미지 묶음의 비율을 확인할 수 있습니다. 로딩 중에는 전투 시계가 멈춰 있습니다. 파일이 열리지 않거나 15초 이상 걸리면 **Retry**로 다시 시도하세요. **Main menu**로 돌아가도 출격 순번은 바뀌지 않습니다.
 
 ### 친구와 소스 수정하기
 
-1. 캐릭터 선택 화면에서 **SELECT PILOT** 아래 **DOWNLOAD SOURCE ZIP**을 누르세요. 인터넷에 연결되어 있으면 [GitHub main의 최신 소스](https://codeload.github.com/kohkunyoung/iron-man-swarm-survival/zip/refs/heads/main)를 로그인 없이 받습니다. 이전 버전에서 눌러도 최신 소스를 받습니다.
+1. 캐릭터 선택 화면에서 두 캠페인 아래 **DOWNLOAD SOURCE ZIP**을 누르세요. 인터넷에 연결되어 있으면 [GitHub main의 최신 소스](https://codeload.github.com/kohkunyoung/iron-man-swarm-survival/zip/refs/heads/main)를 로그인 없이 받습니다. 이전 버전에서 눌러도 최신 소스를 받습니다.
 2. ZIP 전체를 새 폴더에 풀고 **edit.html**을 브라우저로 여세요. 로비에 **Local edit**가 표시되면 자동 업데이트가 꺼지고 일반판과 별도 공간에 기록이 저장됩니다. 빌드나 설치는 필요 없습니다.
 3. 코드 편집기에서 파일을 수정하고 저장한 뒤 브라우저를 새로고침하세요. 예를 들어 `js/data.js`에서 키자루의 `damage: 75`를 `damage: 80`으로 바꾸면 1단계 POWER 표기가 98에서 104로 달라집니다.
 4. 수정본을 주고받을 때는 폴더 전체를 압축해서 공유하고 **edit.html**로 실행하세요. 일반 플레이는 **index.html**로 돌아가면 됩니다. 로컬에서 바꾼 내용과 개인 기록은 GitHub에 전송되지 않습니다.
@@ -36,6 +63,10 @@
 | 수정할 내용 | 파일 |
 |---|---|
 | 레이아웃과 버튼 | `index.html`, `style.css` |
+| 지구의 적 고유 장면·세이브 | `js/earth-story.js`, `js/earth.js` |
+| 지구의 적 교전·구조 | `js/earth-flight.js` |
+| 지구의 적 원화·연출 | `art/earth/`, `js/earth-art.js`, `js/earth-scenes.js` |
+| 지구의 적 영어 음성·음악·효과 | `js/earth-reel.js`, `js/earth-sound.js` |
 | 공격력과 기술 | `js/data.js`, `js/arsenal.js`, `js/abilities.js` |
 | 보스와 전장 | `js/crisis.js`, `js/campaign.js`, `js/stages.js`, `js/us-scenes.js`, `art/` |
 | 비행 목표와 연출 | `js/passage.js`에서 시간·경로·판정, `js/horizon.js`에서 화면과 안내 |
@@ -52,9 +83,9 @@
 
 배포자는 `js/data.js`와 `index.html`의 버전 및 리소스 쿼리를 올리고 `python3 tools/release.py --out dist`를 실행하세요. `node .agents/skills/swarm-collab/scripts/verify.js` 통과 후 변경 파일과 `index.html`, `release.json`을 한 번에 main에 올리면 됩니다. 실행 ZIP은 `dist/`에 만들어집니다.
 
-## 캐릭터와 임무 선택
+## Second Flash 캐릭터와 임무 선택
 
-1. **PILOT SELECT**에서 키자루를 고르세요. 로고 뒤에는 전장 원화가 순환하고 파일럿 초상화는 선택 카드에 나옵니다. 카드 왼쪽 위의 밀짚모자 해골은 원피스 캐릭터 공통 표식입니다. 8초마다 배경 네 장이 순환합니다. 연출 줄이기를 켜면 대기 중에는 배경이 바뀌지 않습니다.
+1. **PILOT SELECT**에서 키자루를 고르세요. 로고 뒤에는 전장 원화가 순환하고 파일럿 초상화는 선택 카드에 나옵니다. 카드 왼쪽 위의 밀짚모자 해골은 원피스 캐릭터 공통 표식입니다. 8초마다 배경 다섯 장이 순환합니다. 연출 줄이기를 켜면 대기 중에는 배경이 바뀌지 않습니다.
 2. **WORLD WAR III**에서 **Briefing**을 열어 구조선단의 임무와 교신 방법을 확인하세요. **Rain · Auto**를 눌러 **Rain · On**으로 바꾸면 지구 대기 안의 전장에 계속 비가 옵니다. 한 번 더 누르면 낮·비·눈·밤이 돌아옵니다. 궤도에서는 원래 우주 환경을 유지합니다.
 3. **Standard → Overload → Apocalypse**로 적의 내구도, 탄속, 추가 보급 확률을 조절하세요. 기존 미국 기체 12기의 체력은 Standard 기준으로 각각 1배, 1.5배, 2배입니다. 해외 접촉 5기의 내구도에도 난이도 보정이 적용됩니다.
 4. **Speed**는 1×, 1.25×, 1.5×, 2× 순환입니다. **Start**로 출격하세요. 배속은 일시정지 중에도 바꿀 수 있습니다. 기록은 게임 속 시간으로 잽니다.

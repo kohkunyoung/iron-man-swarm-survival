@@ -47,6 +47,7 @@ def verify(browser,html):
         card=page.locator(f'.card[data-pilot="{pilot}"][aria-pressed="true"]')
         assert card.locator('.seal').inner_text()=='SOON'
         assert card.locator('img').evaluate('async img=>{await img.decode();return img.naturalWidth>0}')
+        assert page.locator('#btn-earth').is_disabled()
         assert page.locator('#btn-pilot-confirm').is_disabled()
         card.focus()
         page.keyboard.press('Enter')
@@ -98,10 +99,17 @@ def verify(browser,html):
         page.context.set_offline(True)
     requests.clear()
     page.reload(timeout=65000)
-    check('98.0.2')
+    cached=check('98.0.2')
+    cached.tap('#btn-earth')
+    cached.tap('[data-do="launch"]',timeout=35000)
+    cached.wait_for_function("IronGame.Earth.state().sound.line==='mira.dust1'",timeout=22000)
+    cached.tap('[data-do="skip"]')
+    cached.tap('[data-do="fly"]')
+    cached.wait_for_function("IronGame.Earth.state().flight?.time>.3")
+    assert cached.evaluate("IronGame.Earth.state().node.id==='tram'")
     assert not requests,requests
     assert not errors,errors
-    print('Corrupt file rejected, battle and briefing deferred, two upgrades, image, USA, save, offline cache OK',flush=True)
+    print('Corrupt file rejected, battle and briefing deferred, two upgrades, image, USA, save, offline English speech and tram OK',flush=True)
     page.close()
 
 if __name__=='__main__':

@@ -1390,11 +1390,11 @@ def check_roster(browser, url):
     page.reload()
     assert page.evaluate("readSave().selectedStage===1 && readSave().selectedSuit==='kizaru' && readSave().credits===213")
     scenes=set()
-    for _ in range(4):
-        page.wait_for_function("document.querySelector('.sky .visible')?.dataset.scene===['titleA','titleB','titleC','title'][readSave().cover]")
+    for _ in range(5):
+        page.wait_for_function("document.querySelector('.sky .visible')?.dataset.scene===['eCover','titleA','titleB','titleC','title'][readSave().cover]")
         scenes.add(page.locator('.sky .visible').get_attribute('data-scene'))
         page.evaluate('tick(485)')
-    assert len(scenes)==4
+    assert scenes=={'eCover','titleA','titleB','titleC','title'}
     assert page.locator('h1 img').count()==0 and page.locator('h1 svg').is_visible()
     assert page.locator('.sky img.visible').first.evaluate("async img=>{await img.decode();return img.naturalWidth>0}")
     assert page.evaluate('''() => {

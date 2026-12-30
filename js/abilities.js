@@ -198,6 +198,9 @@ window.IronGame.Abilities = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, R
     if (s.suit.id==='kizaru') {
       const duration=support?1.03:1.08;
       const c={id,duration,remaining:duration,elapsed:0};
+      if (s.earth && id==='strike' && s.reflected) {
+        c.reflected=true;s.reflected=false;
+      }
       if (support) { c.hit=new Set(); c.angle=0; c.origin=fingertip(s,c); }
       s.skills.push(c);
       A.lightSound(support?'draw':'charge');
@@ -236,12 +239,12 @@ window.IronGame.Abilities = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, R
       c.radius=Math.min(202,D.WIDTH*.39);
       // Only the selected point inherits the five suppressed ticks, once per cast.
       const bonus=s.map.code==='USA' && s.power===s.suit.maxPower ? 5*s.suit.damage*D.GUIDED : 0;
-      c.contact=G.beam(s,c.origin,c.impact,'#ffce32',12,440,0,bonus);
+      c.contact=G.beam(s,c.origin,c.impact,'#ffce32',12,c.reflected?660:440,0,bonus);
       A.lightSound('fire');
     }
     if (c.elapsed>=.34 && !c.blast) {
       c.blast=true;
-      if (G.area(s,c.impact,c.radius,1100,.2) || c.contact) A.lightSound('scorch');
+      if (G.area(s,c.impact,c.radius,c.reflected?1650:1100,.2) || c.contact) A.lightSound('scorch');
       else A.playExplosion(false);
     }
   }
@@ -263,6 +266,16 @@ window.IronGame.Abilities = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, R
       if (cuts++<(s.reduced?3:12)) T.effect(s,'shear',b.x,b.y,'#fff287',14,.21,{angle:-a});
       return false;
     });
+    // The blade has to meet a live round. A single sweep cannot re-arm
+    // itself if Q consumes its first catch before the trailing edge fades.
+    if(cuts && s.earth && s.id!=='lane' && !c.caughtLight) {
+      c.caughtLight=true;
+      if(!s.reflected || s.recharge>0) {
+        s.reflected=true;
+        T.effect(s,'wave',x,y,'#91fff8',41,.33);
+        s.onReflect?.();
+      }
+    }
     if (cuts && (!c.lastCut || c.elapsed-c.lastCut>.086)) {
       c.lastCut=c.elapsed;
       A.lightSound('parry');
@@ -296,7 +309,11 @@ window.IronGame.Abilities = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, R
         const usa=s.map.code==='USA';
         T.strike(s,t,t.part==='core'?(usa?3900:2300):(usa?2020:680),port);
       }
-      else T.hit(s,t,t.hp);
+      else if(s.earth && (t.path==='pad'||t.path==='leader')){
+        // The arc severs an aircraft in one pass. Hardened equipment
+        // keeps its exposed half; a second pass can finish it.
+        T.hit(s,t,.55*t.maximum);
+      } else T.hit(s,t,t.hp);
       T.effect(s,'cut',port.x,port.y,'#ffe76e',42,.29);
     }
   }

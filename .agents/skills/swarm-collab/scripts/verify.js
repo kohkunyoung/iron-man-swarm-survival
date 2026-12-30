@@ -13,7 +13,7 @@ const {createHash} = require('node:crypto');
 const ROOT = path.resolve(__dirname, '../../../..');
 const SCRIPTS = [
   'js/data.js', 'js/missions.js', 'js/atlas.js', 'js/progression.js', 'js/samples.js', 'js/anthem.js', 'js/synthesis.js', 'js/audio.js', 'js/tactics.js',
-  'js/arsenal.js', 'js/roster.js', 'js/abilities.js', 'js/operations.js', 'js/onslaught.js', 'js/formations.js', 'js/passage.js', 'js/orbital.js', 'js/crisis.js', 'js/campaign.js', 'js/stages.js', 'js/entrance.js', 'js/us-scenes.js', 'js/light.js', 'js/world-art.js', 'js/roster-art.js', 'js/horizon.js', 'js/orbital-art.js', 'js/trident.js', 'js/renderer.js', 'js/selection.js', 'js/globe.js', 'js/portable.js', 'js/game.js'
+  'js/arsenal.js', 'js/roster.js', 'js/abilities.js', 'js/operations.js', 'js/onslaught.js', 'js/formations.js', 'js/passage.js', 'js/orbital.js', 'js/crisis.js', 'js/campaign.js', 'js/stages.js', 'js/entrance.js', 'js/us-scenes.js', 'js/light.js', 'js/world-art.js', 'js/roster-art.js', 'js/horizon.js', 'js/orbital-art.js', 'js/trident.js', 'js/renderer.js', 'js/selection.js', 'js/globe.js', 'js/portable.js', 'js/earth-story.js', 'js/earth-reel.js', 'js/earth-sound.js', 'js/earth-flight.js', 'js/earth-art.js', 'js/earth-scenes.js', 'js/earth.js', 'js/game.js'
 ];
 const failures = [];
 

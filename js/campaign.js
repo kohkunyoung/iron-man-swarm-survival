@@ -526,7 +526,7 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
     if (s.review) jump(s,s.reviewStart);
     else wave(s);
   }
-  function start(save,{review=false,encounter=0,part=0,pace=D.REVIEW_DEFAULT,stageOnly=false,resume=0}={}) {
+  function airframe(save,review=false,pace=D.REVIEW_DEFAULT) {
     const id=save.selectedSuit;
     const chapter=Number.isInteger(save.selectedStage) && D.CHAPTERS[save.selectedStage] ? save.selectedStage : D.DEFAULT_STAGE;
     const s={
@@ -541,6 +541,11 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
       uses:0,skills:[],hazards:[],
       fire:0,volley:0,defeated:[],settlements:0,continues:0
     };
+    s.chapter=chapter;
+    return s;
+  }
+  function start(save,{review=false,encounter=0,part=0,pace=D.REVIEW_DEFAULT,stageOnly=false,resume=0}={}) {
+    const s=airframe(save,review,pace),chapter=s.chapter;
     if (!review && D.CHAPTERS[chapter].code==='USA') {
       s.splits=[];
       s.bestChain=0;
@@ -3100,5 +3105,5 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
       if (s.story) Crisis.tick(s,stepTime);
     }
   }
-  return {geometry,chainGun,unitMuzzle,fordMuzzle,flankMuzzle,auxiliary,longbowPose,usRoute,patterns,program,tankGun,reviewRoute,stops,section,jump,seekAttack,start,continueRun,advance,spawnBoss,locate,weaponPorts,spawn,fire,salvo,launchHazard};
+  return {airframe,incoming,geometry,chainGun,unitMuzzle,fordMuzzle,flankMuzzle,auxiliary,longbowPose,usRoute,patterns,program,tankGun,reviewRoute,stops,section,jump,seekAttack,start,continueRun,advance,spawnBoss,locate,weaponPorts,spawn,fire,salvo,launchHazard};
 })(window.IronGame);

@@ -4,6 +4,17 @@ window.IronGame.Stages = (function () {
   'use strict';
 
   var paths = {
+    eSquall:'art/earth/squall.webp',
+    eArrival:'art/earth/arrival.webp',eMechanic:'art/earth/mechanic.webp',eConnector:'art/earth/connector.webp',
+    eWitness:'art/earth/witness.webp',eEvidence:'art/earth/evidence.webp',
+    eSkiffs:'art/earth/skiffs.webp',eGantry:'art/earth/gantry.webp',eDocks:'art/earth/docks.webp',
+    eDesks:'art/earth/desks.webp',eCover:'art/earth/cover.webp',eArcadia:'art/earth/arcadia.webp',ePlaces:'art/earth/places.webp',
+    eDispatch:'art/earth/dispatch.webp',eLead:'art/earth/lead.webp',eFleet:'art/earth/fleet.webp',
+    eBridge:'art/earth/bridge.webp',eMira:'art/earth/mira.webp',
+    eResolve:'art/earth/resolve.webp',eHands:'art/earth/hands.webp',
+    eSalvo:'art/earth/salvo.webp',eSpray:'art/earth/spray.webp',eIgnition:'art/earth/ignition.webp',
+    eVoyage:'art/earth/voyage.webp',eRack:'art/earth/rack.webp',
+    eFields:'art/earth/fields.webp',eWings:'art/earth/wings.webp',eLink:'art/earth/link.webp',
     trident:'art/trident.webp', tridentFrame:'art/trident-frame.webp', felon:'art/felon.webp', loadout:'art/loadout.webp',
     usa_rage:'art/usa_rage.webp', usa_towers:'art/usa_towers.webp',
     usa_wear:'art/usa_wear.webp',
@@ -770,5 +781,53 @@ window.IronGame.Stages = (function () {
     }
     g.restore();
   }
-  return {draw, hull, onArtReady, preload, prepare, primePassage, paths, strip};
+  // Only a few WebP decodes at once. Starting the remaining work after
+  // each completion prevents a long first frame on memory-bound phones.
+  const panels=new Set(['trident','tridentFrame','felon','link_j20','usa_raptor']);
+  const liveSheets=new Set(['eLink','eFleet','eRack','eSpray','eSquall','eSkiffs','eWings','combat',
+    'elements','badges','wreck','blast','flare','yasakani','sunburst','loadout','kizaruFlight','usa_starship']);
+  async function storyArt(keys,progress=()=>{},valid=()=>true,slots=4) {
+    let count=0,next=0;
+    async function worker(){
+      while(next<keys.length && valid()){
+        const key=keys[next++],img=load(key);
+        try {
+          if(!img)throw Error(key);
+          if(img.decode)await img.decode();
+          else if(!img.complete)await new Promise((yes,no)=>{
+            img.addEventListener('load',yes,{once:true});
+            img.addEventListener('error',no,{once:true});
+          });
+          if(!valid())return;
+          if(!img.naturalWidth)throw Error(key);
+          // decode() only promises one frame of readiness. Keep frequently
+          // sampled combat atlases resident until their last chapter. A
+          // cancelled load must not leak a decoded sheet into the next run.
+          if(panels.has(key)){
+            window.IronGame.Trident.sheet(img);
+          }else if(liveSheets.has(key) && !sprites.has(key) && window.createImageBitmap){
+            const frame=await createImageBitmap(img).catch(()=>null);
+            if(frame){
+              if(!valid() || images[key]!==img || sprites.has(key))frame.close?.();
+              else sprites.set(key,frame);
+            }
+            if(!valid())return;
+          }
+          progress(++count,keys.length,key);
+        } catch(error) {
+          if(!valid())return;
+          if(images[key]===img)delete images[key];
+          throw Error('Cannot load '+key);
+        }
+      }
+    }
+    await Promise.all(Array.from({length:Math.min(keys.length,slots)},worker));
+  }
+  function storyRelease(keys) {
+    for(const key of keys) {
+      if(liveSheets.has(key))sprites.get(key)?.close?.();
+      delete images[key];sprites.delete(key);surfaces.delete(key);
+    }
+  }
+  return {draw, hull, storyArt, storyRelease, onArtReady, preload, prepare, primePassage, paths, strip};
 })();

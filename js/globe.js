@@ -215,5 +215,5 @@ window.IronGame.Globe=(function () {
     if (stamp===undefined) stamp=now;
     draw(flight.duration ? clamp((now-stamp)/flight.duration) : 1);
   }
-  return {init,select,tick,sites,position:()=>({lat,lon,code,done,radius,orbit})};
+  return {init,select,tick,sites,texture,position:()=>({lat,lon,code,done,radius,orbit})};
 })();

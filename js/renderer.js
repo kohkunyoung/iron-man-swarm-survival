@@ -1023,7 +1023,7 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
       ring(p.x,p.y,31+23*t,'#fff',2);
       g.restore();
     }
-    if (!p.shield && p.safe && Math.floor(s.time*11)%2) g.globalAlpha=.62;
+    if (!p.shield && !s.finish && p.safe && Math.floor(s.time*11)%2) g.globalAlpha=.62;
     const shooting=s.suit.id==='kizaru' && s.map.code==='USA' && (s.ray || s.shots.some(b=>b.kind==='ray'));
     const attack=shooting || s.ultimateTime>0 || s.skills.length>0 || s.boss || s.enemies.some(e=>e.y>0 && e.y<p.y);
     const draw=ctx=>{
@@ -1034,7 +1034,7 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
     if (p.shield>0) revival(s,p,draw);
     else draw(g);
     g.globalAlpha=1;
-    if (!p.shield && p.safe>0) ring(p.x,p.y,30+sin(s.time*13)*2,'#88edffcd',1.5);
+    if (!p.shield && !s.finish && p.safe>0) ring(p.x,p.y,30+sin(s.time*13)*2,'#88edffcd',1.5);
   }
   function projectile(b) {
     if (b.art) return RosterArt.shot(g,b);
@@ -1988,6 +1988,14 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
     if (s.stasis>0) Light.stun(g,s);
     US.lightSpill(g,s);
     drawHazards(s);
+    flightLayer(s,reversed,domain);
+    if (shake) g.restore();
+    if (s.wreck) g.restore();
+    if (s.map.code!=='USA' && s.sector && s.encounter>0 && s.phase==='wave' && s.clock<.4) US.fade(g,1-s.clock/.4);
+  }
+  // Use the actual pilot rig, projectiles, skill cuts and danger layer in both campaigns.
+  function flightLayer(s,reversed=false,domain=false) {
+    const W=D.WIDTH,H=D.HEIGHT;
     const film=s.ultimateTime>0 && (s.suit.tech ? Stages.hull(s.suit.id+'Action') : s.cutIns && (s.suit.id==='gojo'
       ?Stages.hull('infinity'):Stages.hull('yasakani') && Stages.hull('sunburst')));
     const charging=film && s.ultimateTime>1.96;
@@ -2014,7 +2022,7 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
     g.globalAlpha=1;
     if (s.wreck) US.explode(g,s);
     if (!charging) drawItems();
-    if (s.phase==='clear' && s.clock>=2.5) US.depart(g,s,pilot,s.clock-2.5);
+    if (!s.earth && s.phase==='clear' && s.clock>=2.5) US.depart(g,s,pilot,s.clock-2.5);
     else if (!film) player(s);
     if (!film) bossAttacks(s);
     if (reversed) g.restore();
@@ -2032,14 +2040,17 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
     if (s.stasis>0) text('STUN  '+s.stasis.toFixed(1)+' s',W/2,54,19,'#bef9ff');
     if (s.hitStop && reversed) pilotHit({...s,hitStop:{...s.hitStop,y:H-s.hitStop.y}});
     else pilotHit(s);
-    overlay(s);
-    if (s.boss?.def.fusion && !s.boss.dead) window.IronGame.Trident.hp(g,s.boss);
+    if (!s.earth) overlay(s);
+    if (!s.earth && s.boss?.def.fusion && !s.boss.dead) window.IronGame.Trident.hp(g,s.boss);
     if (reversed) {g.save();g.translate(0,H);g.scale(1,-1);}
     drawEnemyDangerForeground(s);
     if (reversed) g.restore();
-    if (shake) g.restore();
-    if (s.wreck) g.restore();
-    if (s.map.code!=='USA' && s.sector && s.encounter>0 && s.phase==='wave' && s.clock<.4) US.fade(g,1-s.clock/.4);
+  }
+  function storyLayer(context,s,solo=false) {
+    const previous=g;
+    g=context;g.save();
+    try { if(solo) player(s); else flightLayer(s); }
+    finally {g.restore();g=previous;}
   }
   function readySignal(s,left) {
     const x=D.WIDTH/2, py=D.reversed(s)?D.HEIGHT-s.player.y:s.player.y;
@@ -2054,5 +2065,5 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
     }
     g.restore();
   }
-  return {init,resize,renderGame,readySignal};
+  return {init,resize,renderGame,readySignal,storyLayer};
 })(window.IronGame);
