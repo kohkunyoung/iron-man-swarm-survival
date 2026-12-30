@@ -664,3 +664,69 @@ test('Ult leaves four seconds of flight. A timed parry recovers 1.5 s once, even
   assert.ok(F.canCast(s,3) && s.recharge===0);
   assert.equal(start('dragon',{sp:150}).recharge,0);
 });
+
+// Observe the drawing commands, including partial curves. No browser or
+// software rasterizer is needed for these geometry and cache invariants.
+function trackEarthArt() {
+  const sheet={},calls=[],surfaces=[];
+  const canvas={width:840,height:1480};
+  const g=new Proxy({canvas,globalAlpha:1,
+    getTransform:()=>({a:canvas.width/420,d:canvas.width/420,b:0,c:0,e:0,f:0}),
+    measureText:()=>({width:10}),createRadialGradient:()=>({addColorStop(){}})},
+    {get:(o,k)=>k in o?o[k]:(...args)=>calls.push([k,...args])});
+  const scope={
+    window:{IronGame:{Stages:{hull:()=>sheet},Globe:{texture:''}}},
+    Image:class {constructor(){this.width=this.naturalWidth=100;this.height=50;}},
+    document:{createElement(name){
+      assert.equal(name,'canvas');
+      const c={getContext:()=>({drawImage(...args){c.crop=args;}})};
+      surfaces.push(c);return c;
+    }}
+  };
+  const file=require.resolve('../js/earth-art.js');
+  require('node:vm').runInNewContext(require('node:fs').readFileSync(file,'utf8'),scope);
+  return {V:scope.window.IronGame.EarthArt,sheet,g,calls,surfaces};
+}
+test('World track prefixes end on the flare, with four confirmed launches and distinct estimated paths',async()=>{
+  const {V,g,calls}=trackEarthArt();
+  await V.prime();
+  function draw(style,t,n) {
+    calls.length=0;
+    V.globe(g,0,0,386,180,1,style,t,n);
+    return calls.filter(c=>c[0]==='quadraticCurveTo');
+  }
+  assert.equal(draw('launch',1,0).length,0);
+  const u=.2*1.47;
+  const [curve]=draw('launch',.2,1);
+  const dx=(261-114)*386/360,dy=(35-39)*180/150;
+  const x=107*386/360+u*dx,y=51*180/150+u*(dy-4*37*180*(1-u)/238);
+  assert.ok(Math.abs(curve[3]-x)<1e-9 && Math.abs(curve[4]-y)<1e-9);
+  assert.ok(calls.some(c=>c[0]==='ellipse' && c[1]===curve[3] && c[2]===curve[4] && c[3]===2.75));
+  assert.equal(draw('launch',1,4).length,4);
+  assert.ok(calls.filter(c=>c[0]==='stroke').length<50);
+  assert.equal(draw('guess',1,0).length,3);
+  const estimated=calls.filter(c=>c[0]==='lineTo').length;
+  assert.equal(draw('guess',1,3).length,3);
+  assert.equal(estimated-calls.filter(c=>c[0]==='lineTo').length,42);
+});
+test('Locked rooms reuse one full-resolution plate, moving cameras read the original and exit frees it',()=>{
+  const {V,g,sheet,calls,surfaces}=trackEarthArt();
+  const frame=(x=0,k=0)=>{V.panel(g,'eDesks',k,x,-48);return calls.findLast(c=>c[0]==='drawImage')[1];};
+  const a=frame();
+  assert.deepEqual([a.width,a.height,a.crop[6]],[840,1480,-96]);
+  assert.equal(frame(),a);
+  assert.equal(frame(.5),sheet);
+  V.trim(new Set(['eDesks']));
+  assert.equal(frame(),a);
+  assert.equal(surfaces.length,1);
+  assert.notEqual(frame(0,1),a);
+  g.canvas.width=420;g.canvas.height=740;
+  const b=frame(0,1);
+  assert.equal(b.width,420);
+  V.trim(new Set());
+  const c=frame(0,1);
+  assert.notEqual(c,b);
+  V.release();
+  assert.notEqual(frame(0,1),c);
+  assert.equal(surfaces.length,5);
+});

@@ -142,7 +142,7 @@ window.IronGame.EarthScenes=(function({Data:D,Audio:A,EarthSound:S,Reel,EarthArt
     const who=q.who==='pilot'?D.SUITS[f.cast].name+'   /   Salvage pilot':fullName(q.who);
     const u=step(t,0,.19);
     g.save();g.translate(0,5*(1-u));g.globalAlpha*=u;
-    const rows=wrap(g,q.words,360,17.6);
+    const rows=q.captionRows||(q.captionRows=wrap(g,q.words,360,17.6));
     // Leave room for both the longest English line and the touch controls.
     const h=55+rows.length*23;
     y=min(y,(f.finished?632:653)-h);
@@ -873,8 +873,9 @@ window.IronGame.EarthScenes=(function({Data:D,Audio:A,EarthSound:S,Reel,EarthArt
     const first=b==='two',dual=first?.98:.61;
     // The incoming call opens a second camera. Both clocks remain on
     // screen until the satellite record replaces the ground view.
-    const split=step(t,dual-.43,dual+.24);
-    for(let i=0;i<2;i++) {
+    const split=step(t,dual-.43,dual+.24),map=step(t,3.61,4.21);
+    // The opaque tracking board fully covers the launch cameras.
+    for(let i=0;i<2 && map<1;i++) {
       if(i && split===0)continue;
       const sx=i?420-split*210:0,w=i?210*split:420-210*split;
       g.save();g.beginPath();g.rect(sx,0,w,538);g.clip();
@@ -893,7 +894,6 @@ window.IronGame.EarthScenes=(function({Data:D,Audio:A,EarthSound:S,Reel,EarthArt
         g.restore();
       }
     }
-    const map=step(t,3.61,4.21);
     if(!map)above(g,first?'Launch confirmed':'Counterstrike','EARTHWIRE   /   NUCLEAR ALERT',t,red);
     if(map>0) {
       g.save();g.globalAlpha*=map;
@@ -913,7 +913,7 @@ window.IronGame.EarthScenes=(function({Data:D,Audio:A,EarthSound:S,Reel,EarthArt
     const {id}=f.node,alert=['alarm','alarmAgain','alarmLast','red','two','four','second','beacon'].includes(b);
     const office=stations[b]!==undefined;
     if(office)desk(g,b,t,id==='rewind');
-    else if(!['stand','both','copy'].includes(b))roomOps(g,t,alert);
+    else if(!['stand','both','copy','letter'].includes(b))roomOps(g,t,alert);
     const tone=alert?red:blue;
     const title={
       alarm:'Unidentified tracks',alarmAgain:'Telemetry lost',alarmLast:'Unidentified tracks',mail:'Unregistered message',

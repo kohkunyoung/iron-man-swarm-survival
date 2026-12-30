@@ -1,10 +1,10 @@
 # ROSTER RIFT · 로스터 리프트
 
-**v11.0.0 · Enemy of Earth 〈지구의 적〉**
+**v11.0.1 · Enemy of Earth 〈지구의 적〉**
 
 2049년, 화성의 마지막 전차가 지하에 멈췄습니다. 지구에서 발전기 한 대를 빌려 오면 아홉 도시의 펌프를 다시 돌릴 수 있습니다. 그런데 지구에 도착한 순간, 세 나라가 서로를 향해 미사일을 발사합니다.
 
-[바로 플레이](https://roster-rift.geonyeonggo6.chatgpt.site/?v=11.0.0) · [실제 게임 장면 1분 52초](https://roster-rift.geonyeonggo6.chatgpt.site/EnemyOfEarth.mp4) · [소스 ZIP](https://codeload.github.com/kohkunyoung/iron-man-swarm-survival/zip/refs/heads/main)
+[바로 플레이](https://roster-rift.geonyeonggo6.chatgpt.site/?v=11.0.1) · [실제 게임 장면 1분 52초](https://roster-rift.geonyeonggo6.chatgpt.site/EnemyOfEarth.mp4) · [소스 ZIP](https://codeload.github.com/kohkunyoung/iron-man-swarm-survival/zip/refs/heads/main)
 
 ## 첫 비행
 
@@ -29,7 +29,7 @@
 
 **제3차 세계대전 〈두 번째 섬광〉**　구조등을 켠 뒤 두 번째 발사를 보고한 사람은 당신입니다. 참전을 결정한 나라들이 이 보고를 믿었습니다. 규슈 앞바다에서 저궤도까지 사라진 한 프레임을 쫓아, 두 번째 보복을 막으세요.
 
-[바로 플레이](https://roster-rift.geonyeonggo6.chatgpt.site/?v=11.0.0) · [한국어 원화 서사집](https://roster-rift.geonyeonggo6.chatgpt.site/SecondFlash-KR.html) · [합체부터 첫 교전까지 19.8초](https://roster-rift.geonyeonggo6.chatgpt.site/Trident.mp4) · [이전 버전 플레이 영상](https://roster-rift.geonyeonggo6.chatgpt.site/SecondFlash.mp4) · [스포일러 포함 5막 원안](docs/SECOND-FLASH.md)
+[바로 플레이](https://roster-rift.geonyeonggo6.chatgpt.site/?v=11.0.1) · [한국어 원화 서사집](https://roster-rift.geonyeonggo6.chatgpt.site/SecondFlash-KR.html) · [합체부터 첫 교전까지 19.8초](https://roster-rift.geonyeonggo6.chatgpt.site/Trident.mp4) · [이전 버전 플레이 영상](https://roster-rift.geonyeonggo6.chatgpt.site/SecondFlash.mp4) · [스포일러 포함 5막 원안](docs/SECOND-FLASH.md)
 
 **랜턴은 구조선단 호송대장의 호출부호입니다.** 출격할 때 선택한 캐릭터가 끝까지 그 역할을 맡습니다. 현재 공개한 캐릭터는 키자루이며 다른 여섯 명의 잠금은 유지합니다. 무전과 메뉴는 영어로 표시합니다.
 

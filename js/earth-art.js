@@ -82,14 +82,15 @@ window.IronGame.EarthArt=(function({Data:D,Stages,Renderer,Trident,Globe,Reel,Ea
   }
   // One opaque plate and one joined airframe, sized for the *current*
   // viewport. Never keep full atlas copies for inactive chapters.
-  let plate,joined;
+  let plate,joined,backdrop;
   function trim(wanted) {
     if(plate && !wanted.has(plate.key))plate=null;
+    if(backdrop && !wanted.has(backdrop.key))backdrop=null;
     if(!wanted.has('trident'))joined=null;
     for(const [key,[sheet]] of Object.entries(palette))if(!wanted.has(sheet))
       for(const name of tiles.keys())if(name.startsWith(key))tiles.delete(name);
   }
-  function release(){tiles.clear();texture=plate=joined=null;}
+  function release(){tiles.clear();texture=plate=backdrop=joined=null;}
   function rect(g,x,y,w,h,col){g.fillStyle=col;g.fillRect(x,y,w,h);}
   function path(g,pts,col,w=1,fill=false){
     g.beginPath();g.moveTo(pts[0],pts[1]);
@@ -188,7 +189,24 @@ window.IronGame.EarthArt=(function({Data:D,Stages,Renderer,Trident,Globe,Reel,Ea
     return masks.get(img);
   }
   function panel(g,key,k,x=0,y=-50,w=420,h=840){
-    g.drawImage(art(key),512*k+3,4,506,1016,x,y,w,h);
+    // Keep a single, already cropped still for a locked camera. A pan,
+    // tilt or close-up samples the original art, without rounding motion.
+    const img=art(key),sx=512*k+3;
+    if(x===0 && w===420 && h===840 && Number.isInteger(y) && y<=0 && y>=-100) {
+      const m=g.getTransform(),u=g.canvas.width/420;
+      if(!m.b && !m.c && !m.e && !m.f && abs(m.a-u)<.001 && abs(m.d-u)<.001) {
+        if(!backdrop || backdrop.key!==key || backdrop.img!==img || backdrop.k!==k ||
+           backdrop.u!==u || backdrop.y!==y) {
+          const c=document.createElement('canvas');
+          c.width=g.canvas.width;c.height=g.canvas.height;
+          c.getContext('2d').drawImage(img,sx,4,506,1016,0,y*u,c.width,h*u);
+          backdrop={key,img,k,u,y,c};
+        }
+        g.save();g.resetTransform();g.drawImage(backdrop.c,0,0);g.restore();
+        return;
+      }
+    }
+    g.drawImage(img,sx,4,506,1016,x,y,w,h);
   }
   function motes(g,t,col,n=23,rate=28,drift=9,scale=1){
     for(let i=0;i<n;i++) {
@@ -407,18 +425,28 @@ window.IronGame.EarthArt=(function({Data:D,Stages,Renderer,Trident,Globe,Reel,Ea
     for(let j=0;j<6;j++)line(g,0,h*j/6,w,h*j/6,'#abf2ff24',.7);
     const geo=p=>mapXY(p,w,h),p=ports.map(geo),a=p[3];
     const cur=(from,to,bend,u,col,dotted=false) => {
-      let last=from;
-      g.save();g.lineCap='round';
-      for(let i=1;i<=42;i++){
-        const q=min(u,i/42),cx=mix(from[0],to[0],q);
-        const cy=mix(from[1],to[1],q)+4*q*(1-q)*bend*h/238;
-        if(!dotted || i%3===0) {
-          line(g,...last,cx,cy,'#0313279c',3.9);
-          line(g,...last,cx,cy,col,dotted?1.8:1.9);
+      if(u<=0)return;
+      // The flare and the tip share the same parametric parabola. Use
+      // its exact prefix, so a partial route doesn't drift ahead of the
+      // marker. A single stroke also keeps the ground line continuous.
+      const dx=to[0]-from[0],dy=to[1]-from[1],height=4*bend*h/238;
+      const x=from[0]+u*dx,y=from[1]+u*(dy+height*(1-u));
+      g.save();g.lineCap='round';g.beginPath();
+      if(dotted){
+        // Estimated tracks stay dashed. Keep gaps aligned in time,
+        // including a partial final segment, even while the target turns.
+        for(let i=3;i<=42 && i-1<42*u;i+=3){
+          const a=(i-1)/42,z=min(u,i/42);
+          g.moveTo(from[0]+dx*a,from[1]+a*(dy+height*(1-a)));
+          g.lineTo(from[0]+dx*z,from[1]+z*(dy+height*(1-z)));
         }
-        last=[cx,cy];if(i/42>=u)break;
+      }else{
+        g.moveTo(...from);
+        g.quadraticCurveTo(from[0]+u*dx/2,from[1]+u*(dy+height)/2,x,y);
       }
-      if(!dotted && u)disk(g,...last,2.75,col);
+      g.lineWidth=3.9;g.strokeStyle='#0313279c';g.stroke();
+      g.lineWidth=dotted?1.8:1.9;g.strokeStyle=col;g.stroke();
+      if(!dotted)disk(g,x,y,2.75,col);
       g.restore();
     };
     const civil=style==='civil',locks=style==='bend',guess=style==='guess';
