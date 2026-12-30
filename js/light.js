@@ -134,7 +134,7 @@ window.IronGame.Light=(function({Data:D,Stages,Abilities:Skills,USScenes:US}) {
     const draw=sat(t/.18),fade=sat((1.03-t)/.39);
     g.save();g.translate(x,y);
     const alpha=g.globalAlpha*fade;
-    const arc=Math.min(a,1.22);
+    const arc=c.trail??Math.min(a,1.22);
     // Bands of gradually cooling light behind the leading edge of the blade.
     for (let i=1;i<=16;i++) {
       const u=i/16;

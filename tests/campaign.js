@@ -27,9 +27,10 @@ async id => {
     let distance;
     if (h.line || h.kind==='carrier') {
       let x=h.x1;
-      if (h.kind==='carrier') {
+      if (h.kind==='carrier' || h.sweep) {
         const u=T.clamp(1-(h.life-elapsed)/h.duration,0,1);
-        x=h.start+(h.end-h.start)*u*u*(3-2*u);
+        const shift=u*u*(3-2*u);
+        x=h.sweep?h.base+h.sweep*shift:h.start+(h.end-h.start)*shift;
       }
       distance=IronGame.Arsenal.separation({x:h.x0,y:h.y0},{x,y:h.y1},{x:px,y:py});
     } else distance=Math.hypot(h.x1-px,h.y1-py);
@@ -46,7 +47,7 @@ async id => {
     }
     const zones=s.hazards.filter(h=>h.radius);
     // A missile crossing the ship can hit before the marked blast.
-    for(const h of s.hazards) if(h.ordnance && h.launched && !h.fired && h.kind!=='shell') {
+    for(const h of s.hazards) if(D.flightContact(h) && h.launched && !h.fired) {
       threats.push([h.x,h.y,(h.x-h.lastX)*120,(h.y-h.lastY)*120,D.CORE+12]);
     }
     for (const e of s.enemies) {
@@ -112,7 +113,7 @@ async id => {
         if (['warning','approach','flyby'].includes(s.phase)) warnings.add(s.waveSeed);
         if (s.phase==='clear') {
           summaries.add(s.chapter);
-          check(s.midKills===4 && s.defeated.length===5 && s.splits.length===4,'미국 보스 및 구간 집계');
+          check(s.midKills===6 && s.defeated.length===5 && s.splits.length===4,'미국 보스 및 구간 집계');
           check(s.splits.reduce((a,b)=>a+b.hits,0)===s.misses,'전장별 피격 합계');
           check(s.summary.rate<=100 && s.summary.elapsed===s.elapsed && s.elapsed>=166,'정산');
         }
@@ -170,9 +171,9 @@ async id => {
     Math.random=random;
   }
   check(rear,'Missing rear ambush');
-  check(mids.size===4 && mids.has('usa_apache') && mids.has('usa_sub'),'중간보스 누락');
-  check(visited.size===1 && summaries.size===1 && warnings.size===9 && warnings.has('usa_af1') &&
-    D.CHAPTERS[1].sectors.every(v=>warnings.has(v.midboss) && warnings.has(v.boss)),'미국 보스 소개 누락');
+  check(mids.size===6 && mids.has('usa_apache') && mids.has('usa_sub'),'중간보스 누락');
+  check(visited.size===1 && summaries.size===1 && warnings.size===11 && warnings.has('usa_af1') &&
+    D.CHAPTERS[1].sectors.flatMap(D.encounters).every(id=>warnings.has(id)),'미국 보스 소개 누락');
   check(hazards===16,'기습 무기 누락 '+hazards);
   check(['turret','gunboat','heavy'].every(k=>ground.has(k)) && formations && parts && uses,'공격 및 보급 누락');
   check(criticals>100,'크리티컬 미발동');

@@ -22,7 +22,10 @@ window.IronGame.Abilities = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, R
     s.player.safe=Math.max(s.player.safe,s.ultimateTime+.35);
     s.ultimateShots=0; s.ultimateTick=0;
     s.ray=null;
-    T.clear(s);
+    if (s.suit.id==='kizaru' && s.map.code==='USA') {
+      s.lightLock={x:s.player.x,y:s.player.y};
+      T.lightCancel(s);
+    } else T.clear(s);
     T.effect(s,'wave',s.player.x,s.player.y,s.suit.color,span*.92,.62);
     if (s.suit.id==='kizaru') {
       s.shots=s.shots.filter(shot=>shot.kind!=='ray');
@@ -118,7 +121,12 @@ window.IronGame.Abilities = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, R
         s.ultimateShots++;
       }
     }
-    if (!s.ultimateTime) T.clear(s);
+    if (!s.ultimateTime) {
+      if (s.lightLock) {
+        s.lightLock=null;
+        T.lightCancel(s,85);
+      } else T.clear(s);
+    }
   }
 
   // Domain timing is shared by the hand sign, damage pulses and the screen-space iris.
@@ -237,12 +245,42 @@ window.IronGame.Abilities = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, R
       else A.playExplosion(false);
     }
   }
+  const bladeAngle=t=>Math.PI*ramp((t-.18)/.46);
+  // The edge and its last 120 ms of light share one angular span with
+  // Light.sword. Only red pellets are cut. Armed mines, missiles, beams
+  // and their fuses remain live. A cut never awards graze or an item.
+  function cutFire(s,c,previous) {
+    if (!s.bullets.length) return;
+    const {x,y}=c.origin;
+    const low=Math.min(previous,c.angle-c.trail);
+    let cuts=0;
+    s.bullets=s.bullets.filter(b=>{
+      if (!T.cuttable(b) || b.y>y+b.r ||
+          b.x<0 || b.x>D.WIDTH || b.y<0) return true;
+      const dx=b.x-x, dy=Math.max(0,y-b.y);
+      const a=Math.atan2(dy,dx), slack=Math.atan2(b.r+3,Math.hypot(dx,dy));
+      if (a+slack<low || a-slack>c.angle) return true;
+      if (cuts++<(s.reduced?3:12)) T.effect(s,'shear',b.x,b.y,'#fff287',14,.21,{angle:-a});
+      return false;
+    });
+    if (cuts && (!c.lastCut || c.elapsed-c.lastCut>.086)) {
+      c.lastCut=c.elapsed;
+      A.lightSound('parry');
+    }
+  }
   // Sweep from the right horizon to the left. Each enemy or part can be cut once.
   function sword(s,c) {
-    if (c.elapsed<.18 || c.angle>=Math.PI) return;
+    const us=s.map.code==='USA';
+    if (us) c.origin=fingertip(s,{});
+    if (c.elapsed<.18) return;
     if (!c.angle) A.lightSound('cut');
     const prev=c.angle;
-    c.angle=Math.PI*ramp((c.elapsed-.18)/.46);
+    c.angle=bladeAngle(c.elapsed);
+    if (us) {
+      c.trail=c.angle-bladeAngle(c.elapsed-.12);
+      if (prev<Math.PI || c.trail>0) cutFire(s,c,prev);
+    }
+    if (prev>=Math.PI) return;
     const {x,y}=c.origin;
     for (const t of T.live(s)) {
       if (c.hit.has(t)) continue;

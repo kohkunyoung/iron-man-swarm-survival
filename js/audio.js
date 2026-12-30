@@ -664,6 +664,14 @@ window.IronGame = window.IronGame || {};
     }
     const key='entry_'+family+'_'+span;
     stopApproach();
+    if (id==='usa_blackbird' && offset<.58) {
+      foley('gust',.67,1.57*pace,(.42-Math.min(.42,offset))/pace,0,'approach');
+      foley('rupture',.57,.89*pace,(.58-offset)/pace,0,'approach');
+    }
+    if (id==='usa_nighthawk' && offset<1.56) {
+      foley('beam',.27,.57*pace,(1.56-offset)/pace,0,'approach');
+      foley('plate',.36,.84*pace,(1.71-offset)/pace,0,'approach');
+    }
     banks[key]=banks[key] || window.IronGame.Synthesis.approach(ctx,family,span);
     arrivalSound=ctx.createBufferSource();
     arrivalSound.buffer=banks[key];
@@ -727,6 +735,16 @@ window.IronGame = window.IronGame || {};
       layer(0,'brakeRotor',.92,1/shape);
       layer(0,'brake',.59,1.36);
       layer(.61,'plate',.47,.76);
+    } else if (id==='usa_blackbird') {
+      layer(.018,'stall',.43,1.32);
+      layer(.112,'turbine',.31,1.46);
+      layer(.29,'skin',.31,.82);
+      layer(.42,'gust',.26,1.24);
+    } else if (id==='usa_nighthawk') {
+      layer(.033,'beam',.23,1.39);
+      layer(.19,'plate',.31,.98);
+      layer(.31,'skin',.32,1.27);
+      layer(.49,'steel',.27,.75);
     } else if (kind==='rotor') {
       layer(.01,'stall',.48,1.29);layer(.44,'skin',.41,.72);
     } else if (kind==='sub') {
@@ -807,10 +825,47 @@ window.IronGame = window.IronGame || {};
     foley('plate',.37*trim,rate*.72,.092);
     foley('thunder',.22*trim,rate*.91,.145);
   }
-  function signature(kind,bore=false) {
-    if (!canPlay('pattern-'+kind,100)) return;
+  function signature(kind,bore=false,single=false) {
+    if (!canPlay('pattern-'+kind,single?35:100)) return;
     if (bore) return abramsShot();
     switch (kind) {
+      case 'course':
+        playNoise(.19,.08,'bandpass',270,1450,0);
+        playTone('triangle',257,588,.19,.069,.04);
+        break;
+      case 'sonarStart':
+        playTone('sine',1220,725,.52,.092,0);
+        playTone('sine',730,495,.65,.038,.22);
+        break;
+      case 'gate':
+        playNoise(.12,.13,'highpass',1040,4380,0);
+        playTone('sine',560,1390,.12,.094,.012);
+        break;
+      case 'echoFound':
+        playTone('sine',486,934,.32,.13,0);
+        playTone('sine',935,755,.44,.06,.14);
+        break;
+      case 'optics':
+        playNoise(.42,.14,'bandpass',300,2500,0);
+        playTone('sine',285,1120,.29,.089,.02);
+        break;
+      case 'focus':
+        for (let i=0;i<2;i++) playTone('sine',1180,980,.054,.066,i*.089);
+        break;
+      case 'shutter':
+        playNoise(.083,.3,'highpass',4200,1520,0);
+        playNoise(.07,.18,'bandpass',790,2100,.089);
+        playTone('triangle',365,84,.12,.081,.012);
+        break;
+      case 'lightsOut':
+        playNoise(.39,.21,'lowpass',1500,93,0);
+        playTone('sine',410,38,.52,.19,.032);
+        break;
+      case 'exposed':
+        playNoise(.1,.12,'highpass',1400,5600,0);
+        playTone('sine',370,840,.16,.094,.022);
+        playTone('triangle',841,1120,.19,.066,.12);
+        break;
       case 'wingLock':
         for(const pitch of [182,191]) playTone('triangle',pitch,805,.89,.083,0);
         playNoise(1,.19,'bandpass',290,3400,0);
@@ -842,8 +897,42 @@ window.IronGame = window.IronGame || {};
         playNoise(.6,.43,'bandpass',610,4200,.035);
         playTone('triangle',1140,305,.71,.09,.045);
         break;
+      case 'separate':
+        foley('plate',.16,1.76);
+        for (const k of [0,.045]) playNoise(.24,.11,'highpass',3100,780,k);
+        playTone('sine',946,225,.4,.06,.022);
+        break;
+      case 'flechette':
+        foley('rupture',.22,1.46);
+        for(let i=0;i<4;i++) playNoise(.076,.11,'bandpass',4100-i*450,780,.03*i);
+        break;
+      case 'diamond':
+        foley('turbine',.29,.78);
+        playNoise(1.18,.16,'bandpass',414,2920,0);
+        playNoise(1.24,.14,'highpass',4150,650,.72);
+        break;
+      case 'induction':
+        playTone('sine',790,118,.155,.109,0);
+        playNoise(.146,.067,'bandpass',5800,1060,0);
+        playTone('triangle',242,53,.14,.074,.014);
+        break;
+      case 'drone':
+        foley('turbine',.14,1.97);
+        playTone('triangle',392,1160,.23,.072,0);
+        playNoise(.28,.1,'bandpass',900,4140,0);
+        break;
+      case 'release':
+        // Bomb rack unlatches, followed by air rushing over the fins.
+        foley('plate',.108,1.61);
+        playNoise(.48,.073,'bandpass',2760,635,.022);
+        playTone('sine',1260,321,.53,.032,.034);
+        break;
+      case 'feed':
+        foley('plate',.14,1.42);
+        playNoise(.27,.075,'bandpass',270,1550,.02);
+        break;
       case 'chain':
-        for (let i=0;i<6;i++) {
+        for (let i=0;i<(single?1:6);i++) {
           playNoise(.066,.17,'bandpass',3900,350,.054*i);
           playTone('triangle',174,62,.068,.14,.054*i);
         }
@@ -925,6 +1014,12 @@ window.IronGame = window.IronGame || {};
         break;
       case 'distant':
         foley('gust',.21,.69);foley('turbine',.15,.66,.38);
+        break;
+      case 'latch':
+        foley('plate',.23,1.29);
+        playNoise(.36,.103,'bandpass',560,2820,.046);
+        playNoise(.12,.085,'lowpass',3100,510,.41);
+        playTone('triangle',214,92,.18,.064,.41);
         break;
       case 'radio':
         playNoise(.73,.115,'bandpass',2020,890,0);
@@ -1040,6 +1135,12 @@ window.IronGame = window.IronGame || {};
       playTone('sine',235,36,.46,.40,.017);
       playNoise(.53,.30,'lowpass',3400,114,.025);
       foley('depth',.38,1.58,.045);
+      return;
+    }
+    if (kind==='parry') {
+      playNoise(.058,.074,'highpass',7250,2800,0);
+      playTone('sine',2270,1185,.094,.06,0);
+      playTone('sine',3380,2940,.142,.035,.012);
       return;
     }
     if (kind==='cleave') {

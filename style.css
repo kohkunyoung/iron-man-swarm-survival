@@ -446,14 +446,24 @@ input[type=checkbox] {width:21px; height:21px}
 #pause-branch {margin-bottom:10px}
 #review-parts {margin-top:9px; display:grid; gap:4px}
 #review-parts button {
-  display:grid; grid-template-columns:64px 1fr 12px; gap:5px; align-items:center;
-  box-shadow:none; background:#081931; padding:8px 7px; border-color:#35567a; min-height:46px;
-  text-align:left; font-size:13px; letter-spacing:.012em;
+  --rail:#8eccf6;
+  display:grid; grid-template-columns:56px minmax(0,1fr) 14px; gap:10px; align-items:center;
+  box-shadow:inset 3px 0 var(--rail); background:linear-gradient(110deg,#172f4c,#081931 65%);
+  padding:2px 6px; border-color:#35567a; min-height:46px;
+  text-align:left; font-size:14px; letter-spacing:.012em;
 }
-#review-parts button:after {content:"›"; color:#94cff4; font-size:20px}
-#review-parts button small {color:#83c5ec; font:700 12px monospace; white-space:nowrap}
-#review-parts button:nth-child(even) small {color:#ffcb71}
-#review-parts button strong {text-transform:none; line-height:1.25}
+#review-parts .duel {--rail:#ffca78}
+#review-parts .intercept {--rail:#78f8df; background:linear-gradient(100deg,#104047,#0c2237 58%,#0a1729)}
+#review-parts button:after {content:"›"; color:var(--rail); font-size:20px}
+#review-parts button small {display:block;color:var(--rail);font:700 10px/1.2 monospace;letter-spacing:.09em}
+#review-parts button strong {display:block;text-transform:none;line-height:1.24}
+#review-parts button:is(:hover,:focus-visible) {border-color:var(--rail);filter:brightness(1.22)}
+.checkpoint {height:36px; display:block; overflow:hidden; position:relative}
+.checkpoint img {width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 2px 1px #000b)}
+.checkpoint.airframe {background:repeating-radial-gradient(circle at center,#76caff35 0 1px,transparent 1px 9px)}
+.checkpoint.airframe img {transform:rotate(-21deg) scale(1.1)}
+.checkpoint.map img {object-fit:cover;object-position:center 24%;clip-path:polygon(10% 0,100% 0,90% 100%,0 100%)}
+#review-parts .sortie:not(:first-child) img {object-position:center 76%}
 .review-controls .status {min-width:0; white-space:normal; color:#d4f5ff; font:700 13px/1.16 system-ui}
 .review-controls .status small {display:block; color:#ffcb67; font:900 11px/1.35 monospace}
 .review-controls button {height:100%; width:clamp(44px,14%,84px); padding:4px 0; letter-spacing:0}
@@ -493,7 +503,8 @@ input[type=checkbox] {width:21px; height:21px}
   .review-setup {margin-top:3px}
   #review-modal p {font-size:12px; margin:4px 0 9px}
   #review-modal h3 {margin:10px 0 6px}
-  #review-parts button {min-height:40px;padding-block:5px}
+  #review-parts button {min-height:40px;padding-block:1px;gap:7px;font-size:13px}
+  .checkpoint {height:33px}
   #pattern-picker button {font-size:12px}
   #pause-modal .box {padding:14px}
   #pause-loadout {margin:6px 0; font-size:13px; line-height:1.34}
@@ -507,6 +518,11 @@ input[type=checkbox] {width:21px; height:21px}
   #review-modal p:last-child {margin-top:6px}
   #review-modal h3 {margin-top:6px}
   #btn-review-all {min-height:40px; margin-top:4px}
+  #review-modal .review-setup {margin-top:0}
+  #review-modal h3:first-of-type {display:none}
+  #btn-review-stage,#btn-review-all {display:inline-block;vertical-align:middle;width:49%;font-size:12px;min-height:42px;margin:5px 0 0;padding:2px 6px}
+  #review-parts {margin-top:4px}
+  #review-parts button {grid-template-columns:46px minmax(0,1fr) 12px}
 }
 #pause-branch:not([hidden])~label:has(:is(#fx-opacity,#cinema-enabled)) {display:none}
 /* The cabinet rails are outside the canvas, including the touch targets.

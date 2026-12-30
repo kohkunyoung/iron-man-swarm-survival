@@ -2,7 +2,18 @@
 
 ## 현재 최신 상태
 
-**v9.6.31** · 기준 커밋 d2218fd. 사용자 지시로 미국과 키자루만 공개한다. 잠긴 42개 국가와 파일럿 6명의 콘텐츠는 작업하지 않는다. 새 공개 지시 전까지 일반 출격과 개발자 모드 모두 잠금을 유지한다.
+**v9.6.32** · 기준 커밋 6902e35. 사용자 지시로 미국과 키자루만 공개한다. 잠긴 42개 국가와 파일럿 6명의 콘텐츠는 작업하지 않는다. 새 공개 지시 전까지 일반 출격과 개발자 모드 모두 잠금을 유지한다.
+
+## [Codex] v9.6.32 미국 공군 요격전과 선택 도전
+
+- 공개 범위와 저장 키는 그대로다. 신규 DOM ID가 없고 순차 스크립트 27개, HTML과 캐시 각각 91개다. 잠긴 지역·캐릭터의 전용 콘텐츠는 유지한다.
+- Data.BOSSES에 usa_blackbird와 usa_nighthawk를 mid·raid로 추가했다. Data.encounters와 Campaign.reviewRoute가 실전과 시연의 순서를 관리한다. 미국 시연 19개 지점 중 9는 Intercept, 10은 랩터, 12는 Night raid, 13은 B-21이다. s.raidIndex·s.resumeWave로 기존 웨이브 시계와 다음 편대를 복구한다. 작은 F-117은 계속 출격한다.
+- 정찰기에는 무장을 달지 않는다. Onslaught의 정찰 경로에 맞춰 좌우 F-16이 사격하고 촬영을 모두 피하면 9 SP, 광분에서는 15 SP를 준다. 나이트호크 그림자를 포착하면 12 SP와 남은 폭탄 최대 2발 취소를 얻는다. 발사된 탄은 유지한다. USScenes의 interceptLoss와 lossCenter는 마지막 피격 각도·위치에서 추락과 폭발을 잇는다. 기체별 다섯 조각, 이탈음, 파손 시점을 따로 둔다.
+- Campaign의 makeCourse·courseStep과 전장 렌더러가 ARMY 유도등 3개와 NAVY 부표 2개의 도전을 처리한다. 전투는 멈추지 않는다. 성공 시 각각 10·12 SP를 한 번만 지급한다. 새 맵은 제안만 했다. docs/US-ROUTES.md와 docs/us-routes.webp를 참조한다.
+- 기존 9기에 전용 패턴을 각 3개씩 더했다. 미국 시연은 기본 81개, 광분 11개, 잠수함 발사 1개와 마지막 지령 3개까지 96개다. missions.js의 FLIGHT_PLANS와 onslaught.js의 기동은 포구·텔레그래프·발사를 같은 좌표에 묶는다. 광분은 기존 강화 공격과 전용 패턴을 결합한다. B-21은 고리 대신 투하 궤적·기체 그림자·착탄점으로 읽힌다.
+- 미국 전장 밝기와 채도를 낮추고 적탄 외곽과 중심을 보강했다. Tactics.sight는 야타의 거울 등으로 플레이어가 사라져도 마지막 위치를 반환한다. 천총운검은 검과 잔광이 지난 범위의 일반 빨간 탄만 자른다. F-47 뒤 가짜 결과에서는 기록을 확정하지 않는다. Data.commandTime으로 반전·음향·해치 컷을 함께 맞춘다.
+- usa_blackbird·usa_nighthawk·usa_hatch·usa_course·usa_liveries·usa_motion 원화를 추가하고 usa_reserve를 다시 만들었다. 구 시안 break-contact와 signatures는 삭제했다. tools/release.py가 배포 art와 js의 고아 파일을 검사한다. 이후에도 동적 참조, 예비 시트, 잠금 콘텐츠와 기존 배포 링크를 확인하고 불필요한 파일은 함께 정리한다.
+- 검증은 tests/rules.test.js, verify.js, tests/ratings.js, tests/us-pressure.js, 세 브라우저의 browser_smoke.py --campaign과 단일 HTML 확인으로 구성된다. 회피 부하 비교는 동일 시드의 가상 조작 기준이며 실제 클리어율과 다르다. 후속 확인은 실물 휴대폰의 효과음 밸런스와 손가락이 가린 상황에서의 부표·그림자 시인성이다.
 
 ## [Codex] v9.6.31 배포판 정리와 미국 전장별 기록
 

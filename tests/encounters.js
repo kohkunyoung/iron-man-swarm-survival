@@ -12,8 +12,8 @@ async () => {
   for(let sortie=0;sortie<3;sortie++) {
     const s=C.start(P.load({selectedStage:index,selectedSuit:'kizaru',sortie}),{review:true,pace:1});
     for(const [branch,sector] of map.sectors.entries()) {
-      C.jump(s,branch*4);
-      await artReady(s.chart,sector.art,'usa_mounts',...sector.escorts,sector.midboss,sector.boss,'usa_rage','usa_wear','blast','foam','wreck','combat','elements','badges');
+      C.jump(s,C.reviewRoute(map).findIndex(t=>t.branch===branch));
+      await artReady(s.chart,sector.art,'usa_mounts',...sector.escorts,...D.encounters(sector),'usa_motion','usa_rage','usa_wear','blast','foam','wreck','combat','elements','badges');
       if([sector.midboss,sector.boss].some(id=>D.BOSSES[id].kind==='carrier')) await artReady('flights');
       if(map.code==='USA' && branch===3) await artReady('kizaruReaction','usa_af1','usa_blue_angel','usa_clouds');
       if (sector.art==='usa_harbor') await artReady('usa_ocean','outlet');
@@ -40,8 +40,8 @@ async () => {
       const hash=t.getImageData(0,0,16,24).data.reduce((v,n)=>Math.imul(v,31)+n|0,0);
       check(!charts.has(hash),'Repeated map '+sector.art);
       charts.add(hash);
-      for(const [k,id] of [sector.midboss,sector.boss,sector.encore].filter(Boolean).entries()) {
-        C.jump(s,k===2?16:branch*4+1+k*2);
+      for(const id of D.encounters(sector)) {
+        C.jump(s,C.reviewRoute(map).findIndex(t=>t.id===id));
         const def=D.BOSSES[id], intro=def.intro||D.FLYBY_DURATION;
         const ship=Stages.hull(id);
         check(!!ship && ship.width>=42 && ship.height>=45,'Missing ship '+id);
@@ -84,11 +84,11 @@ async () => {
           } finally {g.drawImage=draw;}
         }
         if (id==='usa_af1') {
-          await artReady('usa_transmission');
+          await artReady('usa_transmission','usa_hatch');
           printed.clear();
-          R.renderGame({...s,clock:2.85,cutIns:true});
+          R.renderGame({...s,clock:2.85+D.COMMAND_ENTRY.hold,cutIns:true});
           for(const line of ['PRIORITY  //  28000','MAKE AMERICA','GREAT AGAIN!']) check(printed.has(line),'Missing radio line '+line);
-          R.renderGame({...s,clock:4.84,cutIns:true});
+          R.renderGame({...s,clock:4.84+D.COMMAND_ENTRY.hold,cutIns:true});
           check(g.globalAlpha===1 && g.globalCompositeOperation==='source-over','Backdrop '+s.chart);
         }
         if (id==='usa_apache' && sortie) {
@@ -136,6 +136,26 @@ async () => {
             return g.getImageData(0,80,canvas.width,Math.floor(canvas.height*.35)).data;
           };
           const basic=pose(null);
+          if (id==='usa_blackbird') {
+            // A damaged engine can lose its exhaust, never the entire airframe.
+            const {USScenes:US}=IronGame;
+            const damaged={...b,parts:b.parts.map((p,i)=>i===2?{...p,dead:true}:p),
+              run:{...b.run,age:.78,photos:0}};
+            const layer=document.createElement('canvas');
+            layer.width=D.WIDTH;layer.height=D.HEIGHT;
+            const ctx=layer.getContext('2d',{willReadFrequently:true}),draw=ctx.drawImage;
+            let opacity=0;
+            ctx.drawImage=function(image,...args){
+              if (image===ship) opacity=this.globalAlpha;
+              return draw.call(this,image,...args);
+            };
+            US.interceptHull(ctx,s,damaged,ship,()=>{},0);
+            check(opacity===1,'Damaged camera ship faded or lost its engine');
+            ctx.clearRect(0,0,layer.width,layer.height);
+            US.interceptSky(ctx,{...s,boss:damaged});
+            const px=Math.round(damaged.run.target.x);
+            check(ctx.getImageData(px,28,1,1).data[3]>0,'Photographic strip missing at top edge');
+          }
           // Check the three damage stages separately from the moving backdrop.
           const layer=document.createElement('canvas');
           layer.width=D.WIDTH;layer.height=D.HEIGHT;
@@ -161,7 +181,10 @@ async () => {
           };
           try {
             IronGame.USScenes.armament(ctx,{...s,hazards:[]},b);
-            check(parts.size===2,'Missing launch equipment '+id);
+            if (def.raid) {
+              check(!parts.size && (b.run?.recon?s.enemies.some(e=>e.interceptor):
+                s.hazards.some(h=>h.bayBomb && h.source.part)),'Missing integrated equipment '+id);
+            } else check(parts.size===2,'Missing launch equipment '+id);
           } finally {ctx.drawImage=originalDraw;}
           const pixels=frame(s.time);
           check(!pixels.some(Boolean),'Undamaged hull '+id);
@@ -219,17 +242,27 @@ async () => {
           check(original===coords() && g.globalAlpha===1 && g.globalCompositeOperation==='source-over','Rage altered mounts '+id);
         }
         for (let n=0;n<2;n++) T.hit(s,b.parts[3],b.parts[3].max);
-        R.renderGame(s);
+        if (def.mid) {
+          // The lethal tick comes before the transfer to s.falling.
+          const draw=g.drawImage;
+          let present=false;
+          g.drawImage=function(source,...args) {
+            if (source===ship || (def.raid && args.length===4 && args[2]===b.width && args[3]===b.height)) present=true;
+            return draw.call(this,source,...args);
+          };
+          try {R.renderGame(s);} finally {g.drawImage=draw;}
+          check(present,'Missing lethal frame '+id);
+        } else R.renderGame(s);
         check(s.phase==='boss' && !!b.dead,'Exit '+id);
         C.advance(s,.68);R.renderGame(s);
-        check(k?s.wreck?.boss===b:s.falling===b,'Missing destruction '+id);
+        check(def.mid?s.falling===b:s.wreck?.boss===b,'Missing destruction '+id);
         check(g.globalAlpha===1 && g.globalCompositeOperation==='source-over','Canvas state '+id);
         seen.add(id);
       }
     }
   }
   check(weaponOwners.size===18,'Missing weapon drawings');
-  check(profiles.size===9,'Repeated US rage effects');
-  check(charts.size===12 && seen.size===9,'Missing encounters');
+  check(profiles.size===11,'Repeated US rage effects');
+  check(charts.size===12 && seen.size===11,'Missing encounters');
   return charts.size+' CHARTS / '+seen.size+' ENCOUNTERS OK';
 }

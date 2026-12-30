@@ -300,7 +300,7 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
   async function start(review=false,checkpoint=0,stageOnly=false) {
     if (dom.loading.dataset.failed || pendingLaunch || suspended || s.mode==='playing' || pilot!=='kizaru' || country!==usa ||
         save.selectedSuit!==pilot || save.selectedStage!==country) return;
-    const map=D.CHAPTERS[country], index=Math.floor(checkpoint/4), sector=map.sectors[index];
+    const map=D.CHAPTERS[country], {branch:index,part}=Campaign.reviewRoute(map)[checkpoint], sector=map.sectors[index];
     const route=Campaign.usRoute(save.sortie,index,sector,save.rain===true);
     const controller=new AbortController();
     const job=pendingLaunch={controller,review,checkpoint,stageOnly};
@@ -322,7 +322,7 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
     const deadline=setTimeout(()=>controller.abort(),15000);
     try {
       const stop=new Promise((_,reject)=>controller.signal.addEventListener('abort',()=>reject(Error('Stopped')),{once:true}));
-      await Promise.race([Stages.preload(map,index,route.chart,pilot,checkpoint%4,controller.signal,progress),stop]);
+      await Promise.race([Stages.preload(map,index,route.chart,pilot,part,controller.signal,progress),stop]);
       clearTimeout(deadline);
       // Skip the launch while backgrounded. Paint a ready frame first.
       await new Promise(resolve=>requestAnimationFrame(resolve));
@@ -359,7 +359,8 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
     dom.lobby.hidden=dom.resultModal.hidden=dom.pauseModal.hidden=true;
     dom.battle.hidden=false;
     Renderer.resize(dom.gameCanvas);
-    s=Campaign.start(save,{review,encounter:Math.floor(checkpoint/4),part:checkpoint%4,pace:reviewSpeed,stageOnly});
+    const {branch:encounter,part}=Campaign.reviewRoute(D.CHAPTERS[country])[checkpoint];
+    s=Campaign.start(save,{review,encounter,part,pace:reviewSpeed,stageOnly});
     dom.hudLives.innerHTML=review?'INVULN':heart.repeat(s.lives);
     dom.hudLives.setAttribute('aria-label',review?'Invulnerable':'');
     delete dom.hudLives.dataset.lives;
@@ -379,7 +380,8 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
     const speed=s.pace!==1 && !s.review?' · '+s.pace+'×':'';
     set(dom.hudStage,s.map.code+' '+(s.encounter+1)+'/'+s.map.bosses.length+speed);
     const showBoss=['approach','warning','flyby','boss'].includes(s.phase) || s.wreck;
-    const classified=s.phase==='approach' && s.waveSeed==='usa_af1' && s.cutIns && s.clock<4.65;
+    const intercept=s.phase==='approach' && s.waveSeed==='usa_af1' && s.cutIns;
+    const classified=intercept && D.commandTime(s)<D.COMMAND_ENTRY.identify;
     set(dom.hudBoss,showBoss && !classified?(s.boss?.def||D.BOSSES[s.waveSeed]).name:'');
     if (s.review) {
       const part=Campaign.section(s), b=s.boss;
@@ -399,7 +401,7 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
       dom.btnReviewNext.disabled=part>=Campaign.stops(s)-1;
       return;
     }
-    set(dom.hudTime,D.clock(s.elapsed));
+    set(dom.hudTime,D.clock(intercept && D.commandTime(s)<1.55?s.arrival.elapsed:s.elapsed));
     set(dom.hudBest,bestTime());
     const hearts=dom.hudLives;
     if (hearts.dataset.lives!==String(s.lives)) {
@@ -441,6 +443,7 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
         if (b.children[1]) b.children[1].innerHTML=Selection.icon(skill.id,s.suit.id);
         b.style.setProperty('--tone',skill.color);
         b.title=skill.label+' · '+s.suit.skills[i]+' ('+skill.cost+' SP)';
+        if (skill.id==='support' && s.suit.id==='kizaru' && s.map.code==='USA') b.title+=' · Cuts through red bullets';
         b.setAttribute('aria-label',b.title);
         set(b.firstElementChild,skill.label);
         set(b.lastElementChild,skill.cost+' SP');
@@ -464,7 +467,8 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
     dom.btnPauseSpeed.textContent='Speed '+s.pace+'×';
     dom.pauseLoadout.textContent=s.review ? 'PATTERN REVIEW · '+s.map.country+' · '+s.sector.title+
       ' / Enemy fire on · Invincible · No records' : s.suit.name+' · '+s.map.name+' · '+s.difficulty.name+' / '+(s.power===s.suit.maxPower?'HOMING ':'POWER ')+s.power+' · '+s.sp+'/'+D.SP_CAP+' SP / '+
-      D.actions(s.suit).map(({cost,label},i)=>label+' '+s.suit.skills[i]+' ('+cost+')').join(' · ');
+      D.actions(s.suit).map(({cost,label},i)=>label+' '+s.suit.skills[i]+' ('+cost+')').join(' · ')+
+      (s.map.code==='USA' && s.suit.id==='kizaru'?' / W cuts through red bullets.':'');
     dom.pauseBranch.hidden=!s.review;
     if (s.review) [...dom.pauseBranch.children].forEach((button,i)=>{
       button.setAttribute('aria-current',String(i===s.encounter));
@@ -519,6 +523,9 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
     dom.btnPauseSpeed.textContent='Speed '+n+'×';
     if (s.player) hud();
   }
+  function stageStart(index) {
+    return Campaign.reviewRoute(D.CHAPTERS[country]).findIndex(t=>t.branch===index);
+  }
   function checkpoints(index) {
     reviewStage=index;
     const map=D.CHAPTERS[save.selectedStage], sector=map.sectors[index];
@@ -527,12 +534,18 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
     Stages.prepare(map,sector,save.selectedSuit,route.chart);
     [...dom.reviewBranch.children].forEach((b,i)=>b.setAttribute('aria-pressed',String(i===index)));
     dom.btnReviewStage.textContent='Watch '+sector.title+' only';
-    const stops=[
-      ['Wave 1',route.location],['Midboss',D.BOSSES[sector.midboss].name],
-      ['Wave 2','Reinforcements'],['Boss',D.BOSSES[sector.boss].name]
-    ];
+    const stops=Campaign.reviewRoute(map).filter(t=>t.branch===index && t.part!==6);
     [...dom.reviewParts.children].forEach((b,i)=>{
-      b.innerHTML='<small>'+stops[i][0]+'</small><strong>'+stops[i][1]+'</strong>';
+      const stop=stops[i];
+      b.hidden=!stop;
+      if (!stop) {b.textContent='';return;}
+      const label=['Wave 1','Midboss','Wave 2','Boss','Intercept','Night raid'][stop.part];
+      const boss=D.BOSSES[stop.id], name=boss?.name||(stop.part===0?route.location:'Reinforcements');
+      const key=boss?(boss.id==='usa_fury'?boss.id:boss.hull):route.chart;
+      const hull=boss?'airframe':'map';
+      b.className=boss?.raid?'intercept':boss?'duel':'sortie';
+      b.innerHTML='<span class="checkpoint '+hull+'"><img alt="" src="'+Stages.paths[key]+'"></span>'+
+        '<span><small>'+label+'</small><strong>'+name+'</strong></span>';
     });
   }
   function openReview() {
@@ -710,14 +723,14 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
     });
     dom.btnCloseReview.addEventListener('click',closeReview);
     dom.btnReviewAll.addEventListener('click',()=>start(true));
-    dom.btnReviewStage.addEventListener('click',()=>start(true,4*reviewStage,true));
+    dom.btnReviewStage.addEventListener('click',()=>start(true,stageStart(reviewStage),true));
     [...dom.pauseBranch.children].forEach((button,i)=>button.addEventListener('click',()=>{
       if (!s.review || s.mode!=='paused') return;
       reviewStage=i;
-      start(true,4*i,true);
+      start(true,stageStart(i),true);
     }));
     [...dom.reviewBranch.children].forEach((b,i)=>b.addEventListener('click',()=>checkpoints(i)));
-    [...dom.reviewParts.children].forEach((b,i)=>b.addEventListener('click',()=>start(true,4*reviewStage+i)));
+    [...dom.reviewParts.children].forEach((b,i)=>b.addEventListener('click',()=>start(true,stageStart(reviewStage)+i)));
     dom.btnReviewPrev.addEventListener('click',()=>seek(-1));
     dom.btnReviewNext.addEventListener('click',()=>seek(1));
     dom.btnReviewReplay.addEventListener('click',()=>seek(0));

@@ -17,9 +17,13 @@ ART = r"'(art/[^']+?\.webp)'"
 def manifest(check):
     paths = ['index.html', *re.findall(LINK, INDEX), *re.findall(SCRIPT, INDEX),
              *re.findall(ART, (ROOT/'js/stages.js').read_text())]
-    unused = {p.relative_to(ROOT).as_posix() for p in (ROOT/'art').rglob('*.webp')} - set(paths)
-    if unused:
-        raise SystemExit('Unregistered game art: ' + ', '.join(sorted(unused)))
+    # Report possible leftovers, never delete files as a build side effect.
+    # Includes fallback art and every script in the offline load order.
+    for folder, pattern, label in [('art', '*.webp', 'art'), ('js', '*.js', 'script')]:
+        files = {p.relative_to(ROOT).as_posix() for p in (ROOT/folder).rglob(pattern)}
+        unused = files - set(paths)
+        if unused:
+            raise SystemExit(f'Unregistered game {label}: ' + ', '.join(sorted(unused)))
     hashes = {name: hashlib.sha256((ROOT/name).read_bytes()).hexdigest() for name in paths[1:]}
     meta = '<script type="application/json" data-rr-base>'+json.dumps(hashes,separators=(',',':'))+'</script>'
     index = re.sub(r'<script type="application/json" data-rr-base>.*?</script>', lambda _:meta, INDEX)

@@ -5,6 +5,16 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A}) {
   const distance = (a, b) => Math.hypot(a.x-b.x, a.y-b.y);
   function charging(s) { return s.skills.some(c=>c.id==='mirror' || c.id==='lance' && !c.released); }
   function returning(s) { return !!s.hitStop?.fall || s.player.descent>0; }
+  // A hidden pilot leaves a last visual fix, never a live homing target.
+  // Skill anchors use battlefield coordinates, including a reversed duel.
+  function lost(s) {
+    return s.map.code==='USA' && s.suit.id==='kizaru' && (s.player.lastSeen || s.lightLock || s.mirror?.origin);
+  }
+  function sight(s) { return lost(s) || s.player; }
+  function lightCancel(s,radius=Infinity) {
+    s.bullets=s.bullets.filter(o=>!cuttable(o) || distance(o,s.player)>radius);
+  }
+  function cuttable(o) { return o.kind!=='rocket' && o.kind!=='mine' && !o.spent; }
   // Look back far enough to distinguish a quick flick from 120 Hz touch jitter.
   function turnTrail(s,p,dx,dy) {
     const length=Math.hypot(dx,dy);
@@ -49,6 +59,10 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A}) {
       if (s.boss?.cloak) s.boss.cloak.cancelled=true;
       if (s.boss?.ambush) s.boss.ambush.cancelled=true;
       if (s.boss?.queue) s.boss.queue=[];
+      if (s.boss?.tempo) {
+        s.boss.chin=null;
+        for (const part of s.boss.parts) {part.sweep=null;part.track=null;}
+      }
       if (s.boss?.rage) {s.boss.rage=null;s.boss.launches=[];}
     }
     s.bullets = center ? s.bullets.filter(b => distance(b, center)>range) : [];
@@ -171,7 +185,10 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A}) {
     A.playPlayerHit();
     A.fall(s.suit.id,!s.lives,s.pace);
     const fall=s.suit.id==='kizaru';
-    if (fall) s.skills=[];
+    if (fall) {
+      s.skills=[];
+      if (s.map.code==='USA') p.lastSeen={x:p.x,y:p.y};
+    }
     s.hitStop={fall,x:p.x,y:p.y,life:.84,terminal:!s.lives,side:p.x>D.WIDTH/2?-1:1};
     effect(s,'burst',p.x,p.y,'#ff6b28',68,.47);
     clear(s,p,186);
@@ -191,8 +208,8 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A}) {
     }
   }
   function live(s) {
-    if (!s.boss || s.boss.dead || s.boss.cloak || s.boss.turnCut || s.boss.age < 1) return s.enemies.filter(e => !e.dead && !e.rail && !e.cloak && e.y>0);
-    return s.enemies.concat(s.boss.parts).filter(e => !e.dead && !e.rail && !e.cloak && e.y>0);
+    if (!s.boss || s.boss.dead || s.boss.cloak || s.boss.turnCut || s.boss.age < 1) return s.enemies.filter(e => !e.dead && !e.breakOff && !e.rail && !e.cloak && e.y>0);
+    return s.enemies.concat(s.boss.parts).filter(e => !e.dead && !e.breakOff && !e.rail && !e.cloak && e.y>0);
   }
 
   // Attribute damage after the armor gate and clamp overkill. A single
@@ -262,7 +279,13 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A}) {
     if (t.part === 'core' && !s.boss.exposed && t.hp <= t.max*.43) {
       s.boss.exposed = true;
       s.boss.shed = .62;
-      s.boss.timer = .42;
+      // Do not overlap a second salvo with live beams or a scheduled
+      // flight. Keep a short exit after a partly completed US rage cast.
+      s.boss.timer = s.boss.tempo && s.boss.rage ? Math.max(.42,s.boss.timer) : .42;
+      if (s.boss.tempo) {
+        s.boss.overheatAt=s.boss.elapsed;
+        if (s.boss.attack==='rage') s.boss.ragedExposed=true;
+      }
       t.hp = Math.max(t.hp,t.max*.36);
       effect(s,'burst',t.x,t.y,'#ffcf56',92,.6);
       notice(s,'ARMOR BREAK  ·  CORE EXPOSED');
@@ -280,6 +303,7 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A}) {
       const stage=Number(t.hp<=t.max*.72)+Number(t.hp<=t.max*.43)+Number(t.hp<=t.max*.2);
       if (stage>(b.wear||0)) {
         b.wear=stage;b.peelAt=s.time;
+        if (b.def.id==='usa_af1') b.startle=b.elapsed;
         if (t.hp>0) effect(s,'burst',where.x,where.y,'#ffad59',46,.28);
       }
       if (t.hp<=0) {
@@ -321,8 +345,19 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A}) {
         boss.dead = true; s.ray=null;
         s.kills++; s.stage.kills++;
         if (boss.mid) {
+          if (boss.def.raid) boss.lastRage=boss.rage;
           clear(s);
-          s.midDefeated=true;
+          if (boss.def.id==='usa_fury') {
+            for (const drone of s.enemies) if (drone.relay || drone.orbit) effect(s,'burst',drone.x,drone.y,'#ffb948',30,.32);
+            s.enemies=s.enemies.filter(e=>!e.relay && !e.orbit);
+          }
+          if (boss.def.raid) {
+            for (const e of s.enemies) if (e.interceptor) {
+              e.interceptor.rounds=[];
+              e.breakOff={x:e.x,y:e.y,a:e.heading,span:(e.side<0?e.x:D.WIDTH-e.x)+64};
+            }
+          }
+          else s.midDefeated=true;
           if (s.midKills!==undefined) s.midKills++;
           s.player.safe=Math.max(s.player.safe,1.6);
           drop(s,'SP',x,y);
@@ -348,10 +383,14 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A}) {
         // 파괴한 장비는 본체에도 손상을 남긴다. 코어에 직접 명중해야 격침된다.
         hit(s, core, Math.min(core.max*(t.index>3 ? .04 : .12), Math.max(0,core.hp-1)));
         if (boss.parts.every(p=>p.part==='core' || p.dead)) {
-          notice(s,'WEAPONS DISABLED');
+          notice(s,s.map.code==='USA'?'EXTERNAL WEAPONS DOWN':'WEAPONS DISABLED');
         }
       }
       return;
+    }
+    if (t.prism) {
+      s.hazards=s.hazards.filter(h=>h.reflector!==t);
+      A.signature('separate');
     }
     s.kills++; s.stage.kills++;
     A.playExplosion(t.kind==='heavy' || t.kind==='train',t.kind==='gunboat' || t.model==='burke' || D.medium(D.HULLS[t.hull])==='sea');
@@ -363,6 +402,6 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A}) {
       }
     } else if (t.cargo || t.ground) reward(s,t.cargo || 'SP',x,y+25);
   }
-  return {charging,returning,revive,clamp, distance, move, effect, label, notice, clear, drop, pickup,
+  return {charging,returning,lost,sight,cuttable,lightCancel,revive,clamp, distance, move, effect, label, notice, clear, drop, pickup,
     drift, graze, damagePlayer, live, hit, strike, reinforce};
 })(window.IronGame);

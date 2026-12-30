@@ -55,6 +55,7 @@ window.IronGame.Operations=(function ({Data:D,Tactics:T,Audio:A,Arsenal,Atlas}) 
     ARE:'scissors',PRK:'vls',ZAF:'rotary',EGY:'rotary',CAN:'vls',ARG:'bank',CHL:'scout'
   };
   function deck(def) {
+    if (def.id==='usa_fury') return ['escort','helix','scissors'];
     if (def.hull==='usa_raptor') return ['blindside','mirror','afterburn'];
     const extra=roles[def.kind].filter(k=>k!==def.pattern);
     const final=def.branch===3 && !def.mid;
@@ -178,7 +179,7 @@ window.IronGame.Operations=(function ({Data:D,Tactics:T,Audio:A,Arsenal,Atlas}) 
     const a=b.ambush;
     if (!a) return;
     const u=ease((a.age-.18)/.55), v=1-ease((a.age-a.end+.85)/.85);
-    const sweep=a.move==='afterburn'?ease((a.age-1.02)/1.33):0;
+    const sweep=a.move==='afterburn'?ease((a.age-1.02)/1.33):a.move==='echoPass'?ease((a.age-1.41)/.85):0;
     const lane=a.move==='mirror'?a.side*.127:a.side*.218;
     const x=D.WIDTH*(.5+lane*(1-2*sweep));
     b.x+=(a.ox+(x-a.ox)*u-b.x)*v;
@@ -269,9 +270,25 @@ window.IronGame.Operations=(function ({Data:D,Tactics:T,Audio:A,Arsenal,Atlas}) 
       b.timer=gap;
       if (lead==='breach') { submerge(s,b);return; }
       if (b.def.hull==='usa_raptor') {
-        const move=lead,end=move==='afterburn'?3.04:move==='mirror'?2.93:2.69;
+        const move=lead,end=move==='echoPass'?3.38:move==='afterburn'?3.04:move==='mirror'?2.93:2.69;
+        // Commit the wing stores to the old sighting before breaking
+        // contact. They keep flying after the Raptor disappears.
+        for (const p of sides) {
+          const side=p.index?1:-1;
+          const a=aim(s,p);
+          if (move==='echoPass') {
+            const m=fire(s,p,a+side*.46,137,'mine');
+            m.fuse=1.67;m.count=6;m.echo=true;
+          } else if (move==='afterburn') fire(s,p,a,209,'cross');
+          else {
+            const m=fire(s,p,a+side*.48,179,'rocket');
+            m.steer=.82;
+            if (move==='blindside' && p===sides[0]) fire(s,p,a,274,'aim');
+          }
+          T.effect(s,'muzzle',p.x,p.y,'#ffb845',25,.134,{angle:a});
+        }
         b.cloak=b.ambush={type:'raptor',age:0,ox:b.x,oy:b.y,move,end,side:b.x>D.WIDTH/2?-1:1,
-          x:s.player.x,y:s.player.y,emitted:0};
+          x:T.sight(s).x,y:T.sight(s).y,emitted:0};
         b.timer=end+.16;A.signature('vanish');return;
       }
       switch (lead) {
@@ -451,30 +468,42 @@ window.IronGame.Operations=(function ({Data:D,Tactics:T,Audio:A,Arsenal,Atlas}) 
       if (!a.cancelled) {
         const ports=b.parts.slice(0,2).filter(p=>!p.dead);
         const speed=229+s.threat*16;
-        const schedule={blindside:[1.23,.106,5],mirror:[1.25,.35,3],afterburn:[1.18,.181,7]};
+        const schedule={echoPass:[1.16,.24,6],blindside:[1.23,.106,5],mirror:[1.25,.35,3],afterburn:[1.18,.213,6]};
         const [start,step,n]=schedule[a.move];
         if (a.emitted<n && a.age>=start+step*a.emitted) {
           locate(b);
           const j=a.emitted++;
           const heading=p=>Math.atan2(a.y-p.y,a.x-p.x);
-          if (a.move==='blindside') {
+          if (a.move==='echoPass') {
+            // Two actual flare canisters keep transmitting the original
+            // signature while the Raptor turns back across its own track.
+            const p=ports[j%ports.length] || core;
+            if (j===0 || j===5) fan(s,p,3,speed*.76,.155,aim(s,p),'cross');
+            else fire(s,p,heading(p)+(j-2.5)*.145,speed*.98,'cross');
+          } else if (a.move==='blindside') {
             // Lock the old position: the opening is a lateral escape lane.
             const p=ports[j%ports.length] || core;
-            fire(s,p,heading(p),speed+46+j*18,'cross');
-            if (j===4) fan(s,core,5,speed*.72,.24,heading(core));
+            fire(s,p,heading(p)+(j-2)*.081,speed+32+j*11,'cross');
+            if (j===4) fan(s,core,7,speed*.72,.21,aim(s,core));
           } else if (a.move==='mirror') {
             for (const p of ports.length?ports:[core]) {
               const m=fire(s,p,heading(p)+(p.x>b.x?-1:1)*(.63-j*.16),speed*.88,'rocket');
               m.steer=.89;
             }
-            fan(s,core,3,speed*.69,.23,heading(core));
+            fan(s,core,3,speed*.69,.225,j===2?aim(s,core):heading(core));
           } else {
             // Drop a string of airburst mines from the moving wing.
             const p=ports[j%ports.length] || core;
-            const m=fire(s,p,Math.PI/2,.41*speed,'mine');
-            m.fuse=.66+.082*(j%2);m.count=8;
+            const m=fire(s,p,Math.PI/2+b.bank*.49,.45*speed,'mine');
+            m.fuse=.64+.1*(j%2);m.count=8;
+            if (j===3) fan(s,core,5,speed*.88,.18,aim(s,core));
           }
-          A.signature(a.move==='mirror'?'rocket':a.move==='blindside'?'intercept':'emals');
+          A.signature(a.move==='echoPass'?'intercept':a.move==='mirror'?'rocket':a.move==='blindside'?'intercept':'emals');
+        }
+        if (a.move==='blindside' && b.exposed && was<a.end-.47 && a.age>=a.end-.47) {
+          locate(b);
+          fan(s,core,5,speed*.92,.15,aim(s,core));
+          A.signature('intercept');
         }
       }
       if (a.age>=a.end) b.ambush=null;
@@ -511,7 +540,8 @@ window.IronGame.Operations=(function ({Data:D,Tactics:T,Audio:A,Arsenal,Atlas}) 
       }
       if (b.fuse && (b.fuse-=dt)<=0) {
         fan(s,b,b.count,177,2*PI/b.count,PI/2,'cross');
-        T.effect(s,'wave',b.x,b.y,D.THREAT,46,.23);
+        if (b.canister) T.effect(s,'spark',b.x,b.y,'#fff1b1',37,.24);
+        else T.effect(s,'wave',b.x,b.y,D.THREAT,46,.23);
         A.signature('depth');b.spent=true;
       }
     }

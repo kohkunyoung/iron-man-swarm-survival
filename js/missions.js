@@ -9,7 +9,7 @@
     kor_aegis:'destroyer', jpn_izumo:'carrier', jpn_asev:'destroyer', chn_sichuan:'carrier',
     chn_fujian:'carrier', rus_nakhimov:'destroyer', eur_pang:'carrier', isr_saar:'destroyer',
     usa_apache:'rotor', usa_sub:'sub', usa_abrams:'tank', usa_ford:'carrier', usa_raider:'bomber',
-    usa_af1:'command', usa_f47:'jet', usa_raptor:'jet', usa_valkyrie:'drone'
+    usa_blackbird:'jet', usa_nighthawk:'bomber', usa_af1:'command', usa_f47:'jet', usa_raptor:'jet', usa_valkyrie:'drone'
   };
   function sheet(prefix,kinds) {
     kinds.split(' ').forEach((kind,i)=>{fleet[prefix+i]=kind;});
@@ -49,6 +49,7 @@
     helix:'Twin spiral', siege:'Mortar barrage', hunt:'Intercept', escort:'Strike flight', squall:'Drifting mines',
     surf:'Torpedo spread', veil:'Stealth run', relay:'Ripple fire', carpet:'Bombing run', aegis:'Interceptor screen',
     salvo:'Cluster rockets', emals:'Three launch rails', cannon:'Main gun', carrier:'Reactor beam', sentinel:'Wing pulse',
+    recon:'Optical reconnaissance', blackout:'Internal bomb bays',
     executive:'Command fortress', virginia:'Torpedoes', longbow:'Hellfire missiles', pincer:'Bunker busters'
   };
   const sea=['sub','patrol','frigate','destroyer','carrier','landing'];
@@ -112,9 +113,12 @@
     D.STEALTH[h]={color,cut,period,n};
   });
   const moveNames={
+    hammerhead:'Hammerhead',flechette:'Airburst sabot',mineRun:'Mine trail',
+    deckTrap:'Deck trap',echoPass:'False return',forkBomb:'Split salvo',
+    orbit:'Hunter orbit',relayBeam:'Relay lance',diamondBreak:'Diamond break',
     wingLock:'Wing lock',thunderRun:'Thunder run',lastDirective:'Last directive',
     honorGuard:'Honor guard',engineWash:'Turbine vortex',redline:'Crossing beams',
-    starfall:'Flare curtain',skyNet:'Interceptor net',salute:'Twenty-one gun salute',
+    starfall:'Shifting corridor',skyNet:'Interceptor net',salute:'Twenty-one gun salute',
     blindside:'Blindside',mirror:'Ghost pincer',afterburn:'Silent pass',
     flanks:'Sponson sweep',salvoArc:'Ranging shells',canister:'Airburst canister',
     deckVLS:'Rolling launch',ciws:'Phalanx fire',overwatch:'Combat air patrol',
@@ -124,8 +128,10 @@
     catapult:'Deck launch',broadside:'Broadside',ghost:'Stealth run',pincer:'Pincer',curtain:'Wing barrage',
     split:'Split beams',pulse:'Pulse rings',meteor:'Meteor salvo',scramble:'Flight scramble'
   };
-  // Cinematic attacks are separate from the base 3 / 6 move bags.
+  // Cinematic attacks stay outside each boss's shuffled repertoire.
   D.rageProfile=def=>{
+    if (def.raid) return def.pattern;
+    if (def.id==='usa_fury') return 'swarm';
     if (def.id==='usa_af1') return 'eagle';
     if (def.id==='usa_f47') return 'prism';
     if (def.id==='usa_ford') return 'reactor';
@@ -142,14 +148,34 @@
     return 'break';
   };
   const fullFire={
-    eagle:'Eagle storm', prism:'Prism lattice', reactor:'Twin reactor sweep', rails:'Triple catapult', trench:'Deep-water rupture',
+    recon:'Mach three exposure', blackout:'Eclipse cascade',
+    swarm:'Drone relay', eagle:'Eagle storm', prism:'Prism lattice', reactor:'Twin reactor sweep', rails:'Triple catapult', trench:'Deep-water rupture',
     flight:'All decks launch', broadside:'Rolling broadside', howitzer:'Siege cannon',flak:'Skyburst',
     battery:'Saturation volley',rotor:'Cyclone strike',carpet:'Fire corridor',phantom:'Phantom cross',break:'Sonic break'
   };
+  // The keys here are also the live shuffle bag and developer's playlist.
+  D.FLIGHT_PLANS={
+    usa_blackbird:{snapshots:'Double exposure',parallax:'Parallax',sideLook:'Side-looking radar',
+      lineScan:'Strip mapping',sunRun:'Mach dash',doublePrint:'Ghost image'},
+    usa_nighthawk:{paveway:'Paveway',scissorsDrop:'Crossing shadows',skipBomb:'Stepping stones',
+      blindSpot:'Blind spot',canyon:'Canyon lights',falseDawn:'False dawn'},
+    usa_apache:{runningFire:'Running fire',maskFire:'Defilade pop-up'},
+    usa_abrams:{bracket:'Range bracket',sabot:'Sabot lane'},
+    usa_sub:{wire:'Wire turn',coldLaunch:'Cold launch'},
+    usa_ford:{cyclic:'Cyclic operations',pointDefense:'Point defense'},
+    usa_raptor_mid:{crank:'Crank and drag',tailChase:'High-alpha break'},
+    usa_raider:{offset:'Offset release',glider:'Glide corridor'},
+    usa_fury:{bait:'Decoy switch',wolfpack:'Wolf pack'},
+    usa_f47:{picket:'Forward picket',wingNet:'Loyal wingmen'},
+    usa_af1:{countermeasures:'Flare curtain',motorcade:'Airborne motorcade'}
+  };
   function attackName(def,key) {
+    const description=D.FLIGHT_PLANS[def.id]?.[key];
+    if (description) return description;
     if (key==='rage' && def.id==='usa_raptor_mid') return 'Rear ambush';
     if (key==='rage') return fullFire[D.rageProfile(def)];
     if (key==='launch') return 'Nuclear strike';
+    if (def.id==='usa_fury' && key!=='orbit') return {escort:'Paired intercept',helix:'Double helix',scissors:'Scissor pass'}[key];
     if(def.pattern==='emals') return {relay:'Launch sequence',scissors:'Crossing flights',scramble:'Flight scramble',lattice:'Parallel launch',stagger:'Alternating launches',gunline:'Sponson fire'}[key];
     if (key==='breach') return D.DIVES[def.hull].name;
     if(def.world && key==='scissors') return 'Scissor turn';
@@ -434,5 +460,18 @@
   final.encore='usa_af1';
   D.BOSSES[final.encore]={id:final.encore,name:'Air Force One',hull:final.encore,
     pattern:'executive',arms:arms.executive,kind:'command',medium:'air',branch:3,
-    index:serial++,country:'USA',world:false,mid:false,hp:24500*D.BOSS_SCALE,intro:7.2};
+    index:serial++,country:'USA',world:false,mid:false,hp:24500*D.BOSS_SCALE,intro:D.COMMAND_ENTRY.flight+D.COMMAND_ENTRY.hold};
+  // Intercepts interrupt the existing flight plan. Keep all legacy sector
+  // indices, the Raptor's reversal and the hidden final stop intact.
+  const airIntercepts=D.CHAPTERS.find(ch=>ch.code==='USA').sectors[2];
+  airIntercepts.raids=[
+    {at:10.6,id:'usa_blackbird',name:'SR-71 Blackbird',pattern:'recon',hp:11800,intro:3.65},
+    {at:30.6,id:'usa_nighthawk',name:'F-117 Nighthawk',pattern:'blackout',hp:13700,intro:3.8}
+  ].map(({at,id,name,pattern,hp,intro})=>{
+    D.BOSSES[id]={id,name,hull:id,pattern,arms:arms[pattern],kind:fleet[id],medium:'air',branch:2,
+      index:serial++,country:'USA',world:false,mid:true,raid:true,hp:hp*D.BOSS_SCALE,intro};
+    return {at,id};
+  });
+  D.encounters=sector=>[sector.raids?.[0]?.id,sector.midboss,sector.raids?.[1]?.id,
+    sector.boss,sector.encore].filter(Boolean);
 })(window.IronGame.Data);

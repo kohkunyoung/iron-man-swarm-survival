@@ -258,12 +258,12 @@ if (failures.length === 0) {
     }
     assert(D.actions(D.SUITS.gojo).map(k=>k.key+k.cost).join('/')==='Q10/W20/E30/R40', 'Expected four Gojo techniques');
     const route = D.CHAPTERS.flatMap(ch=>ch.bosses);
-    const all = D.CHAPTERS.flatMap(ch=>ch.sectors.flatMap(sec=>[sec.midboss,sec.boss,sec.encore].filter(Boolean)));
+    const all = D.CHAPTERS.flatMap(ch=>ch.sectors.flatMap(sec=>D.encounters(sec)));
     const assets=IG.Stages.paths;
     const codes='KOR USA JPN CHN RUS EUR ISR IND GBR TUR AUS SWE BRA FRA DEU ITA ESP NLD NOR FIN POL UKR CZE SRB CHE AUT ROU SVK BEL DNK GRC PAK TWN IRN SGP IDN ARE PRK ZAF EGY CAN ARG CHL';
     assert(D.CHAPTERS.map(ch=>ch.code).join(' ')===codes,'Mission order changed, check saved indices');
     assert(D.CHAPTERS.every(ch=>IG.Globe.sites[ch.code]?.length===2),'Incomplete mission location data');
-    assert(D.CHAPTERS.length===43 && all.length===345 && new Set(all).size===345 && Object.keys(D.BOSSES).length===345,'Incomplete campaign');
+    assert(D.CHAPTERS.length===43 && all.length===347 && new Set(all).size===347 && Object.keys(D.BOSSES).length===347,'Incomplete campaign');
     assert(new Set(all.map(id=>D.BOSSES[id].hull)).size===all.length,'Each encounter requires dedicated hull art');
     assert(D.BOSS_SCALE>=10 && D.SPEEDS.includes(2) && D.REVIEW_SPEEDS.includes(4),'Missing pace or durability settings');
     const art=['usa_rage','usa_wear','tricks','rush','orbit',...Object.values(D.SUITS).filter(s=>s.tech).flatMap(s=>[s.id+'Action',s.id+'Reaction']),'runway','flags','blast','foam',...Object.keys(D.SUITS).flatMap(id=>[id+'Flight',id+'Portrait'])];
@@ -280,12 +280,14 @@ if (failures.length === 0) {
         assert(!charts.has(sec.art) && (assets[sec.art] || sec.art===ch.art+'_'+i),'Missing or repeated stage '+sec.art);
         charts.add(sec.art);
         assert(sec.encore===(ch.code==='USA' && i===3?'usa_af1':undefined),'Unexpected encore');
-        for (const id of [sec.midboss,sec.boss,sec.encore].filter(Boolean)) {
+        for (const id of D.encounters(sec)) {
           const b=D.BOSSES[id];
-          assert(b?.name && b.hp>=58000 && b.country===ch.code && b.branch===i && b.mid===(id===sec.midboss),'Invalid boss '+id);
+          assert(b?.name && b.hp>=58000 && b.country===ch.code && b.branch===i && b.mid===(id===sec.midboss || !!b.raid),'Invalid boss '+id);
           assert(b.arms && D.HULLS[b.hull] && (IG.Atlas[b.hull] || assets[b.hull]),'Missing hull or profile '+id);
           const moves=IG.Campaign.patterns(b);
-          assert(moves.length===(b.mid?3:6) && moves.every(key=>key && D.attackName(b,key)) && new Set(moves).size===moves.length,'Incomplete attack deck '+id);
+          const labels=IG.Campaign.program(b).map(key=>D.attackName(b,key));
+          assert(labels.every(Boolean) && new Set(labels).size===labels.length,'Missing or repeated review label '+id);
+          assert(moves.length===(b.mid?3:6)+3*Number(b.country==='USA') && moves.every(key=>key && D.attackName(b,key)) && new Set(moves).size===moves.length,'Incomplete attack deck '+id);
         }
       }
     }
@@ -298,7 +300,7 @@ if (failures.length === 0) {
     const sub=D.CHAPTERS.find(c=>c.code==='USA').sectors[1].midboss;
     assert(sub==='usa_sub' && D.BOSSES[sub]?.pattern==='virginia' && !route.includes(sub), 'Missing separate Navy midboss');
     art.push('whiteout','pilots','heavyFX','sheet_aces','sorcery');
-    art.push('battery','infinity','flare','sunburst',mid,'techniques','usa_sub','usa_deck','usa_bomb','usa_impact');
+    art.push('usa_course','usa_motion','usa_blackbird','usa_nighthawk','usa_hatch','usa_liveries','battery','infinity','flare','sunburst',mid,'techniques','usa_sub','usa_deck','usa_bomb','usa_impact');
     assert(['ARMY','NAVY','AIR FORCE','FINAL','crisis','abyss','title','anthem'].every(key=>IG.Music?.[key]?.length>700000),'Missing long-form music');
     assert(IG.Samples.foley?.length>10000 && Object.keys(IG.Foley).length===18,'Missing impact samples');
     assert(!IG.Audio.speak && !['finger','blade','yasakani','red','violet','azure','domain'].some(k=>IG.Samples[k]),'Unexpected voice clip');
@@ -370,11 +372,13 @@ if (failures.length === 0) {
       IG.Campaign.advance(demo,.9);
       assert(demo.boss?.attack==='silos' && demo.hazards.some(h=>h.launched && h.kind==='cruise'),'Review jumped to wrong attack');
       // The Navy review now includes the live ten-second alert at 2x speed.
-      IG.Campaign.advance(demo,6);
+      for (let i=0;i<180 && demo.boss?.attack!=='launch';i++) IG.Campaign.advance(demo,.1);
+      assert(demo.reviewed.at(-1).moves.includes('mineRun'),'Missing Virginia drifting charges');
       assert(demo.boss?.attack==='launch' && demo.boss.launch>0 && demo.boss.launch<=10 && !demo.strike,'Missing Virginia countdown');
-      IG.Campaign.advance(demo,4);
+      IG.Campaign.advance(demo,5.2);
       assert(demo.strike?.age>0 && demo.strike.age<D.VIRGINIA.end,'Missing Virginia strike');
-      IG.Campaign.advance(demo,144);
+      IG.Campaign.advance(demo,284);
+      assert(demo.reviewed.at(-1).moves.includes('diamondBreak'),'Missing command flypast');
       assert(demo.reviewed.at(-1).id==='usa_af1' && demo.victory && demo.settlements===1,'Missing hidden finale');
       assert(demo.mode==='result' && !('score' in demo) && demo.lives===3,'Review did not end safely');
     } catch (err) {

@@ -6,7 +6,9 @@ window.IronGame.Stages = (function () {
   var paths = {
     usa_rage:'art/usa_rage.webp', usa_towers:'art/usa_towers.webp',
     usa_wear:'art/usa_wear.webp',
-    usa_transmission:'art/usa_transmission.webp',
+    usa_transmission:'art/usa_transmission.webp',usa_hatch:'art/usa_hatch.webp',
+    usa_liveries:'art/usa_liveries.webp',usa_motion:'art/usa_motion.webp',usa_course:'art/usa_course.webp',
+    usa_blackbird:'art/usa_blackbird.webp',usa_nighthawk:'art/usa_nighthawk.webp',
     usa_clouds:'art/usa_clouds.webp', usa_af1:'art/usa_af1.webp',
     usa_blue_angel:'art/usa_blue_angel.webp', usa_mounts:'art/usa_mounts.webp',
     usa_fury:'art/usa_fury.webp',
@@ -151,10 +153,10 @@ window.IronGame.Stages = (function () {
   // browser HTTP cache still serves a fast replay. A chart holds four tiles.
   const common=['title','runway','blast','foam','flare'];
   const usAssets=[
-    ['usa_units','usa_stryker','usa_bradley','usa_af1','usa_raptor'],
-    ['outlet','usa_ocean','n3','n5','n12','usa_burke','usa_hornet','usa_units','usa_deck'],
-    ['usa_units','usa_raptor','usa_valkyrie','usa_f117','usa_bomb','usa_impact'],
-    ['usa_units','usa_raptor','usa_valkyrie','usa_f47_escort','usa_af1','usa_clouds','usa_transmission','usa_blue_angel']
+    ['usa_course','usa_units','usa_stryker','usa_bradley','usa_af1','usa_raptor'],
+    ['usa_course','outlet','usa_ocean','n3','n5','n12','usa_burke','usa_hornet','usa_units','usa_deck'],
+    ['usa_units','usa_raptor','usa_valkyrie','usa_f117','usa_bomb','usa_impact','usa_blackbird','usa_nighthawk'],
+    ['usa_units','usa_raptor','usa_valkyrie','usa_f47_escort','usa_af1','usa_clouds','usa_transmission','usa_hatch','usa_blue_angel']
   ];
   function fileFor(id) {
     const key=id==='usa_fury'?id:D.BOSSES[id]?.hull || id;
@@ -184,7 +186,7 @@ window.IronGame.Stages = (function () {
       if (us) {
         if (branch===0 && (chart==='usa_zone00' || chart==='usa_zone10')) add('usa_towers');
         if (branch===1) add('whiteout');
-        add('fordGun'); add('usa_mounts');
+        add('fordGun'); add('usa_mounts');add('usa_liveries');add('usa_motion');
         add('usa_cargo');add('usa_wear');add('usa_rage');
         if (branch===2 && suit==='kizaru') add('kizaruReaction');
         if (branch===3) add((suit||'kizaru')+'Reaction');
@@ -213,8 +215,9 @@ window.IronGame.Stages = (function () {
     const sector=map.sectors[index];
     const keys=new Set([chart,suit+'Flight','combat','blast','flare','badges','techniques','sunburst','yasakani']);
     if (index===1) ['usa_ocean','outlet','foam'].forEach(k=>keys.add(k));
-    if (part===1 || part===3) {
-      keys.add(fileFor(part===1?sector.midboss:sector.boss));
+    const first=part===1?sector.midboss:part===3?sector.boss:sector.raids?.[part-4]?.id;
+    if (first) {
+      keys.add(fileFor(first));
       keys.add('elements');
       if (index===3 && part===3) keys.add(suit+'Reaction');
     }
@@ -351,7 +354,8 @@ window.IronGame.Stages = (function () {
     usa_apache:[512,768],usa_abrams:[254,393],usa_sub:[300,630],usa_ford:[1561,1008],
     usa_raider:[895,240],usa_fury:[398,507],usa_f47:[1180,590],usa_af1:[820,820],
     n3:[114,347],n5:[108,338],n12:[118,357],usa_towers:[768,384],
-    usa_blue_angel:[360,360],usa_mounts:[648,1296]
+    usa_blue_angel:[360,360],usa_mounts:[648,1296],usa_blackbird:[480,720],usa_nighthawk:[576,576],
+    usa_hatch:[512,512],usa_liveries:[576,576],usa_motion:[640,640],usa_course:[448,448]
   };
   const reserveKeys=Object.keys(reserveSizes);
   function reserve(key) {
@@ -614,7 +618,22 @@ window.IronGame.Stages = (function () {
     }
     g.fillStyle=key==='usa_harbor' ? (combat?'#00234929':'#0039630a') : (combat?'#03051a72':'#04051c3c');
     g.fillRect(0,0,w,h);
-    if (state.map.code==='USA') {weather(g,state,w,h);return;}
+    if (state.map.code==='USA') {
+      weather(g,state,w,h);
+      // Grade the finished terrain, including rain and whitecaps. This layer
+      // precedes the units, muzzle lights, red ordnance, pilot and HUD. Keep
+      // dark nights readable and tame the brighter snow and ocean separately.
+      const snow=state.weather==='Snow', night=state.weather==='Night', sea=state.encounter===1;
+      g.save();
+      g.globalCompositeOperation='saturation';
+      g.globalAlpha=sea?.38:night?.26:.32;
+      g.fillStyle='#808080';g.fillRect(0,0,w,h);
+      g.globalCompositeOperation='source-over';
+      g.globalAlpha=(snow?.32:night?.12:state.weather==='Rain'?.19:.25)+(combat?0:.055);
+      g.fillStyle='#060a16';g.fillRect(0,0,w,h);
+      g.restore();
+      return;
+    }
     if (state.reduced || key==='usa_harbor') return;
     const stars=Math.max(36,Math.round(36*w/420));
     for (let i=0;i<stars;i++) {

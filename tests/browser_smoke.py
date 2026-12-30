@@ -37,7 +37,7 @@ if (window.AudioBufferSourceNode) {
       if (name==='start' && this.buffer?.sampleRate===24000 && this.buffer.numberOfChannels===2) {
         if (this.loop && this.buffer.duration===2) rotors++;
 
-        if (!this.loop && [2.9,3.2,3.65,4,5.5].includes(this.buffer.duration)) intros.push([this.buffer.duration,args[1]||0,this.playbackRate.value]);
+        if (!this.loop && [2.9,3.2,3.65,3.8,4,5.5].includes(this.buffer.duration)) intros.push([this.buffer.duration,args[1]||0,this.playbackRate.value]);
       }
       if (this.buffer?.numberOfChannels===2 && Math.abs(this.buffer.duration-7.2)<.1) {
         if (name==='start') jetStarts.push(args[1]||0);
@@ -56,7 +56,11 @@ if (window.AudioBufferSourceNode) {
         else titleStops++;
       }
       if (name==='start' && this.buffer?.duration===2.24) crashes.push(this.buffer);
-      if (name==='start' && Math.abs(this.buffer?.duration-2.91)<.005 && !this.loop) collapses.push(this.buffer);
+      // WebKit includes MP3 frame padding (~2.952 s). Count full foley
+      // playback only, never the synthetic 2.9 s intro or an offset resume.
+      if (name==='start' && !this.loop && this.buffer?.duration>=2.905 &&
+          this.buffer.duration<2.96 && args[1]===0 && args[2]===this.buffer.duration)
+        collapses.push(this.buffer);
       return original.apply(this,args);
     };
   }
@@ -118,10 +122,16 @@ def check_loading(browser,url):
     page.wait_for_load_state('load')
     assert page.evaluate("IronGame.Game.getState().mode==='lobby' && !readSave().sortie")
     page.unroute('**/techniques.webp*')
-    page.route('**/techniques.webp*',lambda r:r.fulfill(content_type='image/webp',body=b'bad'),times=1)
+    # The cancelled request completed with a valid image. Firefox and
+    # WebKit may reuse its decoded bitmap without issuing a new request.
+    # Isolate the corrupt response so the test always exercises Retry.
+    pristine=page.evaluate("IronGame.Stages.paths.techniques")
+    page.evaluate("IronGame.Stages.paths.techniques+='&test=corrupt'")
+    page.route('**/techniques.webp*test=corrupt',lambda r:r.fulfill(content_type='image/webp',body=b'bad'),times=1)
     page.tap('#btn-start-game')
     page.wait_for_selector('#btn-load-retry')
     assert page.evaluate("IronGame.Game.getState().mode==='loading' && !readSave().sortie")
+    page.evaluate("url=>{IronGame.Stages.paths.techniques=url}",pristine)
     page.tap('#btn-load-retry')
     page.wait_for_function("IronGame.Game.getState().mode==='playing' && document.querySelector('#loading').hidden")
     assert page.evaluate("readSave().sortie===1 && !IronGame.Game.getState().time")
@@ -279,9 +289,11 @@ def check_ui(page, url):
       const {Data:D,Campaign:C,Renderer:R}=IronGame;
       const draw=()=>R.renderGame(s);
       const dark=()=>document.querySelector('#game-canvas').getContext('2d').getImageData(10,120,1,1).data[0]<18;
-      const midFlight=async () => {
-        C.advance(s,s.sector.midAt-s.clock+1.43);tick();
-        const id=s.sector.midboss;await hear('mid');
+      const midFlight=async (raid=null) => {
+        const id=raid?.id||s.sector.midboss;
+        if(raid) await artReady(id,'usa_bomb','usa_motion','usa_impact');
+        C.advance(s,(raid?.at??s.sector.midAt)-s.clock+1.58);tick();
+        await hear('mid');
         if (s.phase!=='approach' || s.waveSeed!==id || !printed.has(D.BOSSES[id].name)) throw Error('Midboss '+id);
         C.advance(s,s.arrival.duration-s.clock+2.35);tick();
         if (!s.boss?.mid || s.boss.def.id!==id || !s.boss.attack) throw Error('Midboss combat '+id);
@@ -310,7 +322,8 @@ def check_ui(page, url):
         IronGame.Tactics.hit(s,core,core.max);
         C.advance(s,.48);draw();
         C.advance(s,1.16);tick();
-        if(s.phase!=='wave' || !s.midDefeated || D.reversed(s)) throw Error('Midboss exit '+id);
+        if(s.phase!=='wave' || s.midDefeated!==(id!=='usa_blackbird') || D.reversed(s)) throw Error('Midboss exit '+id);
+        if(raid && (s.clock<raid.at || s.clock>raid.at+.3 || s.enemies.some(e=>e.interceptor))) throw Error('Resume after '+id);
         s.player.safe=60;
         await hear(s.sector.title);
       };
@@ -382,7 +395,7 @@ def check_ui(page, url):
           if (s.hazards.filter(h=>h.kind==='hellfire').length!==2) throw Error('Hellfire lock');
           C.advance(s,.95);draw();
           if (!s.hazards.every(h=>h.launched)) throw Error('Hellfire launch');
-          C.advance(s,1.15);draw();
+          C.advance(s,1.55);draw();
           if (!s.hazards.some(h=>h.kind==='longbow')) throw Error('Rocket lock');
           const c=s.boss.parts[3];
           IronGame.Tactics.hit(s,c,c.max);IronGame.Tactics.hit(s,c,c.max);
@@ -391,7 +404,11 @@ def check_ui(page, url):
           C.advance(s,2.48);draw();await hear(s.sector.title);
           if (s.phase!=='wave' || !s.enemies.length) throw Error('Army reinforcements');
         }
-        if (id==='usa_raider') await midFlight();
+        if (id==='usa_raider') {
+          await midFlight(s.sector.raids[0]);
+          await midFlight();
+          await midFlight(s.sector.raids[1]);
+        }
         s.player.safe=30;
         C.advance(s,s.waveLength-s.clock+.06);
         if(s.phase!=='approach' || s.boss || s.shots.length) throw Error('No entry '+id);
@@ -448,6 +465,33 @@ def check_ui(page, url):
           if (!s.hazards.some(h=>wanted(h) && h.fired)) throw Error('No active hazard '+id);
           if(id==='usa_raider') {
             if(!s.boss.cloak || !printed.has('SIGNAL LOST')) throw Error('No stealth flight');
+            // Exercise the actual canvas warning path. A falling Raider
+            // bomb must cast a silhouette, with no circular area stroke.
+            const tile=document.createElement('canvas');
+            tile.width=D.WIDTH;tile.height=D.HEIGHT;
+            const pen=tile.getContext('2d'),original=pen.arc;
+            const air=s.hazards.find(h=>h.kind==='bomb' && !h.fired);
+            if(!air || !s.effects.some(f=>f.kind==='raidImpact')) throw Error('Missing raid or impact');
+            pen.arc=function(x,y,r,...args) {
+              if(r>=air.radius*.72) throw Error('Circular bomb warning');
+              return original.call(this,x,y,r,...args);
+            };
+            for(const reduced of [true,false]) {
+              let shadows=0;
+              const shade=art=>{if(art===IronGame.Stages.hull('usa_bomb')) shadows++};
+              const sample={...air,warn:.34};
+              IronGame.USScenes.signatures(pen,{...s,reduced,hazards:[sample]},shade);
+              IronGame.USScenes.signatures(pen,{...s,reduced,hazards:[
+                {...sample,kind:'carpet',full:true,flight:.76,fragments:9}]},shade);
+              IronGame.USScenes.payload(pen,{...sample,source:s.boss.parts[3],kind:'intercept',
+                travel:0,bayBomb:true,ordnance:true,bend:0,arc:0,flight:.68},reduced,true,shade);
+              const hit={...sample,warn:0,fired:true,life:.18};
+              IronGame.USScenes.signatures(pen,{...s,reduced,hazards:[
+                hit,{...hit,kind:'carpet',full:true,flight:.76,fragments:9}]},shade);
+              IronGame.USScenes.payload(pen,{...hit,kind:'intercept',bayBomb:true},reduced,true,shade);
+              if(shadows!==3 || !pen.getTransform().isIdentity || pen.globalAlpha!==1)
+                throw Error('Raider bomb silhouette or canvas state');
+            }
             C.advance(s,3.02-s.boss.cloak.age);draw();
             if(!s.boss.cloak || !printed.has('RADAR CONTACT')) throw Error('No reentry');
             C.advance(s,.82);draw();
@@ -474,10 +518,10 @@ def check_ui(page, url):
     assert page.locator("#btn-ultimate").is_disabled()
     run("IronGame.Campaign.advance(s,1.24);tick()")
     if page.evaluate("!!window.AudioBufferSourceNode"):
-        assert run("intros.map(a=>a[0]).join()==='3.2,3.2,3.65,4,2.9,5.5,3.2' && intros[1][1]>.75"), run("intros")
+        assert run("intros.map(a=>a[0]).join()==='3.2,3.2,3.65,4,3.65,2.9,3.8,5.5,3.2' && intros[1][1]>.75"), run("intros")
         assert run("rotors===1"),run("rotors")
         assert run("crisis>=8 && cues.filter(c=>c.d>100).some(c=>c.offset>0)"),run("cues")
-        assert run("music.length===8 && music.every((d,i)=>Math.abs(d-[74.64,74.64,79.65,79.65,79.54,79.54,87.955,87.955][i])<.095)"), run("music")
+        assert run("music.length===10 && music.every((d,i)=>Math.abs(d-[74.64,74.64,79.65,79.65,79.54,79.54,79.54,79.54,87.955,87.955][i])<.095)"), run("music")
         page.wait_for_function("() => { tick(); return jetStarts.length>0; }", timeout=5000)
     page.tap("#btn-pause")
     t = run("s.clock")
@@ -526,20 +570,24 @@ def check_ui(page, url):
     assert run("s.phase==='approach' && !s.wreck && !s.victory && s.defeated.length===4 && !s.settlements")
     assert not page.locator('#hud-boss').inner_text()
     run('''async () => {
-      await artReady('usa_af1','usa_clouds','usa_raptor','usa_transmission');
+      await artReady('usa_af1','usa_clouds','usa_raptor','usa_transmission','usa_hatch');
       const {Campaign:C,Renderer:R,Tactics:T}=IronGame;
       const ctx=document.querySelector('#game-canvas').getContext('2d');
       const face=IronGame.Stages.hull('usa_transmission'),draw=ctx.drawImage;
-      let visible=false;
+      const head=IronGame.Stages.hull('usa_hatch');
+      let visible=false,hatch=false;
       ctx.drawImage=function(src,...args){
+        if(src===head) hatch=true;
         if (src===face) visible=true;
         return draw.call(this,src,...args);
       };
       try {
-        for (const t of [.85,1.32,2.48,3.9,5.23,6.92]) {
-          visible=false;
+        for (const t of [.85,1.32,2.48,3.9,4.43,5.53,6.95,8.28,9.88]) {
+          visible=hatch=false;
           C.advance(s,t-s.clock);R.renderGame(s);
-          if (visible!==(t===2.48 || t===3.9)) throw Error('Transmission portrait timing');
+          if (hatch!==(t===9.88)) throw Error('Hatch or premature reveal '+t);
+          if(t<4 && IronGame.Data.commandTime(s)>1.1) throw Error('Too little time for results');
+          if (visible!==(t===5.53 || t===6.95)) throw Error('Transmission portrait timing');
           if (s.boss || s.summary || s.victory || s.shots.length) throw Error('Early settlement');
         }
         visible=false;
@@ -550,6 +598,10 @@ def check_ui(page, url):
         if(!printed.has(key)) throw Error('Missing reveal '+key);
       C.advance(s,.45);tick();
       if (s.boss.def.id!=='usa_af1') throw Error('No encore');
+      hatch=false;
+      ctx.drawImage=function(src,...args){if(src===head)hatch=true;return draw.call(this,src,...args)};
+      try {R.renderGame(s);} finally {ctx.drawImage=draw;}
+      if(!hatch) throw Error('Head disappeared at handoff');
       await hear('anthem');
       const core=s.boss.parts[3];
       T.hit(s,core,core.max);T.hit(s,core,core.max);
@@ -699,7 +751,14 @@ def check_ui(page, url):
     assert run('spCells()===10')
     page.tap("#btn-skill-2")
     assert run('spCells()===8')
+    run('''() => {
+      const {x,y}=s.skills.find(c=>c.id==='support').origin;
+      window.testCuts=[101,-108].map(d=>({x:x+d,y:y-62,kind:'aim',vx:0,vy:0,r:4}));
+      s.bullets.push(...testCuts);
+    }''')
     run("tick(22)")
+    assert run("!s.bullets.includes(testCuts[0]) && s.bullets.includes(testCuts[1]) && s.effects.some(f=>f.kind==='shear')")
+    assert "Cuts through red bullets" in page.locator('#btn-skill-2').get_attribute('aria-label')
     assert run("s.uses===2 && s.skills.length===2 && s.skills[0].blast && s.skills[1].angle>0")
     assert page.locator('.controls button:visible b').all_text_contents()==['Q','W','E','Ult']
     assert page.locator('.controls button:visible small').all_text_contents()==['10 SP','20 SP','30 SP','40 SP']
@@ -939,6 +998,24 @@ def check_review(browser, url):
     assert page.locator('#btn-review-pace').inner_text()=='2×'
     page.tap('#review-branch button:nth-child(3)')
     assert page.locator('#btn-review-stage').inner_text()=='WATCH AIR FORCE ONLY'
+    assert page.locator('#review-parts button:visible').count()==6
+    assert page.locator('#review-parts .intercept strong').all_text_contents()==['SR-71 Blackbird','F-117 Nighthawk']
+    assert run('''async () => {
+       const cards=[...document.querySelectorAll('#review-parts button:not([hidden])')];
+       await Promise.all(cards.map(el=>el.querySelector('img').decode()));
+       return cards.every(el=>{
+          const tag=el.querySelector('small'),title=el.querySelector('strong');
+          return tag.getBoundingClientRect().bottom<=title.getBoundingClientRect().top+.5 &&
+            el.querySelector('img').naturalWidth && el.scrollWidth<=el.clientWidth+1;
+       });
+    }''')
+    for pos,expected in [(2,'usa_blackbird'),(5,'usa_nighthawk')]:
+        page.tap(f'#review-parts button:nth-child({pos})')
+        page.wait_for_function("IronGame.Game.getState().mode==='playing' && document.querySelector('#loading').hidden",timeout=19000)
+        assert run("s=IronGame.Game.getState();s.waveSeed")==expected
+        assert run("s.phase==='approach' && s.review && !s.stageOnly && s.pace===2")
+        page.tap('#btn-pause');page.tap('#btn-pause-lobby');page.tap('#btn-pilot-confirm')
+        page.tap('#btn-review');page.tap('#review-branch button:nth-child(3)')
     page.tap('#btn-review-stage')
     page.wait_for_function("IronGame.Game.getState().mode==='playing' && document.querySelector('#loading').hidden",timeout=19000)
     assert page.locator('#hud-lives').inner_text()=='INVULN'
@@ -951,23 +1028,23 @@ def check_review(browser, url):
         page.tap('#btn-pause')
         page.tap('#pause-branch button:nth-child('+str(n+1)+')')
         page.wait_for_function("IronGame.Game.getState().mode==='playing' && document.querySelector('#loading').hidden",timeout=19000)
-        assert run("s=IronGame.Game.getState(); s.stageOnly && s.pace===2 && C.section(s)==="+str(n*4))
+        assert run("s=IronGame.Game.getState(); s.stageOnly && s.pace===2 && C.section(s)==="+str([0,4,8,14][n]))
         assert page.locator('#btn-review-prev').is_disabled()==(n==0)
     for i in range(4):
         page.tap('#btn-review-next')
-    assert page.locator('#btn-review-next').is_disabled() and run("C.section(s)===16")
-    run("C.advance(s,7.4);tick()")
+    assert page.locator('#btn-review-next').is_disabled() and run("C.section(s)===18")
+    run("C.advance(s,10.44);tick()")
     for i,attack in enumerate(['wingLock','thunderRun','lastDirective']):
         page.tap('#btn-pause')
-        assert page.locator('#pattern-picker button').count()==10
-        assert page.locator('#pattern-picker button span').last.inner_text()=='10'
-        page.tap(f'#pattern-picker [data-pattern="{7+i}"]')
+        assert page.locator('#pattern-picker button').count()==13
+        assert page.locator('#pattern-picker button span').last.inner_text()=="13"
+        page.tap(f'#pattern-picker [data-pattern="{10+i}"]')
         run("C.advance(s,1.01);tick()")
         assert run("s.boss.attack") == attack and run("s.boss.wear") == i+1
         run("C.advance(s,1.06);tick()")
         assert run("s.hazards.length+s.bullets.length>0")
     page.tap('#btn-review-prev')
-    assert run("C.section(s)===15 && s.waveSeed==='usa_f47'")
+    assert run("C.section(s)===17 && s.waveSeed==='usa_f47'")
     page.tap('#btn-pause')
     page.tap('#pause-branch button:nth-child(2)')
     page.wait_for_function("IronGame.Game.getState().mode==='playing' && document.querySelector('#loading').hidden",timeout=19000)
@@ -983,6 +1060,7 @@ def check_review(browser, url):
         page.tap('#btn-review-pace')
         assert page.locator('#btn-review-pace').inner_text()==str(rate)+'×' and run("readSave().pace===1.5")
     page.tap('#review-branch button:nth-child(2)')
+    assert page.locator('#review-parts button:visible').count()==4
     assert "Virginia" in page.locator('#review-parts').inner_text()
     page.tap('#review-parts button:nth-child(2)')
     page.wait_for_function("IronGame.Game.getState().mode==='playing' && document.querySelector('#loading').hidden",timeout=19000)
@@ -1010,13 +1088,13 @@ def check_review(browser, url):
     page.tap('#btn-pause')
     run("window.t=s.time;tick(5)")
     assert run('s.time===t')
-    assert page.locator('#pattern-picker button').count()==5
+    assert page.locator('#pattern-picker button').count()==8
     page.tap('#pattern-picker [data-pattern="1"]')
     run('C.advance(s,1.64);tick()')
     assert run("s.mode==='playing' && s.boss.attack==='silos' && s.hazards.some(h=>h.kind==='cruise' && h.launched)")
     assert 'Vertical launch' in page.locator('#review-action').inner_text()
     page.tap('#btn-pause')
-    page.tap('#pattern-picker [data-pattern="4"]')
+    page.tap('#pattern-picker [data-pattern="7"]')
     run('C.advance(s,.65);tick()')
     assert run("s.boss.launch>9 && printed.has('NUCLEAR LAUNCH') && !s.strike")
     run('C.advance(s,10);tick()')
@@ -1050,9 +1128,9 @@ def check_review(browser, url):
       if(s.pace!==1 || s.encounter!==0) throw Error('Full review');
       for(const v of s.map.sectors) {
         if(s.sector!==v) throw Error('Sector skipped');
-        await artReady(v.art,v.midboss,v.boss);
+        await artReady(v.art,...D.encounters(v));
         let armed=false, steps=0;
-        while(s.mode==='playing' && s.sector===v && steps++<650) {
+        while(s.mode==='playing' && s.sector===v && steps++<890) {
           if (s.phase!=='clear') C.advance(s,.25);
           tick(s.phase==='clear'?16:1);
           if(s.shots.length || s.items.length || s.uses || 'score' in s || s.lives!==3 || s.grazes)
@@ -1061,7 +1139,7 @@ def check_review(browser, url):
         }
         if(!armed) throw Error('No wave attacks '+v.title);
       }
-      if(s.reviewed.length!==9 || !s.reviewed.every(row=>C.program(D.BOSSES[row.id]).join()===row.moves.join()))
+      if(s.reviewed.length!==11 || !s.reviewed.every(row=>C.program(D.BOSSES[row.id]).join()===row.moves.join()))
         throw Error('Incomplete attack sequence');
     }""")
     assert run("s.mode==='result' && s.victory && readSave().pace===1.5")
@@ -1250,7 +1328,7 @@ def main():
     parser.add_argument("--engine", choices=["firefox", "webkit", "chromium"], default="chromium")
     parser.add_argument("--executable")
     parser.add_argument("--campaign", action="store_true")
-    parser.add_argument("--art", action="store_true",help="Render 12 US maps and 9 bosses")
+    parser.add_argument("--art", action="store_true",help="Render 12 US maps and 11 bosses")
     args = parser.parse_args()
     server = ThreadingHTTPServer(("127.0.0.1", 0), partial(Handler, directory=str(ROOT)))
     Thread(target=server.serve_forever, daemon=True).start()
