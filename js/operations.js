@@ -169,6 +169,11 @@ window.IronGame.Operations=(function ({Data:D,Tactics:T,Audio:A,Arsenal,Atlas}) 
       b.y+=(y-b.y)*(1-v);
       b.bank=sign*arc*sweep*.93;
     }
+    if (b.rear && b.age<1.75) {
+      const u=ease((b.age-1.15)/.60);
+      b.x=D.WIDTH*.5+(b.x-D.WIDTH*.5)*u;
+      b.y=D.HEIGHT*.247+(b.y-D.HEIGHT*.247)*u;
+    }
     const a=b.ambush;
     if (!a) return;
     const u=ease((a.age-.18)/.55), v=1-ease((a.age-a.end+.85)/.85);

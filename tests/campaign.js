@@ -83,9 +83,11 @@ async id => {
     }
     if(risk>500) tap(D.actions(s.suit).length-1);
     key('ArrowLeft',move[0]<0);key('ArrowRight',move[0]>0);
-    key('ArrowUp',move[1]<0);key('ArrowDown',move[1]>0);
+    const vertical=D.reversed(s)?-move[1]:move[1];
+    key('ArrowUp',vertical<0);key('ArrowDown',vertical>0);
   }
   const visited=new Set(), warnings=new Set(), summaries=new Set(), ground=new Set();
+  let rear=false;
   const ammo=new Set(), mids=new Set();
   // Seed the test replay only. Actual sorties shuffle independently.
   const random=Math.random;
@@ -119,6 +121,10 @@ async id => {
           s.enemies.find(e=>e.cargo && e.y>0 && e.y<p.y);
         const x=loot?.x??s.boss?.x??mark?.x??(D.WIDTH/2+115*Math.sin(s.time*1.3));
         const y=loot?.y??(D.HEIGHT-165);
+        if (D.reversed(s)) {
+          check((s.boss||s.falling).def.id==='usa_raptor_mid','Unexpected reverse');
+          rear=true;
+        }
         if(s.boss?.age>1.1 && !s.boss.cloak) {
           if(id==='gojo' && s.stasis>2.25 && Math.abs(s.boss.x-s.player.x)<48 && s.sp>=30) tap(2);
           if(s.sp>=40 && !s.ultimateTime) tap(D.actions(s.suit).length-1);
@@ -159,6 +165,7 @@ async id => {
     Renderer.renderGame=render;
     Math.random=random;
   }
+  check(rear,'Missing rear ambush');
   check(mids.size===4 && mids.has('usa_apache') && mids.has('usa_sub'),'중간보스 누락');
   check(visited.size===1 && summaries.size===1 && warnings.size===8 &&
     D.CHAPTERS[1].sectors.every(v=>warnings.has(v.midboss) && warnings.has(v.boss)),'미국 보스 소개 누락');

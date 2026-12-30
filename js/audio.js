@@ -827,6 +827,19 @@ window.IronGame = window.IronGame || {};
           playNoise(.16,.19,'bandpass',kind==='broadside'?1240:4600,320,.084*i);
         }
         break;
+      case 'six':
+        for (const t of [0,.122,.244]) {
+          playTone('triangle',1150,890,.096,.16,t);
+          playTone('sine',565,510,.089,.12,t);
+        }
+        foley('turbine',.36,1.47);
+        break;
+      case 'overtake':
+        foley('dive',.71,1.38);
+        playNoise(.73,.32,'bandpass',330,4200,0);
+        playNoise(.53,.34,'lowpass',1900,87,.21);
+        playTone('sine',169,38,.59,.26,.17);
+        break;
       case 'vanish':
         playNoise(.52,.19,'bandpass',5200,130,0);
         playTone('sine',1500,68,.46,.135,0);

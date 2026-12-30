@@ -143,6 +143,7 @@
     battery:'Saturation volley',rotor:'Cyclone strike',carpet:'Fire corridor',phantom:'Phantom cross',break:'Sonic break'
   };
   function attackName(def,key) {
+    if (key==='rage' && def.id==='usa_raptor_mid') return 'Rear ambush';
     if (key==='rage') return fullFire[D.rageProfile(def)];
     if (key==='launch') return 'Nuclear strike';
     if(def.pattern==='emals') return {relay:'Launch sequence',scissors:'Crossing flights',scramble:'Flight scramble',lattice:'Parallel launch',stagger:'Alternating launches',gunline:'Sponson fire'}[key];

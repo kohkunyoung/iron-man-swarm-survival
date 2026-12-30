@@ -177,7 +177,10 @@ window.IronGame.Light=(function({Data:D,Stages,Abilities:Skills,USScenes:US}) {
     g.save();
     g.globalAlpha=fade;
     g.imageSmoothingEnabled=true;
+    g.save();
+    if (p.front) {g.translate(0,2*y+sh*k);g.scale(1,-1);}
     g.drawImage(sheet,sx,sy,sw,sh,x,y,sw*k,sh*k);
+    g.restore();
     if (!s.reduced) {
       g.globalCompositeOperation='lighter';
       // A spinning, foreshortened pair of trails bridges the changes of pose.

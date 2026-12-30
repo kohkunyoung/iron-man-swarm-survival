@@ -242,10 +242,19 @@ def check_ui(page, url):
         if (!s.boss?.mid || s.boss.def.id!==id || !s.boss.attack) throw Error('Midboss combat '+id);
         for (let i=0;i<48 && s.boss.cloak;i++) C.advance(s,.09);
         const core=s.boss.parts[3];
-        IronGame.Tactics.hit(s,core,core.max);IronGame.Tactics.hit(s,core,core.max);
+        IronGame.Tactics.hit(s,core,core.max);
+        if (id==='usa_raptor_mid') {
+          await artReady('kizaruReaction','yasakani');
+          for (const dt of [.18,.42,.52,.39,.54,.24]) { C.advance(s,dt);draw(); }
+          if (!D.reversed(s) || !printed.has('CHECK SIX')) throw Error('Rear ambush');
+          const ctx=document.querySelector('#game-canvas').getContext('2d');
+          if (ctx.getTransform().d!==1) throw Error('Upside-down HUD');
+          C.advance(s,1.3);draw();
+        }
+        IronGame.Tactics.hit(s,core,core.max);
         C.advance(s,.48);draw();
         C.advance(s,1.16);tick();
-        if(s.phase!=='wave' || !s.midDefeated) throw Error('Midboss exit '+id);
+        if(s.phase!=='wave' || !s.midDefeated || D.reversed(s)) throw Error('Midboss exit '+id);
         s.player.safe=60;
         await hear(s.sector.title);
       };

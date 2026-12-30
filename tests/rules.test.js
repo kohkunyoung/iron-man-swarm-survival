@@ -817,7 +817,9 @@ function enterMain(s,advance=.04) {
 function finishMid(s) {
   assert.equal(s.boss?.def.id,s.sector.midboss);
   const c=s.boss.parts[3];
-  T.hit(s,c,1e8);T.hit(s,c,1e8);
+  T.hit(s,c,1e8);
+  if (s.boss.breakAway) C.advance(s,D.REAR_CUT+.04);
+  T.hit(s,c,1e8);
   C.advance(s,1.53);
 }
 
@@ -2049,7 +2051,9 @@ test('미국 중간보스는 짧게 정지 후 전장만 감속하고 실제 격
   for (const {midboss} of D.CHAPTERS[1].sectors) {
     const s=fresh('kizaru',1),b=boss(s,midboss);
     const core=b.parts[3];
-    T.hit(s,core,1e8);T.hit(s,core,1e8);
+    T.hit(s,core,1e8);
+    if (b.breakAway) C.advance(s,D.REAR_CUT+.04);
+    T.hit(s,core,1e8);
     C.advance(s,1/120);
     const start=s.time;
     assert.equal(s.phase,'down');
@@ -2064,4 +2068,99 @@ test('미국 중간보스는 짧게 정지 후 전장만 감속하고 실제 격
     C.advance(s,.1);
     assert.equal(s.phase,'wave');
   }
+});
+
+test('랩터 최종 광분은 과잉 피해에도 한 번만 상하를 바꾸며 입력과 격파 후 복귀를 보존한다',()=>{
+  const s=usaEncounter(2), b=boss(s,'usa_raptor_mid'), c=b.parts[3];
+  s.fire=80;s.sp=150;s.player.safe=0;
+  const item=T.drop(s,'SP',44,110);
+  T.hit(s,c,c.max);T.hit(s,c,c.max);
+  assert.ok(!b.dead && b.breakAway && c.hp>=c.max*.3);
+  C.advance(s,.6);
+  assert.ok(b.turnCut && !s.bullets.length && !T.live(s).length);
+  const before=b.turnCut.age,hp=c.hp;
+  s.mode='paused';C.advance(s,3);s.mode='playing';
+  assert.equal(b.turnCut.age,before);
+  T.damagePlayer(s);T.hit(s,c,c.max);
+  assert.ok(!A.use(s,3) && s.lives===3 && c.hp===hp);
+  C.advance(s,1.23);
+  assert.ok(s.player.y<D.HEIGHT*.3);
+  C.advance(s,.42);
+  assert.ok(D.reversed(s) && !b.turnCut && b.rage && s.hazards.length);
+  assert.ok(Math.abs(D.HEIGHT-item.y-110)<4);
+  const start=s.player.y;
+  T.move(s,4,22);
+  assert.equal(s.player.y,start-22);
+  s.player.safe=0;T.damagePlayer(s);C.advance(s,1.51);
+  assert.ok(D.reversed(s) && s.player.shield>2.8);
+  s.power=10;s.fire=0;C.advance(s,.2);
+  assert.ok(s.ray?.port && s.ray.points[0].y>s.ray.port.y);
+  s.fire=80;
+  T.hit(s,c,1e8,null,{x:b.x-20,y:b.y});
+  assert.equal(b.roll,-1);
+  C.advance(s,.2);assert.ok(D.reversed(s) && s.falling===b);
+  C.advance(s,1.4);assert.ok(!D.reversed(s) && s.phase==='wave' && s.midDefeated);
+  assert.ok(s.player.y>D.HEIGHT*.7);
+});
+
+test('랩터 역습은 궁극기를 완주한 후 시작하고 시연 탐색으로 초기화된다',()=>{
+  const s=usaEncounter(2), b=boss(s,'usa_raptor_mid');
+  s.sp=150;s.fire=80;
+  assert.ok(A.use(s,3));T.hit(s,b.parts[3],1e8);
+  C.advance(s,2.9);
+  assert.ok(s.ultimateShots===250 && !b.turnCut && !b.dead);
+  C.advance(s,2.5);
+  assert.ok(b.rear);
+  assert.ok(A.use(s,3));
+  C.advance(s,1.2);
+  const pose=A.cinema(s);
+  assert.ok(pose.front && pose.lights.every(o=>o.y>D.HEIGHT*.6));
+  const r=C.start(P.load({selectedStage:1}),{review:true,pace:1,encounter:2,part:1});
+  C.advance(r,3.1);
+  r.mode='paused';C.seekAttack(r,3);r.mode='playing';C.advance(r,2.81);
+  assert.ok(r.boss.rear && r.hazards.length);
+  r.mode='paused';C.seekAttack(r,0);assert.ok(!D.reversed(r));
+  r.mode='playing';C.advance(r,1);
+  assert.ok(r.boss.ambush && !r.boss.turnCut);
+  C.jump(r,10);
+  assert.equal(r.phase,'wave');assert.ok(!r.boss && !r.hazards.length);
+});
+
+test('급반전 잔상, 지형 스크롤에 고정한 탄흔과 미국 보스 손상 단계',()=>{
+  const s=fresh('kizaru',1);
+  T.move(s,30,0);T.move(s,-5,0);
+  assert.equal(s.effects.filter(f=>f.kind==='scatter').length,1);
+  s.reduced=true;C.advance(s,.3);T.move(s,-50,0);T.move(s,50,0);
+  assert.ok(!s.effects.some(f=>f.kind==='scatter'));
+  const b=boss(s,'usa_abrams'), c=b.parts[3];
+  s.fire=s.player.safe=60;
+  b.deck=['triple'];C.salvo(s,b);C.advance(s,2.48);
+  assert.ok(s.surfaceMarks.length);
+  const mark=s.surfaceMarks[0],y=mark.y+s.scroll;
+  C.advance(s,.1);assert.ok(mark.y+s.scroll>y);
+  for (const [n,d] of [[1,.31],[2,.31],[3,.21]]) {
+    T.hit(s,c,c.max*d);assert.equal(b.wear,n);
+  }
+  T.hit(s,c,c.max,null,{x:b.x+25,y:b.y});
+  assert.equal(b.roll,1);
+});
+
+test('포드의 레이저가 지나간 바다에만 수증기가 일었다가 사라진다',()=>{
+  const s=usaEncounter(1),b=boss(s,'usa_ford');
+  s.fire=s.player.safe=60;
+  b.deck=['reactor'];C.salvo(s,b);
+  assert.equal(s.vapor.length,0);
+  C.advance(s,1.1);assert.ok(s.vapor.length>0);
+  T.clear(s);C.advance(s,.8);assert.equal(s.vapor.length,0);
+});
+
+test('역습 중 궁극기로 격추해도 마지막 광탄 뒤에 복귀한다',()=>{
+  const s=usaEncounter(2),b=boss(s,'usa_raptor_mid');
+  s.fire=80;s.sp=150;s.player.safe=10;
+  T.hit(s,b.parts[3],1e8);C.advance(s,D.REAR_CUT+.05);
+  assert.ok(b.rear && A.use(s,3));
+  T.hit(s,b.parts[3],1e8);C.advance(s,2);
+  assert.ok(s.falling?.rear && s.ultimateTime && D.reversed(s));
+  C.advance(s,3);
+  assert.ok(s.midDefeated && !D.reversed(s) && s.phase==='wave');
 });

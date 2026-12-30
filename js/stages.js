@@ -182,6 +182,7 @@ window.IronGame.Stages = (function () {
       if (us) {
         if (branch===1) {add('whiteout');add('horizon');add('fordGun');}
         add('usa_cargo');
+        if (branch===2 && suit==='kizaru') add('kizaruReaction');
         if (branch===3) add((suit||'kizaru')+'Reaction');
         for (const key of usAssets[branch]) add(key);
       }

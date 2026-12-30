@@ -129,14 +129,14 @@ window.IronGame.Arsenal = (function ({Data:D, Audio:A, Tactics:T}) {
     for (const t of targets) {
       const port=ports(t).find(p=>separation(a,b,p)<=t.r+width/2);
       if (port) {
-        T.strike(s,t,damage,port);
+        T.strike(s,t,damage,port,{x:port.x,y:port.y,vx:b.x-a.x});
         contact=true;
         if (t.part) struck=true;
       }
     }
     if (!struck && s.boss && targets.includes(s.boss.parts[3])) {
       const p=hullContact(s.boss,a,b,width/2);
-      if (p) { T.strike(s,s.boss.parts[3],damage,p);contact=true; }
+      if (p) { T.strike(s,s.boss.parts[3],damage,p,{x:p.x,y:p.y,vx:b.x-a.x});contact=true; }
     }
     return contact;
   }
@@ -221,7 +221,7 @@ window.IronGame.Arsenal = (function ({Data:D, Audio:A, Tactics:T}) {
     if (!fire) return;
     if (contact) {
       const {target,point,port}=contact;
-      T.strike(s,target,s.suit.damage*D.GUIDED[tier],port,point);
+      T.strike(s,target,s.suit.damage*D.GUIDED[tier],port,{...point,vx:point.x-points.at(-2).x});
       if (!s.reduced) T.effect(s,'spark',point.x,point.y,'#fff295',19,.13);
     }
     A.playKizaruLaser();
@@ -271,7 +271,7 @@ window.IronGame.Arsenal = (function ({Data:D, Audio:A, Tactics:T}) {
       if (contact) {
         const {target:t,port,point}=contact;
         b.hit.add(t);
-        T.strike(s,t,b.amount,port,point);
+        T.strike(s,t,b.amount,port,{...point,vx:b.vx});
         if (b.art) window.IronGame.Roster.contact(s,b,t,point);
         else if (b.kind==='repel') {
           if (!t.part) {

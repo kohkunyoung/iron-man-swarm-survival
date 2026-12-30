@@ -3,7 +3,7 @@
 window.IronGame.Abilities = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Roster}) {
   function ready(s,index) {
     const skill=D.actions(s.suit)[index];
-    if (!skill || s.review || s.strike || T.returning(s) || T.charging(s) || s.hitStop?.terminal ||
+    if (!skill || s.review || s.boss?.turnCut || s.boss?.breakAway || s.strike || T.returning(s) || T.charging(s) || s.hitStop?.terminal ||
         s.mode!=='playing' || !['wave','warning','boss'].includes(s.phase) ||
         s.wreck || s.boss?.dead || s.sp<skill.cost || s.ultimateTime) return false;
     if (skill.id==='mirror') return !s.skills.length && mirrorTargets(s).length>0;
@@ -84,6 +84,15 @@ window.IronGame.Abilities = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, R
     const x=s.player.x+(D.WIDTH/2-s.player.x)*dock-sw*k/2;
     const base=s.player.y+D.PILOT_SIZE/2;
     const y=base+(D.HEIGHT*.953+hover-base)*dock-sh*k;
+    if (D.reversed(s)) {
+      // Front-facing crossed hands. The card stays upright, the bolts travel down.
+      const size=D.PILOT_SIZE+(Math.min(232,D.HEIGHT*.29)-D.PILOT_SIZE)*dock;
+      const scale=size/crossed[3],cx=s.player.x+(D.WIDTH/2-s.player.x)*dock;
+      const cy=s.player.y+(D.HEIGHT-size*.61-s.player.y)*dock;
+      const lights=[-1,1].map(side=>({x:cx+side*96*scale,y:cy+282*scale}));
+      return {i:5,t,at:1.04,sx:640,sy:578,sw:600,sh:676,x:cx-scale*300,y:cy-size/2,
+        k:scale,lights,recovery,sheet:'yasakani',front:true};
+    }
     const lights=lx?[{x:x+(lx-sx)*k,y:y+(ly-sy)*k},{x:x+(rx-sx)*k,y:y+(ry-sy)*k}]:[];
     return {i,t,at,sx,sy,sw,sh,x,y,k,lights,recovery,sheet:i===5?'sunburst':'yasakani'};
   }

@@ -5,11 +5,31 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A}) {
   const distance = (a, b) => Math.hypot(a.x-b.x, a.y-b.y);
   function charging(s) { return s.skills.some(c=>c.id==='mirror' || c.id==='lance' && !c.released); }
   function returning(s) { return !!s.hitStop?.fall || s.player.descent>0; }
+  // Look back far enough to distinguish a quick flick from 120 Hz touch jitter.
+  function turnTrail(s,p,dx,dy) {
+    const length=Math.hypot(dx,dy);
+    if (!length || s.reduced || s.map.code!=='USA' || s.suit.id!=='kizaru' ||
+        p.entry || s.ultimateTime || !['wave','boss'].includes(s.phase)) return;
+    const prev=p.motion;
+    const ux=dx/length,uy=dy/length;
+    const recent=prev && s.time-prev.at<.105;
+    const dot=recent?ux*prev.x+uy*prev.y:1;
+    const fast=recent && prev.run>=12 && (dot<-.25 || dot<.35 && length>=6);
+    if ((fast || length>41) && s.time>=(p.nextTrail||0)) {
+      p.nextTrail=s.time+.18;
+      const reach=fast?Math.min(prev.run,53):Math.min(64,length);
+      effect(s,'scatter',p.x,p.y,'#ffcf53',reach,.265,
+        {dx:fast?-prev.x:ux,dy:fast?-prev.y:uy});
+    }
+    p.motion={x:ux,y:uy,run:Math.min(65,length+(dot>.68 && recent?prev.run:0)),at:s.time};
+  }
   function move(s, dx, dy) {
     const p = s.player;
-    if (s.mode !== 'playing' || returning(s) || charging(s) || s.strike || s.hitStop?.terminal || s.phase==='flyby' || s.phase==='depart' || s.wreck?.age<.10) return;
-    p.x = clamp(p.x + dx, 12, D.WIDTH-12);
-    p.y = clamp(p.y + dy, 24, D.HEIGHT-23);
+    if (s.mode !== 'playing' || s.boss?.turnCut || s.falling?.rear || returning(s) || charging(s) || s.strike || s.hitStop?.terminal || s.phase==='flyby' || s.phase==='depart' || s.wreck?.age<.10) return;
+    const x=clamp(p.x+dx,12,D.WIDTH-12);
+    const y=clamp(p.y+(D.reversed(s)?-dy:dy),24,D.HEIGHT-23);
+    turnTrail(s,p,x-p.x,y-p.y);
+    p.x=x;p.y=y;
   }
 
   function effect(s, kind, x, y, color, size = 24, duration = .32, props) {
@@ -132,7 +152,7 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A}) {
   }
   function damagePlayer(s) {
     const p = s.player;
-    if (s.review || s.strike || s.mirror || returning(s) || s.stasis>0 || s.hitStop?.terminal || s.mode !== 'playing' || p.safe>0 || s.phase==='clear' || s.phase==='approach' || s.phase==='flyby' || s.phase==='depart' || s.wreck?.age<.10) return;
+    if (s.review || s.boss?.turnCut || s.strike || s.mirror || returning(s) || s.stasis>0 || s.hitStop?.terminal || s.mode !== 'playing' || p.safe>0 || s.phase==='clear' || s.phase==='approach' || s.phase==='flyby' || s.phase==='depart' || s.wreck?.age<.10) return;
     s.skills=s.skills.filter(c=>!s.suit.tech && (c.id!=='lance' || c.released));
     A.playPlayerHit();
     A.fall(s.suit.id,!s.lives,s.pace);
@@ -156,7 +176,7 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A}) {
     }
   }
   function live(s) {
-    if (!s.boss || s.boss.dead || s.boss.cloak || s.boss.age < 1) return s.enemies.filter(e => !e.dead && !e.rail && !e.cloak && e.y>0);
+    if (!s.boss || s.boss.dead || s.boss.cloak || s.boss.turnCut || s.boss.age < 1) return s.enemies.filter(e => !e.dead && !e.rail && !e.cloak && e.y>0);
     return s.enemies.concat(s.boss.parts).filter(e => !e.dead && !e.rail && !e.cloak && e.y>0);
   }
 
@@ -198,7 +218,7 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A}) {
   // Isolate combat rolls from route/formation randomness. Scripted collapse,
   // equipment break damage and executions call hit() directly and never roll.
   function strike(s,t,damage,port,point) {
-    if (s.review || damage<=0 || !t || t.dead || t.cloak || (t.part && (s.boss?.dead || s.boss?.cloak))) return;
+    if (s.review || damage<=0 || !t || t.dead || t.cloak || (t.part && (s.boss?.dead || s.boss?.turnCut || s.boss?.cloak))) return;
     s.critSeed=(Math.imul(s.critSeed,1664525)+1013904223)>>>0;
     const focus=s.suit.id==='shanks' && s.skills.some(c=>c.id==='haki' && c.elapsed>=.24);
     const critical=s.critSeed<(focus?.36:D.CRIT_CHANCE)*4294967296;
@@ -219,7 +239,7 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A}) {
     b.nextSupply=threshold===undefined?Infinity:threshold+Math.random()*.09;
   }
   function hit(s,t,damage,port,point,critical=false) {
-    if (damage<=0 || !t || t.dead || t.cloak || (t.part && (!s.boss || s.boss.dead || s.boss.cloak))) return;
+    if (damage<=0 || !t || t.dead || t.cloak || (t.part && (!s.boss || s.boss.dead || s.boss.turnCut || s.boss.cloak))) return;
     const before=t.hp;
     t.hp -= damage;
     t.flash = D.HIT_TIME;
@@ -233,7 +253,25 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A}) {
       notice(s,'ARMOR BREAK  ·  CORE EXPOSED');
       A.playLayerBreak();
     }
+    if (t.part==='core' && s.boss.def.id==='usa_raptor_mid' && s.boss.exposed &&
+        !s.review && !s.boss.rear) {
+      // Reserve the final duel even when armor breaks during a multi-hit Ult.
+      s.boss.breakAway=true;
+      t.hp=Math.max(t.hp,Math.min(before,t.max*.30));
+    }
     const actual=before-Math.max(0,t.hp), where=point || port || t;
+    if (t.part==='core' && actual>0 && s.boss.def.country==='USA') {
+      const b=s.boss;
+      const stage=Number(t.hp<=t.max*.72)+Number(t.hp<=t.max*.43)+Number(t.hp<=t.max*.2);
+      if (stage>(b.wear||0)) {
+        b.wear=stage;b.peelAt=s.time;
+        if (t.hp>0) effect(s,'burst',where.x,where.y,'#ffad59',46,.28);
+      }
+      if (t.hp<=0) {
+        const lateral=where.x-b.x, approach=where.vx??(where.x-s.player.x);
+        b.roll=Math.sign(Math.abs(lateral)>6?lateral:approach) || (b.bank<0?-1:1);
+      }
+    }
     if (t.part) impact(s,t,actual,where,critical);
     if (critical && actual>0) {
       s.criticals++;

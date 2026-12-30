@@ -163,6 +163,7 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
     return {chart,location,weather,forecast:forecast||weather};
   }
   function wave(s) {
+    s.vapor=[];s.surfaceMarks=[];s.player.motion=null;
     s.phase='wave'; s.clock=0; s.next=0;s.stasis=0;s.strike=null;
     s.boss=null; s.hazards=[]; s.arrival=null;
     s.waveSeed=s.map.bosses[s.encounter];
@@ -336,6 +337,7 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
     h.y=h.y0+(h.y1-h.y0)*u-4*h.arc*u*(1-u);
     if (u>=1) {
       h.fired=true;
+      if (h.kind==='shell' || h.bore || h.kind==='hellfire') crater(s,h);
       T.effect(s,'burst',h.x,h.y,'#ffae48',h.radius*1.32,.41);
       A.signature(h.kind==='torpedo'?'depth':'bomb');
       if (h.fragments) {
@@ -409,6 +411,29 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
       }
     }
   }
+  // Keep shell scars in terrain coordinates, never as lingering hit checks.
+  function crater(s,h) {
+    if (s.map.code!=='USA' || s.encounter!==0) return;
+    if (s.surfaceMarks.length>=12) s.surfaceMarks.shift();
+    s.surfaceMarks.push({x:h.x1,y:h.y1-s.scroll,r:h.radius*.88,at:s.time});
+  }
+  // Sample the sweep at fixed intervals. Each old plume remains behind
+  // at the point the moving beam actually passed, even after cancellation.
+  function steam(s,dt) {
+    s.vapor=s.vapor.filter(v=>s.time-v.at<.67);
+    for(const h of s.hazards) {
+      if (!h.fired || !['carrier','ion'].includes(h.kind)) continue;
+      h.mist=(h.mist||0)-dt;
+      if(h.mist>0)continue;
+      h.mist+=s.reduced?.16:.084;
+      const n=s.reduced?4:7;
+      for(let i=0;i<n;i++) {
+        const u=.21+.77*(i+.12+((s.time*19)%1)*.8)/n;
+        const x=h.x0+(h.x1-h.x0)*u,y=h.y0+(h.y1-h.y0)*u;
+        if(y>s.boss.y+s.boss.height*.48) s.vapor.push({x,y,at:s.time,scroll:s.scroll});
+      }
+    }
+  }
   function updateHazards(s,dt) {
     s.hazards=s.hazards.filter(h=>{
       if (h.ordnance) return updatePayload(s,h,dt);
@@ -434,6 +459,7 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
           if (h.warn>0) return true;
           h.fired=true;
           if (h.kind==='ion' && h.mount.index<2 && s.boss.def.id==='usa_ford') h.mount.recoil=1;
+          if (h.kind==='shell' || h.kind==='shock') crater(s,h);
           if(h.full) heavy.impact(s,h);
           else A.signature(h.kind);
           if (h.kind==='pulse') {
@@ -650,6 +676,10 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
     const old=s.boss;
     if (!s.review || s.mode!=='paused' || !old || old.dead || !Number.isInteger(index) ||
         index<0 || index>=old.program.length) return false;
+    if (old.rear || old.turnCut) {
+      s.player.y=D.HEIGHT-118;s.player.motion=null;
+    }
+    s.vapor=[];s.surfaceMarks=[];
     s.strike=null;s.enemies=[];s.shots=[];s.bullets=[];s.effects=[];s.notice=null;
     const b=spawnBoss(s,old.def.id,index);
     b.age=1.15;
@@ -1232,9 +1262,44 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
     if (b.def.world) return Ops.locate(b);
     locateUSA(b);
   }
+  function rearAmbush(s,b) {
+    // No stray shots or stale locks across the change of view. The pose
+    // runs on the fixed combat clock, so pause and review seek are exact.
+    T.clear(s);s.ray=s.notice=null;s.shots=[];s.effects=[];
+    b.cloak=b.ambush=null;b.breakAway=false;
+    b.turnCut={age:0,x:s.player.x/D.WIDTH,y:s.player.y/D.HEIGHT};
+    b.attack='rage';b.round++;
+    s.player.motion=null;
+    A.signature('vanish');
+    if (s.review) s.reviewed.at(-1).moves.push('rage');
+  }
+  function turnStep(s,b,dt) {
+    const a=b.turnCut,prev=a.age,p=s.player;
+    a.age+=dt;s.time+=dt;s.scroll+=dt*s.map.speed*.47;
+    if(p.shield>0) p.shield=Math.max(0,p.shield-dt);
+    p.safe=Math.max(0,p.safe-dt);
+    if (prev<.54 && a.age>=.54) A.signature('six');
+    if (prev<.86 && a.age>=.86) A.signature('overtake');
+    const u=T.clamp((a.age-1.08)/.94,0,1);
+    const dst=Math.min(.18,a.y*.63);
+    p.y=Math.max(36,D.HEIGHT*(a.y+(dst-a.y)*u*u*(3-2*u)));
+    if (a.age<D.REAR_CUT) return;
+    // From this point all world coordinates are relative to the pilot's
+    // forward direction. The HUD and the terrain remain in screen space.
+    b.turnCut=null;b.rear=true;b.age=1.15;
+    p.y=D.HEIGHT-p.y;p.entry=0;p.safe=Math.max(p.safe,.66);
+    for (const item of s.items) {item.y=D.HEIGHT-item.y;item.vy*=-1;}
+    locate(b);
+    heavy.salvo(s,b);
+    b.ragedExposed=true;b.sinceRage=0;b.nextRage=Infinity;
+    b.deck=b.deck.filter(move=>move!=='rage');
+  }
   function salvo(s,b) {
     if (b.deck[0]==='rage') {
       b.deck.shift();
+      if (b.def.id==='usa_raptor_mid' && (b.exposed || s.review) && !b.rear) {
+        rearAmbush(s,b);return;
+      }
       b.attack='rage';b.round++;
       heavy.salvo(s,b);
       if (b.def.id==='usa_ford') trainFord(s,b,0);
@@ -1350,7 +1415,7 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
     locate(b);
     if (b.def.id==='usa_ford') trainFord(s,b,dt);
     if (b.def.pattern==='emals') launchDeck(s,b,dt);
-    if (b.timer<=0 && !b.hold && !b.ambush && !b.cloak && !b.queue.length && !b.launches?.length && (!s.review || b.deck.length)) {
+    if (!b.breakAway && b.timer<=0 && !b.hold && !b.ambush && !b.cloak && !b.queue.length && !b.launches?.length && (!s.review || b.deck.length)) {
       const phaseChange=b.exposed && !b.ragedExposed;
       const due=phaseChange || b.elapsed>=(b.nextRage??(b.mid?9:12));
       if (!s.review && due && !(b.launch<7) && b.sinceRage>=(phaseChange?2:b.exposed?3:4)) b.deck.unshift('rage');
@@ -1464,7 +1529,13 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
       s.phase='down'; s.clock=0; s.shots=[]; s.notice=null;
       s.falling=s.boss; s.boss=null;s.ray=null;
       if (s.falling.def.id==='usa_apache') s.falling.rotorEpoch=s.time;
-    } else if (s.phase==='down' && s.clock>=1.48 && !s.ultimateTime) {
+    } else if (s.phase==='down' && s.clock>=1.48 && !s.ultimateTime &&
+               (!s.falling.rear || s.falling.returnAge>=.68)) {
+      if (s.falling.rear) {
+        for (const item of s.items) {item.y=D.HEIGHT-item.y;item.vy*=-1;}
+        s.player.y=D.HEIGHT-118;s.player.motion=null;s.player.safe=Math.max(s.player.safe,.5);
+        s.shots=[];s.effects=[];s.ray=null;
+      }
       s.falling=null;
       s.phase='wave';s.clock=s.sector.midAt??s.waveLength;
       if (s.clock<s.waveLength) A.setBgmIntensity('normal');
@@ -1516,6 +1587,9 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
       return;
     }
     if (!s.review && s.phase!=='clear') s.elapsed+=dt;
+    const duel=s.boss;
+    if (duel?.breakAway && !s.ultimateTime && !s.skills.length) rearAmbush(s,duel);
+    if (duel?.turnCut) {turnStep(s,duel,dt);return;}
     if (s.hitStop && (s.hitStop.life-=dt)<=0) s.hitStop=null;
     if (s.phase==='flyby' || s.phase==='approach' || s.phase==='warning') {
       const trigger=D.plateStart(s)+.06;
@@ -1527,6 +1601,13 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
     }
     if (s.phase==='down' && s.falling?.def.country==='USA') {
       s.clock+=dt;
+      const fall=s.falling;
+      if (fall.rear && !s.ultimateTime && s.clock>=.80) {
+        fall.returnY??=s.player.y/D.HEIGHT;
+        fall.returnAge=Math.min(.68,(fall.returnAge||0)+dt);
+        const v=fall.returnAge/.68,y=fall.returnY*D.HEIGHT;
+        s.player.y=y+(118-y)*v*v*(3-2*v);
+      }
       const u=T.clamp((s.clock-.94)/.54,0,1);
       const rate=s.clock<.075?0:.28+.72*u*u*(3-2*u);
       dt*=rate;
@@ -1610,12 +1691,14 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
     const step=frozen?0:domain?dt*.23:dt;
     const groundStep=s.map.speed*step*(s.phase==='clear'?2:1);
     s.scroll+=groundStep;
+    if (s.surfaceMarks.length) s.surfaceMarks=s.surfaceMarks.filter(m=>m.y+s.scroll<D.HEIGHT+m.r*2);
     if (s.phase!=='clear') {
       if (!frozen) {
         enemies(s,step,groundStep);
         updateHazards(s,step);
+        if (s.map.code==='USA' && s.encounter===1 && (s.vapor.length || s.hazards.length)) steam(s,step);
         if (s.boss) bossMotion(s,step);
-        if (s.strike) return;
+        if (s.strike || s.boss?.turnCut) return;
       }
       if (!s.review) {
         Skills.update(s,dt);
