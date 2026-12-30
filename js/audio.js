@@ -164,6 +164,45 @@ window.IronGame = window.IronGame || {};
     playNoise(0.08, 0.09, 'highpass', 3200, 1400, 0.01);
   }
 
+  // One sustained voice from P6 through P10, including changes of target.
+  let beam=null;
+  function guidedBeam(power=0,contact=false) {
+    const tier=power-window.IronGame.Data.SEEKER;
+    if (tier<0 || !unlocked || muted || document.hidden || !effectsLevel ||
+        !ctx || ctx.state!=='running') {
+      if (!beam) return;
+      const {source,bus}=beam;
+      beam=null;
+      mix(bus,0,.014);
+      source.stop(ctx.currentTime+.085);
+      return;
+    }
+    if (beam && beam.source.context!==ctx) beam=null;
+    if (beam && beam.tier===tier && beam.contact===contact) return;
+    const rate=1+.032*tier, cutoff=(contact?3600:1950)+tier*160;
+    const now=ctx.currentTime;
+    if (!beam) {
+      const source=ctx.createBufferSource(), filter=ctx.createBiquadFilter(), bus=ctx.createGain();
+      source.buffer=banks.guidedBeam ||= window.IronGame.Synthesis.guidedBeam(ctx);
+      source.loop=true;
+      filter.type='lowpass';
+      filter.frequency.value=cutoff;
+      filter.Q.value=.4;
+      bus.gain.value=0;
+      source.connect(filter);filter.connect(bus);bus.connect(sfxGain);
+      source.onended=()=>{source.disconnect();filter.disconnect();bus.disconnect();};
+      source.playbackRate.setValueAtTime(rate*.56,now);
+      source.playbackRate.setTargetAtTime(rate,now,.038);
+      source.start(now);
+      beam={source,filter,bus,tier,contact};
+    } else {
+      if (tier!==beam.tier) beam.source.playbackRate.setTargetAtTime(rate,now,.07);
+      beam.filter.frequency.setTargetAtTime(cutoff,now,.045);
+      beam.tier=tier;beam.contact=contact;
+    }
+    mix(beam.bus,contact?.205:.175,.026);
+  }
+
   // [키자루 전용] 팔척경 거울 반사 광속 이동음
   function playKizaruWarp() {
     if (!canPlay('kizaruWarp', 100)) return;
@@ -711,6 +750,7 @@ window.IronGame = window.IronGame || {};
 
   function levels(music, effects) {
     musicLevel = music / 100; effectsLevel = effects / 100;
+    if (!effectsLevel) guidedBeam();
     mix(sfxGain, cfg.sfx * effectsLevel, 0.025);
     syncBgm();
   }
@@ -889,6 +929,7 @@ window.IronGame = window.IronGame || {};
     }
   }
   function stopBgm() {
+    guidedBeam();
     rotor(false);
     silence();
     bgmActive = false;
@@ -899,6 +940,7 @@ window.IronGame = window.IronGame || {};
 
   function setMuted(nextMuted) {
     muted = !!nextMuted;
+    if (muted || document.hidden) guidedBeam();
     mix(masterGain, muted || document.hidden ? 0 : cfg.master, 0.008);
     syncBgm();
     return muted;
@@ -1104,7 +1146,7 @@ window.IronGame = window.IronGame || {};
     setBgmIntensity: setBgmIntensity,
     getBgmIntensity: function () { return intensity; },
     playDeparture: playDeparture,
-    playKizaruLaser: playKizaruLaser,
+    playKizaruLaser: playKizaruLaser, guidedBeam,
     playKizaruWarp: playKizaruWarp,
     signature, rotor, playSaber, playCrayon, playCannon, pilotCue,
     playGojoBlue: playGojoBlue,

@@ -253,6 +253,25 @@ window.IronGame.Synthesis=(function() {
       }
     });
   }
+  // Continuous energy beam. Whole cycles close the phase at the loop seam.
+  // Only the turbulent air fades across the seam, never the beam itself.
+  function guidedBeam(ctx) {
+    const n=3*sr, buffer=ctx.createBuffer(1,n,sr), out=buffer.getChannelData(0);
+    let seed=38291, high=0, low=0;
+    for (let i=0;i<n;i++) {
+      const a=tau*i/n;
+      const drift=1.4*Math.sin(5*a)+.6*Math.sin(13*a);
+      const field=468*a+drift+.48*Math.sin(79*a);
+      const arc=2*field+1.7*Math.sin(963*a+.7*Math.sin(19*a))+.41*Math.sin(197*a);
+      seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+      high+=.74*(seed/2147483648-1-high);
+      low+=.16*(high-low);
+      const hiss=(high-low)*Math.min(1,i/180,(n-i)/180);
+      out[i]=Math.tanh(.27*Math.sin(field)+.27*Math.sin(arc)+.16*Math.sin(4*field+.87*Math.sin(arc))
+        +.088*Math.sin(3386*a+2.7*Math.sin(548*a+drift))+.43*hiss);
+    }
+    return buffer;
+  }
   function rotor(ctx) {
     // Sixteen blade passes per second, slightly staggered between channels.
     return render(ctx,2,true,(layer,air,tone)=>{
@@ -297,5 +316,5 @@ window.IronGame.Synthesis=(function() {
       }
     });
   }
-  return {title,defeat,sector,approach,rotor,brakeRotor,abrams};
+  return {title,defeat,sector,approach,guidedBeam,rotor,brakeRotor,abrams};
 })();

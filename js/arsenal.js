@@ -224,7 +224,6 @@ window.IronGame.Arsenal = (function ({Data:D, Audio:A, Tactics:T}) {
       T.strike(s,target,s.suit.damage*D.GUIDED[tier],port,{...point,vx:point.x-points.at(-2).x});
       if (!s.reduced) T.effect(s,'spark',point.x,point.y,'#fff295',19,.13);
     }
-    A.playKizaruLaser();
   }
   function main(s) {
     const {player:p,suit,power}=s;

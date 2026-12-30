@@ -15,6 +15,7 @@ class Handler(SimpleHTTPRequestHandler):
 
 
 INIT = """
+window.beamStarts=0;window.beamStops=0;
 window.jetStarts=[];window.jetStops=0;
 window.rotors=0;window.crisis=0;window.cues=[];window.titleStarts=0;window.titleStops=0;window.crashes=[];window.collapses=[];
 window.printed=new Set();window.music=[];window.intros=[];
@@ -30,6 +31,9 @@ if (window.AudioBufferSourceNode) {
   for (const name of ['start','stop']) {
     const original=proto[name];
     proto[name]=function(...args) {
+      if (this.loop && this.buffer?.numberOfChannels===1 && this.buffer.duration===3) {
+        if (name==='start') beamStarts++; else beamStops++;
+      }
       if (name==='start' && this.buffer?.sampleRate===24000 && this.buffer.numberOfChannels===2) {
         if (this.loop && this.buffer.duration===2) rotors++;
 
@@ -691,7 +695,7 @@ def check_review(browser, url):
     page.tap('#btn-resume')
     run("window.before=s.time;tick(40)")
     assert run("Math.abs(s.time-before-1)<.01")
-    # Fire actual P6 bursts. The hit marker, floating amount and recorded loss
+    # Fire the P6 beam. The hit marker, floating amount and recorded loss
     # should all agree, with the boss health still hidden.
     run("""() => {
       s.player.safe=100;s.enemies=[];s.power=6;s.shots=[];s.fire=0;
@@ -702,7 +706,25 @@ def check_review(browser, url):
       const delta=b.parts.reduce((n,o)=>n+o.max-o.hp,0);
       if(Math.abs(delta-b.hit.amount)>.01) throw Error('Damage mismatch');
     }""")
+    if run('!!window.AudioBufferSourceNode'):
+        assert run("s.ray && beamStarts===1 && beamStops===0")
+        run("s.power=10;tick(22)")
+        assert run("s.ray && beamStarts===1 && beamStops===0")
+        page.tap('#btn-pause')
+        assert run("beamStops===1")
+        page.tap('#btn-resume')
+        run("tick(2)")
+        assert run("beamStarts===2")
+        run("s.sp=150; IronGame.Abilities.use(s,3);tick(2)")
+        assert run("!s.ray && beamStops===2")
+        run("tick(125)")
+        assert run("s.ray && beamStarts===3")
+        run("IronGame.Audio.setMuted(true);tick(2)")
+        assert run("beamStarts===3 && beamStops===3")
+        run("IronGame.Audio.setMuted(false);tick(2)")
+        assert run("beamStarts===4")
     page.tap('#btn-pause');page.tap('#btn-pause-lobby');page.tap('#btn-pilot-confirm')
+    assert run("beamStarts===beamStops")
     # With a cold cache, the next map must be requested
     # during the Abrams duel, well before the first Navy frame.
     assert url+'art/usa_harbor.webp' in requested

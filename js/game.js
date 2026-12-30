@@ -679,6 +679,8 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
       const dt=last===null ? 1/60 : T.clamp((now-last)/1000,0,.1);
       last=now;
       Campaign.advance(s,dt,direction());
+      // Follow the rendered column, independent of damage ticks and game speed.
+      A.guidedBeam(s.mode==='playing' && s.ray ? s.power : 0, !!s.ray?.port);
       hud();
       Renderer.renderGame(s);
       if (s.mode==='result') result();

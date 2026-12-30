@@ -1527,7 +1527,7 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
       if (s.clock>=s.waveLength && s.sector && s.cutIns) {
         if (s.ultimateTime>0 || T.charging(s)) return;
         s.phase=s.sector.intro?'approach':'flyby'; s.clock=0;
-        T.clear(s); s.enemies=[]; s.shots=[]; s.effects=[]; s.notice=null;
+        T.clear(s); s.enemies=[]; s.shots=[]; s.effects=[]; s.notice=s.ray=null;
         s.player.entry=0;
         A.setBgmIntensity('intense');
         if (s.phase==='flyby') A.flyby(0,s.pace);
@@ -1568,7 +1568,7 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
       if (s.encounter===s.map.bosses.length-1) settle(s);
       else {
         s.phase='depart';s.clock=0;
-        s.shots=[];s.effects=[];s.notice=null;
+        s.shots=[];s.effects=[];s.notice=s.ray=null;
         A.playDeparture();
       }
     } else if (s.phase==='clear' && s.clock>=3.85) {

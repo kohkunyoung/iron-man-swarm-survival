@@ -2202,3 +2202,37 @@ test('나이트호크 폭격은 투하 전 격추로 취소되며 투하 후에�
   assert.ok(first.fired && Math.hypot(first.x-x,first.y-y)<1e-6);
   C.advance(s,.4);assert.ok(!s.hazards.includes(first));
 });
+
+test('키자루 P1~5만 단발음을 내고 P6~10 유도 광선은 피해 주기마다 다시 발사하지 않는다',t=>{
+  const audio=IronGame.Audio;
+  const shots=t.mock.method(audio,'playKizaruLaser',()=>{});
+  const s=fresh('kizaru',1);
+  for (let power=1;power<=10;power++) {
+    s.power=power;
+    for (let i=0;i<5;i++) { s.fire=0;G.update(s,1/120); }
+    assert.equal(!!s.ray,power>=D.SEEKER);
+    assert.equal(shots.mock.callCount(),Math.min(power,5)*5);
+  }
+  s.midDefeated=true;s.clock=s.waveLength-.001;
+  C.advance(s,.02);
+  assert.equal(s.phase,'approach');assert.equal(s.ray,null);
+});
+
+test('빔 합성은 루프 경계에서 튀거나 끊기지 않고 일정한 음량을 유지한다',()=>{
+  require('../js/synthesis.js');
+  const sound=IronGame.Synthesis.guidedBeam({createBuffer(ch,n,sr){
+    const data=new Float32Array(n);
+    return {getChannelData:()=>data,sampleRate:sr};
+  }});
+  const v=sound.getChannelData(0),block=sound.sampleRate/40;
+  // The seam spans one sample. Its slope must match both neighbours.
+  const step=v[0]-v.at(-1);
+  assert.ok(Math.abs(step-(v.at(-1)-v.at(-2)))<.04);
+  assert.ok(Math.abs(step-(v[1]-v[0]))<.04);
+  assert.ok(v.every(x=>Math.abs(x)<1));
+  for (let i=0;i<v.length;i+=block) {
+    const samples=v.subarray(i,i+block);
+    const rms=Math.sqrt(samples.reduce((a,b)=>a+b*b,0)/samples.length);
+    assert.ok(rms>.15 && rms<.48);
+  }
+});
