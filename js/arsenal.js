@@ -217,7 +217,7 @@ window.IronGame.Arsenal = (function ({Data:D, Audio:A, Tactics:T}) {
       const blend=u*u*(3-2*u);
       points.push({x:tip.x+(tx-tip.x)*blend,y:tip.y+(ty-tip.y)*u});
     }
-    const tier=s.power-D.SEEKER, width=19+tier;
+    const width=23;
     let contact=null;
     for (let i=1;i<points.length;i++) {
       contact=firstContact(s,targets,points[i-1],points[i],width/2);
@@ -231,28 +231,28 @@ window.IronGame.Arsenal = (function ({Data:D, Audio:A, Tactics:T}) {
     if (!fire) return;
     if (contact) {
       const {target,point,port}=contact;
-      T.strike(s,target,s.suit.damage*D.GUIDED[tier],port,{...point,vx:point.x-points.at(-2).x});
+      T.strike(s,target,s.suit.damage*D.GUIDED,port,{...point,vx:point.x-points.at(-2).x});
       if (!s.reduced) T.effect(s,'spark',point.x,point.y,'#fff295',19,.13);
     }
   }
   function main(s) {
     const {player:p,suit,power}=s;
     if (suit.tech) return window.IronGame.Roster.main(s);
-    if (power===D.SEEKER) return homing(s);
+    if (power===suit.maxPower) return homing(s);
     if (suit.id==='kizaru') {
       // Keep every muzzle on the field, including at the edges on touch screens.
-      const span=12*(power-1), x=T.clamp(p.x,span/2+4,D.WIDTH-span/2-4);
-      const damage=suit.damage*D.PWR[power-1]/power;
+      const lanes=Math.min(5,power), span=12*(lanes-1), x=T.clamp(p.x,span/2+4,D.WIDTH-span/2-4);
+      const damage=suit.damage*D.PWR[power-1]/lanes;
       const tip=s.map.code==='USA'?flightTip(s):null;
-      for (let i=0;i<power;i++) {
+      for (let i=0;i<lanes;i++) {
         const dx=i*12-span/2;
         // Stagger the muzzle line into a chevron, retaining parallel trajectories.
         const lift=power<4 ? 18 : 13+span/2-Math.abs(dx);
         const shoulder=power>=4 && Math.abs(dx)===span/2;
         const hand=shoulder?null:tip;
-        const originY=hand?hand.y-9-(power===5 && dx===0?12:0):p.y-lift;
-        shot(s,'ray',x+dx,originY,0,-1120,suit.color,damage,4,
-          {pierce:true,originY,tip:hand,flashTip:i===Math.floor(power/2),shoulder:shoulder?Math.sign(dx):0});
+        const originY=hand?hand.y-9-(lanes===5 && dx===0?12:0):p.y-lift;
+        shot(s,'ray',x+dx,originY,0,-1120,suit.color,damage,4+Math.max(0,power-5)*.33,
+          {pierce:true,originY,tip:hand,flashTip:i===Math.floor(lanes/2),shoulder:shoulder?Math.sign(dx):0});
       }
       A.playKizaruLaser();
       return;
@@ -329,7 +329,7 @@ window.IronGame.Arsenal = (function ({Data:D, Audio:A, Tactics:T}) {
     s.fire-=dt;
     const fire=s.fire<=0;
     if (fire) s.fire+=s.suit.interval;
-    if (s.suit.id==='kizaru' && s.power>=D.SEEKER) {
+    if (s.suit.id==='kizaru' && s.power===s.suit.maxPower) {
       if (!s.skills.some(c=>c.id==='strike' && c.elapsed<.52)) guided(s,fire);
       else s.ray=null;
     } else {

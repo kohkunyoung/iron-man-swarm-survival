@@ -453,6 +453,7 @@ window.IronGame.Operations=(function ({Data:D,Tactics:T,Audio:A,Arsenal,Atlas}) 
         const schedule={blindside:[1.23,.106,5],mirror:[1.25,.35,3],afterburn:[1.18,.181,7]};
         const [start,step,n]=schedule[a.move];
         if (a.emitted<n && a.age>=start+step*a.emitted) {
+          locate(b);
           const j=a.emitted++;
           const heading=p=>Math.atan2(a.y-p.y,a.x-p.x);
           if (a.move==='blindside') {
@@ -472,7 +473,6 @@ window.IronGame.Operations=(function ({Data:D,Tactics:T,Audio:A,Arsenal,Atlas}) 
             const m=fire(s,p,Math.PI/2,.41*speed,'mine');
             m.fuse=.66+.082*(j%2);m.count=8;
           }
-          T.effect(s,'burst',core.x,core.y,'#d7f7ff',18,.13);
           A.signature(a.move==='mirror'?'rocket':a.move==='blindside'?'intercept':'emals');
         }
       }
@@ -492,7 +492,7 @@ window.IronGame.Operations=(function ({Data:D,Tactics:T,Audio:A,Arsenal,Atlas}) 
         if (old<2.46 && b.cloak.age>=2.46) A.signature('glitch');
         if (b.cloak.age>=3.05) b.cloak=null;
       }
-      flush(s,b,dt);
+      if (b.def.country!=='USA') flush(s,b,dt);
     }
     function flush(s,b,dt) {
       if (b.queue?.length) b.queue=b.queue.filter(q=>{

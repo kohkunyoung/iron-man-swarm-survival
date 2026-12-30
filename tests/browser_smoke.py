@@ -714,9 +714,13 @@ def check_ui(page, url):
     assert run("s.uses===4 && s.ultimateTime>0 && !s.cutin")
     run("""() => {
       tick(221);
-      IronGame.Tactics.drop(s,'P',s.player.x,s.player.y);
-      tick(2);
-      if (s.power!==6 || !s.ray || s.shots.some(b=>b.kind==='seeker') || document.querySelector('#hud-power').textContent!=='LOCK 6') throw Error('Homing HUD');
+      for (let power=6;power<=10;power++) {
+        IronGame.Tactics.drop(s,'P',s.player.x,s.player.y);
+        tick(2);
+        const hud=power===10?'MAX 10':'PWR '+power;
+        if (s.power!==power || !!s.ray!==(power===10) || document.querySelector('#hud-power').textContent!==hud)
+          throw Error('Homing HUD '+power);
+      }
       s.player.safe=0;
       s.bullets=[{x:s.player.x+20,y:s.player.y,vx:0,vy:0,r:4}];
       const grazes=s.grazes; tick(2);
@@ -724,7 +728,7 @@ def check_ui(page, url):
       s.bullets.push({x:s.player.x,y:s.player.y,vx:0,vy:0,r:4});
       tick();
     }""")
-    assert run("s.lives===2 && s.power===5 && s.hitStop.fall")
+    assert run("s.lives===2 && s.power===9 && s.hitStop.fall")
     run("tick(60)")
     assert run("s.player.descent>0 && !s.hitStop")
     run("tick(28)")
@@ -880,10 +884,10 @@ def check_review(browser, url):
     page.tap('#btn-resume')
     run("window.before=s.time;tick(40)")
     assert run("Math.abs(s.time-before-1)<.01")
-    # Fire the P6 beam. The hit marker, floating amount and recorded loss
+    # Fire the P10 beam. The hit marker, floating amount and recorded loss
     # should all agree, with the boss health still hidden.
     run("""() => {
-      s.player.safe=100;s.enemies=[];s.power=6;s.shots=[];s.fire=0;
+      s.player.safe=100;s.enemies=[];s.power=10;s.shots=[];s.fire=0;
       const b=C.spawnBoss(s);b.age=1.15;C.locate(b);
       for(let frame=0;frame<60 && !b.hit;frame++) tick();
       if(!b.hit || !b.contact || [...printed].some(name=>/^[−-][0-9]/.test(name)) || !printed.has(Math.round(b.hit.amount).toLocaleString('en-US')))
@@ -1184,6 +1188,13 @@ def check_roster(browser, url):
         scenes.add(page.locator('.sky .visible').get_attribute('data-scene'))
         page.evaluate('tick(485)')
     assert len(scenes)==4
+    assert page.locator('h1 .admirals').evaluate("async img=>{await img.decode();return img.naturalWidth>=1000}")
+    assert page.evaluate('''() => {
+      const badges=[...document.querySelectorAll('.card .origin')];
+      const crew=badges.filter(x=>x.textContent==='One Piece');
+      return crew.length===4 && new Set(crew.map(e=>e.innerHTML)).size===1 &&
+        new Set(badges.map(e=>e.querySelector('svg').innerHTML)).size===4;
+    }''')
     for i in range(4):
         page.tap('#pilot-next')
     for index,pilot in enumerate(['akainu','aokiji'],5):

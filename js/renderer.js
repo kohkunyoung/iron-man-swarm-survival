@@ -133,7 +133,7 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
   // Only borrow the paintings from the naval atlas. US patrols use their
   // own formation, fire clock and target rules, independent of boss dives.
   const seaArt={attackSub:'n3',frigate:'n5',tender:'n12'};
-  const unitWidth={attackSub:26,frigate:21,tender:26,f117:64,f35c:53,f16:48,a10:67,m113:37,deck:59,stryker:38,bradley:42,burke:26,raptor:51,hornet:50,valkyrie:56,cargo:83};
+  const unitWidth={blue_angel:62,attackSub:26,frigate:21,tender:26,f117:64,f35c:53,f16:48,a10:67,m113:37,deck:59,stryker:38,bradley:42,burke:26,raptor:51,hornet:50,valkyrie:56,cargo:83};
   // Separate once into small textures. Hit masks are cached per texture too.
   const atlasRects={f35c:[45,29,538,568],a10:[632,27,615,570],
     m113:[143,655,340,560],f16:[668,642,543,591]};
@@ -218,7 +218,7 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
     const plume=14+boost*22+(reduced?0:sin(e.age*32)*1.5);
     g.save();
     g.translate(round(e.x),round(e.y));
-    g.rotate(e.bank||0);
+    g.rotate(e.heading??e.bank??0);
     for (const side of [-1,1]) {
       const x=side*5;
       line(30*side,-5,32*side,-18-boost*14,1,'#dedcff85');
@@ -233,11 +233,25 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
   }
   function drawUnit(e,art,sprite) {
     const w=unitWidth[e.model]*(e.kind==='heavy'?1.56:1), h=w*art.height/art.width;
+    if (e.wake) {
+      g.save();
+      for (let i=1;i<e.wake.length;i++) {
+        const a=e.wake[i-1],b=e.wake[i],k=i/e.wake.length;
+        g.globalAlpha=k*.55;
+        line(a.x,a.y,b.x,b.y,8-5*k,'#ebf6ff');
+      }
+      g.restore();
+    }
     g.save();
     g.translate(round(e.x),round(e.y));
-    g.rotate(e.bank||0);
+    g.rotate(e.heading??e.bank??0);
     g.imageSmoothingEnabled=true;
-    if (e.model==='valkyrie') {
+    if (e.model==='blue_angel') {
+      for (const d of [-1,1]) {
+        line(4*d,-17,4*d,-29,3.5,'#ff971d');
+        line(4*d,-17,4*d,-25,1.8,'#fff6bb');
+      }
+    } else if (e.model==='valkyrie') {
       const y=-h*.33, burn=9+sin(e.age*35)*2;
       line(0,y,0,y-burn,5,'#ff731eab');
       line(0,y,0,y-burn*.74,2,'#fff0a7');
@@ -289,7 +303,7 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
   }
   function roleFx(e,s) {
     if (e.role==='fast') {
-      g.save();g.translate(e.x,e.y);g.rotate(e.bank||0);
+      g.save();g.translate(e.x,e.y);g.rotate(e.heading??e.bank??0);
       for(const dir of [-1,1]) {
         line(dir*6,-13,dir*6,-63,4,'#21d7ffb3');
         line(dir*6,-13,dir*8,-87,1.4,'#e9ffffbb');
@@ -309,7 +323,7 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
         ring(x,y,r,D.THREAT,2);
         ring(x,y,r*(1-e.lock.u),'white',1.5);
       }
-      g.translate(e.x,e.y);g.rotate(e.bank||0);
+      g.translate(e.x,e.y);g.rotate(e.heading??e.bank??0);
       line(0,-13,0,-49,6,'#ff003c');
       line(0,-13,0,-43,2,'white');
       for (const k of [-1,1]) {
@@ -378,7 +392,7 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
     if (e.role && Stages.hull('flights')) {
       const sheet=Stages.hull('flights'), sz=sheet.width/3, fast=e.role==='fast';
       const frame=Math.min(2,Math.floor((fast?e.age:e.lock?.u||0)*(fast?6.7:4.85)));
-      g.save();g.translate(e.x,e.y);g.rotate(e.bank);
+      g.save();g.translate(e.x,e.y);g.rotate(e.heading??e.bank);
       const size=fast?49:46;
       g.drawImage(sheet,sz*frame+1,fast?1:sz+1,sz-2,sz-2,-size/2,-size/2,size,size);
       g.restore();
@@ -433,7 +447,7 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
       const size={fighter:40,supply:60,heavy:86}[e.kind];
       const sprite=e.emals?sprites.j15:e.kind==='supply' ? sprites.supply : (e.kind==='heavy' ? sprites.heavies[art] : sprites.fighters[art]) || sprites.fighters.kor;
       g.save(); g.translate(round(x),round(y));
-      if (e.bank) g.rotate(e.bank);
+      if (e.bank) g.rotate(e.heading??e.bank);
       for (const side of [-1,1]) {
         const dx=size*.2*side;
         rect(dx-2,-size*.46,5,11,'#ff5138');
@@ -595,17 +609,6 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
       if (t.dead) {
         US.brokenMount(g,b,t,o,time,reduced);
         continue;
-      }
-      if (b.def.id==='usa_af1') continue;
-      const core=t.index===3, color=core ? (b.exposed?'#ff346c':'#ffcd65') : t.index===2?'#94eaff':'#ffb246';
-      if (core) {
-        const r=16+sin(time*6)*2;
-        for (const i of [-1,1]) for (const j of [-1,1]) {
-          rect(o.x+i*r-1,o.y+j*r,3,-j*7,color);
-          rect(o.x+i*r,o.y+j*r-1,-i*7,3,color);
-        }
-      } else {
-        disc(o.x,o.y,5,'#200b30'); disc(o.x,o.y,3,color); rect(o.x-1,o.y-2,2,3,'white');
       }
     }
   }
@@ -774,6 +777,8 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
         line(xx,-.36*h,xx,-.6*h,5,'#ffe597');
       }
       g.drawImage(ship,-w/2,-h/2,w,h);
+      g.save();g.rotate(-b.bank);g.translate(-b.x,-b.y);
+      US.armament(g,s,b);g.restore();
       if (!s.reduced) {
         const u=ease((t-1.02)/.82);
         g.scale(1,.35);
@@ -1382,7 +1387,7 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
   function commandEntry(s) {
     const W=D.WIDTH,H=D.HEIGHT,cx=W/2,t=s.clock,short=!s.cutIns;
     const sat=x=>T.clamp(x,0,1), smooth=x=>sat(x)**2*(3-2*sat(x));
-    const ship=Stages.hull('usa_af1'),wing=Stages.hull('usa_raptor');
+    const ship=Stages.hull('usa_af1'),wing=Stages.hull('usa_blue_angel');
     const {width:w,top}=window.IronGame.Campaign.geometry('executive');
     const u=smooth(short?t/2.2:(t-3.04)/3.97), exit=smooth((t-s.arrival.duration+.81)/.81);
     const open=short?1:smooth((t-1.1)/.49);
@@ -1428,6 +1433,7 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
       const y=-w*.53+(top+8*sin(1.15*1.6)+w*.53)*u;
       shadow(ship,cx+7,y+18,span,span,.5);
       g.drawImage(ship,cx-span/2,y-span/2,span,span);
+      US.installed(g,'usa_af1',cx,y,span);
       for(const d of [-1,1]) {
         const x=cx+d*span*.486;
         const pulse=s.reduced?.65:Math.max(0,sin(t*8))**5;
@@ -1448,7 +1454,7 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
           line(k*6,-21,k*6,-91,5,'#4794ff73');
           line(k*6,-21,k*6,-65,2,'#d0f6ff');
         }
-        g.drawImage(wing,-width/2,-width*.675,width,width*1.35);
+        g.drawImage(wing,-width/2,-width/2,width,width);
         g.restore();
       }
     }

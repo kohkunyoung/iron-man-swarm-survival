@@ -127,7 +127,7 @@ window.IronGame.WorldArt=(function({Data:D, Arsenal, Stages, Campaign, Entrance,
     const side=big?106:e.kind==='gunboat'?78:e.ground?61:49;
     const scale=side/Math.max(image.width,image.height);
     const w=image.width*scale,h=image.height*scale;
-    g.save();g.translate(e.x,e.y);g.rotate(e.bank||0);
+    g.save();g.translate(e.x,e.y);g.rotate(e.heading??e.bank??0);
     if(medium==='sea') wake(g,w,h,s.time,false,s.reduced);
     else if(kind==='jet' || kind==='drone') turbines(g,w,h,s.time,false,kind==='jet',e.hull);
     else if (medium==='land') ellipse(g,4,6,w*.55,h*.46,'#0c061a7a');
@@ -320,6 +320,7 @@ window.IronGame.WorldArt=(function({Data:D, Arsenal, Stages, Campaign, Entrance,
         else scorch(g,x,y,Math.min(15,p.r),time,reduced);
         continue;
       }
+      if (def.country==='USA') continue;
       if(core) {
         const r=13+2*sin(5*time),c=b.exposed?'#ff7646':'#ffdc69';
         for (const d of [-1,1]) for(const z of [-1,1]) {
@@ -377,6 +378,8 @@ window.IronGame.WorldArt=(function({Data:D, Arsenal, Stages, Campaign, Entrance,
     if (rise) {
       if (b.def.pattern==='virginia') {
         US.submarine(g,{...b,y:center,age:1.15*rise},ship,s.time,s.reduced);
+        g.save();g.globalAlpha*=ease((rise-.61)/.39);
+        US.installed(g,b.def.id,x,center,w);g.restore();
       } else {
         g.save();g.globalAlpha=rise;
         g.drawImage(ship,x-w/2,center-h/2,w,h);
@@ -443,7 +446,10 @@ window.IronGame.WorldArt=(function({Data:D, Arsenal, Stages, Campaign, Entrance,
         const pose={...b,x:cx,y:cy,width:w*factor,height:h*factor,bank:tilt};
         const cloak=D.isStealth(def.hull) && u<.7;
         if (cloak) interference(g,pose,ship,s.clock,ease((u-.36)/.34),s.reduced);
-        else hull(g,pose,ship,s.time,s.reduced,shadow,true);
+        else {
+          hull(g,pose,ship,s.time,s.reduced,shadow,true);
+          if (def.country==='USA') US.installed(g,def.id,cx,cy,pose.width,tilt,pose.height);
+        }
         if (!s.reduced) {
           g.save();
           const burst=sat((u-.32)/.55);

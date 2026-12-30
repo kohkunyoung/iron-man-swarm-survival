@@ -172,6 +172,7 @@ function bossShip(assets, t) {
   shock(t, pose);
   exhaust(t, pose);
   center(assets.boss, pose.x, pose.y, pose.width);
+  window.IronGame.USScenes.installed(ctx,'usa_f47',pose.x,pose.y,pose.width);
   const glint = pulse(t, 4.74, 8);
   if (glint > .15) {
     ctx.globalAlpha = glint;
@@ -189,7 +190,7 @@ function reaction(portrait, t, W) {
   const sh = portrait.height;
   const y = 104;
   const height = 404;
-  const pictureWidth = W;
+  const pictureWidth = Math.min(W, 504);
   ctx.save();
   rect(-D.WIDTH, 0, D.WIDTH * 3, H, '#0b0b24b0');
   ctx.beginPath();
@@ -200,10 +201,15 @@ function reaction(portrait, t, W) {
   ctx.closePath();
   ctx.clip();
   rect(0, y - 15, W, height + 38, '#100929');
-  const factor = Math.max(height / sh, pictureWidth / sw);
-  const portraitHeight = sh * factor;
-  ctx.drawImage(portrait, pos(frame * sw + 3), 0, pos(sw - 6), sh,
-    0, pos(y - (portraitHeight - height) * .34), pos(sw * factor), pos(portraitHeight));
+  const portraitHeight = sh * pictureWidth / (sw - 6);
+  const top = pos(y + height * .46 - portraitHeight * .34);
+  const sx = pos(frame * sw + 3), edge = (W - pictureWidth) / 2;
+  // Extend only the outer speed lines on wide tablets. Keep the face at 1:1 aspect.
+  if (edge>0) {
+    ctx.drawImage(portrait,sx,0,10,sh,0,top,edge+1,portraitHeight);
+    ctx.drawImage(portrait,sx+sw-16,0,10,sh,W-edge-1,top,edge+1,portraitHeight);
+  }
+  ctx.drawImage(portrait,sx,0,pos(sw-6),sh,edge,top,pictureWidth,portraitHeight);
   const highlight = pulse(t, 2.84, 9) * .19;
   if (highlight > .03) {
     ctx.globalAlpha = highlight;
@@ -378,13 +384,7 @@ function draw(g,s) {
     if (brake > .04) rect(0, 0, W, H, 'rgba(174,208,255,' + (brake * .14) + ')');
   }
   ctx.restore();
-  if (portrait && s.cutIns) {
-    const width = Math.min(W, 374);
-    ctx.save();
-    ctx.translate((W - width) / 2,0);
-    reaction(portrait, t, width);
-    ctx.restore();
-  }
+  if (portrait && s.cutIns) reaction(portrait, t, W);
   nameplate(ctx,s,W,431,easeOut((t-5)/.35));
   for (let y = 1; y < H; y += 3) rect(0, y, W, 1, '#100b280f');
   ctx.restore();

@@ -8,6 +8,7 @@ window.IronGame.Stages = (function () {
     usa_wear:'art/usa_wear.webp',
     usa_transmission:'art/usa_transmission.webp',
     usa_clouds:'art/usa_clouds.webp', usa_af1:'art/usa_af1.webp',
+    admirals:'art/title-admirals.webp', usa_blue_angel:'art/usa_blue_angel.webp', usa_mounts:'art/usa_mounts.webp',
     usa_fury:'art/usa_fury.webp',
     usa_zone00:'art/usa_zone00.webp', usa_zone01:'art/usa_zone01.webp',
     usa_zone02:'art/usa_zone02.webp', usa_zone03:'art/usa_zone03.webp',
@@ -159,7 +160,7 @@ window.IronGame.Stages = (function () {
     ['usa_units','usa_stryker','usa_bradley','usa_af1','usa_raptor'],
     ['outlet','usa_ocean','n3','n5','n12','usa_burke','usa_hornet','usa_units','usa_deck'],
     ['usa_units','usa_raptor','usa_valkyrie','usa_f117','usa_bomb','usa_impact'],
-    ['usa_units','usa_raptor','usa_valkyrie','usa_f47_escort','usa_af1','usa_clouds','usa_transmission']
+    ['usa_units','usa_raptor','usa_valkyrie','usa_f47_escort','usa_af1','usa_clouds','usa_transmission','usa_blue_angel']
   ];
   function fileFor(id) {
     const key=id==='usa_fury'?id:D.BOSSES[id]?.hull || id;
@@ -189,7 +190,7 @@ window.IronGame.Stages = (function () {
       if (us) {
         if (branch===0 && (chart==='usa_zone00' || chart==='usa_zone10')) add('usa_towers');
         if (branch===1) add('whiteout');
-        add('fordGun');
+        add('fordGun'); add('usa_mounts');
         add('usa_cargo');add('usa_wear');add('usa_rage');
         if (branch===2 && suit==='kizaru') add('kizaruReaction');
         if (branch===3) add((suit||'kizaru')+'Reaction');
@@ -328,6 +329,30 @@ window.IronGame.Stages = (function () {
     return tile;
   }
 
+  // Match the helicopter's grey finish and the pale flying wing without
+  // applying a canvas filter to every live draw. Both plates share one crop.
+  function mountFinish(image,key) {
+    const tile=document.createElement('canvas');
+    const w=tile.width=image.width;
+    tile.height=image.height;
+    const c=tile.getContext('2d');
+    c.drawImage(image,0,0);
+    c.save();c.scale(w/1280,w/1280);c.beginPath();
+    for (const offset of [0,1280]) {
+      c.rect(60,offset+48,330,348);
+      c.rect(823,offset+445,438,346);
+    }
+    c.clip();c.globalCompositeOperation='saturation';
+    c.fillStyle='#808080';c.globalAlpha=.85;c.fillRect(0,0,1280,2560);
+    c.globalCompositeOperation='screen';
+    c.globalAlpha=.42;c.fillStyle='#57769a';c.fillRect(0,0,420,2560);
+    c.globalAlpha=.58;c.fillStyle='#dde9ff';c.fillRect(823,0,450,2560);
+    c.restore();
+    c.globalCompositeOperation='destination-in';c.drawImage(image,0,0);
+    sprites.set(key,tile);
+    return tile;
+  }
+
   // tools/us-reserve.sh packs the original silhouettes into 7 columns.
   // Preserve native coordinates for gun pivots and multi-frame sprite sheets.
   const reserveSizes={
@@ -337,7 +362,8 @@ window.IronGame.Stages = (function () {
     flights:[864,576],battery:[1536,1024],fordGun:[384,384],
     usa_apache:[512,768],usa_abrams:[254,393],usa_sub:[300,630],usa_ford:[1561,1008],
     usa_raider:[895,240],usa_fury:[398,507],usa_f47:[1180,590],usa_af1:[820,820],
-    n3:[114,347],n5:[108,338],n12:[118,357],usa_towers:[768,384]
+    n3:[114,347],n5:[108,338],n12:[118,357],usa_towers:[768,384],
+    usa_blue_angel:[360,360],usa_mounts:[648,1296]
   };
   const reserveKeys=Object.keys(reserveSizes);
   function reserve(key) {
@@ -349,6 +375,7 @@ window.IronGame.Stages = (function () {
     const tile=document.createElement('canvas');
     [tile.width,tile.height]=reserveSizes[key];
     tile.getContext('2d').drawImage(sheet,i%7*size,Math.floor(i/7)*size,size,size,0,0,tile.width,tile.height);
+    if (key==='usa_mounts') return mountFinish(tile,id);
     if (key==='usa_apache' || key==='usa_raider') return usFinish(key,tile,id);
     sprites.set(id,tile);
     return tile;
@@ -371,6 +398,7 @@ window.IronGame.Stages = (function () {
     const sprite=load(key);
     if (!sprite?.complete || !sprite.naturalWidth) return reserve(key);
     if (reserveSizes[key]) sprites.delete('preview_'+key);
+    if (key==='usa_mounts') return mountFinish(sprite,key);
     return key==='usa_apache' || key==='usa_raider'?usFinish(key,sprite):sprite;
   }
 

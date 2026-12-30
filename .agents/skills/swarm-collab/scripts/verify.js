@@ -247,7 +247,7 @@ if (failures.length === 0) {
     assert(!('SHOP_UPGRADES' in D), 'SHOP_UPGRADES must be removed in pure-skill mode');
     assert(Object.keys(D.SUITS).join(',')==='kizaru,gojo,shanks,shinchan,doraemon', 'Missing pilots or unstable order');
     for (const suit of Object.values(D.SUITS)) {
-      assert(suit.shot && suit.maxPower===(suit.id==='kizaru'?10:D.SEEKER) && D.SEEKER===6 && suit.skills.length===D.actions(suit).length && IG.Audio[suit.sound], 'Invalid weapon set ' + suit.id);
+      assert(suit.shot && suit.maxPower===(suit.id==='kizaru'?10:6) && D.ARMOR_POWER===6 && D.PWR.length===9 && D.GUIDED===12 && suit.skills.length===D.actions(suit).length && IG.Audio[suit.sound], 'Invalid weapon set ' + suit.id);
     }
     assert(D.SKILLS.map(k=>k.label).join('/')==='Q/W/E/Ult', 'Expected Q/W/E/Ult actions');
     assert(Object.keys(D.ITEMS).join(',')==='P,SP', 'Only P and SP may drop');

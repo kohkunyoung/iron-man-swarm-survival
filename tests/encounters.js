@@ -2,7 +2,7 @@
 // cache used by the game. Read pixels only in the local HTTP test harness.
 async () => {
   const {Renderer:R,Data:D,Stages,Campaign:C,Progression:P,Tactics:T}=IronGame;
-  const charts=new Set(), seen=new Set(), profiles=new Set();
+  const charts=new Set(), seen=new Set(), profiles=new Set(), weaponOwners=new Map();
   const canvas=document.querySelector('#game-canvas');
   const g=canvas.getContext('2d');
   const check=(ok,msg)=>{if(!ok)throw Error(msg);};
@@ -13,9 +13,9 @@ async () => {
     const s=C.start(P.load({selectedStage:index,selectedSuit:'kizaru',sortie}),{review:true,pace:1});
     for(const [branch,sector] of map.sectors.entries()) {
       C.jump(s,branch*4);
-      await artReady(s.chart,sector.art,...sector.escorts,sector.midboss,sector.boss,'usa_rage','usa_wear','blast','foam','wreck','combat','elements','badges');
+      await artReady(s.chart,sector.art,'usa_mounts',...sector.escorts,sector.midboss,sector.boss,'usa_rage','usa_wear','blast','foam','wreck','combat','elements','badges');
       if([sector.midboss,sector.boss].some(id=>D.BOSSES[id].kind==='carrier')) await artReady('flights');
-      if(map.code==='USA' && branch===3) await artReady('kizaruReaction','usa_af1','usa_clouds');
+      if(map.code==='USA' && branch===3) await artReady('kizaruReaction','usa_af1','usa_blue_angel','usa_clouds');
       if (sector.art==='usa_harbor') await artReady('usa_ocean','outlet');
       if (!branch) await artReady('usa_af1','usa_raptor');
       printed.clear();
@@ -45,6 +45,21 @@ async () => {
         const def=D.BOSSES[id], intro=def.intro||D.FLYBY_DURATION;
         const ship=Stages.hull(id);
         check(!!ship && ship.width>=42 && ship.height>=45,'Missing ship '+id);
+        if (id==='usa_f47') {
+          const face=Stages.hull('kizaruReaction'),draw=g.drawImage;
+          const spans=[];
+          g.drawImage=function(src,...a) {
+            if (src===face) {
+              const tr=this.getTransform();
+              spans.push([a[4]*tr.a+tr.e,(a[4]+a[6])*tr.a+tr.e]);
+            }
+            return draw.call(this,src,...a);
+          };
+          try {
+            R.renderGame({...s,cutIns:true,clock:2.86});
+            check(spans.length && spans[0][0]<1 && Math.max(...spans.map(o=>o[1]))>=canvas.width-1,'Cropped flyby');
+          } finally {g.drawImage=draw;}
+        }
         if (id==='usa_af1') {
           await artReady('usa_transmission');
           printed.clear();
@@ -109,6 +124,22 @@ async () => {
               ctx.getTransform().isIdentity,'Wear canvas leak '+id);
             return new Uint32Array(ctx.getImageData(0,0,layer.width,layer.height).data.buffer);
           };
+          // Idle equipment must already be painted. A cell must not be shared across bosses.
+          const plate=Stages.hull('usa_mounts'),originalDraw=ctx.drawImage;
+          const parts=new Set();
+          ctx.drawImage=function(img,...args) {
+            if (img===plate) {
+              const key=args.slice(0,4).join(',');
+              check(!weaponOwners.has(key) || weaponOwners.get(key)===id,'Reused weapon '+id);
+              weaponOwners.set(key,id);
+              parts.add(key);
+            }
+            return originalDraw.call(this,img,...args);
+          };
+          try {
+            IronGame.USScenes.armament(ctx,{...s,hazards:[]},b);
+            check(parts.size===2,'Missing launch equipment '+id);
+          } finally {ctx.drawImage=originalDraw;}
           const pixels=frame(s.time);
           check(!pixels.some(Boolean),'Undamaged hull '+id);
           b.peelAt=s.time;
@@ -170,6 +201,7 @@ async () => {
       }
     }
   }
+  check(weaponOwners.size===18,'Missing weapon drawings');
   check(profiles.size===9,'Repeated US rage effects');
   check(charts.size===12 && seen.size===9,'Missing encounters');
   return charts.size+' CHARTS / '+seen.size+' ENCOUNTERS OK';

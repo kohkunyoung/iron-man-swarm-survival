@@ -163,7 +163,7 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
   function debris(g,row,u,x,y,w,h=w,roll=0) {
     Stages.strip(g,row,u,x,y,w,h,roll,'wreck');
   }
-  function sink(g,ship,w,h,t,reduced,def,roll) {
+  function sink(g,ship,w,h,t,reduced,def,roll,b) {
     const sub=def.kind==='sub',carrier=def.kind==='carrier',large=def.kind==='destroyer';
     const side=roll || (def.index%2?1:-1);
     const depth=smooth((t-(carrier?.23:.12))/(sub?.64:carrier?.73:.78));
@@ -174,6 +174,7 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
     g.rotate(side*depth*(sub?.147:carrier?.31:large?.43:.68));
     g.globalAlpha=1-depth*.65;
     g.drawImage(ship,-w/2,-h/2,w,h);
+    wreckFittings(g,b);
     g.restore();
     if (!reduced) {
       if (carrier) {
@@ -225,7 +226,7 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
 
   // Three interlocking chunks of the current sprite. Tracks peel outward,
   // aircraft roll nose-down and leave a burning trail behind each broken wing.
-  function fracture(g,ship,w,h,t,def,reduced,tilt) {
+  function fracture(g,ship,w,h,t,def,reduced,tilt,b) {
     const {kind,id,index}=def,air=def.medium==='air';
     const heavy=kind==='bomber'||kind==='transport'||kind==='command';
     const roll=tilt || (index%2?1:-1), rotor=kind==='rotor',tank=kind==='tank';
@@ -275,6 +276,7 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
       g.clip();
       g.globalAlpha=1-smooth((t-.7)/.29);
       g.drawImage(ship,-w/2,-h/2,w,h);
+      wreckFittings(g,b);
       g.restore();
       g.globalAlpha=1;
       if (k && k<.97) {
@@ -292,8 +294,8 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
     g.save();g.translate(b.x,b.y);g.rotate(b.bank||0);
     const def=b.def,{kind,medium,index}=def,dir=b.roll || (index%2?-1:1);
     g.save();
-    if (medium==='sea') sink(g,ship,w,h,t,reduced,def,b.roll);
-    else fracture(g,ship,w,h,t,def,reduced,b.roll);
+    if (medium==='sea') sink(g,ship,w,h,t,reduced,def,b.roll,b);
+    else fracture(g,ship,w,h,t,def,reduced,b.roll,b);
     g.restore();
     if (!reduced && medium==='land') {
       const tracked=kind==='tank'||kind==='ifv';
@@ -426,6 +428,10 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
           g.rect(-w*.36,-w*.51,w*.72,w*.328);
         }
         g.clip();g.drawImage(ship,-w/2,-w/2,w,w);
+        if (!d && t<burst) {
+          const sheet=Stages.hull('usa_mounts');
+          if (sheet) fitting(g,sheet,'usa_af1',1,0,b.parts[3].y-b.y,w*.104);
+        }
         if (!d && t<burst && wear) {
           // Keep the scars already visible on the hull through the hit stop.
           for(const [i,[a,c,r]] of seams.usa_af1.entries()) {
@@ -442,7 +448,12 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
       const age=t-chain[i],d=Math.sign(px);
       if (age<0 && i<4 && wear) {
         const part=i%2?pair:order[i];
-        if (part.dead) {
+        if (!part.dead) {
+          const sheet=Stages.hull('usa_mounts');
+          g.save();moveWing(d);
+          if (sheet) fitting(g,sheet,'usa_af1',0,px,py,w*.084);
+          g.restore();
+        } else {
           g.save();moveWing(d);g.translate(px,py);
           breach(g,wear,part.index*2+(d>0?1:0),Math.min(13,part.r*.8),d*.24);
           g.restore();
@@ -839,6 +850,7 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
         g.scale(scale,scale);
         g.globalAlpha=smooth((t-.88)/1.20);
         apache(g,{x:0,y:0,width:w,height:h,age:approach*1.15,snow},ship,s.time,reduced);
+        installed(g,'usa_apache',0,0,w);
         g.restore();
       }
     }
@@ -881,6 +893,7 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
         }
       }
       g.drawImage(ship,x-w/2,cy-h/2,w,h);
+      installed(g,boss.id,x,cy,w);
     } else if (ship && sea) {
       const rise=smooth((t-1.42)/2.14), swell=smooth(t/1.5);
       const cy=y+153*(1-rise);
@@ -902,6 +915,7 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
       g.save();
       g.beginPath(); g.rect(0,0,W,surface); g.clip();
       g.drawImage(ship,x-w/2,cy-h/2,w,h);
+      installed(g,boss.id,x,cy,w);
       g.restore();
       spray(g,t,surface-7,x,w,s.reduced,1);
     } else if (!sea && !tank) {
@@ -911,6 +925,8 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
         const phase=sat((t-3.41)/1.18);
         shadow(ship,x+7,cy+44+95*(1-u),w,h,.76*u*phase);
         materialize(g,ship,x,cy,w,h,phase,s.reduced);
+        g.save();g.globalAlpha*=smooth((phase-.51)/.49);
+        installed(g,boss.id,x,cy,w);g.restore();
       }
     }
     g.restore();
@@ -1040,6 +1056,7 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
       }
     }
     g.drawImage(ship,-w/2,-h/2,w,h);
+    if (fall) wreckFittings(g,b);
     const open=fall?0:deployment(b,reduced);
     // The radar dome sits above the spinning rotor, at the sprite's center.
     g.save();
@@ -1243,6 +1260,7 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
     g.beginPath();g.ellipse(0,6,w*.33,h*.51,0,0,tau);g.fill();
     g.globalAlpha=surface;
     g.drawImage(ship,-w/2,-h/2,w,h);
+    if (fall) wreckFittings(g,b);
     for (let i=0;i<(reduced?20:96);i++) {
       const v=(time*.75+seed(i))%1;
       const dy=seed(i+73)-.5, spread=1-surface;
@@ -1422,14 +1440,91 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
     }
     g.restore();
   }
+  // Each row is a matched equipment pair, not a common turret colour swap.
+  // Absolute source bounds, then the painted aperture on the 1280px illustration.
+  // The second plate sits directly below the first on the compact webp.
+  const fittings={
+    usa_apache:     [[86,83,275,266,223,309], [98,83,247,294,182,362]],
+    usa_abrams:     [[479,41,298,368,627,384],[490,74,272,316,576,373]],
+    usa_sub:        [[928,38,217,368,1038,389],[894,24,298,383,1042,299]],
+    usa_ford:       [[74,469,301,294,223,727],[56,483,337,279,224,644]],
+    usa_raptor_mid: [[461,464,333,320,627,752],[476,443,302,350,605,714]],
+    usa_raider:     [[832,490,411,263,1004,694],[850,508,386,237,1008,728]],
+    usa_fury:       [[81,855,278,356,223,1194],[98,847,250,367,224,1075]],
+    usa_f47:        [[426,885,402,311,627,1126],[450,862,351,348,628,1140]],
+    usa_af1:        [[891,877,296,320,1040,1117],[866,854,350,335,1044,1020]]
+  };
+  function fitting(g,sheet,id,slot,x,y,w,angle=0,stretch=1,mirror=false) {
+    const [left,top,sw,sh,u,v]=fittings[id][slot], k=w/sw, z=sheet.width/1280;
+    g.save();
+    g.translate(x,y);g.rotate(angle);g.scale(mirror?-k:k,k*stretch);
+    g.imageSmoothingEnabled=true;
+    g.drawImage(sheet,left*z,(top+1280*slot)*z,sw*z,sh*z,left-u,top-v,sw,sh);
+    g.restore();
+  }
+  // Fit the same hardware during the approach, before the first attack.
+  // Local coordinates are transformed with the airframe, including its bank.
+  const rackPoses=new Map();
+  function installed(g,id,x,y,w,angle=0,h) {
+    const def=D.BOSSES[id];
+    if (!fittings[id]) return;
+    let b=rackPoses.get(id);
+    if (!b || b.viewport!==D.WIDTH || b.screen!==D.HEIGHT) {
+      b={def,mid:def.mid,elapsed:0,travel:0,age:1.15,viewport:D.WIDTH,screen:D.HEIGHT,
+        parts:[0,1,2,3].map(index=>({index,ports:index===2?[{},{}]:[{}]}))};
+      window.IronGame.Campaign.locate(b);
+      rackPoses.set(id,b);
+    }
+    g.save();g.translate(x,y);g.rotate(angle);g.scale(w/b.width,h?h/b.height:w/b.width);
+    g.translate(-b.x,-b.y);
+    armament(g,{reduced:true,hazards:[]},b);
+    g.restore();
+  }
+  // Inverse of the live pose so the remaining hardware follows its own
+  // clipped chunk, including the last turn of each independently aimed gun.
+  function wreckFittings(g,b) {
+    if (b.def.country!=='USA') return;
+    g.save();g.rotate(-(b.bank||0));g.translate(-b.x,-b.y);
+    armament(g,{reduced:true,hazards:[]},b);
+    for (const p of b.parts) if (p.dead && p.index!==3) {
+      for (const o of p.ports) brokenMount(g,b,p,o,Infinity,true);
+    }
+    g.restore();
+  }
   function armament(g,s,b) {
-    const final=b.def.id==='usa_af1', gun=Stages.hull('fordGun');
-    for(const p of b.parts) {
-      if (p.dead || (b.def.id==='usa_ford' && p.index<2)) continue;
-      for(const [i,o] of p.ports.entries()) {
-        const kick=o.shot?sat(1-(b.elapsed-o.shot.at)/.17):0;
+    const id=b.def.id, sheet=Stages.hull('usa_mounts');
+    if (!sheet || !fittings[id]) return;
+    const C=window.IronGame.Campaign;
+    const bank=b.bank||0;
+    if (id==='usa_apache') for (const h of s.hazards) {
+      if (h.chin && !h.launched) heat(g,h.x0,h.y0,21,smooth(1-(h.warn-h.flight)/.5));
+    }
+    if (id==='usa_sub') {
+      if (b.age<1) return;
+      for (const side of [-1,1]) {
+        const tip=C.auxiliary(b,b.parts[3],side);
+        fitting(g,sheet,id,0,tip.x,tip.y,17);
+      }
+    }
+    for (const p of b.parts) {
+      const side=p.index<2, motor=p.index===2, core=p.index===3;
+      if (id==='usa_ford' && side && !p.dead && (b.dead || !p.part)) {
+        const turret=Stages.hull('fordGun');
+        if (turret) {
+          g.save();g.translate(p.x,p.y);g.rotate(-(p.turn||0));
+          g.drawImage(turret,-30,C.fordMuzzle(p).length-40,61,47);g.restore();
+        }
+      }
+      if (p.dead || (id==='usa_ford' && side) || (id==='usa_apache' && !side) ||
+          (id==='usa_abrams' && core)) continue;
+      for (const [i,o] of p.ports.entries()) {
+        const kick=!b.dead && o.shot?sat(1-(b.elapsed-o.shot.at)/.15):0;
         const angle=kick?Math.atan2(o.shot.y,o.shot.x):Math.PI/2;
-        let charge=kick, bearing=angle, port=o;
+        let charge=kick, port=o;
+        if (id==='usa_apache') {
+          const rack=C.auxiliary(b,p,0);
+          fitting(g,sheet,id,1,rack.x,rack.y,14,0,1,p.index===1);
+        }
         for (const h of s.hazards) {
           if (h.pending || h.link || h.bore || h.sonar || h.kind==='bomb') continue;
           const from=h.origin||h.mount||h.source;
@@ -1439,24 +1534,41 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
           if (power>charge) {
             charge=power;
             if (h.ordnance) port={x:h.x0,y:h.y0};
-            bearing=Math.atan2(h.y1-h.y0-4*(h.arc||0),h.x1-h.x0+4*(h.bend||0));
           }
         }
-        if (final && (charge || p.index!==3)) {
-          // The centre seal is a shutter. Do not cover it at idle.
-          const k=p.index===3?smooth(charge*4):1;
-          const spin=s.reduced?0:b.elapsed*(o.x<b.x?1:-1)*.49+charge*.41;
-          iris(g,o.x,o.y,b.width*(p.index===3?.043:.035)*k,charge,spin,p.index===3);
-        } else if (charge && gun && b.def.id!=='usa_abrams') {
-          // Aperture of the painted gun is at (192,329) in its 384 px tile.
-          const r=(p.index===3?17:13)*smooth(charge*5);
-          g.save();g.translate(port.x,port.y);g.rotate(bearing-Math.PI/2);
-          g.imageSmoothingEnabled=true;
-          g.drawImage(gun,-r,-1.72*r,2*r,2*r);
-          heat(g,0,0,r*1.8,.78*charge);
-          circle(g,0,0,2+2*charge,'#fff7da');g.restore();
+        const right=o.x>b.x;
+        const draw=(slot,w,stretch=1,mirror=false)=>fitting(g,sheet,id,slot,o.x,o.y,w,bank,stretch,mirror);
+        switch(id) {
+          case 'usa_abrams':
+            if (side) {
+              const m=port=C.flankMuzzle(b,p);
+              fitting(g,sheet,id,0,m.x,m.y,298*25/231,-m.turn,m.length/25);
+              if (p.sweep && !b.dead) charge=Math.max(charge,.58*smooth(1-(p.sweep.start-b.elapsed)/.32));
+            } else draw(1,17,1,right);
+            break;
+          case 'usa_apache': draw(0,23);break;
+          case 'usa_sub': draw(1,core?27:motor?15:21,.91);break;
+          case 'usa_ford': draw(motor?1:0,b.width*(motor?.061:.094));break;
+          case 'usa_raptor_mid':
+            // Keep the exhaust free. The Raptor attacks from wing bays and chin gun.
+            if (!motor) draw(side?1:0,b.width*(side?.113:.105),.86,right);
+            break;
+          case 'usa_raider': draw(core?0:1,b.width*(core?.125:side?.082:.066),.85,right);break;
+          case 'usa_fury': draw(side?0:1,b.width*(side?.119:core?.141:.078),.87,right);break;
+          case 'usa_f47': draw(motor?1:0,b.width*(core?.128:side?.094:.077));break;
+          case 'usa_af1': {
+            const spin=s.reduced?0:b.elapsed*(right?1:-1)*.49+charge*.41;
+            const width=b.width*(core?.104:.084);
+            draw(core?1:0,width);
+            if (charge) iris(g,o.x,o.y,width*(core?.24:.22),charge,spin,core);
+            break;
+          }
         }
-        if (kick) muzzle(g,o.x,o.y,angle,final?32:21,kick,s.reduced);
+        if (charge && id!=='usa_af1') {
+          heat(g,port.x,port.y,18,.75*charge);
+          circle(g,port.x,port.y,1+charge*2.1,'#fff7da');
+        }
+        if (kick) muzzle(g,port.x,port.y,angle,id==='usa_af1'?32:21,kick,s.reduced);
       }
     }
   }
@@ -1764,6 +1876,8 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
       if (hull) {
         g.globalAlpha=1-dive;
         g.drawImage(hull,-b.width*z/2,-b.height*z/2,b.width*z,b.height*z);
+        g.save();g.scale(z,z);g.translate(-b.x,-b.y);
+        armament(g,s,b);g.restore();
       }
       for(let j=0;j<6;j++) {
         const p=sat((t-j*.22)/1.37);
@@ -1780,6 +1894,7 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
       }
       g.restore();
       const v=sat(t/1.04);
+      g.save();g.translate(0,b.parts[3].y-b.y);
       // Keep the sea plume separate from the tail, even at the top edge.
       Stages.strip(g,1,v*.96,x,y-26,185,249,0,'heavyFX');
       if (t<1.04) {
@@ -1799,6 +1914,7 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
         g.fillStyle='#35435a';g.fillRect(-6,-17,12,3);g.fillRect(-6,-5,12,5);
         g.restore();
       }
+      g.restore();
     }
     strikeImpact(g,s,player);
     g.restore();
@@ -2237,7 +2353,7 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
         heat(g,0,h*.21,w*.22,.76);
         const pods=b.parts.slice(0,2).filter(p=>!p.dead);
         for(let j=0;j<7;j++) {
-          const port=pods.length?pods[j%pods.length]:b.parts[3];
+          const port=pods.length?pods[j%pods.length]:window.IronGame.Campaign.chainGun(b);
           const kick=beat(.58+j*.21,.18);
           if (kick) heat(g,port.x-b.x,port.y-b.y,41,.97*kick);
         }
@@ -2431,5 +2547,5 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
     }
   }
 
-  return {armament,muzzle,runwayDamage,deployment,ragePlating,rageWake,rageDetail,battleWear,brokenMount,terrainScars,seaWake,lightSpill,pressure,blast,whiteout,payload,submarine,stealth,apache,rotorShade,tank,signatures,title,remains,explode,shake,depart,fade,approach,fireball};
+  return {installed,armament,muzzle,runwayDamage,deployment,ragePlating,rageWake,rageDetail,battleWear,brokenMount,terrainScars,seaWake,lightSpill,pressure,blast,whiteout,payload,submarine,stealth,apache,rotorShade,tank,signatures,title,remains,explode,shake,depart,fade,approach,fireball};
 })(window.IronGame);

@@ -2,7 +2,7 @@
 window.IronGame = window.IronGame || {};
 window.IronGame.Data = (function () {
   'use strict';
-  const SEEKER=6, VIRGINIA_LAUNCH_SECONDS=60;
+  const ARMOR_POWER=6, VIRGINIA_LAUNCH_SECONDS=60;
   const SUITS = {
     kizaru: {
       id: 'kizaru', name: 'Kizaru', call: 'KIZARU', origin:'One Piece', trait:'Light', color: '#ffdf45',
@@ -12,22 +12,22 @@ window.IronGame.Data = (function () {
     },
     gojo: {
       id: 'gojo', name: 'Satoru Gojo', call: 'SATORU GOJO', origin:'Jujutsu Kaisen', trait:'Infinity', color: '#bf96ff',
-      shot: 'Blue & Red', maxPower:SEEKER, skills: ['Reversal Red', 'Lapse Blue', 'Hollow Purple', 'Unlimited Void'],
+      shot: 'Blue & Red', maxPower:6, skills: ['Reversal Red', 'Lapse Blue', 'Hollow Purple', 'Unlimited Void'],
       sound: 'playGojoBlue', interval: .165, damage: 70
     },
     shanks:{
       id:'shanks',name:'Shanks',call:'SHANKS',origin:'One Piece',trait:'Red Hair',color:'#ff8777',
-      shot:'Gryphon',maxPower:SEEKER,skills:['Divine Departure', 'Conqueror’s Haki', 'Red-Haired Gryphon'],
+      shot:'Gryphon',maxPower:6,skills:['Divine Departure', 'Conqueror’s Haki', 'Red-Haired Gryphon'],
       sound:'playSaber',interval:.195,damage:88,style:'Piercing cuts',tech:['slash','haki','gryphon']
     },
     shinchan:{
       id:'shinchan',name:'Shin-chan',call:'SHIN-CHAN',origin:'Crayon Shin-chan',trait:'Action Kid',color:'#ffdf52',
-      shot:'Crayon Volley',maxPower:SEEKER,skills:['Rocket Crayon','Star Guard','Action Beam'],
+      shot:'Crayon Volley',maxPower:6,skills:['Rocket Crayon','Star Guard','Action Beam'],
       sound:'playCrayon',interval:.1,damage:38,style:'Burst stars',tech:['crayon','shield','rainbow']
     },
     doraemon:{
       id:'doraemon',name:'Doraemon',call:'DORAEMON',origin:'Doraemon',trait:'Gadgets',color:'#70eaff',
-      shot:'Air Cannon',maxPower:SEEKER,skills:['Air Cannon Burst','Anywhere Door','4D Pocket Parade'],
+      shot:'Air Cannon',maxPower:6,skills:['Air Cannon Burst','Anywhere Door','4D Pocket Parade'],
       sound:'playCannon',interval:.17,damage:69,style:'Air pressure',tech:['air','door','pocket']
     }
   };
@@ -63,7 +63,7 @@ window.IronGame.Data = (function () {
   }
   function actions(suit) { return suit.id==='gojo'?VOID_SKILLS:suit.actions||SKILLS; }
   const ITEMS = {
-    P: {name:'Power Up', color:'#ff9426', info:'Homing at P6. Upgrade the beam through P10.'},
+    P: {name:'Power Up', color:'#ff9426', info:'Five parallel shots. Homing laser at P10.'},
     SP: {name:'Skill Points', color:'#24f5df', amount:10, info:'Bank 10 SP. Tap a skill below or press its key to spend points.'}
   };
   const CHAPTERS=[], BOSSES={};
@@ -89,7 +89,7 @@ window.IronGame.Data = (function () {
       const y=Math.max(r+40,Math.min(this.HEIGHT-r-12,a.v*this.HEIGHT));
       return {x,y,r};
     },
-    META: {title: 'ROSTER RIFT', version: '9.6.27'}, CONFIG: {saveKey:'ironman_swarm_save_v1'},
+    META: {title: 'ROSTER RIFT', version: '9.6.28'}, CONFIG: {saveKey:'ironman_swarm_save_v1'},
     AUDIO: {master: .80, music: .84, sfx: .82},
     BASE_WIDTH: 420, BASE_HEIGHT: 740, WIDTH: 420, HEIGHT: 740, CORE: 5.5, GRAZE: 24, TRACKING: 1.15,
     // Final detonation on the unscaled cutscene timeline.
@@ -99,8 +99,8 @@ window.IronGame.Data = (function () {
     reversed(s) { return !!(s.boss?.rear || s.falling?.rear); },
     REAR_CUT:2.24,
     SP_CAP:150, RETURN_TIME:.58, SHIELD_TIME:3,
-    GUIDED:[7.5,8.5,9.5,10.5,12], MIRROR_HITS:6, MIRROR_DAMAGE:930,
-    PWR:[1.3,2.45,3.85,5.4,6.5], SEEKER, actions, INFINITY_RADIUS:116, INFINITY_SLOW:.4, REVIVE_SP:80, PURPLE_CHARGE:2, PURPLE_DAMAGE:22000, VOID_STUN:3, PILOTS, SUITS, ITEMS, SKILLS, THREAT:'#ff1460', CHAPTERS, BOSSES,
+    GUIDED:12, MIRROR_HITS:6, MIRROR_DAMAGE:930,
+    PWR:[1.3,2.45,3.85,5.4,6.5,7.5,8.5,9.5,10.5], ARMOR_POWER, actions, INFINITY_RADIUS:116, INFINITY_SLOW:.4, REVIVE_SP:80, PURPLE_CHARGE:2, PURPLE_DAMAGE:22000, VOID_STUN:3, PILOTS, SUITS, ITEMS, SKILLS, THREAT:'#ff1460', CHAPTERS, BOSSES,
     DEFAULT_SUIT: 'kizaru', DEFAULT_STAGE: 0, DEFAULT_DIFFICULTY: 'standard',
     DIFFICULTIES: {
       standard: {name: 'STANDARD', speed: 1, hp: 1.15, usaBossScale:1, launch:VIRGINIA_LAUNCH_SECONDS, supply:.64},

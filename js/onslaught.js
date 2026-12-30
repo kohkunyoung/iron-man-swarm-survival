@@ -11,10 +11,10 @@ window.IronGame.Onslaught=(function({Data:D,Audio:A,Tactics:T}) {
     [[.12,.73],[.27,.61],[.42,.49],[.58,.86],[.73,.74],[.88,.62]],
     [[.5,.46],[.85,.54],[.85,.8],[.5,.91],[.15,.8],[.15,.54]]
   ];
-  function create({spawn,fire,signal,tankGun}) {
+  function create({spawn,fire,signal,tankGun,chainGun}) {
     function start(s,b,type,port,x,y,warn,r,extras) {
       const line=['light','ion'].includes(type), duration=line?.44:type==='shell'?.37:.29;
-      const heavy=type==='shell', from=heavy && b.def.id==='usa_abrams'?tankGun(b):port;
+      const heavy=type==='shell', from=heavy && b.def.id==='usa_abrams'?tankGun(b):extras?.origin || port;
       signal(s,type,from,x,y,warn,{
         full:true,signature:true,line,mount:port,duration,life:duration,radius:r,
         bore:heavy && b.def.id==='usa_abrams',flight:line?0:type==='wake'?.81:.52,...extras
@@ -127,7 +127,9 @@ window.IronGame.Onslaught=(function({Data:D,Audio:A,Tactics:T}) {
         case 'rotor':
           for(let j=0;j<7;j++) {
             const a=dir*(j-3)*.91;
-            mark('rocket',port(j),.5+.332*Math.sin(a),.66+.21*Math.cos(a),1.1+j*.21,57,{bend:j%2?83:-83});
+            const chin=b.def.id==='usa_apache' && !mounts.length;
+            mark('rocket',port(j),.5+.332*Math.sin(a),.66+.21*Math.cos(a),1.1+j*.21,57,
+              {bend:j%2?83:-83,...(chin?{chin:true,origin:chainGun(b)}:{})});
           }
           break;
         case 'flak':
@@ -210,7 +212,7 @@ window.IronGame.Onslaught=(function({Data:D,Audio:A,Tactics:T}) {
     }
     function track(b,h) {
       if(h.launched || h.link)return;
-      const p=h.bore?tankGun(b):h.origin || h.mount;
+      const p=h.bore?tankGun(b):h.chin?chainGun(b):h.origin || h.mount;
       h.x0=p.x;h.y0=p.y;
       if(h.warn-h.flight<=1/120) h.launched=true;
       if(h.kind==='shell' && h.launched) {

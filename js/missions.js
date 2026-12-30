@@ -116,7 +116,7 @@
     honorGuard:'Honor guard',engineWash:'Turbine vortex',redline:'Crossing beams',
     starfall:'Flare curtain',skyNet:'Interceptor net',salute:'Twenty-one gun salute',
     blindside:'Blindside',mirror:'Ghost pincer',afterburn:'Silent pass',
-    flanks:'Coaxial sweep',salvoArc:'Ranging shells',canister:'Airburst canister',
+    flanks:'Sponson sweep',salvoArc:'Ranging shells',canister:'Airburst canister',
     deckVLS:'Rolling launch',ciws:'Phalanx fire',overwatch:'Combat air patrol',
     pods:'Wing missiles',carpetRun:'Bomb train',scatter:'Cluster release',twist:'Helical volley',
     tubes:'Bow torpedoes',silos:'Vertical launch',rockets:'Rocket pods',chain:'Chain gun',scissors:'Crossfire',
@@ -218,10 +218,10 @@
     ['Southern Islands','j14 j0 j11',['FA-50 Fighting Eagle','j14','hunt'],['KF-21 Boramae','j11','helix']],
     ['Geoje Trials','f11 r12 j11',['KSS-III Batch II','n0','surf'],['KDDX Destroyer','n4','barrage']]);
   mission('USA','United States','Americas',5,'Bradley · Stryker · F-35C · F/A-18E · F-16C · F-117 Nighthawk · XQ-58A',
-    ['Nevada Base','a5 a7 w8',['AH-64D Apache Longbow','usa_apache','longbow','usa_apache'],['M1A2 Abrams SEPv3','usa_abrams','cannon','usa_abrams']],
-    ['Pacific Harbor','f6 j1 j3',['Virginia-class Submarine','usa_sub','virginia','usa_sub',9400],['USS Gerald R. Ford','usa_ford','carrier','usa_ford',11000]],
-    ['Above the Clouds','j0 r14 w0',['F-22A Raptor','usa_raptor','hunt','usa_raptor_mid',12500],['B-21 Raider','usa_raider','pincer','usa_raider',14500]],
-    ['Stratosphere','w0 r14 p0',['FQ-44 Fury','p0','escort','usa_fury',17000],['F-47','usa_f47','sentinel','usa_f47',20500]]);
+    ['Nevada Base','a5 a7 w8',['AH-64D Apache Longbow','usa_apache','longbow','usa_apache'],['M1A2 Abrams SEPv3','usa_abrams','cannon','usa_abrams',11000]],
+    ['Pacific Harbor','f6 j1 j3',['Virginia-class Submarine','usa_sub','virginia','usa_sub',8000],['USS Gerald R. Ford','usa_ford','carrier','usa_ford',14500]],
+    ['Above the Clouds','j0 r14 w0',['F-22A Raptor','usa_raptor','hunt','usa_raptor_mid',12500],['B-21 Raider','usa_raider','pincer','usa_raider',17000]],
+    ['Stratosphere','w0 r14 p0',['FQ-44 Fury','p0','escort','usa_fury',9400],['F-47','usa_f47','sentinel','usa_f47',20500]]);
   mission('JPN','Japan','Asia',4,'Type 16 · Mogami · F-2A · P-3C',
     ['Yoshino Gorge','a7 a5 r3',['Type 16 MCV','v2_5','rake'],['Type 10','a3','barrage']],
     ['Tokyo Bay','f4 f0 r2',['JS Maya','v11_14','aegis'],['JS Izumo','v6_7','escort','jpn_izumo']],

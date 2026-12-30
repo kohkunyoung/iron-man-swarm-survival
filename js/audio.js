@@ -164,11 +164,10 @@ window.IronGame = window.IronGame || {};
     playNoise(0.08, 0.09, 'highpass', 3200, 1400, 0.01);
   }
 
-  // One sustained voice from P6 through P10, including changes of target.
+  // One sustained voice at P10, including changes of target.
   let beam=null;
   function guidedBeam(power=0,contact=false) {
-    const tier=power-window.IronGame.Data.SEEKER;
-    if (tier<0 || !unlocked || muted || document.hidden || !effectsLevel ||
+    if (power!==window.IronGame.Data.SUITS.kizaru.maxPower || !unlocked || muted || document.hidden || !effectsLevel ||
         !ctx || ctx.state!=='running') {
       if (!beam) return;
       const {source,bus}=beam;
@@ -178,8 +177,8 @@ window.IronGame = window.IronGame || {};
       return;
     }
     if (beam && beam.source.context!==ctx) beam=null;
-    if (beam && beam.tier===tier && beam.contact===contact) return;
-    const rate=1+.032*tier, cutoff=(contact?3600:1950)+tier*160;
+    if (beam && beam.contact===contact) return;
+    const rate=1.128, cutoff=contact?4240:2590;
     const now=ctx.currentTime;
     if (!beam) {
       const source=ctx.createBufferSource(), filter=ctx.createBiquadFilter(), bus=ctx.createGain();
@@ -194,11 +193,10 @@ window.IronGame = window.IronGame || {};
       source.playbackRate.setValueAtTime(rate*.56,now);
       source.playbackRate.setTargetAtTime(rate,now,.038);
       source.start(now);
-      beam={source,filter,bus,tier,contact};
+      beam={source,filter,bus,contact};
     } else {
-      if (tier!==beam.tier) beam.source.playbackRate.setTargetAtTime(rate,now,.07);
       beam.filter.frequency.setTargetAtTime(cutoff,now,.045);
-      beam.tier=tier;beam.contact=contact;
+      beam.contact=contact;
     }
     mix(beam.bus,contact?.205:.175,.026);
   }

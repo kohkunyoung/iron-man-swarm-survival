@@ -238,6 +238,7 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
   function setupRoster() {
     // Large, self-contained HTML builds can exceed CSS variable token limits.
     Globe.init(dom.globe);
+    document.querySelector('.admirals').src=Stages.paths.admirals;
     document.body.style.setProperty('--flags','url("'+Stages.paths.flags+'")');
     pilots.forEach((id,i)=>{
       const suit=D.PILOTS[id];
@@ -396,7 +397,7 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
       for (let i=0;i<hearts.children.length;i++) hearts.children[i].classList.toggle('empty',i>=s.lives);
     }
     set(dom.hudGraze,'GRAZE '+s.grazes);
-    const power=s.power===s.suit.maxPower?'MAX '+s.power:s.power>=D.SEEKER?'LOCK '+s.power:'PWR '+s.power;
+    const power=s.power===s.suit.maxPower?'MAX '+s.power:'PWR '+s.power;
     if (dom.hudPower.textContent!==power) {
       set(dom.hudPower,power);
       dom.flightControls.style.setProperty('--power',s.power/s.suit.maxPower*100+'%');
@@ -431,7 +432,7 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
     s.mode='paused'; clearInput(); A.stopBgm();
     dom.btnPauseSpeed.textContent='Speed '+s.pace+'×';
     dom.pauseLoadout.textContent=s.review ? 'PATTERN REVIEW · '+s.map.country+' · '+s.sector.title+
-      ' / Enemy fire on · Invincible · No records' : s.suit.name+' · '+s.map.name+' · '+s.difficulty.name+' / '+(s.power>=D.SEEKER?'HOMING ':'POWER ')+s.power+' · '+s.sp+'/'+D.SP_CAP+' SP / '+
+      ' / Enemy fire on · Invincible · No records' : s.suit.name+' · '+s.map.name+' · '+s.difficulty.name+' / '+(s.power===s.suit.maxPower?'HOMING ':'POWER ')+s.power+' · '+s.sp+'/'+D.SP_CAP+' SP / '+
       D.actions(s.suit).map(({cost,label},i)=>label+' '+s.suit.skills[i]+' ('+cost+')').join(' · ');
     dom.pauseBranch.hidden=!s.review;
     if (s.review) [...dom.pauseBranch.children].forEach((button,i)=>{

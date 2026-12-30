@@ -7,4 +7,4 @@ montage usa_units.webp usa_stryker.webp usa_bradley.webp usa_burke.webp usa_deck
   usa_f117.webp usa_valkyrie.webp usa_raptor.webp usa_f47_escort.webp naval-flights.webp battery.webp ford_gun.webp \
   usa_apache.webp usa_abrams.webp usa_sub.webp usa_ford.webp usa_raider.webp usa_fury.webp usa_f47.webp usa_af1.webp \
   'world/naval.webp[114x347+864+13]' 'world/naval.webp[108x338+363+370]' 'world/naval.webp[118x357+85+1077]' \
-  usa_towers.webp -tile 7x4 -geometry '128x128!+0+0' -background none -quality 84 usa_reserve.webp
+  usa_towers.webp usa_blue_angel.webp usa_mounts.webp -tile 7x4 -geometry '128x128!+0+0' -background none -quality 84 usa_reserve.webp

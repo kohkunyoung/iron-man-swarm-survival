@@ -180,22 +180,25 @@ window.IronGame.Selection=(function () {
     const key=id==='ultimate'?(window.IronGame.Data.SUITS[pilot]?.tech?.[2] || (pilot==='gojo'?'domain':'flare')):id;
     return '<svg viewBox="0 0 32 32" fill="currentColor" aria-hidden="true">'+icons[key]+'</svg>';
   }
-  // Small original series emblems, backed by an accessible title.
-  function insignia(suit) {
-    const marine=suit.origin==='One Piece';
-    const extras={
-      shanks:'<circle r="16" fill="#4b1c33" stroke="#ffe479" stroke-width="2"/><path d="M-11 -4 1 12M-5 -10 7 9M2 -13 11 4" stroke="#ff8665" stroke-width="3.6"/><path d="M-11 11 11-11M-10 2l8 8" stroke="white" stroke-width="2.8"/>',
-      shinchan:'<circle r="16" fill="#ce303b" stroke="#fff471" stroke-width="2"/><g fill="#ffe76e">'+star(1,0,14)+'</g><path d="M-10 0-3-4 1 0 6-6 11-1" fill="none" stroke="#371c43" stroke-width="3"/>',
-      doraemon:'<circle r="16" fill="#0078b9" stroke="#9ff3ff" stroke-width="2"/><circle r="11" fill="#ffe136" stroke="#713c21" stroke-width="1.7"/><path d="M-11-3H11M0 1v10" stroke="#532516" stroke-width="2.4"/><circle cy="3" r="3.6" fill="#50201a"/>'
-    };
-    const glyph=extras[suit.id] || (marine?
-      '<circle r="16" fill="#154f96" stroke="#ffce4e" stroke-width="2"/>'+
-      '<path d="M-8 -4H8M0 -6V11M-12 0Q0 21 12 0M-12 6V0L-7 1M12 6V0L7 1" fill="none" stroke="white" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>'+
-      '<circle cy="-9" r="3" stroke="#ffeb9a" stroke-width="2.2" fill="#e54832"/>':
-      '<circle r="16" fill="#190d3b" stroke="#e3b4ff" stroke-width="2"/>'+
+  // One mark per franchise, including unreleased members of the roster.
+  const emblems={
+    'One Piece':'<circle r="16.5" fill="#101525" stroke="#ffcf5c" stroke-width="1.8"/>'+
+      '<path d="M-11-8 11 10M-11 10 11-8" stroke="#fff" stroke-width="3.2" stroke-linecap="round"/>'+
+      '<path d="M-6 5V11Q0 15 6 11V5" fill="white" stroke="#161522" stroke-width="1.5"/>'+
+      '<path d="M-2 6V12M2 6V12M-6 9H6" stroke="#161522"/>'+
+      '<ellipse rx="9" ry="8" fill="#fff" stroke="#15111b" stroke-width="1.4"/>'+
+      '<path d="M-9-4Q-9-13 0-13T9-4Z" fill="#ffc942" stroke="#271521"/>'+
+      '<path d="M-9-6H9" stroke="#e13224" stroke-width="3.5"/>'+
+      '<path d="M-13-4H13" stroke="#ffd959" stroke-width="2.6" stroke-linecap="round"/>'+
+      '<g fill="#131420"><circle cx="-4" cy=".7" r="2.65"/><circle cx="4" cy=".7" r="2.65"/><circle cy="4.4" r="1.2"/></g>',
+    'Jujutsu Kaisen':'<circle r="16" fill="#190d3b" stroke="#e3b4ff" stroke-width="2"/>'+
       '<path d="M-15 -2Q-2 -17 14 1Q0 16 -15 -2ZM-8 8L-4 13M0 10V15M8 7L5 12" fill="none" stroke="#d8c4ff" stroke-width="2"/>'+
-      '<circle r="6.6" fill="#72ffff"/><circle r="3"/><circle r="1.9" cx="3" cy="-3" fill="white"/>');
-    return '<span class="origin"><svg viewBox="-18 -18 36 36" aria-hidden="true">'+glyph+'</svg>'+
+      '<circle r="6.6" fill="#72ffff"/><circle r="3"/><circle r="1.9" cx="3" cy="-3" fill="white"/>',
+    'Crayon Shin-chan':'<circle r="16" fill="#ce303b" stroke="#fff471" stroke-width="2"/><g fill="#ffe76e">'+star(1,0,14)+'</g><path d="M-10 0-3-4 1 0 6-6 11-1" fill="none" stroke="#371c43" stroke-width="3"/>',
+    Doraemon:'<circle r="16" fill="#0078b9" stroke="#9ff3ff" stroke-width="2"/><circle r="11" fill="#ffe136" stroke="#713c21" stroke-width="1.7"/><path d="M-11-3H11M0 1v10" stroke="#532516" stroke-width="2.4"/><circle cy="3" r="3.6" fill="#50201a"/>'
+  };
+  function insignia(suit) {
+    return '<span class="origin"><svg viewBox="-18 -18 36 36" aria-hidden="true">'+emblems[suit.origin]+'</svg>'+
       suit.origin+'</span>';
   }
   function admiral(suit) {

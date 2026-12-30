@@ -10,7 +10,7 @@ window.IronGame.Roster=(function ({Data:D,Audio:A,Tactics:T,Arsenal:G}) {
     const art=blade?'edge':toy?'pencil':'puff';
     const colors=blade?['#ff7366','#ffd882']:toy?['#ff914d','#f9ea48','#62f7b2','#81ddff','#ef9cff']:['#62eeff','#dcfbff'];
     s.volley++;
-    if (power===D.SEEKER) {
+    if (power===suit.maxPower) {
       const count=blade?2:toy?5:3;
       for(let i=0;i<count;i++) {
         const d=i-(count-1)*.5;

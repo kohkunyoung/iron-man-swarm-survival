@@ -123,7 +123,16 @@ h1 {
 @media (max-height:480px) and (min-width:540px) {
   #mission-globe {grid-column:1; height:calc(var(--height) - 68px)}
 }
-h1 svg {width:100%;height:auto;filter:drop-shadow(0 4px 3px #020622a6)}
+h1 {position:relative}
+h1 .admirals {
+  pointer-events:none; position:absolute; bottom:min(12vw,65px);
+  width:106%; height:min(42vw,calc(100% - min(9vw,50px) + 12px));
+  object-fit:cover; object-position:50% 23%;
+  mask-image:linear-gradient(transparent,#000 12% 78%,transparent),
+    linear-gradient(90deg,transparent,#000 13% 87%,transparent);
+  mask-composite:intersect;
+}
+h1 svg {position:relative;width:100%;height:auto;filter:drop-shadow(0 4px 3px #020622a6)}
 .choose {
   display:flex; gap:14px; justify-content:center; align-items:center;
   font-size:clamp(14px,2.2vh,22px); color:#fff3b1; letter-spacing:.16em;
@@ -177,7 +186,7 @@ h1 svg {width:100%;height:auto;filter:drop-shadow(0 4px 3px #020622a6)}
   position:absolute; top:0; left:0; display:flex; gap:4px; align-items:center;
   background:linear-gradient(107deg,#0b102c 72%,#333355); color:#fff;
   font:400 clamp(10px,2.8vw,14px)/1 var(--display); padding:3px 13px 2px 4px;
-  border-bottom:2px solid var(--tone); clip-path:polygon(0 0,100% 0,91% 100%,0 100%);
+  border-bottom:2px solid #ffd965; clip-path:polygon(0 0,100% 0,91% 100%,0 100%);
 }
 .card[data-pilot=shinchan] .origin {
   white-space:nowrap; gap:2px; padding-inline:2px 10px;
