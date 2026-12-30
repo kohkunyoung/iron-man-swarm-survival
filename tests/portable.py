@@ -42,6 +42,7 @@ def verify(browser,html):
     assert 'js/data.js' in requests and not page.frames[1:],(requests,errors)
     page.tap('#btn-pilot-confirm')
     page.tap('#btn-start-game')
+    page.wait_for_function("IronGame.Game.getState().mode==='playing' && document.querySelector('#loading').hidden",timeout=19000)
     bad=False
     requests.clear()
     online="window.dispatchEvent(new Event('online'))"
@@ -73,6 +74,7 @@ def verify(browser,html):
     new=check('98.0.2')
     new.tap('#btn-pilot-confirm')
     new.tap('#btn-start-game')
+    new.wait_for_function("IronGame.Game.getState().mode==='playing' && document.querySelector('#loading').hidden",timeout=19000)
     new.wait_for_function("!!IronGame.Stages.hull('usa_apache')")
     assert new.evaluate("IronGame.Game.getState().map.code==='USA'")
     if browser.browser_type.name=='webkit':

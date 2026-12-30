@@ -626,6 +626,10 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
           }
         }
         h.life-=dt;
+        if (h.sweep) {
+          const t=T.clamp(1-h.life/h.duration,0,1);
+          h.x1=h.base+h.sweep*t*t*(3-2*t);
+        }
         return h.life>0;
       }
       if (h.kind==='cannon' && h.fired) {
@@ -1087,8 +1091,10 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
     sentinel:['split','pulse','meteor','escort','barrage','twist']
   };
   function patterns(def) {return def.world ? Ops.deck(def) : repertoires[def.pattern].slice();}
+  const directives=['wingLock','thunderRun','lastDirective'];
   function program(def) {
     const moves=patterns(def).concat('rage');
+    if (def.id==='usa_af1') moves.push(...directives);
     if (def.id==='usa_sub') moves.push('launch');
     return moves;
   }
@@ -1253,7 +1259,30 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
     }
     return true;
   }
+  // Hull wear already accounts for critical hits and broken engines.
+  // Insert one move at a time, keeping the ordinary shuffle bag intact.
+  function commandOrder(b) {
+    const unlocked=b.wear||0, seen=b.directivesSeen||0;
+    if (unlocked>seen) {
+      b.directivesSeen=seen+1;
+      b.nextDirective=b.round+3;
+      return directives[seen];
+    }
+    if (unlocked && b.round>=b.nextDirective) {
+      b.nextDirective=b.round+(unlocked===3?3:4);
+      b.rotation=((b.rotation??-1)+1)%unlocked;
+      return directives[b.rotation];
+    }
+  }
   function commandSalvo(s,b,move,sign) {
+    if (directives.includes(move)) {
+      if (s.review) {
+        b.wear=directives.indexOf(move)+1;
+        b.peelAt=s.time;
+        b.exposed=b.wear>1;
+      }
+      return heavy.directive(s,b,move,sign);
+    }
     const [left,right,inner,core]=b.parts, W=D.WIDTH, H=D.HEIGHT;
     const guns=[left,right].filter(p=>!p.dead);
     const ports=guns.length?guns:[core];
@@ -1660,7 +1689,9 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
     if (!b.breakAway && b.timer<=0 && !b.hold && !b.ambush && !b.cloak && !b.queue.length && !b.launches?.length && (!s.review || b.deck.length)) {
       const phaseChange=b.exposed && !b.ragedExposed;
       const due=phaseChange || b.elapsed>=(b.nextRage??(b.mid?9:12));
-      if (!s.review && due && !(b.launch<7) && b.sinceRage>=(phaseChange?2:b.exposed?3:4)) b.deck.unshift('rage');
+      const order=!s.review && b.def.id==='usa_af1' && commandOrder(b);
+      if (order) b.deck.unshift(order);
+      else if (!s.review && due && !(b.launch<7) && b.sinceRage>=(phaseChange?2:b.exposed?3:4)) b.deck.unshift('rage');
       salvo(s,b);
     }
     if (s.review) review(s,b);

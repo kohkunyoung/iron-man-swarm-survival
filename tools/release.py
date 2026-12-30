@@ -37,7 +37,8 @@ def portable(dest):
     page = re.sub(SCRIPT, inline, page)
     art = {name:'data:image/webp;base64,'+base64.b64encode((ROOT/name).read_bytes()).decode()
            for name in re.findall(ART,(ROOT/'js/stages.js').read_text())}
-    page = page.replace('</head>', '<script>window.RRImages='+json.dumps(art)+'</script></head>')
+    marker = '<script type="application/json" data-rr-base>'
+    page = page.replace(marker, '<script>window.RRImages='+json.dumps(art)+'</script>'+marker, 1)
     dest.mkdir(parents=True,exist_ok=True)
     name = 'Roster-Rift.html'
     (dest/name).write_text(page)

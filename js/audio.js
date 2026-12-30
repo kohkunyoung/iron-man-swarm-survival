@@ -796,6 +796,21 @@ window.IronGame = window.IronGame || {};
     if (!canPlay('pattern-'+kind,100)) return;
     if (bore) return abramsShot();
     switch (kind) {
+      case 'wingLock':
+        for(const pitch of [182,191]) playTone('triangle',pitch,805,.89,.083,0);
+        playNoise(1,.19,'bandpass',290,3400,0);
+        break;
+      case 'thunderRun':
+        for(let i=0;i<3;i++) {
+          playTone('sine',139,41,.4,.24,i*.19);
+          playNoise(.25,.18,'lowpass',1010,137,i*.19);
+        }
+        break;
+      case 'lastDirective':
+        playTone('sine',89,32,1.32,.26,0);
+        playNoise(1.06,.23,'bandpass',326,4980,0);
+        for (let i=0;i<4;i++) playTone('triangle',610,320,.18,.1,.205*i);
+        break;
       case 'glide':
         playNoise(.095,.18,'highpass',3300,940,0);
         playTone('sine',1470,340,.82,.065,.028);

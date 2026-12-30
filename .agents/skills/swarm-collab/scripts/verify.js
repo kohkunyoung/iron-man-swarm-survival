@@ -93,6 +93,7 @@ if (cacheStart >= 0 && cacheEnd > cacheStart) {
   assert(missingDomIds.length === 0, 'DOM IDs used in cacheDomElements() but missing from index.html: ' + missingDomIds.join(', '));
 }
 
+async function verifyRuntime() {
 // 4. Headless Boot, Data Schema Check & Multi-Suit / Stage-Select Combat Smoke Test
 if (failures.length === 0) {
   function makeClassList(initial) {
@@ -185,7 +186,7 @@ if (failures.length === 0) {
   let nowMs = 1000;
 
   const sandbox = {
-    console, Math, Number, String, Boolean, Object, Array, JSON, Infinity, NaN, isNaN, parseFloat, parseInt,
+    AbortController, console, Math, Number, String, Boolean, Object, Array, JSON, Infinity, NaN, isNaN, parseFloat, parseInt,
     Float64Array, Float32Array, Uint8ClampedArray, Uint16Array, Int32Array, Set, Map, Date, Error, RegExp, Proxy,
     performance: { now: () => nowMs },
     localStorage: {
@@ -202,7 +203,9 @@ if (failures.length === 0) {
       elementFromPoint: () => makeElement(''),
       querySelector: () => makeElement(''),
       querySelectorAll: () => [],
-      createElement: () => makeElement(''),
+      createElement: tag => tag==='img'
+        ? Object.assign(makeElement(''),{complete:true,naturalWidth:390,naturalHeight:844,decode:async()=>{}})
+        : makeElement(''),
       createElementNS: () => makeElement(''),
       addEventListener() {}
     }
@@ -212,7 +215,7 @@ if (failures.length === 0) {
   sandbox.innerHeight = 844;
   sandbox.devicePixelRatio = 2;
   sandbox.addEventListener = () => {};
-  sandbox.requestAnimationFrame = cb => { rafCb = cb; return 1; };
+  sandbox.requestAnimationFrame = cb => { if (cb.name==='mainLoop') rafCb=cb; else setImmediate(()=>cb(nowMs)); return 1; };
   sandbox.setInterval = () => 0;
   sandbox.clearInterval = () => {};
   sandbox.setTimeout = () => 0;
@@ -331,6 +334,11 @@ if (failures.length === 0) {
       }
       elements['stage-index'].children[1].click();
       elements['btn-start-game'].click();
+      const ready=async()=>{
+        assert(IG.Game.getState().mode==='loading' && !elements.loading.hidden,'Expected loading gate');
+        for(let i=0;i<12 && IG.Game.getState().mode==='loading';i++) await new Promise(resolve=>setImmediate(resolve));
+      };
+      await ready();
       const state=IG.Game.getState();
       assert(state.mode==='playing' && state.suit.id==='kizaru' && state.map.code==='USA','US launch');
       for (let f=0;f<15;f++) {nowMs+=33;rafCb(nowMs);}
@@ -340,6 +348,7 @@ if (failures.length === 0) {
       elements['btn-pilot-confirm'].click();
       elements['stage-index'].children[1].click();
       elements['btn-review-all'].click();
+      await ready();
       const demo=IG.Game.getState();
       assert(demo.pace===2 && elements['btn-review-prev'].disabled,'Review must start at 2x on the first checkpoint');
       elements['btn-review-next'].click();
@@ -379,3 +388,5 @@ console.log('COLLAB_VERIFY_OK', JSON.stringify({
   boundDomIds: mappedIds.length
 }));
 process.exit(0);
+}
+verifyRuntime().catch(err=>{console.error(err);process.exit(1);});

@@ -100,6 +100,8 @@ async id => {
       click('#btn-pilot-confirm');
       click('#stage-index button[data-stage="'+chapter+'"]');
       click('#btn-start-game');
+      while (Game.getState().mode==='loading' && document.querySelector('#btn-load-retry').hidden)
+        await new Promise(resolve=>requestAnimationFrame(resolve));
       s=Game.getState(); p=s.player;
       check(Array.from(document.querySelectorAll('.action:not([hidden]) b'),el=>el.textContent).join('/')===(id==='gojo'?'Q/W/E/R':id==='kizaru'?'Q/W/E/Ult':'Q/W/Ult'),'공통 기술명');
       check(s.suit.id===id && !s.sp && s.power===1 && s.lives===3 && s.map===map,'초기 자원');

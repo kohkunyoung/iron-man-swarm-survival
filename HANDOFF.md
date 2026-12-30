@@ -2,7 +2,13 @@
 
 ## 현재 최신 상태
 
-**v9.6.24** · 기준 커밋 8cd8300. 사용자 지시로 미국과 키자루만 공개한다. 잠긴 42개 국가와 파일럿 4명의 콘텐츠는 작업하지 않는다. 새 공개 지시 전까지 일반 출격과 개발자 모드 모두 잠금을 유지한다.
+**v9.6.25** · 기준 커밋 60b9a83. 사용자 지시로 미국과 키자루만 공개한다. 잠긴 42개 국가와 파일럿 4명의 콘텐츠는 작업하지 않는다. 새 공개 지시 전까지 일반 출격과 개발자 모드 모두 잠금을 유지한다.
+
+## [Codex] v9.6.25 출격 로딩과 에어포스 원 3단계 공격
+
+- 새 DOM ID는 loading, load-title, load-status, load-percent, load-bar, btn-load-back, btn-load-retry다. game.js의 start가 비동기로 바뀌었다. loading 상태에서는 전투 상태가 아직 없으므로 playing으로 바뀐 후에만 접근한다. 자동 검증과 브라우저 테스트도 이 순서에 맞췄다.
+- Stages.onLaunchReady를 Stages.preload(map,index,chart,suit,part,signal,progress)로 대체했다. 선택 구간의 이미지 디코딩이 끝나야 출격한다. tools/release.py는 내장 이미지 스크립트보다 앞에 로딩 화면을 배치한다. 저장 형식과 국가·파일럿 잠금은 그대로다.
+- usa_af1의 기존 wear에 맞춰 wingLock, thunderRun, lastDirective를 기본 덱 중간에 넣는다. Campaign.program에는 광분 뒤에 추가해 08~10번을 고정했다. Onslaught.directive는 포구별 예고·탄막·판정을 만들고 us-scenes.js는 같은 위치를 그린다. 파괴한 포구의 취소는 tactics.js에서 처리한다. 실기기 성능·효과음 확인은 남았다.
 
 ## [Codex] v9.6.24 미국 FINAL 교신 초상화
 

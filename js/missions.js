@@ -112,6 +112,7 @@
     D.STEALTH[h]={color,cut,period,n};
   });
   const moveNames={
+    wingLock:'Wing lock',thunderRun:'Thunder run',lastDirective:'Last directive',
     honorGuard:'Honor guard',engineWash:'Turbine vortex',redline:'Crossing beams',
     starfall:'Flare curtain',skyNet:'Interceptor net',salute:'Twenty-one gun salute',
     blindside:'Blindside',mirror:'Ghost pincer',afterburn:'Silent pass',

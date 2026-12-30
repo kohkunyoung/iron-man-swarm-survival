@@ -1231,6 +1231,32 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
       }
     }
   }
+  function commandEmitter(g,h,t,reduced) {
+    const {x0:x,y0:y}=h, spin=reduced?0:t*tau*.42;
+    if (h.sweep && !h.fired) {
+      // Indicate both the live edge and direction of the upcoming sweep.
+      const end=h.base+h.sweep, d=Math.sign(h.sweep);
+      g.setLineDash([6,5]);ray(g,x,y,end,h.y1,2,'#ff9487');g.setLineDash([]);
+      for(let j=1;j<5;j++) {
+        const v=.94, u=(j+spin/tau*2)/5;
+        const px=x+(h.base+h.sweep*u-x)*v, py=y+(h.y1-y)*v;
+        for(const side of [-1,1]) ray(g,px-5*d,py+side*5,px,py,2,'#ffcb8a');
+      }
+    }
+    const r=h.fired?18+11*t:32-15*t;
+    g.save();g.translate(x,y);
+    g.rotate(spin);
+    for (let j=0;j<6;j++) {
+      g.rotate(tau/6);
+      g.beginPath();g.arc(0,0,r,0,.68);
+      g.strokeStyle='#59102e';g.lineWidth=5;g.stroke();
+      g.strokeStyle=h.fired?'#fff3cf':'#ff4764';g.lineWidth=2.4;g.stroke();
+      ray(g,r-4,0,r+5,0,1.8,'#fff9ca');
+    }
+    circle(g,0,0,13,'#ff143675');
+    circle(g,0,0,h.fired?11:3+7*t,'#ffffea');
+    g.restore();
+  }
   function signatures(g,s) {
     for (const h of s.hazards) {
       if (!h.signature || h.pending) continue;
@@ -1238,7 +1264,10 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
       const t=sat(h.fired?1-h.life/h.duration:1-h.warn/h.maxWarn);
       g.save();
       if (h.kind==='ion' && s.boss?.def.id==='usa_ford') fordBeam(g,h,t,s.reduced);
-      else if(h.full) heavy(g,h,t,s.reduced);
+      else if(h.full) {
+        heavy(g,h,t,s.reduced);
+        if (h.command && (h.line || (!h.fired && h.warn>h.flight))) commandEmitter(g,h,t,s.reduced);
+      }
       else if (h.sonar) {
         if (h.fired) {
           circle(g,x,y,r,'#ff277751');

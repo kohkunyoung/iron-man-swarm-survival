@@ -92,6 +92,39 @@ localStorage.setItem('ironman_swarm_save_v1', JSON.stringify({
 """
 
 
+def check_loading(browser,url):
+    page=browser.new_page(viewport={'width':360,'height':640},has_touch=True)
+    page.set_default_timeout(18000)
+    page.add_init_script(INIT)
+    held=[]
+    page.route('**/js/samples.js*',lambda route:held.append(route))
+    page.goto(url,wait_until='commit')
+    page.wait_for_selector('#loading')
+    assert page.locator('#lobby').get_attribute('inert') is not None
+    while not held:
+        page.wait_for_timeout(10)
+    held.pop().continue_()
+    page.wait_for_selector('#loading',state='hidden')
+    page.unroute('**/js/samples.js*')
+    page.route('**/techniques.webp*',lambda route:held.append(route))
+    page.tap('#btn-pilot-confirm')
+    page.tap('#btn-start-game')
+    page.wait_for_function("document.querySelector('#load-bar').value>=90")
+    page.tap('#btn-load-back')
+    held.pop().continue_()
+    page.wait_for_load_state('load')
+    assert page.evaluate("IronGame.Game.getState().mode==='lobby' && !readSave().sortie")
+    page.unroute('**/techniques.webp*')
+    page.route('**/techniques.webp*',lambda r:r.fulfill(content_type='image/webp',body=b'bad'),times=1)
+    page.tap('#btn-start-game')
+    page.wait_for_selector('#btn-load-retry')
+    assert page.evaluate("IronGame.Game.getState().mode==='loading' && !readSave().sortie")
+    page.tap('#btn-load-retry')
+    page.wait_for_function("IronGame.Game.getState().mode==='playing' && document.querySelector('#loading').hidden")
+    assert page.evaluate("readSave().sortie===1 && !IronGame.Game.getState().time")
+    page.close()
+
+
 def check_ui(page, url):
     errors = []
     page.on("console", lambda msg: errors.append(msg.text) if msg.type=="error" else None)
@@ -236,6 +269,7 @@ def check_ui(page, url):
     if run('!!window.AudioBufferSourceNode'):
         page.wait_for_function('titleStarts===1')
     page.tap('#btn-start-game')
+    page.wait_for_function("IronGame.Game.getState().mode==='playing' && document.querySelector('#loading').hidden",timeout=19000)
     assert run('titleStops===titleStarts')
     run("""async () => {
       window.s=IronGame.Game.getState();
@@ -524,6 +558,7 @@ def check_ui(page, url):
     assert page.locator('#btn-continue').is_hidden()
     assert page.locator('#btn-loop').count()==0
     page.tap('#btn-retry')
+    page.wait_for_function("IronGame.Game.getState().mode==='playing' && document.querySelector('#loading').hidden",timeout=19000)
     assert run("IronGame.Game.getState().waveSeed==='usa_abrams'")
     page.tap("#btn-pause")
     page.tap("#btn-pause-lobby")
@@ -537,6 +572,7 @@ def check_ui(page, url):
     assert run("IronGame.Game.getState().mode==='lobby' && readSave().selectedStage===1")
     run("document.querySelectorAll('.stage-btn')[1].click()")
     page.tap('#btn-start-game')
+    page.wait_for_function("IronGame.Game.getState().mode==='playing' && document.querySelector('#loading').hidden",timeout=19000)
     run("window.s=IronGame.Game.getState(); tick(3)")
     assert run("s.suit.id==='kizaru' && s.map.code==='USA' && s.lives===3 && s.sp===0 && s.power===1")
     assert page.locator('#hud-lives svg:not(.empty)').count()==3
@@ -709,6 +745,7 @@ def check_ui(page, url):
     assert run("readSave().bestKills>=81 && readSave().bestTime>=92")
     page.tap('#btn-pilot-confirm')
     page.tap("#btn-start-game")
+    page.wait_for_function("IronGame.Game.getState().mode==='playing' && document.querySelector('#loading').hidden",timeout=19000)
     run("window.s=IronGame.Game.getState(); tick(2)")
     assert run("!s.sp && !s.boss && !s.uses && !s.ultimateTime && !s.skills.length")
     run("""() => {
@@ -732,6 +769,7 @@ def check_ui(page, url):
     assert run("s===IronGame.Game.getState() && s.mode==='playing' && s.continues===1 && s.lives===3 && s.player.safe>2 && s.sp===150 && s.player.descent>0")
     run("tick(37);s.lives=0;s.player.safe=0;s.bullets=[{x:s.player.x,y:s.player.y,vx:0,vy:0,r:4}];tick(55)")
     page.tap("#btn-retry")
+    page.wait_for_function("IronGame.Game.getState().mode==='playing' && document.querySelector('#loading').hidden",timeout=19000)
     assert run("IronGame.Game.getState().lives===3")
     assert page.locator('#hud-lives svg:not(.empty)').count()==3
     page.keyboard.press('Escape')
@@ -765,6 +803,16 @@ def check_review(browser, url):
     page.tap('[data-stage="1"]')
     page.tap('#btn-speed')
     page.tap('#btn-start-game')
+    page.wait_for_function("document.querySelector('#load-bar').value>0")
+    assert run("tick(48);document.querySelector('#btn-start-game').click();IronGame.Game.getState().mode==='loading' && !IronGame.Game.safeLobby() && !readSave().sortie")
+    assert page.locator('#loading').is_visible() and page.locator('#battle').is_hidden()
+    assert run("document.querySelector('#load-bar').value<100")
+    block_map=False
+    for request in delayed[:]:
+        if request.request.url.split('?')[0].endswith('/usa.webp'):
+            request.continue_()
+            delayed.remove(request)
+    page.wait_for_function("IronGame.Game.getState().mode==='playing' && document.querySelector('#loading').hidden",timeout=19000)
     run("""() => {
       window.s=IronGame.Game.getState(); window.C=IronGame.Campaign;
       window.R=IronGame.Renderer;
@@ -774,7 +822,7 @@ def check_review(browser, url):
       };
       tick(48);
     }""")
-    assert delayed and run("!IronGame.Stages.hull('usa') && s.suit.id==='kizaru' && s.map.code==='USA'")
+    assert delayed and run("IronGame.Stages.hull('usa') && s.suit.id==='kizaru' && s.map.code==='USA'")
     assert run("terrain()>130 && s.pace===1.25 && Math.abs(s.time-1)<.01 && s.shots.length>0")
     # Hold real downloads open. Reserve sprites must render from the actual
     # silhouettes, then relinquish their cache entries when originals arrive.
@@ -864,6 +912,7 @@ def check_review(browser, url):
     page.tap('#review-branch button:nth-child(3)')
     assert page.locator('#btn-review-stage').inner_text()=='WATCH AIR FORCE ONLY'
     page.tap('#btn-review-stage')
+    page.wait_for_function("IronGame.Game.getState().mode==='playing' && document.querySelector('#loading').hidden",timeout=19000)
     assert page.locator('#hud-lives').inner_text()=='INVULN'
     assert run("s=IronGame.Game.getState(); s.stageOnly && s.pace===2 && C.section(s)===8")
     page.tap('#btn-review-prev')
@@ -873,18 +922,31 @@ def check_review(browser, url):
     for n in [0,1,3]:
         page.tap('#btn-pause')
         page.tap('#pause-branch button:nth-child('+str(n+1)+')')
+        page.wait_for_function("IronGame.Game.getState().mode==='playing' && document.querySelector('#loading').hidden",timeout=19000)
         assert run("s=IronGame.Game.getState(); s.stageOnly && s.pace===2 && C.section(s)==="+str(n*4))
         assert page.locator('#btn-review-prev').is_disabled()==(n==0)
     for i in range(4):
         page.tap('#btn-review-next')
     assert page.locator('#btn-review-next').is_disabled() and run("C.section(s)===16")
+    run("C.advance(s,7.4);tick()")
+    for i,attack in enumerate(['wingLock','thunderRun','lastDirective']):
+        page.tap('#btn-pause')
+        assert page.locator('#pattern-picker button').count()==10
+        assert page.locator('#pattern-picker button span').last.inner_text()=='10'
+        page.tap(f'#pattern-picker [data-pattern="{7+i}"]')
+        run("C.advance(s,1.01);tick()")
+        assert run("s.boss.attack") == attack and run("s.boss.wear") == i+1
+        run("C.advance(s,1.06);tick()")
+        assert run("s.hazards.length+s.bullets.length>0")
     page.tap('#btn-review-prev')
     assert run("C.section(s)===15 && s.waveSeed==='usa_f47'")
     page.tap('#btn-pause')
     page.tap('#pause-branch button:nth-child(2)')
+    page.wait_for_function("IronGame.Game.getState().mode==='playing' && document.querySelector('#loading').hidden",timeout=19000)
     run("s=IronGame.Game.getState();for(let i=0;i<600 && s.phase!=='clear';i++) C.advance(s,.25);tick(120)")
     assert page.locator('#result-time').inner_text()=='NAVY' and run("s.reviewed.length===2")
     page.tap('#btn-retry')
+    page.wait_for_function("IronGame.Game.getState().mode==='playing' && document.querySelector('#loading').hidden",timeout=19000)
     assert run("s=IronGame.Game.getState();s.stageOnly && s.pace===2 && C.section(s)===4")
     page.tap('#btn-pause');page.tap('#btn-pause-lobby');page.tap('#btn-pilot-confirm')
     page.tap('#btn-review')
@@ -895,6 +957,7 @@ def check_review(browser, url):
     page.tap('#review-branch button:nth-child(2)')
     assert "Virginia" in page.locator('#review-parts').inner_text()
     page.tap('#review-parts button:nth-child(2)')
+    page.wait_for_function("IronGame.Game.getState().mode==='playing' && document.querySelector('#loading').hidden",timeout=19000)
     run("""async () => {
       window.s=IronGame.Game.getState();
       await artReady('usa_sub','usa_ocean','outlet','usa_harbor','kizaruFlight','whiteout');
@@ -952,6 +1015,7 @@ def check_review(browser, url):
     assert run("C.section(s)===5 && s.waveSeed==='usa_sub' && !s.strike && !s.hazards.length")
     page.tap('#btn-pause');page.tap('#btn-pause-lobby');page.tap('#btn-pilot-confirm')
     page.tap('#btn-review');page.tap('#btn-review-all')
+    page.wait_for_function("IronGame.Game.getState().mode==='playing' && document.querySelector('#loading').hidden",timeout=19000)
     run("""async () => {
       const {Data:D}=IronGame;
       s=IronGame.Game.getState();
@@ -976,9 +1040,11 @@ def check_review(browser, url):
     assert page.locator('#result-title').inner_text()=='REVIEW COMPLETE'
     assert page.locator('#btn-continue').is_hidden() and run("readSave()")==saved
     page.tap('#btn-retry')
+    page.wait_for_function("IronGame.Game.getState().mode==='playing' && document.querySelector('#loading').hidden",timeout=19000)
     assert run("IronGame.Game.getState().review && IronGame.Game.getState().encounter===0")
     page.tap('#btn-pause');page.tap('#btn-pause-lobby');page.tap('#btn-pilot-confirm')
     page.tap('#btn-start-game')
+    page.wait_for_function("IronGame.Game.getState().mode==='playing' && document.querySelector('#loading').hidden",timeout=19000)
     run("s=IronGame.Game.getState(); tick(15)")
     assert run("!s.review && s.pace===1.5 && s.shots.length")
     assert page.locator('#review-controls').is_hidden()
@@ -1008,6 +1074,7 @@ def check_mobile_update(browser, url):
         page.goto(url)
     page.tap('#btn-pilot-confirm')
     page.tap('#btn-start-game')
+    page.wait_for_function("IronGame.Game.getState().mode==='playing' && document.querySelector('#loading').hidden",timeout=19000)
     run('window.s=IronGame.Game.getState();s.sp=130;tick(3)')
     run('''() => {
       s.fire=3;s.player.safe=0;
@@ -1086,6 +1153,7 @@ def check_source(browser,url):
     page.evaluate("window.dispatchEvent(new Event('online'))")
     page.tap('#btn-pilot-confirm')
     page.tap('#btn-start-game')
+    page.wait_for_function("IronGame.Game.getState().mode==='playing' && document.querySelector('#loading').hidden",timeout=19000)
     page.evaluate('tick(20)')
     assert page.evaluate("IronGame.Game.getState().shots.length>0")
     assert not requests,requests
@@ -1108,6 +1176,7 @@ def check_roster(browser, url):
     page.tap('#btn-pilot-confirm')
     for i in range(3):
         page.tap('#btn-start-game')
+        page.wait_for_function("IronGame.Game.getState().mode==='playing' && document.querySelector('#loading').hidden",timeout=19000)
         assert page.evaluate("IronGame.Game.getState().sortie")==i
         page.tap('#btn-pause')
         page.tap('#btn-pause-lobby')
@@ -1129,6 +1198,7 @@ def main():
         with sync_playwright() as playwright:
             browser = getattr(playwright, args.engine).launch(executable_path=args.executable)
             page = browser.new_page(viewport={"width": 360, "height": 640}, has_touch=True)
+            check_loading(browser,url)
             check_source(browser,url)
             check_roster(browser,url)
             errors=check_ui(page, url)

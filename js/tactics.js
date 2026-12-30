@@ -291,6 +291,10 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A}) {
     const {x,y} = t;
     const cinematic=s.sector && t.part==='core';
     if (t.part && s.boss.def.country==='USA') t.brokenAt=s.time;
+    if (t.part && s.boss.def.id==='usa_af1' && t.index<3) {
+      s.hazards=s.hazards.filter(h=>h.mount!==t);
+      s.boss.queue=s.boss.queue.filter(q=>q.part!==t);
+    }
     if (t.part && s.boss.def.id==='usa_ford' && t.index<2) {
       // An active beam cannot survive the emitter even for the current hit check.
       s.hazards=s.hazards.filter(h=>h.mount!==t);

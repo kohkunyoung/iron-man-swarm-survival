@@ -2723,7 +2723,7 @@ test('F-47은 위장 엔딩이다. 편대 등장 중에는 전투와 저장을 �
     assert.deepEqual(s.defeated.slice(-2),['usa_f47','usa_af1']);
   }
 });
-test('에어포스 원 재생은 6개 패턴과 광분을 개별 시연하며 파괴된 엔진은 사격하지 않는다',()=>{
+test('에어포스 원 재생은 기본 6종과 지령 3종, 광분을 개별 시연하며 파괴된 엔진은 사격하지 않는다',()=>{
   const s=C.start(P.load({selectedStage:1}),{review:true,pace:1});
   C.jump(s,16);C.advance(s,7.4);
   for (const [i,move] of C.program(s.boss.def).entries()) {
@@ -2735,4 +2735,56 @@ test('에어포스 원 재생은 6개 패턴과 광분을 개별 시연하며 �
   b.parts[0].dead=true;b.deck=['redline'];C.salvo(live,b);
   assert.equal(live.hazards.length,2);
   assert.ok(live.hazards.every(h=>h.mount===b.parts[1]));
+});
+
+test('에어포스 원 노출 단계별 지령은 기본 덱을 보존하고 광분과 함께 순환한다',()=>{
+  const s=usaEncounter(3),b=boss(s,'usa_af1'),core=b.parts[3];
+  const orders=['wingLock','thunderRun','lastDirective'];
+  assert.deepEqual(C.program(b.def).slice(7),orders);
+  s.fire=s.player.safe=90;
+  b.deck=['redline','salute'];
+  for (const [i,hp] of [.71,.42,.19].entries()) {
+    T.hit(s,core,core.hp-core.max*hp);
+    assert.equal(b.wear,i+1);
+    b.timer=0;C.advance(s,.04);
+    assert.equal(b.attack,orders[i]);
+    assert.deepEqual(b.deck,['redline','salute']);
+    assert.ok(s.hazards.every(h=>h.command===b.attack && !h.fired));
+    C.advance(s,[4.26,4.69,5.63][i]);
+    assert.equal(s.hazards.length+b.queue.length,0);
+  }
+  const attacks=new Set();
+  for(let i=0;i<360;i++){C.advance(s,.1);attacks.add(b.attack);}
+  for(const name of ['rage','redline','salute',...orders]) assert.ok(attacks.has(name),name);
+});
+
+test('에어포스 원 지령의 빔은 파괴한 엔진에서 끊기고 폭격 통로는 한 칸씩 움직인다',()=>{
+  const s=usaEncounter(3),b=boss(s,'usa_af1');
+  s.fire=s.player.safe=90;
+  b.deck=['wingLock','thunderRun','lastDirective'];
+  C.salvo(s,b);
+  const [l,r]=s.hazards;
+  assert.ok(l.sweep>0 && r.sweep<0 && l.warn>1);
+  C.advance(s,1.7);
+  assert.ok(l.fired && l.x1>l.base && r.x1<r.base && r.x1-l.x1>2*(r.radius+D.CORE));
+  T.hit(s,b.parts[0],1e8);
+  assert.deepEqual(s.hazards,[r]);
+  C.advance(s,2.6);C.salvo(s,b);
+  let last;
+  for(let j=0;j<3;j++){
+    if(j)C.advance(s,1.52-(j===2?.24:0));
+    const lanes=s.hazards.map(h=>Math.floor(6*h.x1/D.WIDTH));
+    const gap=[0,1,2,3,4,5].filter(i=>!lanes.includes(i));
+    assert.equal(gap.length,2);
+    assert.equal(gap[1]-gap[0],1);
+    if (j)assert.equal(Math.abs(last-gap[0]),1);
+    last=gap[0];
+  }
+  C.advance(s,1.8);
+  C.salvo(s,b);
+  T.hit(s,b.parts[2],1e8);
+  C.advance(s,2.8);
+  assert.ok(!s.hazards.some(h=>h.mount.dead));
+  C.advance(s,1.52);
+  assert.ok(s.hazards.some(h=>h.fired && h.mount===b.parts[3] && h.radius===34));
 });

@@ -208,20 +208,48 @@ window.IronGame.Stages = (function () {
     load(us?chart||sector?.art||'usa':'chart_'+map.art);
     for (const key of retain) load(key);
   }
-  // The launcher waits only for this small atlas. If its request fails or
-  // stalls, let the individual stage downloads carry the sortie instead.
-  const firstPaint=load('usa_reserve');
-  function onLaunchReady(ready) {
-    if (firstPaint.complete!==false) return ready();
-    const timeout=window.setTimeout(finish,4000);
-    function finish() {
-      window.clearTimeout(timeout);
-      firstPaint.removeEventListener('load',finish);
-      firstPaint.removeEventListener('error',finish);
-      ready();
+  load('usa_reserve');
+  // Only gate the first playable sector. Full enemy originals stream over
+  // the reserve sheet, even on a cold launch or in an offline update frame.
+  async function preload(map,index,chart,suit,part,signal,progress) {
+    const sector=map.sectors[index];
+    const keys=new Set([chart,suit+'Flight','combat','blast','flare','badges','techniques','sunburst','yasakani']);
+    if (index===1) ['usa_ocean','outlet','foam'].forEach(k=>keys.add(k));
+    if (part===1 || part===3) {
+      keys.add(fileFor(part===1?sector.midboss:sector.boss));
+      keys.add('elements');
+      if (index===3 && part===3) keys.add(suit+'Reaction');
     }
-    firstPaint.addEventListener('load',finish);
-    firstPaint.addEventListener('error',finish);
+    const total=keys.size+1;
+    let done=0;
+    progress(0,total);
+    function decoded(key) {
+      const image=load(key);
+      if (!image) return Promise.reject(Error(key));
+      const evict=()=>{if (images[key]===image) delete images[key];};
+      signal.addEventListener('abort',evict,{once:true});
+      const ready=image.decode ? image.decode() : new Promise((resolve,reject)=>{
+        if (image.complete) return image.naturalWidth?resolve():reject(Error(key));
+        image.addEventListener('load',resolve,{once:true});
+        image.addEventListener('error',reject,{once:true});
+      });
+      return ready.then(()=>{
+        if (!image.naturalWidth) throw Error(key);
+      }).catch(err=>{
+        evict();
+        throw err;
+      }).finally(()=>signal.removeEventListener('abort',evict));
+    }
+    prepare(map,sector,suit,chart);
+    const reserve=decoded('usa_reserve').catch(()=>{
+      if (signal.aborted) throw Error('Cancelled');
+      return Promise.all([...usAssets[index], 'usa_cargo', sector.midboss,sector.boss]
+        .map(fileFor).filter(k=>!keys.has(k)).map(decoded));
+    });
+    const imagesReady=[...keys].map(decoded).concat(reserve);
+    await Promise.all(imagesReady.map(p=>p.then(()=>{
+      if (!signal.aborted) progress(++done,total);
+    })));
   }
   load('runway'); load('title');
 
@@ -550,5 +578,5 @@ window.IronGame.Stages = (function () {
     }
     g.restore();
   }
-  return {draw, hull, onArtReady, onLaunchReady, prepare, paths, strip};
+  return {draw, hull, onArtReady, preload, prepare, paths, strip};
 })();

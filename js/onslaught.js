@@ -147,9 +147,70 @@ window.IronGame.Onslaught=(function({Data:D,Audio:A,Tactics:T}) {
           for(let j=0;j<5;j++) mark('sonic',port(j),flip(.12+.19*j),j%2?.52:.76,1.08+j*.23,71,{fragments:j===4?12:0});
       }
     }
+    // Command aircraft. Timings here are in seconds after the attack starts.
+    // Each wave locks separately so it never paints tomorrow's safe gap red.
+    function directive(s,b,move,sign) {
+      const [left,right,inner,core]=b.parts, W=D.WIDTH,H=D.HEIGHT;
+      const wings=[left,right], duration=move==='wingLock'?4.45:move==='thunderRun'?4.9:5.8;
+      const later=(part,delay,emit)=>{
+        if (part.dead) return;
+        if (!delay) emit();
+        else b.queue.push({part,delay,emit});
+      };
+      function beam(part,u,delay,warn,r,life,origin=part,sweep=0) {
+        later(part,delay,()=>start(s,b,'ion',origin,u*W,H,warn/D.BOSS_WARNING,r,{
+          mount:part,origin,command:move,duration:life,life,base:u*W,sweep:sweep*W
+        }));
+      }
+      function curtain(delay,gap,speed) {
+        later(core,delay,()=>{
+          // Aim a scalloped curtain at a row below the pilot. Omit three
+          // neighboring rays to leave a corridor all the way from the nose.
+          for(let j=-10;j<=10;j++) {
+            if (Math.abs(j-gap)<=1) continue;
+            const angle=Math.atan2(H*.86-core.y,W*(.5+j*.064)-core.x);
+            fire(s,core,angle,speed+Math.abs(j-gap)*2,'cross');
+          }
+          T.effect(s,'wave',core.x,core.y,'#ff9c73',52,.29);
+          A.signature('barrage');
+        });
+      }
+      b.timer=duration/.88;
+      b.rage={role:'eagle',at:b.elapsed,end:b.elapsed+duration};
+      A.signature(move);
+      if (move==='wingLock') {
+        // Close the outer engines like pincers, then punish a stationary pilot.
+        wings.forEach((p,i)=>beam(p,i?.96:.04,0,1.13,13,1.24,p,i?-.36:.36));
+        curtain(.34,0,195);
+        later(core,1.97,()=>beam(core,T.clamp(s.player.x/W,.12,.88),0,1.16,29,.72));
+        if (wings.every(p=>p.dead)) curtain(.82,sign*2,194);
+      } else if (move==='thunderRun') {
+        // Three staggered rows march towards the camera. Each one leaves
+        // two adjacent lanes empty. The inner turbines own the edge charges.
+        for (let row=0;row<3;row++) {
+          const gap=2+sign*(row-1);
+          for(let i=0;i<6;i++) {
+            if (i===gap || i===gap+1) continue;
+            const p=i===0 || i===5?inner:core;
+            const o=p===inner?inner.ports[Number(i===5)]:p;
+            later(p,1.28*row,()=>start(s,b,'sonic',o,W*(i+.5)/6,H*(.55+.154*row),
+              1.19/D.BOSS_WARNING,W*.098,{mount:p,origin:o,command:move,bend:(i-2.5)*34,flight:.72}));
+          }
+          curtain(.36+1.28*row,sign*(row-1)*3,205);
+        }
+      } else {
+        // Rotate the fan through the central aisle. The outer pair sets
+        // the boundaries, inner pair crosses, nose fires the last lance.
+        wings.forEach((p,i)=>beam(p,i?.83:.17,0,1.18,11,1.41));
+        for (let k=0;k<3;k++) curtain(.16+.36*k,sign*(k-1)*2,218);
+        inner.ports.forEach((o,i)=>beam(inner,i?.26:.74,1.89,1.14,13,.57,o));
+        later(core,2.92,()=>beam(core,.5,0,1.24,34,1.02));
+        for(let j=0;j<2;j++) curtain(3.24+j*.48,sign*(4+j),221);
+      }
+    }
     function track(b,h) {
       if(h.launched || h.link)return;
-      const p=h.bore?tankGun(b):h.mount;
+      const p=h.bore?tankGun(b):h.origin || h.mount;
       h.x0=p.x;h.y0=p.y;
       if(h.warn-h.flight<=1/120) h.launched=true;
       if(h.kind==='shell' && h.launched) {
@@ -170,7 +231,7 @@ window.IronGame.Onslaught=(function({Data:D,Audio:A,Tactics:T}) {
       }
       if (h.line) T.effect(s,'wave',h.x0,h.y0,'#ff7278',62,.28);
     }
-    return {salvo,track,impact};
+    return {salvo,directive,track,impact};
   }
   return {create};
 })(window.IronGame);
