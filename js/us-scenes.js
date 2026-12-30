@@ -695,8 +695,7 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
   function approach(g,s,shadow) {
     const t=s.clock, W=D.WIDTH, H=D.HEIGHT, x=W/2;
     const boss=D.BOSSES[s.waveSeed], ship=Stages.hull(boss.id);
-    const {width:w,height:h,top}=window.IronGame.Campaign.geometry(boss.pattern);
-    const y=top+Math.sin(1.15*1.6)*8;
+    const {width:w,height:h,entryY:y}=window.IronGame.Campaign.geometry(boss.pattern);
     if (boss.pattern==='longbow') {
       Stages.draw(g,s);
       longbow(g,s,shadow,ship,w,h,y);

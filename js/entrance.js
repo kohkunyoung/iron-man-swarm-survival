@@ -115,9 +115,13 @@ function player(pilot, t, x, y) {
 
 function arrivalPose(t) {
   const travel = easeOut((t - 3.68) / 1.06);
+  const {entryY} = window.IronGame.Campaign.geometry('sentinel');
+  const target = entryY * H / D.HEIGHT;
+  const brake = 23 * smooth((t - 4.44) / .30) * (1 - smooth((t - 4.74) / .39));
+  const drift = Math.sin((t - 4.74) * 2.6) * 3 * (1 - smooth((t - 6.4) / .8));
   return {
     x: W / 2,
-    y: mix(-73, W>440?255:279, travel) + 23 * smooth((t - 4.44) / .30) * (1 - smooth((t - 4.74) / .39)) + Math.sin((t - 4.74) * 2.6) * 3 * travel,
+    y: mix(-73, target + drift, travel) + brake,
     width: mix(66, Math.min(W * .92, 508), travel),
   };
 }

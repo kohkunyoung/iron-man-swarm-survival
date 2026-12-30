@@ -897,8 +897,7 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
     usa_zone10:['weather','lookout']
   };
   function runwayTowers(start,chart) {
-    const {width:w,height:h,top}=geometry('longbow');
-    const y=top+Math.sin(1.15*1.6)*8;
+    const {width:w,height:h,entryY:y}=geometry('longbow');
     const pair=airfieldProps[chart] || airfieldProps.usa;
     return [1,-1].map((side,i)=>{
       const kind=pair[i];
@@ -915,13 +914,16 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
   function geometry(pattern) {
     const [maxW,aspect]=mounts[pattern];
     const width=Math.min(maxW,D.WIDTH*.92,pattern==='executive'?D.HEIGHT*.48:Infinity), height=width*aspect;
-    const top=Math.max(pattern==='cannon'?163:119,height/2+36);
-    return {width,height,top};
+    // Keep the US arrival artwork and the first combat frame on the same axis.
+    const lift=pattern==='carrier' || pattern==='sentinel'?16:0;
+    const top=Math.max(pattern==='cannon'?163:119,height/2+36)-lift;
+    const entryY=pattern==='sentinel'?D.HEIGHT*.416-lift:top+Math.sin(1.15*1.6)*8;
+    return {width,height,top,entryY};
   }
   function locateUSA(b) {
-    const W=D.WIDTH, H=D.HEIGHT, pattern=b.def.pattern;
+    const W=D.WIDTH, pattern=b.def.pattern;
     const [,,outer,oy,inner,iy,cy]=mounts[pattern];
-    const {width:w,height,top}=geometry(pattern);
+    const {width:w,height,top,entryY}=geometry(pattern);
     b.width=w; b.height=height;
     const t=b.age, tank=pattern==='cannon', jet=pattern==='sentinel';
     const span=Math.min((W-w)*.48, tank ? 68 : b.mid?115:196);
@@ -932,7 +934,7 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
       if (pattern==='virginia') {
         b.y+=Math.max(0,1-t/1.4)**2*48;
       } else if (jet) {
-        b.y+=(H*.416-b.y)*Math.max(0,1-t/1.18)**2;
+        b.y+=(entryY-b.y)*Math.max(0,1-t/1.18)**2;
       } else b.y-=Math.max(0,1-t/1.15)*Math.max(328,b.height+44);
     }
     Ops.specialPose(b);

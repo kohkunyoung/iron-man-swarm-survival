@@ -471,6 +471,28 @@ test('주포 예고 후 발사, 포드 사출대 및 B-21 교차탄의 개별 �
   assert.equal(air.bullets.filter(t=>t.kind==='cross').length,9);
 });
 
+test('포드와 F-47의 도입과 교전 좌표가 이어지고 상단에 선체와 발사구가 들어온다',t=>{
+  const {WIDTH,HEIGHT}=D;
+  t.after(()=>Object.assign(D,{WIDTH,HEIGHT}));
+  for (const [w,h] of [[420,740],[420,940],[960,740]]) {
+    D.WIDTH=w; D.HEIGHT=h;
+    for (const [id,age] of [['usa_ford',1.15],['usa_f47',0]]) {
+      const b=C.spawnBoss(fresh('kizaru',1),id);
+      const {entryY,top,height}=C.geometry(b.def.pattern);
+      assert.ok(Math.abs(top-height/2-20)<.001);
+      b.age=age; C.locate(b);
+      assert.ok(Math.abs(b.y-entryY)<.001);
+      if (!age) assert.equal(entryY,h*.416-16);
+      for (const time of [1.2,Math.PI*1.5/1.6,5]) {
+        b.age=time; C.locate(b);
+        assert.ok(b.y-b.height/2>=11.99);
+        for (const p of b.parts) for (const o of p.ports)
+          assert.ok(o.y>=b.y-b.height/2 && o.y<=b.y+b.height/2);
+      }
+    }
+  }
+});
+
 test('F-47 그림자 연출에서 전투·입력·보급 시간 정지 및 전투 인계, 컷인 끄기',()=>{
   for (const cutIns of [true,false]) {
     const s=usaEncounter(3,cutIns);

@@ -1,9 +1,9 @@
 {
-  "version": "9.6.22",
+  "version": "9.6.23",
   "files": {
     "fonts/arcade.css": "b3ade9b47818977e99d0944b1b457b8fa73efaf5a5ca954b3cee688e6e4ffc0f",
     "style.css": "53097dbce3941aae4ecbac06747c09514d59a64f30da295c53d5d9d4024e4fe0",
-    "js/data.js": "9636c831cf46de837ca7333185c26708d1f6955456891bb41bafd5f097e3198f",
+    "js/data.js": "17ea6c66e0bf6e2af8ad2261c780c06143af1306a2581604059d9b8e65a8d177",
     "js/missions.js": "0db6a2bdce0efc70490ad5c408965bafc34da572eed6887b7b6c7b62a55cab8f",
     "js/atlas.js": "bc6a175fd84dd7e1433bac1f37a59f6bcdb45a17033b817cdd9d80add18d3253",
     "js/progression.js": "12740f22b17d45e3da8255aa05d9fa265fe25b2dfcfd298d2a79595335bbc58d",
@@ -17,10 +17,10 @@
     "js/operations.js": "cdb57ba04a593b68d2d08207d8966a1fdb4bd9ae9f43f486a719d7df2a8f1af4",
     "js/onslaught.js": "8f6efb84dd7aa9aa4f9918cb138d0eb771888cb5fc98bf22ab35198169455bee",
     "js/formations.js": "d3cdc0610fe2ead15fc0f8d972ada8447d6b4698ba68710385be52eb06a35f29",
-    "js/campaign.js": "a6084871d4b3f0343d0040a46c3d567919220bbf5e1eb4b6ca5a7ad763cdf06a",
+    "js/campaign.js": "d53cf29ef227768bcb870f322d30aa85522103e19e15eb7253b7e05bf74a5eec",
     "js/stages.js": "655cbdc1c5c1a30c3f921bbd6d0fb9455f9094816ac1ede225fb0405991953b9",
-    "js/entrance.js": "78739858831a80ec8022919ca0aca3bf096f3ccb48cd8d6cb8de33a793260a59",
-    "js/us-scenes.js": "12dcc4d884de0ec7cd0766ad0b1c6a13a0288afc6ee04d3954803a1a72dbf70c",
+    "js/entrance.js": "c6e6db304c22f30e9d22d54f5b75cd4c18557993abf6cd87e7c77f4cad36374b",
+    "js/us-scenes.js": "edec2303c2fceee5c8673b1db070e0992d2767750f1ebd2b7e85401c653e73c4",
     "js/light.js": "f6813309da8ad40a79c31d503d67312ec6d896166c0d7fad7a4c116f782bce42",
     "js/world-art.js": "f230a5889800f3d62271834eb1e11ced39ab77775f449e281fa9124a307fd47b",
     "js/roster-art.js": "cb3c8ecea7174c690492ec4af646cf1aa4300f89b3d858311f7b452fa4f3d227",
@@ -202,6 +202,6 @@
     "art/kizaru-flight.webp": "ca9d5a3963884bbac6be08b39c97a822b3e54f398858836d7342dd973c144452",
     "art/gojo-portrait.webp": "98e7a1778541003c5203d1fada1bcab0048b90503d6154531cc77e608f5ee31a",
     "art/gojo-flight.webp": "3e16be9b00c403a59b450c92965bc0bbe6386a130b76d186ad677b32185bf8b5",
-    "index.html": "71961002fd52d5338cf3184152c4d9bbec16f555d78e5640633841314b41f955"
+    "index.html": "af9763d6249cd8083167ecc9d94253a552600d17901d3e8d418240043d337c5e"
   }
 }
