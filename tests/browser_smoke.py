@@ -280,12 +280,16 @@ def check_ui(page, url):
       for (const id of ['usa_abrams','usa_ford','usa_raider']) {
         await hear(s.sector.title);
         await artReady(s.sector.art,s.sector.midboss,id,'battery','usa_units','combat','elements','badges');
-        if (id==='usa_ford') await artReady('outlet','usa_ocean','usa_deck','foam','fordGun');
+        if (id==='usa_ford') await artReady('outlet','usa_ocean','usa_deck','foam','fordGun','n3','n5','n12','usa_burke');
         if (id==='usa_raider') await artReady('usa_bomb','usa_impact');
         s.player.safe=120;
         C.advance(s,.6); tick();
         if (id==='usa_ford') {
-          C.advance(s,8.8);draw();
+          C.advance(s,1.4);draw();
+          if(!s.enemies.some(e=>e.model==='tender') || s.enemies.some(e=>!e.ground)) throw Error('Harbor convoy');
+          C.advance(s,4.2);draw();
+          if(!s.enemies.some(e=>e.model==='attackSub')) throw Error('Underwater patrol');
+          C.advance(s,3.2);draw();
           C.advance(s,2.22);draw();
           C.advance(s,s.sector.midAt-s.clock+1.15);draw();
           tick();

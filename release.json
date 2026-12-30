@@ -1,9 +1,9 @@
 {
-  "version": "9.6.18",
+  "version": "9.6.19",
   "files": {
     "fonts/arcade.css": "b3ade9b47818977e99d0944b1b457b8fa73efaf5a5ca954b3cee688e6e4ffc0f",
     "style.css": "735dc63cff9da1d88d8c4fde6eb2b0a3b226566d5472c9ec5804b5b406bfba28",
-    "js/data.js": "7f8ac30854620a66145764af852596de2310a9034cd32d77bf03bff0eb8982f9",
+    "js/data.js": "094343bc079c44effeba59e110e8eb19edcf47ffc0c5a2011154f92e411c5e8c",
     "js/missions.js": "0db6a2bdce0efc70490ad5c408965bafc34da572eed6887b7b6c7b62a55cab8f",
     "js/atlas.js": "bc6a175fd84dd7e1433bac1f37a59f6bcdb45a17033b817cdd9d80add18d3253",
     "js/progression.js": "12740f22b17d45e3da8255aa05d9fa265fe25b2dfcfd298d2a79595335bbc58d",
@@ -17,14 +17,14 @@
     "js/operations.js": "cdb57ba04a593b68d2d08207d8966a1fdb4bd9ae9f43f486a719d7df2a8f1af4",
     "js/onslaught.js": "8f6efb84dd7aa9aa4f9918cb138d0eb771888cb5fc98bf22ab35198169455bee",
     "js/formations.js": "d3cdc0610fe2ead15fc0f8d972ada8447d6b4698ba68710385be52eb06a35f29",
-    "js/campaign.js": "4b0f528d4d345d0466e3512e806392c2216f81d263a0560ac23a6e9916cf5250",
-    "js/stages.js": "0e329bde552887d93b4a72321681824c99b5079c1e602dd1e88f2fdc5dc0635c",
+    "js/campaign.js": "fcf7344b0e13b841b5703bd6316fa52aafbcf5663f18dae063449977df781647",
+    "js/stages.js": "ac696c6aac8912652f2a116cfc7ef1c3beea96833e51ba12b4d9a3bcc1e285bd",
     "js/entrance.js": "63bfe47237f52258ab4f77184fb1304aafa09d3e6fa1fcaf86bc9d19f7468e5c",
     "js/us-scenes.js": "4300a09ed3017d9c6c3e2d1a1d4f881e42917ddebe7af34163d0bb1003100bf0",
     "js/light.js": "f6813309da8ad40a79c31d503d67312ec6d896166c0d7fad7a4c116f782bce42",
-    "js/world-art.js": "013e7d06c651d3b1071b5835e3b537bb962cc5f2808dae46b8d616e0c2af3fee",
+    "js/world-art.js": "f230a5889800f3d62271834eb1e11ced39ab77775f449e281fa9124a307fd47b",
     "js/roster-art.js": "cb3c8ecea7174c690492ec4af646cf1aa4300f89b3d858311f7b452fa4f3d227",
-    "js/renderer.js": "4dc1b34875ab7853588ef00b574623b6d194f082f96795020809915905039cab",
+    "js/renderer.js": "c15e8c8d4309a78a0e8880eea7e4ef60ef6e66534964472995151788394d7af1",
     "js/selection.js": "7b822d3a232007a6fbbbe2cb7d691f9ddf7d844b1b9c406db59f433c99360fc5",
     "js/globe.js": "dc1e88dcea058e67fad4e00dee8dc0576e93de713a162b5dc4cdbe7fe37ab86e",
     "js/portable.js": "0b09de965a9ceb7017a634bbe9bfd917ae24baacb375ab68c9ccd4df768c4a4e",
@@ -173,7 +173,7 @@
     "art/usa_sky.webp": "a76d9a8f56dc491d442cc3341affbde640ccf7f5d2b0ca8c5a73159cd024926c",
     "art/usa_units.webp": "e7f65758771e49fb5a5a19a6751ed9d7d08eb9bd93e5c5c42d8371ad278e7c6d",
     "art/usa_f117.webp": "44d063712ce9a4b3a22e2947480b291fc3c897703c1090ea16fe627eddff3ece",
-    "art/usa_reserve.webp": "6b44082e96c0835eeb7775e9078a5394fb9498ba8756fffd50bd13e313af04ab",
+    "art/usa_reserve.webp": "31671cfa1b22546d701f43ddea634df3086587447587928e2f349b8bb7c13718",
     "art/usa_stryker.webp": "eacbbd5fc6707bbbc58b539fa938db7e2429f001e16d09c809cce541dfbf44ad",
     "art/usa_bradley.webp": "c65cd52fee8f1f545e8b638209f51fdf84c94e7bc6c46eb3420b4c56ed3fcbf2",
     "art/usa_burke.webp": "8a0bf01787ad29ead0e2afd84c6a7a80d3d663d2f0e9e46eebf9f8f1558cdac2",
@@ -201,6 +201,6 @@
     "art/kizaru-flight.webp": "ca9d5a3963884bbac6be08b39c97a822b3e54f398858836d7342dd973c144452",
     "art/gojo-portrait.webp": "98e7a1778541003c5203d1fada1bcab0048b90503d6154531cc77e608f5ee31a",
     "art/gojo-flight.webp": "3e16be9b00c403a59b450c92965bc0bbe6386a130b76d186ad677b32185bf8b5",
-    "index.html": "00b0d37e023a32ebde094652204a73ebb5b6984417f3f473c42aeafeac740530"
+    "index.html": "e9304cba796233aca4bf4a6283482bed3f64539d767787f278c3c5391687bf3e"
   }
 }

@@ -154,7 +154,7 @@ window.IronGame.Stages = (function () {
   const common=['title','runway','blast','foam','flare'];
   const usAssets=[
     ['usa_units','usa_stryker','usa_bradley'],
-    ['outlet','usa_ocean','usa_burke','usa_hornet','usa_units','usa_deck'],
+    ['outlet','usa_ocean','n3','n5','n12','usa_burke','usa_hornet','usa_units','usa_deck'],
     ['usa_units','usa_raptor','usa_valkyrie','usa_f117','usa_bomb','usa_impact'],
     ['usa_units','usa_raptor','usa_valkyrie','usa_f47_escort','usa_af1','usa_clouds']
   ];
@@ -303,7 +303,8 @@ window.IronGame.Stages = (function () {
     usa_f117:[360,352],usa_valkyrie:[360,350],usa_raptor:[592,800],usa_f47_escort:[448,303],
     flights:[864,576],battery:[1536,1024],fordGun:[384,384],
     usa_apache:[512,768],usa_abrams:[254,393],usa_sub:[300,630],usa_ford:[1561,1008],
-    usa_raider:[895,240],usa_fury:[398,507],usa_f47:[1180,590],usa_af1:[820,820]
+    usa_raider:[895,240],usa_fury:[398,507],usa_f47:[1180,590],usa_af1:[820,820],
+    n3:[114,347],n5:[108,338],n12:[118,357]
   };
   const reserveKeys=Object.keys(reserveSizes);
   function reserve(key) {
@@ -332,7 +333,7 @@ window.IronGame.Stages = (function () {
     const entry=window.IronGame.Atlas?.[key];
     if (entry) {
       const sheet=hull('sheet_'+entry.sheet);
-      return sheet ? region(key,sheet,...entry.rect) : null;
+      return sheet ? region(key,sheet,...entry.rect) : reserve(key);
     }
     const sprite=load(key);
     if (!sprite?.complete || !sprite.naturalWidth) return reserve(key);

@@ -130,7 +130,10 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
     }
   }
 
-  const unitWidth={f117:64,f35c:53,f16:48,a10:67,m113:37,deck:59,stryker:38,bradley:42,burke:26,raptor:51,hornet:50,valkyrie:56,cargo:83};
+  // Only borrow the paintings from the naval atlas. US patrols use their
+  // own formation, fire clock and target rules, independent of boss dives.
+  const seaArt={attackSub:'n3',frigate:'n5',tender:'n12'};
+  const unitWidth={attackSub:26,frigate:21,tender:26,f117:64,f35c:53,f16:48,a10:67,m113:37,deck:59,stryker:38,bradley:42,burke:26,raptor:51,hornet:50,valkyrie:56,cargo:83};
   // Separate once into small textures. Hit masks are cached per texture too.
   const atlasRects={f35c:[45,29,538,568],a10:[632,27,615,570],
     m113:[143,655,340,560],f16:[668,642,543,591]};
@@ -139,7 +142,7 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
   const unitTiles=new WeakMap(), escortTiles=new WeakMap();
   function unitArt(model) {
     const region=atlasRects[model];
-    const src=Stages.hull(region?'usa_units':'usa_'+model);
+    const src=Stages.hull(region?'usa_units':seaArt[model] || 'usa_'+model);
     if (!src) return null;
     if (!unitTiles.has(src)) unitTiles.set(src,{});
     const cache=unitTiles.get(src);
@@ -256,8 +259,18 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
       line(0,y,0,y-flare*.8,3,'#e0fcff');
     } else if (e.model==='a10') {
       for (const dir of [-1,1]) line(dir*8,-13,dir*10,-47,4,'#bfcbdb66');
-    } else if (e.model==='burke') {
-      for (const side of [-1,1]) line(0,h*.4,side*w*.95,-h*.55,2,'#96eaffaa');
+    } else if (e.model==='burke' || seaArt[e.model]) {
+      const sub=e.model==='attackSub';
+      const rise=sub?T.clamp((e.age-.42)/.62,0,1):1;
+      g.globalAlpha*=.48+.52*rise;
+      WorldArt.wake(g,w,h,e.age,false,false);
+      if (sub && rise>0 && rise<1) {
+        g.save();
+        g.scale(1,1.85);
+        g.globalAlpha*=1-rise;
+        ring(0,0,9+rise*21,'#cefcff',2);
+        g.restore();
+      }
     } else if (!e.ground && e.kind!=='supply') {
       for (const side of [-1,1]) {
         const x=side*w*.1, y=-h*.26;
@@ -267,7 +280,7 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
     }
     sprite(e,art,round(-w/2),round(-h/2),round(w),round(h));
     g.restore();
-    if (e.kind==='supply') text(e.cargo,e.x,e.y+9,16,'#ffe764');
+    if (e.kind==='supply' || e.model==='tender') text(e.cargo,e.x,e.y+9,16,'#ffe764');
     else if (e.fire<.28 && e.fire>0) star(e.x,e.y+h*.39,7,'#ff395f');
   }
   function stealth(t,reduced,hull,escort=false) {

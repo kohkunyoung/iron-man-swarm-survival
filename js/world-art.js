@@ -522,5 +522,5 @@ window.IronGame.WorldArt=(function({Data:D, Arsenal, Stages, Campaign, Entrance,
     }
     g.restore();
   }
-  return {weather,unit,hull,interference,approach,detonation,dive,raptor};
+  return {weather,wake,unit,hull,interference,approach,detonation,dive,raptor};
 })(window.IronGame);

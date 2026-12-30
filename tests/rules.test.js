@@ -423,7 +423,7 @@ test('미국 보스 내구도, 전장 4개와 보급·공격 모델',()=>{
       assert.ok(core.x===b.x && core.y>left.y && b.y>b.height/2);
     }
   }
-  assert.deepEqual([...models].sort(),['a10','bradley','burke','cargo','f117','f16','f35c','hornet','howitzer','m113','raptor','stryker','valkyrie']);
+  assert.deepEqual([...models].sort(),['a10','attackSub','bradley','burke','cargo','f117','f16','frigate','howitzer','m113','raptor','stryker','tender','valkyrie']);
 });
 
 test('주포 예고 후 발사, 포드 사출대 및 B-21 교차탄의 개별 봉인',()=>{
@@ -762,7 +762,7 @@ test('미국 중간보스와 보스 8기의 명판 퇴장과 효과음은 일시
   } finally { IronGame.Audio.breach=old; }
 });
 
-test('미국 47회 항공 출격 중 34회는 시차를 두고 분산하고 전장마다 여섯 경로를 시연한다',()=>{
+test('미국 38회 항공 출격 중 28회는 시차를 두고 분산하고 해군 외 전장마다 여섯 경로를 시연한다',()=>{
   const s=C.start(P.load({selectedStage:1}),{review:true,pace:1});
   let total=0,split=0;
   for(let stage=0;stage<4;stage++) {
@@ -773,7 +773,7 @@ test('미국 47회 항공 출격 중 34회는 시차를 두고 분산하고 전�
         && (p.at<s.sector.midAt)===(part===0));
       total+=plan.length;
       split+=plan.filter(p=>p.dispersed).length;
-      assert.equal(plan.filter(p=>!p.dispersed && p.kind!=='airWing' && !p.role).length,1);
+      assert.equal(plan.filter(p=>!p.dispersed && p.kind!=='airWing' && !p.role).length,stage===1 && part===2?0:1);
       assert.ok(plan.every(p=>!p.dispersed || (!p.role && p.kind!=='airWing')));
       while(s.phase==='wave'){
         C.advance(s,.05);
@@ -786,8 +786,8 @@ test('미국 47회 항공 출격 중 34회는 시차를 두고 분산하고 전�
         }
       }
     }
-    assert.equal(routes.size,6);
-    assert.equal(waves.size,[5,6,11,12][stage]);
+    assert.equal(routes.size,stage===1?0:6);
+    assert.equal(waves.size,[5,0,11,12][stage]);
     for(const [group,units] of waves) {
       assert.equal(units.size,group.count);
       assert.equal(new Set([...units].map(e=>e.path.route)).size,group.count);
@@ -795,7 +795,7 @@ test('미국 47회 항공 출격 중 34회는 시차를 두고 분산하고 전�
       assert.ok([...units].every(e=>e.fire>2),'all ships should fire before the boss cut');
     }
   }
-  assert.deepEqual([total,split],[47,34]);
+  assert.deepEqual([total,split],[38,28]);
   assert.ok(!fresh().plan.some(p=>p.dispersed));
 });
 
@@ -845,7 +845,60 @@ test('일반 편대와 함재기는 출격마다 경로와 점사 시각을 바�
   } finally { Math.random=original; }
 });
 
-test('외해 진입, 버지니아급 잠수함 중간 보스 격침, 함재기 3개 편대, 포드 순으로 교전한다',()=>{
+test('미국 군항과 외해의 수상함·잠수함은 41척, 함재기는 두 차례에 걸쳐 8기만 출격한다',()=>{
+  const s=C.start(P.load({selectedStage:1}),{review:true,pace:1});
+  const models={};
+  for(const part of [4,6]) {
+    C.jump(s,part);
+    const ships=new Set(),planes=new Set(),flights=new Set(),weapons=new Set();
+    while(s.phase==='wave') {
+      C.advance(s,.05);
+      for (const e of s.enemies) {
+        if (ships.has(e) || planes.has(e)) continue;
+        if (e.ground) {
+          ships.add(e);
+          models[e.model]=(models[e.model]||0)+1;
+          if(e.model==='tender') assert.equal(e.cargo,'P');
+        } else {
+          assert.ok(['f35c','hornet','deck'].includes(e.model));
+          planes.add(e); flights.add(e.formation);
+        }
+      }
+      for (const h of s.hazards) if(h.kind==='torpedo' && h.launched) {
+        assert.equal(h.source.model,'attackSub');
+        weapons.add(h);
+      }
+    }
+    assert.equal(ships.size,part===4?19:22);
+    assert.equal(weapons.size,part===4?4:6);
+    assert.equal(flights.size,1);
+    assert.equal(planes.size,part===4?3:5);
+  }
+  assert.deepEqual(models,{burke:16,frigate:13,attackSub:10,tender:2});
+});
+
+test('잠수함은 시차를 두고 양쪽을 조준하고 발사 전 격침한 쪽의 어뢰만 사라진다',()=>{
+  const s=usaEncounter(1);
+  s.fire=s.player.safe=30;
+  const target=s.player.x;
+  for(let i=0;i<140 && !s.hazards.some(h=>h.kind==='torpedo');i++) C.advance(s,.05);
+  const first=s.hazards.find(h=>h.kind==='torpedo');
+  assert.ok(first && !first.launched);
+  const secondBoat=s.enemies.find(e=>e.model==='attackSub' && e!==first.source);
+  assert.ok(secondBoat && secondBoat.side===-first.source.side);
+  T.hit(s,first.source,1e7);
+  C.advance(s,.85);
+  assert.ok(!s.hazards.includes(first));
+  const second=s.hazards.find(h=>h.source===secondBoat);
+  assert.ok(second && !second.launched && (first.x1-target)*(second.x1-target)<0);
+  s.player.x=80;
+  C.advance(s,.55);
+  assert.ok(second.launched && second.x1===target+34*secondBoat.side);
+  T.hit(s,secondBoat,1e7);C.advance(s,.1);
+  assert.ok(s.hazards.includes(second));
+});
+
+test('외해 진입, 버지니아급 잠수함 중간 보스 격침, 함재기 지원 한 차례, 포드 순으로 교전한다',()=>{
   const s=usaEncounter(1);
   s.fire=60;s.player.safe=60;
   C.advance(s,s.sector.midAt-.2-s.clock);
@@ -874,9 +927,9 @@ test('외해 진입, 버지니아급 잠수함 중간 보스 격침, 함재기 3
       assert.ok(Number.isFinite(e.bank) && e.x>0 && e.x<D.WIDTH);
     }
   }
-  assert.deepEqual([...new Set([...waves].map(w=>w.route))].sort(),[0,1,2]);
+  assert.ok([...waves].every(w=>[0,1,2].includes(w.route)));
   assert.deepEqual([...airframes].sort(),['deck','f35c']);
-  assert.equal(waves.size,3); assert.ok(s.stage.spawned-count>=35);
+  assert.equal(waves.size,1); assert.equal(s.stage.spawned-count,27);
   C.advance(s,.4);
   assert.equal(s.phase,'approach'); assert.equal(s.waveSeed,'usa_ford');
   assert.equal(s.enemies.length,0);

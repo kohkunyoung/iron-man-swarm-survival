@@ -12,10 +12,10 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
       [10.2,'strafe'],[11.6,'heavy'],[13.1,'column'],[14.6,'hazard'],[16.5,'strafe'],[18.8,'column'],
       [22.4,'column'],[23.8,'supply','P'],[25.2,'heavy'],[26.5,'strafe'],[27.9,'hazard'],[29.4,'column'],
       [31.1,'strafe'],[32.6,'column'],[34.3,'heavy'],[35.8,'hazard'],[37.4,'strafe'],[39.5,'column'],[40.8,'strafe']],
-    [[0,'sweep'],[1.2,'supply','P'],[2.6,'ships'],[4.2,'sweep'],[5,'heavy'],[6.9,'hazard'],[7.8,'ships'],
-      [9.5,'sweep'],[11.3,'ships'],[13.1,'sweep'],[14.3,'hazard'],[15.5,'heavy'],[17.6,'sweep'],
-      [21.4,'ships'],[22.5,'supply','P'],[23.7,'sweep'],[25.3,'airWing'],[27,'heavy'],[28.5,'hazard'],
-      [30.1,'sweep'],[31.3,'airWing'],[33.2,'ships'],[34.7,'hazard'],[36.5,'sweep'],[38,'heavy'],[39.8,'airWing']],
+    [[0,'screen'],[1.2,'supply','P'],[2.6,'ships'],[4.2,'subs'],[5,'heavy'],[6.9,'hazard'],[8.3,'screen'],
+      [10.5,'sweep'],[12.2,'subs'],[14.3,'hazard'],[15.5,'heavy'],[17.6,'ships'],
+      [21.4,'subs'],[22.5,'supply','P'],[23.7,'ships'],[25.3,'screen'],[27,'heavy'],[28.5,'hazard'],
+      [30.1,'subs'],[31.3,'airWing'],[33.2,'ships'],[34.7,'hazard'],[36.5,'subs'],[38,'heavy'],[39.8,'ships']],
     [[0,'sweep'],[1.3,'supply','P'],[2.6,'drones','nighthawk'],[4.2,'heavy'],[5.4,'sweep'],[6.9,'hazard'],[7.6,'drones'],
       [9,'sweep'],[10.8,'heavy'],[12,'drones'],[13.3,'hazard'],[15.2,'sweep'],[16.9,'drones'],
       [20.4,'sweep','nighthawk'],[22,'supply','P'],[23.2,'drones'],[24.9,'hazard'],[26.1,'heavy'],[27.4,'sweep'],
@@ -36,6 +36,7 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
     const flights=s.plan.filter(p=>['strafe','sweep','drones'].includes(p.kind) && !p.role);
     for (const after of [false,true]) {
       const half=flights.filter(p=>(p.at>=s.sector.midAt)===after);
+      if (half.length<2) continue;
       const retained=s.review?Math.floor(half.length/2):1+Math.floor(Math.random()*(half.length-1));
       half.forEach((p,i)=>{p.dispersed=i!==retained;});
     }
@@ -98,9 +99,8 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
   }
   function airWing(s) {
     const W=D.WIDTH,side=flankSign();
-    // Three different entries between Virginia and Ford, in a shuffled order.
-    const order=s.wingRoutes;
-    const route=order.splice(s.review?0:Math.floor(Math.random()*order.length),1)[0];
+    // A single reinforcement flight rolls one of three approaches.
+    const route=s.review?0:Math.floor(Math.random()*3);
     const formation={count:5,kills:0,prize:'SP',route};
     const speed=vary(244,17),gap=W*vary(.157,.011);
     const lead=flankSign(),fireAt=vary(.99,.1);
@@ -116,11 +116,34 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
     }
     A.playEnemyLockOn();
   }
+  function flotilla(s,kind) {
+    // Leave room for the piers. Outside the breakwater the screen can
+    // spread out and the submerged pair can converge on the center lane.
+    const W=D.WIDTH, open=s.clock>=10, side=flankSign();
+    const subs=kind==='subs', convoy=kind==='ships';
+    const models=subs?['attackSub','attackSub']:convoy?['frigate','burke','frigate']:['burke','frigate'];
+    const formation={count:models.length,kills:0,prize:s.groups++%2?'SP':'P'};
+    const center=W*vary(.5,open?.045:.018);
+    const gap=W*(open?(subs?.35:convoy?.27:.19):subs?.17:convoy?.145:.12);
+    models.forEach((model,i)=>{
+      const flank=side*Math.sign(i-(models.length-1)/2);
+      const lag=convoy?(flank?64:0):i*52;
+      const drift=subs?-flank*(open?29:11):model==='frigate'?flank*(open?17:6):0;
+      spawn(s,'gunboat',center+flank*gap,-42-lag,{
+        formation,model,drift,side:flank,fire:1.18+lag/108+vary(0,.09)
+      });
+    });
+  }
   function deployUSA(s,event) {
     const {kind,role}=event;
     const W=D.WIDTH, mid=W/2, sector=s.encounter;
     const gap=Math.min(74,W*vary(.127,.012));
     if (kind==='hazard') { launchHazard(s,role); return; }
+    if (kind==='ships' || kind==='screen' || kind==='subs') return flotilla(s,kind);
+    if (sector===1 && kind==='supply') {
+      spawn(s,'gunboat',mid,-42,{model:'tender',cargo:role,fire:Infinity});
+      return;
+    }
     if (kind==='supply' || kind==='heavy') {
       const cargo=role || 'SP';
       const model=kind==='supply'?'cargo':['bradley','burke','valkyrie','valkyrie'][sector];
@@ -129,8 +152,8 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
     }
     if (kind==='airWing') return airWing(s);
     const group=s.groups++;
-    const ground=kind==='column'||kind==='ships';
-    const count=ground || kind==='strafe' ? 3 : 5;
+    const ground=kind==='column';
+    const count=ground || kind==='strafe' || sector===1 ? 3 : 5;
     const formation={count,kills:0,prize:group%2?'SP':'P'};
     if (event.dispersed) return independent(s,event,formation);
     const side=flankSign(),lead=flankSign();
@@ -140,7 +163,6 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
       const offset=n-(count-1)/2;
       let model;
       if (kind==='column') model=!offset?'bradley':offset===lead?'m113':'stryker';
-      else if (kind==='ships') model='burke';
       else model=airModel(kind,sector,offset,lead);
       // Two strike aircraft fly inside the five-ship formation. Keep its
       // normal escort, spawn count and supply award on both sides of the duel.
@@ -152,7 +174,7 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
       }
       const x=center+offset*gap*(count===3?1.35:1);
       const lag=stagger?(count-1)/2+offset*side:Math.abs(offset);
-      spawn(s,ground?(sector?'gunboat':'turret'):'fighter',x,-38-lag*stride,
+      spawn(s,ground?'turret':'fighter',x,-38-lag*stride,
         {formation,model,offset,side,tempo,fire:1.14*tempo+lag*.25});
     }
   }
@@ -179,6 +201,13 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
       e.y+=dt*e.speed;
       e.bank=-Math.atan2(vx,e.speed);
     } else if (e.ground) {
+      if (e.drift) {
+        const vx=e.drift*Math.cos(e.age*.86);
+        const extra=e.model==='frigate'?42:17;
+        e.x=T.clamp(e.x+vx*dt,21,D.WIDTH-21);
+        e.y+=extra*dt;
+        e.bank=-Math.atan2(vx,s.map.speed+extra);
+      }
       if (e.model==='stryker') e.y+=dt*38;
       if (e.model==='m113') e.y+=dt*21;
       if (e.model==='bradley' && e.age>1.14 && e.age<2.55) e.y-=s.map.speed*dt;
@@ -235,7 +264,23 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
       case 'hornet':
         for (let i=0;i<3;i++) fire(s,e,aim(s,e),v+55*i,'cross');
         break;
-      case 'burke': fan(s,e,3,v*.72,.28,aim(s,e)); break;
+      case 'attackSub': {
+        // Bracket the last sighting. Both boats have to survive the warning
+        // to launch, and each torpedo is independent once clear of the bow.
+        const torpedo=payload(s,'torpedo',e,.59,e.side*17,31);
+        torpedo.radius=26;
+        break;
+      }
+      case 'frigate': {
+        const bow={x:e.x-24*Math.sin(e.bank),y:e.y+24*Math.cos(e.bank)};
+        for (const speed of [v*.82,v]) fire(s,bow,aim(s,bow),speed);
+        break;
+      }
+      case 'burke': {
+        const bow={x:e.x,y:e.y+(e.kind==='heavy'?39:25)};
+        fan(s,bow,3,v*.72,.28,aim(s,bow));
+        break;
+      }
       case 'bradley': fan(s,e,3,v,.24,aim(s,e)); break;
       default: fan(s,e,3,v*.88,.26,Math.PI/2,'cross');
     }
@@ -272,7 +317,7 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
       const roll=Math.random();
       if (roll<chance) s.reserve[id]=Number(roll>=chance*.5);
     }
-    if (s.sector.art==='usa_harbor') {s.harborStart=s.scroll;s.wingRoutes=[0,1,2];}
+    if (s.sector.art==='usa_harbor') s.harborStart=s.scroll;
     s.mission=1.65;s.enemies=[];s.groups=0;s.routeOrder=null;s.supportIndex=0;s.groundIndex=0;
     const schedule=(s.map.code==='USA'?sectors:Ops.schedules)[s.encounter];
     s.plan=schedule.map(([at,kind,role],i)=>{
