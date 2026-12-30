@@ -59,6 +59,7 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
       btnDifficulty: 'btn-difficulty',
       btnStartGame: 'btn-start-game',
       btnMissions: 'btn-missions',
+      btnRain: 'btn-rain',
       btnSpeed: 'btn-speed',
       btnReview: 'btn-review',
       reviewModal: 'review-modal',
@@ -191,6 +192,7 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
     dom.battle.hidden=dom.pauseModal.hidden=dom.resultModal.hidden=true;
     dom.reviewModal.hidden=true;
     dom.lobby.inert=false;
+    rainLabel();
     dom.btnSpeed.textContent='Speed '+save.pace+'×';
     dom.btnDifficulty.dataset.mode=save.difficulty;
     const mode=D.DIFFICULTIES[save.difficulty].name;
@@ -200,6 +202,11 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
     refreshStage();
     showStep(keep===true,false);
     applyUpdate();
+  }
+  function rainLabel() {
+    const enabled=save.rain===true;
+    dom.btnRain.textContent=enabled?'Rain · On':'Rain · Auto';
+    dom.btnRain.setAttribute('aria-pressed',String(enabled));
   }
   function refreshPilot(animate=false) {
     dom.bestClear.textContent=bestTime();
@@ -215,7 +222,7 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
     dom.bestClear.textContent=bestTime();
     stagePicker.show(country,animate);
     const m=D.CHAPTERS[country];
-    dom.btnStartGame.disabled=dom.btnReview.disabled=country!==usa;
+    dom.btnStartGame.disabled=dom.btnRain.disabled=dom.btnReview.disabled=country!==usa;
     dom.btnStartGame.innerHTML=country!==usa?seal:'<span>▶</span> START';
     dom.missionName.innerHTML='<strong>'+m.country+'</strong><small>'+m.region+' &nbsp; / &nbsp; '+m.stars+' ★</small>';
     if (animate) {
@@ -238,7 +245,6 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
   function setupRoster() {
     // Large, self-contained HTML builds can exceed CSS variable token limits.
     Globe.init(dom.globe);
-    document.querySelector('.admirals').src=Stages.paths.admirals;
     document.body.style.setProperty('--flags','url("'+Stages.paths.flags+'")');
     pilots.forEach((id,i)=>{
       const suit=D.PILOTS[id];
@@ -295,7 +301,7 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
     if (dom.loading.dataset.failed || pendingLaunch || suspended || s.mode==='playing' || pilot!=='kizaru' || country!==usa ||
         save.selectedSuit!==pilot || save.selectedStage!==country) return;
     const map=D.CHAPTERS[country], index=Math.floor(checkpoint/4), sector=map.sectors[index];
-    const route=Campaign.usRoute(save.sortie,index,sector);
+    const route=Campaign.usRoute(save.sortie,index,sector,save.rain===true);
     const controller=new AbortController();
     const job=pendingLaunch={controller,review,checkpoint,stageOnly};
     if (s.mode==='result') A.stopBgm();
@@ -482,7 +488,7 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
     reviewStage=index;
     const map=D.CHAPTERS[save.selectedStage], sector=map.sectors[index];
     // Start decoding this branch while the player chooses a checkpoint.
-    const route=Campaign.usRoute(save.sortie,index,sector);
+    const route=Campaign.usRoute(save.sortie,index,sector,save.rain===true);
     Stages.prepare(map,sector,save.selectedSuit,route.chart);
     [...dom.reviewBranch.children].forEach((b,i)=>b.setAttribute('aria-pressed',String(i===index)));
     dom.btnReviewStage.textContent='Watch '+sector.title+' only';
@@ -626,6 +632,10 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
     dom.btnStartGame.addEventListener('click',()=>start());
     dom.btnRetry.addEventListener('click',()=>start(s.review,s.reviewStart,s.stageOnly));
     dom.btnMissions.addEventListener('click',openCountries);
+    dom.btnRain.addEventListener('click',()=>{
+      save.rain=save.rain!==true;
+      rainLabel(); write();
+    });
     dom.btnCloseCountry.addEventListener('click',closeCountries);
     dom.missionSearch.addEventListener('input',missionList);
     let lastRow=0;

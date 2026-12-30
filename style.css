@@ -124,14 +124,6 @@ h1 {
   #mission-globe {grid-column:1; height:calc(var(--height) - 68px)}
 }
 h1 {position:relative}
-h1 .admirals {
-  pointer-events:none; position:absolute; bottom:min(12vw,65px);
-  width:106%; height:min(42vw,calc(100% - min(9vw,50px) + 12px));
-  object-fit:cover; object-position:50% 23%;
-  mask-image:linear-gradient(transparent,#000 12% 78%,transparent),
-    linear-gradient(90deg,transparent,#000 13% 87%,transparent);
-  mask-composite:intersect;
-}
 h1 svg {position:relative;width:100%;height:auto;filter:drop-shadow(0 4px 3px #020622a6)}
 .choose {
   display:flex; gap:14px; justify-content:center; align-items:center;
@@ -316,6 +308,9 @@ h1 svg {position:relative;width:100%;height:auto;filter:drop-shadow(0 4px 3px #0
 .box label,.stat {display:flex; align-items:center; justify-content:space-between; gap:8px; margin:13px 0; font-size:14px}
 input {accent-color:#66e9fc; width:44%}
 input[type=checkbox] {width:21px; height:21px}
+.threat-key {display:flex; justify-content:space-evenly; gap:6px; margin:0 0 10px; color:#e1ecfa; font-size:clamp(10px,3vw,13px)}
+.threat-key i {font-style:normal; color:#ff4476; vertical-align:middle; font-size:17px}
+.threat-key span+span i {color:#ffdc93}
 #pause-loadout {color:#ade6ff; margin:14px 0; font-size:14px; line-height:1.7}
 .actions {display:flex; gap:12px; margin-top:20px}
 .actions button {flex:1; padding:12px 4px}
@@ -405,13 +400,17 @@ input[type=checkbox] {width:21px; height:21px}
 /* Country search, pace selector and developer playback. */
 .flag.extra {background-image:var(--flags); background-size:600% 600%; background-repeat:no-repeat}
 :is(.stage-btn,.badge)[data-stars="2.5"] {color:#91dcc6}
-.utilities {display:grid; grid-template-columns:1fr 1fr; width:100%; gap:7px; margin-top:10px}
+.utilities {display:grid; grid-template-columns:1.21fr 1fr 1fr; width:100%; gap:7px; margin-top:10px}
 .utilities button {
   min-height:38px; padding:6px 1px; font-size:clamp(10px,2.8vw,13px); letter-spacing:.036em;
   background:linear-gradient(140deg,#203953,#0a172c); color:#bfdbf5; border-color:#557791;
   box-shadow:inset 0 1px #b1cde452,0 1px 3px #03071d;
 }
 #btn-speed,#btn-pause-speed {color:#82faff}
+#btn-rain[aria-pressed="true"] {
+  color:#c7feff; border-color:#5beaff; background:linear-gradient(145deg,#14609b,#123451);
+  box-shadow:inset 0 0 11px #7df9ff42,0 0 8px #00acf335;
+}
 #btn-review {color:#ffc877; border-color:#997841}
 #btn-pause-speed {width:100%}
 #mission-search {

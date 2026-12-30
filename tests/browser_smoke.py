@@ -1188,7 +1188,8 @@ def check_roster(browser, url):
         scenes.add(page.locator('.sky .visible').get_attribute('data-scene'))
         page.evaluate('tick(485)')
     assert len(scenes)==4
-    assert page.locator('h1 .admirals').evaluate("async img=>{await img.decode();return img.naturalWidth>=1000}")
+    assert page.locator('h1 img').count()==0 and page.locator('h1 svg').is_visible()
+    assert page.locator('.sky img.visible').first.evaluate("async img=>{await img.decode();return img.naturalWidth>0}")
     assert page.evaluate('''() => {
       const badges=[...document.querySelectorAll('.card .origin')];
       const crew=badges.filter(x=>x.textContent==='One Piece');
@@ -1218,9 +1219,13 @@ def check_roster(browser, url):
         page.tap('#pilot-prev')
     page.tap('#btn-pilot-confirm')
     for i in range(3):
+        if i!=1:
+            page.tap('#btn-rain')
+        assert page.locator('#btn-rain').get_attribute('aria-pressed')==('true' if i<2 else 'false')
         page.tap('#btn-start-game')
         page.wait_for_function("IronGame.Game.getState().mode==='playing' && document.querySelector('#loading').hidden",timeout=19000)
         assert page.evaluate("IronGame.Game.getState().sortie")==i
+        assert page.evaluate("IronGame.Game.getState().weather")==('Rain' if i<2 else 'Snow')
         page.tap('#btn-pause')
         page.tap('#btn-pause-lobby')
         page.tap('#btn-pilot-confirm')

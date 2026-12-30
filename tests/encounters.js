@@ -205,7 +205,11 @@ async () => {
           const low=renderRage(1.5,true);
           check(low.every((v,i)=>v===peak[i]),'Motion reduction '+id);
           check(!renderRage(3.54,false).some(Boolean),'Effect left behind '+id);
-          profiles.add([...marks].sort().join(','));
+          // Pose geometry now includes water lines and vortices drawn without the atlas.
+          // Compare normalized painted coverage as well as texture cells.
+          const coverage=[];
+          for(let i=0;i<peak.length;i+=67) if(peak[i]>>>24>48) coverage.push(i);
+          profiles.add([...marks].sort().join(',')+'|'+coverage.join(','));
           ctx.drawImage=draw;
           const dead=b.parts[0].dead;
           b.parts[0].dead=true;b.parts[0].brokenAt=s.time;s.reduced=true;

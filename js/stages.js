@@ -8,7 +8,7 @@ window.IronGame.Stages = (function () {
     usa_wear:'art/usa_wear.webp',
     usa_transmission:'art/usa_transmission.webp',
     usa_clouds:'art/usa_clouds.webp', usa_af1:'art/usa_af1.webp',
-    admirals:'art/title-admirals.webp', usa_blue_angel:'art/usa_blue_angel.webp', usa_mounts:'art/usa_mounts.webp',
+    usa_blue_angel:'art/usa_blue_angel.webp', usa_mounts:'art/usa_mounts.webp',
     usa_fury:'art/usa_fury.webp',
     usa_zone00:'art/usa_zone00.webp', usa_zone01:'art/usa_zone01.webp',
     usa_zone02:'art/usa_zone02.webp', usa_zone03:'art/usa_zone03.webp',
@@ -300,29 +300,23 @@ window.IronGame.Stages = (function () {
   function usFinish(key,image,cacheKey=key) {
     const tile=document.createElement('canvas');
     const w=tile.width=image.width,h=tile.height=image.height;
-    const c=tile.getContext('2d'), pearl=key==='usa_raider';
+    const c=tile.getContext('2d');
     c.drawImage(image,0,0);
     c.globalCompositeOperation='saturation';
-    c.globalAlpha=pearl?.82:.91;
+    c.globalAlpha=.91;
     c.fillStyle='#808080';c.fillRect(0,0,w,h);
     c.globalCompositeOperation='screen';
-    c.globalAlpha=pearl?.79:.23;
-    for(let i=0;i<(pearl?3:1);i++) c.drawImage(tile,0,0);
+    c.globalAlpha=.23;
+    c.drawImage(tile,0,0);
     c.globalCompositeOperation='soft-light';
     c.globalAlpha=.76;
-    c.fillStyle=pearl?'#dceaff':'#8196b8';c.fillRect(0,0,w,h);
+    c.fillStyle='#8196b8';c.fillRect(0,0,w,h);
     // Leave the canopy, apertures and navigation lamps in their original colors.
     c.globalCompositeOperation='source-over';c.globalAlpha=1;
     c.save();c.beginPath();
-    if (pearl) {
-      c.moveTo(405,160);c.lineTo(421,134);c.lineTo(474,134);
-      c.lineTo(490,160);c.lineTo(460,184);c.lineTo(434,184);c.closePath();
-      c.rect(0,48,31,36);c.rect(w-31,48,31,36);
-    } else {
-      c.rect(223,472,68,141);
-      for (const x of [0,w-39]) c.rect(x,426,39,56);
-      for (const x of [120,369]) c.rect(x,88,24,40);
-    }
+    c.rect(223,472,68,141);
+    for (const x of [0,w-39]) c.rect(x,426,39,56);
+    for (const x of [120,369]) c.rect(x,88,24,40);
     c.clip();c.drawImage(image,0,0);c.restore();
     c.globalCompositeOperation='destination-in';c.drawImage(image,0,0);
     sprites.set(cacheKey,tile);
@@ -376,7 +370,7 @@ window.IronGame.Stages = (function () {
     [tile.width,tile.height]=reserveSizes[key];
     tile.getContext('2d').drawImage(sheet,i%7*size,Math.floor(i/7)*size,size,size,0,0,tile.width,tile.height);
     if (key==='usa_mounts') return mountFinish(tile,id);
-    if (key==='usa_apache' || key==='usa_raider') return usFinish(key,tile,id);
+    if (key==='usa_apache') return usFinish(key,tile,id);
     sprites.set(id,tile);
     return tile;
   }
@@ -399,7 +393,7 @@ window.IronGame.Stages = (function () {
     if (!sprite?.complete || !sprite.naturalWidth) return reserve(key);
     if (reserveSizes[key]) sprites.delete('preview_'+key);
     if (key==='usa_mounts') return mountFinish(sprite,key);
-    return key==='usa_apache' || key==='usa_raider'?usFinish(key,sprite):sprite;
+    return key==='usa_apache'?usFinish(key,sprite):sprite;
   }
 
   function onArtReady(id,useImage) {
@@ -495,6 +489,46 @@ window.IronGame.Stages = (function () {
   }
 
   // Draw weather behind all firing lanes and targeting marks.
+  function downpour(g,state,w,h) {
+    const t=state.reduced?0:state.time, drift=.27+.046*Math.sin(t*.74);
+    g.save();
+    // A broad moving cloud bank darkens the terrain without dimming threats.
+    g.translate(w*(.5+.61*Math.sin(t*.34)),h*.29);
+    g.scale(1,1.46);
+    const cloud=g.createRadialGradient(0,0,0,0,0,w*.93);
+    cloud.addColorStop(0,'#020d22a6');cloud.addColorStop(1,'#132f4a00');
+    g.fillStyle=cloud;g.fillRect(-w,-w,2*w,2*w);g.restore();
+    if (state.reduced) return;
+    g.save();g.lineCap='round';
+    for(let k=0;k<3;k++) {
+      const span=h+74, speed=[512,817,1190][k];
+      g.strokeStyle=['#a8ccea52','#a4dbf575','#dcf6ff9c'][k];
+      g.lineWidth=.73+k*.34;g.beginPath();
+      for(let i=0;i<126-43*k;i++) {
+        const y=(i*358.371+k*111.7+t*speed*(1+(i%7)*.023))%span-37;
+        const x=(i*143.42+k*23.6+Math.sin(i*3.6)*26-y*drift+2*w)%(w+40)-20;
+        const l=8+k*9+(i%7);
+        g.moveTo(x,y);g.lineTo(x-l*drift,y+l);
+      }
+      g.stroke();
+    }
+    if(state.encounter<2) {
+      const sea=state.encounter===1;
+      g.lineWidth=.96;
+      for(let i=0;i<(sea?43:25);i++) {
+        const clock=t*(1.43+(i%5)*.24)+i*.394, u=clock%1;
+        const x=(i*136.16+Math.floor(clock)*171.72)%w;
+        const y=(i*236.3+Math.floor(clock)*74.2+u*13)%h;
+        g.strokeStyle=sea?'#d2f8ff':'#a4d6f5';
+        g.globalAlpha=(1-u)*(sea?.68:.42);
+        const r=1+(sea?11:5)*u;
+        g.beginPath();g.ellipse(x,y,r,r*.33,-.1,0,Math.PI*2);
+        if(u<.32){g.moveTo(x-3,y-4+u*10);g.lineTo(x,y);g.lineTo(x+2,y-2);}
+        g.stroke();
+      }
+    }
+    g.restore();
+  }
   function weather(g,state,w,h) {
     const type=state.weather, t=state.time;
     const night=type==='Night',rain=type==='Rain',snow=type==='Snow';
@@ -502,18 +536,19 @@ window.IronGame.Stages = (function () {
     sky.addColorStop(0,night?'#031340a8':snow?'#b1d9ff50':rain?'#051d436c':'#ffcf6b39');
     sky.addColorStop(1,night?'#20094251':snow?'#67bce424':rain?'#0841664b':'#ffd35c04');
     g.fillStyle=sky;g.fillRect(0,0,w,h);
-    if (state.reduced || !(night||rain||snow)) return;
     const orbit=state.encounter===3 && state.chart!=='usa_sky';
+    if (rain && !orbit) return downpour(g,state,w,h);
+    if (state.reduced || !(night||rain||snow)) return;
     g.save();g.lineWidth=1.1;g.beginPath();
     for (let i=0;i<(night?42:96);i++) {
       const layer=(i%7)/7;
       const speed=night?39:rain?584:94;
       const y=(i*331.41+t*speed*(1+layer))%(h+56)-28;
       const x=(i*137.42+20*Math.sin(t*1.4+i)+w*2-(rain?y*.23:0))%w;
-      if (rain) {g.moveTo(x,y);g.lineTo(x-(orbit?0:4),y+11+layer*12);}
+      if (rain) {g.moveTo(x,y);g.lineTo(x,y+11+layer*12);}
       else {g.moveTo(x,y);g.arc(x,y,(night?.75:1)+layer,0,Math.PI*2);}
     }
-    if (rain) {g.strokeStyle=orbit?'#ffca8688':'#c6edff66';g.stroke();}
+    if (rain) {g.strokeStyle='#ffca8688';g.stroke();}
     else {g.fillStyle=night?'#ffeabf91':'#eafeffb8';g.fill();}
     g.restore();
   }

@@ -10,6 +10,12 @@ window.IronGame.Abilities = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, R
     if (skill.id==='lance' && s.player.entry>0) return false;
     return !s.skills.some(c=>c.id===skill.id);
   }
+  // Convert the shot time spent in a US light technique into its own hits.
+  // Q only interrupts the continuous beam. W leaves auto-fire running.
+  function lightBudget(s,seconds) {
+    const multiplier=s.power===s.suit.maxPower?D.GUIDED:D.PWR[s.power-1];
+    return s.suit.damage*multiplier*seconds/s.suit.interval;
+  }
   function ultimate(s) {
     const span=Math.max(900,Math.hypot(D.WIDTH,D.HEIGHT));
     s.ultimateTime=s.suit.id==='gojo' ? 4 : 3;
@@ -21,6 +27,8 @@ window.IronGame.Abilities = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, R
     if (s.suit.id==='kizaru') {
       s.shots=s.shots.filter(shot=>shot.kind!=='ray');
       G.area(s,s.player,span,1800);
+      // Account for the two aimed rounds and the spread of each five-shot salvo.
+      s.starDamage=s.map.code==='USA'?125+Math.round(lightBudget(s,3)/300):100;
     }
     else {
       s.ultimateTick=1.82;
@@ -106,7 +114,7 @@ window.IronGame.Abilities = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, R
         const tx=target ? target.x : D.WIDTH*(.5+(i-2)*.21+.14*Math.sin(wave*.51+i));
         const ty=target ? target.y : 0;
         const speed=(1050+((i+wave)%5)*65)/Math.hypot(tx-p.x,ty-p.y);
-        G.shot(s,'star',p.x,p.y,(tx-p.x)*speed,(ty-p.y)*speed,'#ffd13b',100,5);
+        G.shot(s,'star',p.x,p.y,(tx-p.x)*speed,(ty-p.y)*speed,'#ffd13b',s.starDamage,5);
         s.ultimateShots++;
       }
     }
@@ -218,7 +226,9 @@ window.IronGame.Abilities = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, R
       const aim=front.sort((a,b)=>Math.abs(a.x-x)-Math.abs(b.x-x) || b.y-a.y)[0];
       c.impact=aim ? {x:aim.x,y:aim.y} : {x,y:Math.max(0,y-355)};
       c.radius=Math.min(202,D.WIDTH*.39);
-      c.contact=G.beam(s,c.origin,c.impact,'#ffce32',12,440,0);
+      // Only the selected point inherits the five suppressed ticks, once per cast.
+      const bonus=s.map.code==='USA' && s.power===s.suit.maxPower ? 5*s.suit.damage*D.GUIDED : 0;
+      c.contact=G.beam(s,c.origin,c.impact,'#ffce32',12,440,0,bonus);
       A.lightSound('fire');
     }
     if (c.elapsed>=.34 && !c.blast) {
@@ -244,7 +254,10 @@ window.IronGame.Abilities = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, R
       if (!port) continue;
       c.hit.add(t);
       A.lightSound('cleave');
-      if (t.part) T.strike(s,t,t.part==='core'?2300:680,port);
+      if (t.part) {
+        const usa=s.map.code==='USA';
+        T.strike(s,t,t.part==='core'?(usa?3900:2300):(usa?2020:680),port);
+      }
       else T.hit(s,t,t.hp);
       T.effect(s,'cut',port.x,port.y,'#ffe76e',42,.29);
     }
@@ -260,7 +273,8 @@ window.IronGame.Abilities = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, R
     // Fit a full pass over a large formation into the same invulnerability window.
     const initial=new Set(mirrorTargets(s));
     const limit=Math.max(D.MIRROR_HITS,initial.size);
-    const c=s.mirror={id:'mirror',origin,duration,remaining:duration,elapsed:0,hits:0,limit,initial,
+    const damage=s.map.code==='USA'?1650+Math.ceil(lightBudget(s,duration)/limit):D.MIRROR_DAMAGE;
+    const c=s.mirror={id:'mirror',origin,duration,damage,remaining:duration,elapsed:0,hits:0,limit,initial,
       visited:new Set(),trail:[{...origin,at:wind}],...origin};
     s.ray=null;
     s.skills.push(c);
@@ -315,7 +329,23 @@ window.IronGame.Abilities = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, R
       c.visited.add(target);
       c.hits++;
       c.last=target;c.target=null;
-      T.strike(s,target,D.MIRROR_DAMAGE,target.ports?.[0],hit);
+      T.strike(s,target,c.damage,target.ports?.[0],hit);
+      // Refract from the contact into the closest surviving fitting. The
+      // mirror would otherwise forfeit the part breaks earned by auto-fire.
+      if (s.map.code==='USA' && target.part && !s.boss.dead) {
+        let pick=null,best=Infinity;
+        for (const part of s.boss.parts) if (!part.dead && part!==target) {
+          for (const port of part.ports) {
+            const dist=T.distance(hit,port);
+            if (dist<best) { pick={part,port};best=dist; }
+          }
+        }
+        if (pick) {
+          const {part,port}=pick;
+          T.effect(s,'beam',hit.x,hit.y,'#ffcf51',4,.105,{end:{x:port.x,y:port.y}});
+          T.strike(s,part,Math.round(c.damage*.52),port);
+        }
+      }
       T.effect(s,'spark',hit.x,hit.y,'#ffed7b',38,.22);
       A.lightSound('reflect');
     }

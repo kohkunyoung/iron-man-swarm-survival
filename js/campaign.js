@@ -325,11 +325,11 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
     ['Arizona Canyon','Pearl Harbor','Colorado Rockies','Polar Orbit'],
     ['Alaska Airfield','Puget Sound','Manhattan','Lunar Gateway']
   ];
-  function usRoute(sortie,index,sector) {
+  function usRoute(sortie,index,sector,rain=false) {
     const route=sortie%3;
     const chart=route?'usa_zone'+(route-1)+index:sector.art;
     const location=route?circuits[route-1][index]:sector.name;
-    const weather=['Day','Rain','Snow','Night'][(sortie+index)%4];
+    const weather=rain && !(index===3 && route)?'Rain':['Day','Rain','Snow','Night'][(sortie+index)%4];
     const forecast=index===3 && route?({Rain:'Meteor shower',Snow:'Ice crystals'})[weather]:null;
     return {chart,location,weather,forecast:forecast||weather};
   }
@@ -340,7 +340,7 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
     s.waveSeed=s.map.bosses[s.encounter];
     s.index=D.BOSSES[s.waveSeed].index;
     s.sector=s.map.sectors[s.encounter];
-    if (s.map.code==='USA') Object.assign(s,usRoute(s.sortie,s.encounter,s.sector));
+    if (s.map.code==='USA') Object.assign(s,usRoute(s.sortie,s.encounter,s.sector,s.rain));
     window.IronGame.Stages?.prepare(s.map,s.sector,s.suit.id,s.chart);
     s.midDefeated=false;s.ray=null;
     s.waveLength=s.sector.duration;s.issued=new Set();
@@ -379,7 +379,7 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
     const id=save.selectedSuit;
     const chapter=Number.isInteger(save.selectedStage) && D.CHAPTERS[save.selectedStage] ? save.selectedStage : D.DEFAULT_STAGE;
     const s={
-      sortie:Math.abs(Math.trunc(save.sortie||0))%12,
+      sortie:Math.abs(Math.trunc(save.sortie||0))%12,rain:save.rain===true,
       mode:'playing',suit:D.SUITS[id],difficulty:D.DIFFICULTIES[save.difficulty],
       review,pace:review?(D.REVIEW_SPEEDS.includes(pace)?pace:D.REVIEW_DEFAULT):(D.SPEEDS.includes(save.pace)?save.pace:1),cutIns:review || save.cutIns,reduced:save.reducedEffects,opacity:save.opacity/100,
       player:{x:D.WIDTH/2,y:D.HEIGHT-118,safe:1.5,entry:0,precision:false},
@@ -959,10 +959,14 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
     boss.parts=parts.map((part,index)=>{
       const max=hullHP*[.14,.14,.11,1,.065,.065][index];
       return {part,index,hp:max,max,r:[27,27,20,29,14,14][index],x:W/2,y:-130,flash:0,
-        ports:index===2 ? [{},{}] : [{}]};
+        ports:weaponPorts(id,index)};
     });
     s.stage.spawned++;
     return boss;
+  }
+  // The Raider's paired bays feed a shared hull. Never shoot from the glass.
+  function weaponPorts(id,index) {
+    return index===2 || (id==='usa_raider' && index===3) ? [{},{}] : [{}];
   }
   // [기체 폭, 높이/폭, 바깥 부위 X·Y, 안쪽 부위 X·Y, 코어 Y]. 좌표는 그림 중심 기준 폭 비율.
   const mounts={
@@ -971,9 +975,9 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
     cannon:    [164,1.547,.39,.12,.19,-.32,-.03],
     // Bow-on Ford: side turrets, launch strips and central emitter.
     carrier:   [508,1008/1561,.362,-.013,.183,-.045,.092],
-    pincer:    [492,.268,.38,-.044,.18,-.021,.065],
+    pincer:    [492,.268,.33,-.013,.184,.049,.067],
     executive:[488,1,.367,.127,.237,.225,.073],
-    sentinel: [570,.50,.33,-.016,.10,-.105,.04]
+    sentinel: [570,.50,.308,-.037,.133,.014,.221]
   };
   // The two towers are scenery, never hazards. Compute the first pass of a
   // blade over each crossbar once, using the flight and rotor clocks together.
@@ -1034,10 +1038,12 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
       } else b.y-=Math.max(0,1-t/1.15)*Math.max(328,b.height+44);
     }
     Ops.specialPose(b);
-    const dx=[-outer,outer,-inner,0], dy=[oy,oy,iy,cy];
+    const dx=[-outer,outer,-inner,pattern==='pincer'?-.145:0], dy=[oy,oy,iy,cy];
     b.parts.forEach((p,i)=>{
       p.x=b.x+w*dx[i]; p.y=b.y+w*dy[i];
       p.r=tank?[15,15,12,23][i]:b.mid?[15,15,12,21][i]:[24,24,19,31][i];
+      if (i===3 && jet) p.r=w*.026;
+      if (pattern==='pincer') p.r=w*(i===3?.03:.021);
       p.ports.forEach((o,j)=>{ o.x=j?b.x-w*dx[i]:p.x; o.y=p.y; });
     });
   }
@@ -1379,6 +1385,8 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
       case 'carpetRun':
         for (let j=-2;j<=2;j++) {
           const h=payload(s,'intercept',core,.78+j*.145,0);
+          h.rail=Math.abs(j)%2;
+          h.x0=core.ports[h.rail].x;
           h.x1=D.WIDTH*(.5+sign*j*.192);
           h.y1=T.clamp(s.player.y+j*24,110,D.HEIGHT-20);
           h.radius=Math.min(38,D.WIDTH*.085);h.arc=0;
@@ -1565,7 +1573,8 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
         for (const p of [left,right]) if (!p.dead) fan(s,p,4,v*.72,.17,Math.PI/2,'cross');
       }
       if (!engine.dead) for (const o of engine.ports) fire(s,o,aim(s,o),v+32);
-      fan(s,core,hard?5:3,v,.21,aim(s,core));
+      const bay=core.ports[n%2];
+      fan(s,bay,hard?5:3,v,.21,aim(s,bay));
       A.signature('curtain');
       b.timer=hard?1.37:1.82;
     } else {
@@ -1873,7 +1882,7 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
     s.bullets=s.bullets.filter(b=>!b.spent && b.x>-15 && b.x<W+15 && b.y>-15 && b.y<H+15);
     if (!s.review && !s.mirror && p.safe<=0 && s.mode==='playing') {
       for (const h of s.hazards) {
-        if (h.ordnance && h.launched && !h.fired && h.kind!=='shell' &&
+        if (D.flightContact(h) && h.launched && !h.fired &&
             G.separation({x:h.lastX,y:h.lastY},h,p)<D.CORE+6) {
           T.damagePlayer(s);break;
         }
@@ -2187,5 +2196,5 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
       update(s,stepTime,input);
     }
   }
-  return {geometry,chainGun,unitMuzzle,fordMuzzle,flankMuzzle,auxiliary,longbowPose,usRoute,patterns,program,tankGun,stops,section,jump,seekAttack,start,continueRun,advance,spawnBoss,locate,spawn,fire,salvo,launchHazard};
+  return {geometry,chainGun,unitMuzzle,fordMuzzle,flankMuzzle,auxiliary,longbowPose,usRoute,patterns,program,tankGun,stops,section,jump,seekAttack,start,continueRun,advance,spawnBoss,locate,weaponPorts,spawn,fire,salvo,launchHazard};
 })(window.IronGame);

@@ -2319,7 +2319,7 @@ test('야타의 거울은 빈 화면에서 낭비하지 않고 6회 반사 중 �
     assert.ok(!A.use(s,0));
   }
   assert.equal(fx.hits,6);
-  for (const t of targets) assert.equal(t.hp,100000-1860);
+  for (const t of targets) assert.equal(t.hp,100000-2*1827);
   A.update(s,.06);
   assert.ok(!s.mirror && !s.skills.length);
   assert.deepEqual([fx.x,fx.y,s.player.x,s.player.y],[x,y,x,y]);
@@ -2986,4 +2986,87 @@ test('블루 엔젤스는 에어포스 원과 함께 반복 진입하고 광분 
   T.hit(s,b.parts[3],1e9);C.advance(s,.5);
   assert.ok(!s.enemies.length && b.dead);
   C.advance(s,5);assert.equal(b.passes,3);
+});
+
+test('미국 비 고정은 개발자 모드와 지상 4개 전장에 적용하고, 궤도 환경은 그대로 둔다',()=>{
+  for(let sortie=0;sortie<12;sortie++) {
+    const save=P.load({selectedStage:1,sortie,rain:true});
+    const s=C.start(save,{review:true});
+    assert.equal(C.start(save).weather,'Rain');
+    for(let i=0;i<4;i++) {
+      C.jump(s,i*4);
+      const normal=C.usRoute(sortie,i,s.sector);
+      assert.equal(s.chart,normal.chart);
+      assert.equal(s.forecast,i===3 && sortie%3?normal.forecast:'Rain');
+    }
+  }
+});
+
+test('같은 궤적에서도 직사탄과 미사일만 비행 중 접촉 피해가 있다',()=>{
+  for (const kind of ['hellfire','cruise','glide','intercept','torpedo','triple','shell']) {
+    const s=fresh('kizaru',1);
+    s.plan=[];s.fire=80;s.player.safe=0;
+    const {x,y}=s.player;
+    const h={kind,ordnance:true,launched:true,source:{},x0:x,y0:y-150,x1:x,y1:y+150,
+      x,y,lastX:x,lastY:y-4,arc:0,bend:0,travel:.5,flight:1,radius:35,life:.29};
+    s.hazards.push(h);
+    C.advance(s,1/120);
+    assert.equal(s.lives,kind==='shell'?3:2,kind);
+  }
+  for (const kind of ['rocket','shell','deck','carpet','bomb','meteor']) {
+    assert.equal(D.flightContact({kind,signature:true,full:true}),false);
+  }
+  const s=fresh('kizaru',1),b=boss(s,'usa_abrams');
+  b.timer=90;s.fire=80;s.player.safe=0;
+  b.deck=['salvoArc'];C.salvo(s,b);
+  const h=s.hazards[0];
+  s.player.x=h.x1;s.player.y=h.y1;
+  C.advance(s,h.warn+h.flight+.04);
+  assert.equal(s.lives,2);
+});
+
+test('F-47 기수 끝과 B-21 두 무장창은 이동하는 기체와 함께 탄의 출발점을 유지한다',()=>{
+  for(const id of ['usa_f47','usa_raider']) {
+    const s=fresh('kizaru',1),b=boss(s,id);
+    s.fire=s.player.safe=60;
+    const core=b.parts[3];
+    if(id==='usa_f47') {
+      b.deck=['split'];C.salvo(s,b);
+      assert.ok(s.hazards.length && s.hazards.every(h=>h.x0===b.x && h.y0===core.y));
+      assert.ok((core.y-b.y)/b.height>.43);
+      continue;
+    }
+    assert.equal(core.ports.length,2);
+    for (const p of b.parts) for(const o of p.ports)
+      assert.ok(Math.abs(o.x-b.x)>b.width*.12);
+    for (const move of ['carpetRun','rage']) {
+      s.hazards=[];b.deck=[move];C.salvo(s,b);
+      C.advance(s,.09);
+      assert.ok(s.hazards.length>=5);
+      assert.deepEqual(new Set(s.hazards.map(h=>h.x0)),new Set(core.ports.map(p=>p.x)));
+      assert.ok(s.hazards.every(h=>h.y0===core.y));
+    }
+  }
+});
+
+test('미국 보스 9기의 본체에서 키자루 기술이 기본 화력 손실을 메우고 고비용일수록 SP당 피해가 높다',ctx=>{
+  baseDamage(ctx);
+  for (const id of D.CHAPTERS[1].sectors.flatMap(encounters)) for(const power of [1,10]) {
+    function damage(index) {
+      const s=fresh('kizaru',1),b=boss(s,id),core=b.parts[3];
+      for(const part of b.parts) if(part!==core) part.dead=true;
+      s.power=power;s.sp=150;
+      if(index>=0) assert.ok(A.use(s,index));
+      // Stationary, no incoming damage. Include the shots forfeited during the cast.
+      for(let i=0;i<420;i++){A.update(s,1/120);G.update(s,1/120);}
+      return core.max-core.hp;
+    }
+    const baseline=damage(-1);
+    let prior=0;
+    for (const [index,skill] of D.SKILLS.entries()) {
+      const value=(damage(index)-baseline)/skill.cost;
+      assert.ok(value>prior,id+' P'+power+' '+skill.key+' '+value+' vs '+prior);
+      prior=value;
+    }
+  }
 });

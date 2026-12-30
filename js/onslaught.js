@@ -115,7 +115,9 @@ window.IronGame.Onslaught=(function({Data:D,Audio:A,Tactics:T}) {
           for (let j=0;j<8;j++) {
             const lane=(j%4+.5)/4;
             const v=j<4?.48+.18*lane:.925-.21*lane;
-            mark('carpet',port(j),flip(lane),v,1.07+.194*j,57,{flight:.76});
+            const bay=b.def.id==='usa_raider';
+            mark('carpet',bay?core:port(j),flip(lane),v,1.07+.194*j,57,
+              {flight:.76,origin:bay?core.ports[j%2]:undefined});
           }
           break;
         case 'broadside':

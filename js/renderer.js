@@ -464,7 +464,7 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
   function drawHazards(s) {
     if (!s.hazards || !s.hazards.length) return;
     for (const h of s.hazards) {
-      if (h.ordnance) { US.payload(g,h,s.reduced); continue; }
+      if (h.ordnance) { US.payload(g,h,s.reduced,s.map.code==='USA'); continue; }
       if (h.kind==='carrier' || h.signature) continue;
       if (!h.fired) {
         const pulse=Math.floor(s.time*16)%2;
@@ -569,7 +569,7 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
       // Reuse the same silhouette, pivot and clipping as the rotating gun.
       g.save();g.translate(7,distance);g.globalAlpha=.5;
       US.tank(g,b,silhouette(ship),true);g.restore();
-    } else if (!submarine) shadow(ship,x+7,y+distance,w,h,wing?.76-.45*open:carrier?.31:.5);
+    } else if (!submarine) shadow(ship,x+7,y+distance,w,h,wing?.39-.17*open:carrier?.31:.5);
     if (b.def.id==='usa_apache') US.rotorShade(g,x+7,y+distance,w,time,.22,0);
     if (carrier) {
       for (let i=0;i<84;i++) {
@@ -579,7 +579,9 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
       }
     }
     if (b.def.pattern==='sentinel' && !open && !b.parts[2].dead) {
-      for (const o of b.parts[2].ports) {
+      // Engine wash starts at the aft nacelles. The mid-wing apertures are weapon bays.
+      for (const d of [-1,1]) {
+        const o={x:x+d*w*.122,y:y-h*.293};
         const trail=34+sin(time*34)*8;
         rect(o.x-5,o.y-trail,11,trail,'#47affca3');
         rect(o.x-2,o.y-trail*.82,5,trail*.82,'#d3ffff');
@@ -644,7 +646,7 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
     if (b.def.pattern==='emals') fujian(b,image,time,reduced);
     else if (b.def.world) WorldArt.hull(g,b,skin,time,reduced,shadow,false,open);
     else drawUSABoss(b,skin,time,reduced,open);
-    if (open) US.rageDetail(g,b,reduced,open);
+    if (open) US.rageDetail(g,b,reduced,open,s);
     // Hot exhaust remains visible through partial stealth. Full cloak
     // suppresses every vent, even when the armour has been breached.
     if (veil) g.globalAlpha=.48+.52*shade;
@@ -1322,11 +1324,11 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
     if (s.phase!=='wave' || s.map.code!=='USA' || s.encounter || t<0 || t>3.68) return;
     const W=D.WIDTH,H=D.HEIGHT,ship=Stages.hull('usa_af1'),wing=Stages.hull('usa_raptor');
     if (!ship) return;
-    const u=t/3.68, w=W*.59, x=W*(.24+.51*u),y=(H+2*w)*u-w;
-    g.save();g.translate(x,y);g.rotate(-Math.atan2(W*.51,H+2*w));
+    const u=t/3.68, w=W*.93, x=W*(.33+.34*u),y=(H+2*w)*u-w;
+    g.save();g.translate(x,y);g.rotate(-Math.atan2(W*.34,H+2*w));
     g.imageSmoothingEnabled=true;
     const a=s.weather==='Night'?.64:.44;
-    for(const d of [-1,1]) if (wing) shadow(wing,d*w*.54,w*.42,w*.19,w*.26,a);
+    for(const d of [-1,1]) if (wing) shadow(wing,d*w*.44,w*.37,w*.154,w*.21,a);
     shadow(ship,0,0,w,w,a);
     g.restore();
     if (t>.85 && t<2.93) {
