@@ -901,13 +901,23 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
         const spread=i*(wet?.88:.37);
         g.globalAlpha=.86*(1-i/17);
         circle(g,point+Math.sin(i*2.6)*spread,altitude,2+spread*.69,
-          wet?'#d8ffff':i<7?'#ffbc56':'#e0dbd4');
+          wet?'#d8ffff':h.kind==='glide'?'#b6defc':i<7?'#ffbc56':'#e0dbd4');
       }
       g.globalAlpha=1;
       g.translate(h.x,h.y);
       g.rotate(Math.atan2(h.y-h.lastY,h.x-h.lastX)-Math.PI/2);
       const sheet=Stages.hull('battery');
-      if (h.kind==='hellfire') {
+      if (h.kind==='glide') {
+        // Fin-guided gravity bomb, without a rocket motor.
+        for (const side of [-1,1]) {
+          ray(g,0,-7,9*side,-14,4,'#d8deef');
+          ray(g,0,7,6*side,5,3,'#f6b13a');
+        }
+        ray(g,0,-14,0,13,9,'#292635');
+        ray(g,-1,-12,-1,12,4,'#899898');
+        ray(g,-4,8,4,8,2,'#ffe389');
+        circle(g,0,13,4,'#ff4961');
+      } else if (h.kind==='hellfire') {
         g.fillStyle='#ff8125';
         g.beginPath();g.moveTo(-4,-17);g.lineTo(0,-31);g.lineTo(4,-17);g.fill();
         for (const side of [-1,1]) {

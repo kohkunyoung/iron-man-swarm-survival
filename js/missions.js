@@ -213,7 +213,7 @@
     ['Yellow Sea','f0 f2 r2',['PKG Yoon Youngha','v8_15','rake'],['ROKS Jeongjo the Great','v12_9','aegis','kor_aegis',13800]],
     ['Southern Islands','j14 j0 j11',['FA-50 Fighting Eagle','j14','hunt'],['KF-21 Boramae','j11','helix']],
     ['Geoje Trials','f11 r12 j11',['KSS-III Batch II','n0','surf'],['KDDX Destroyer','n4','barrage']]);
-  mission('USA','United States','Americas',5,'Bradley · Stryker · F-35C · F/A-18E · F-16C · XQ-58A',
+  mission('USA','United States','Americas',5,'Bradley · Stryker · F-35C · F/A-18E · F-16C · F-117 Nighthawk · XQ-58A',
     ['Nevada Base','a5 a7 w8',['AH-64D Apache Longbow','usa_apache','longbow','usa_apache'],['M1A2 Abrams SEPv3','usa_abrams','cannon','usa_abrams']],
     ['Pacific Harbor','f6 j1 j3',['Virginia-class Submarine','usa_sub','virginia','usa_sub'],['USS Gerald R. Ford','usa_ford','carrier','usa_ford',11000]],
     ['Above the Clouds','j0 r14 w0',['F-22A Raptor','usa_raptor','hunt','usa_raptor_mid'],['B-21 Raider','usa_raider','pincer','usa_raider',12000]],

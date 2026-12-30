@@ -752,6 +752,11 @@ window.IronGame = window.IronGame || {};
     if (!canPlay('pattern-'+kind,100)) return;
     if (bore) return abramsShot();
     switch (kind) {
+      case 'glide':
+        playNoise(.095,.18,'highpass',3300,940,0);
+        playTone('sine',1470,340,.82,.065,.028);
+        playNoise(.72,.11,'bandpass',3700,590,.1);
+        break;
       case 'emals':
         playTone('sine',130,1870,.19,.14,0);
         playNoise(.44,.21,'bandpass',4700,580,.06);

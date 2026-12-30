@@ -356,6 +356,7 @@ test('미국 보스 내구도, 전장 4개와 보급·공격 모델',()=>{
       for(const e of s.enemies) {
         models.add(e.model);
         if (i===1) assert.ok(!['raptor','f16'].includes(e.model));
+        if (e.model==='f117') assert.equal(i,2);
         if (e.model==='cargo') assert.equal(e.cargo,'P');
       }
     }
@@ -371,7 +372,7 @@ test('미국 보스 내구도, 전장 4개와 보급·공격 모델',()=>{
       assert.ok(core.x===b.x && core.y>left.y && b.y>b.height/2);
     }
   }
-  assert.deepEqual([...models].sort(),['a10','bradley','burke','cargo','f16','f35c','hornet','howitzer','m113','raptor','stryker','valkyrie']);
+  assert.deepEqual([...models].sort(),['a10','bradley','burke','cargo','f117','f16','f35c','hornet','howitzer','m113','raptor','stryker','valkyrie']);
 });
 
 test('주포 예고 후 발사, 포드 사출대 및 B-21 교차탄의 개별 봉인',()=>{
@@ -2163,4 +2164,41 @@ test('역습 중 궁극기로 격추해도 마지막 광탄 뒤에 복귀한다'
   assert.ok(s.falling?.rear && s.ultimateTime && D.reversed(s));
   C.advance(s,3);
   assert.ok(s.midDefeated && !D.reversed(s) && s.phase==='wave');
+});
+
+test('미국 공군 전후반에만 나이트호크 2기와 호위기 3기가 함께 출격한다',()=>{
+  const s=C.start(P.load({selectedStage:1}),{review:true,encounter:2,pace:1});
+  for (const part of [8,10]) {
+    C.jump(s,part);
+    const flight=s.plan.find(event=>event.role==='nighthawk' && event.at>s.clock);
+    C.advance(s,flight.at-s.clock+.2);
+    const pair=s.enemies.filter(e=>e.model==='f117');
+    assert.equal(pair.length,2);
+    const group=s.enemies.filter(e=>e.formation===pair[0].formation);
+    assert.equal(group.length,5);assert.ok(group.includes(pair[1]));
+    C.advance(s,1.43);
+    const bombs=s.hazards.filter(h=>h.kind==='glide');
+    assert.equal(bombs.length,2);
+    assert.ok(bombs[0].warn<bombs[1].warn && bombs.every(h=>!h.launched));
+    assert.ok(bombs[0].x1!==bombs[1].x1);
+    assert.ok(bombs.every(h=>pair.includes(h.source) && h.color===D.THREAT));
+  }
+});
+
+test('나이트호크 폭격은 투하 전 격추로 취소되며 투하 후에는 원래 표적에서 폭발한다',()=>{
+  const s=usaEncounter(2);
+  s.fire=s.player.safe=30;
+  const at=s.plan.find(event=>event.role==='nighthawk').at;
+  C.advance(s,at-s.clock+1.6);
+  const [first,last]=s.hazards.filter(h=>h.kind==='glide');
+  assert.ok(first && last);
+  const x=first.x1,y=first.y1;
+  T.move(s,100,-75);
+  T.hit(s,last.source,1e5);
+  C.advance(s,.16);
+  assert.ok(!s.hazards.includes(last) && first.launched);
+  T.hit(s,first.source,1e5);
+  C.advance(s,.8);
+  assert.ok(first.fired && Math.hypot(first.x-x,first.y-y)<1e-6);
+  C.advance(s,.4);assert.ok(!s.hazards.includes(first));
 });

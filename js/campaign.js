@@ -16,9 +16,9 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
       [9.5,'sweep'],[11.3,'ships'],[13.1,'sweep'],[14.3,'hazard'],[15.5,'heavy'],[17.6,'sweep'],
       [21.4,'ships'],[22.5,'supply','P'],[23.7,'sweep'],[25.3,'airWing'],[27,'heavy'],[28.5,'hazard'],
       [30.1,'sweep'],[31.3,'airWing'],[33.2,'ships'],[34.7,'hazard'],[36.5,'sweep'],[38,'heavy'],[39.8,'airWing']],
-    [[0,'sweep'],[1.3,'supply','P'],[2.6,'drones'],[4.2,'heavy'],[5.4,'sweep'],[6.9,'hazard'],[7.6,'drones'],
+    [[0,'sweep'],[1.3,'supply','P'],[2.6,'drones','nighthawk'],[4.2,'heavy'],[5.4,'sweep'],[6.9,'hazard'],[7.6,'drones'],
       [9,'sweep'],[10.8,'heavy'],[12,'drones'],[13.3,'hazard'],[15.2,'sweep'],[16.9,'drones'],
-      [20.4,'sweep'],[22,'supply','P'],[23.2,'drones'],[24.9,'hazard'],[26.1,'heavy'],[27.4,'sweep'],
+      [20.4,'sweep','nighthawk'],[22,'supply','P'],[23.2,'drones'],[24.9,'hazard'],[26.1,'heavy'],[27.4,'sweep'],
       [29,'drones'],[30.9,'sweep'],[32.6,'hazard'],[34.2,'heavy'],[35.7,'drones'],[37.1,'sweep']],
     [[0,'drones'],[1,'supply','P'],[2.5,'sweep'],[3.4,'heavy'],[4.1,'hazard'],[5.2,'drones'],[6.7,'sweep'],
       [8.6,'drones'],[10.3,'heavy'],[11.7,'hazard'],[13.1,'sweep'],[15.2,'drones'],
@@ -77,6 +77,14 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
         const wingman=(Math.abs(offset)%2===0)===(lead>0);
         model=sector===1?(wingman?'hornet':'f35c'):(wingman?'raptor':'f16');
       }
+      // Two strike aircraft fly inside the five-ship formation. Keep its
+      // normal escort, spawn count and supply award on both sides of the duel.
+      if (role==='nighthawk' && Math.abs(offset)===1) {
+        spawn(s,'fighter',center+offset*gap*1.24,-55-(offset===lead?0:42),{
+          formation,model:'f117',offset,side,tempo,r:17,hp:68*s.difficulty.hp,
+          fire:offset===lead?1.10:1.54});
+        continue;
+      }
       const x=center+offset*gap*(count===3?1.35:1);
       const lag=stagger?(count-1)/2+offset*side:Math.abs(offset);
       spawn(s,ground?(sector?'gunboat':'turret'):'fighter',x,-38-lag*stride,
@@ -89,7 +97,15 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
       else if (e.age>1.34) e.y+=dt*(e.ground?120:288);
       return;
     }
-    if (e.wing) {
+    if (e.model==='f117') {
+      // Shallow inward bank, level bomb run, then peel away to the flanks.
+      const turn=T.clamp((e.age-2.17)/.96,0,1);
+      const vx=e.offset*(turn*116-30*Math.max(0,1-e.age));
+      const speed=142*e.tempo+turn*101;
+      e.x=T.clamp(e.x+dt*vx,28,D.WIDTH-28);
+      e.y+=dt*speed;
+      e.bank=-Math.atan2(vx,speed);
+    } else if (e.wing) {
       // Integrate forward so pull, knockback and stun keep their displacement.
       const turn=e.formation.route===0?2.35:1.48;
       const vx=e.sweep*Math.min(52,D.WIDTH*.11)*turn*Math.cos(e.age*turn);
@@ -136,6 +152,12 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
       case 'a10':
         for (let i=0;i<3;i++) fire(s,{x:e.x,y:e.y+21},Math.PI/2-e.bank,v+46*i,'cross');
         break;
+      case 'f117': {
+        const bomb=payload(s,'glide',e,.54,e.offset*10,8);
+        bomb.radius=35;bomb.arc=0;bomb.flight=.87;
+        A.playEnemyLockOn();
+        break;
+      }
       case 'f16': fan(s,e,2,v,.19,aim(s,e)); break;
       case 'stryker':
         for (const dx of [-6,6]) fire(s,{x:e.x+dx,y:e.y+13},Math.PI/2,v+52);
@@ -327,7 +349,7 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
       h.launched=true;
       if (h.bore) s.boss.kick=.32;
       h.x=h.x0;h.y=h.y0;
-      if (!h.bore) T.effect(s,'burst',h.x,h.y,h.kind==='torpedo'?'#98edff':'#ffca66',36,.27);
+      if (!h.bore && h.kind!=='glide') T.effect(s,'burst',h.x,h.y,h.kind==='torpedo'?'#98edff':'#ffca66',36,.27);
       A.signature(h.kind,h.bore);
     }
     h.travel=Math.min(1,h.travel+dt/h.flight);
