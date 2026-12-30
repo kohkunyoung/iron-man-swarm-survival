@@ -431,7 +431,7 @@ window.IronGame.Trident=(function({Data:D,Stages,Operations:Ops}){
     strip(g,-130,-9,130,-9,accent,2);strip(g,-130,41,130,41,accent);
     g.textAlign='center';g.textBaseline='middle';
     g.font='900 22px "Arial",sans-serif';g.fillStyle='#fff6db';g.fillText(str,0,7);
-    g.font='bold 11px monospace';g.fillStyle=accent;g.fillText(sub,0,28);
+    g.font='bold 13px "Rift Hangul",monospace';g.fillStyle=accent;g.fillText(sub,0,28);
     g.restore();
   }
   function hp(g,b,a=1){
@@ -483,7 +483,7 @@ window.IronGame.Trident=(function({Data:D,Stages,Operations:Ops}){
       const factor=s.reduced?.29:1;
       view+=u*factor*1.38;cx+=jet[i].x*u*factor;cy+=(jet[i].y-6)*u*factor;
       roll+=u*[-.135,.11,.124][i]*factor;
-      titles.push([u,names[i],['TWIN DRIVES','CANARD SPINE','WING ARMOR'][i],accents[i]]);
+      titles.push([u,names[i],['쌍발 엔진 결합','카나드 연결축 전개','주익 장갑 체결'][i],accents[i]]);
     }
     // Track the transfer across both joints in one continuous move.
     const travel=step(t,7.79,9.18);
@@ -534,7 +534,7 @@ window.IronGame.Trident=(function({Data:D,Stages,Operations:Ops}){
     g.fillStyle='#071021';g.fillRect(0,0,W,12*alpha);g.fillRect(0,H-12*alpha,W,12*alpha);
     if(s.earth)return;
     for(const [u,n,sub,col] of titles)label(g,W/2,H*.76,n,col,u,sub);
-    label(g,W/2,H*.765,'TRIDENT','#ffcc74',ease((t-13.09)/.41)*ease((15.37-t)/.68),'JOINT TEST FLIGHT   /   OVERRIDE');
+    label(g,W/2,H*.765,'TRIDENT','#ffcc74',ease((t-13.09)/.41)*ease((15.37-t)/.68),'공동 구조 채널 장악');
     if(t>13.38)hp(g,null,ease((t-13.38)/.58));
   }
   return {draw,hp,detail,pose,sheet,mechanism};

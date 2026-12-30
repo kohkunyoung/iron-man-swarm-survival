@@ -1,4 +1,4 @@
-"""Drive the full English story via buttons, drag and arrow/skill input.
+"""Drive the full Korean story via buttons, drag and arrow/skill input.
 
 Only requestAnimationFrame's clock is supplied by the harness. Use --capture
 to retain the passage through every scene, briefing and sortie for review.
@@ -25,7 +25,7 @@ window.runClock = (seconds, step=52) => {
 window.keyEvent = (code,down=true) => {
   window.dispatchEvent(new KeyboardEvent(down?'keydown':'keyup',{code,bubbles:true,cancelable:true}));
 };
-window.flyPath = (frames, retry=0) => {
+window.flyPath = async (frames, retry=0) => {
   const start = G.flight;
   const directions = ['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'];
   for(let i=0;i<frames && G.mode==='fly' && G.flight===start;i++) {
@@ -42,6 +42,9 @@ window.flyPath = (frames, retry=0) => {
       if (r && !r.disabled) { keyEvent('KeyR');keyEvent('KeyR',false); }
     }
     stepGame(50);
+    // Flush batches of WebKit canvas work. Hundreds of queued frames in a
+    // single task can block the compositor well after the flight has ended.
+    if (i%24===23) await new Promise(resolve=>setTimeout(resolve,0));
   }
   directions.forEach(k=>keyEvent(k,false));
   return [G.mode,start.time,start.outcome,start.misses,start.kills,start.power,start.sp,start.boss?.course,start.evacuated];
@@ -79,7 +82,7 @@ def snap(page, suffix, path):
 
 
 def wait_art(page):
-    page.wait_for_function("G.mode!=='loading'", timeout=38500)
+    page.wait_for_function("G.mode!=='loading'", timeout=38500, polling=100)
     assert page.evaluate("G.mode!=='error'"), page.locator('.earth-interface').inner_text()
 
 
@@ -126,46 +129,35 @@ def act(page, name):
 
 
 def options(page, path):
-    page.wait_for_function("G.sound.buffered.includes('acts0')")
+    page.wait_for_function("G.sound.buffered.includes('effects') && G.sound.buffered.includes('room')")
     keep_time(page,4.7)
-    assert page.evaluate("G.sound.line==='mira.dust1' && !!G.film.line.words")
+    assert page.evaluate("G.film.line.cue==='mira.dust1' && G.film.line.words.includes('아홉 도시')")
     tap(page,'pause')
     saved_time=page.evaluate("G.film.t")
     keep_time(page,2)
     assert saved_time==page.evaluate("G.film.t")
     tap(page,'radio')
     assert page.locator('.e-log').count()>=1
-    assert 'Welcome to Earth' not in page.locator('.e-panel').inner_text()
+    assert '지구에 오신 걸 환영합니다' not in page.locator('.e-panel').inner_text()
     assert page.locator('.e-log-nav option').count()==1
-    tap(page,'hear-mira.dust1')
-    page.wait_for_function("G.sound.preview==='mira.dust1' && !G.sound.playing")
-    assert page.locator('.e-hear[aria-pressed="true"]').count()==1
+    assert '아홉 도시가 전부' in page.locator('.e-panel').inner_text()
+    assert '냉각 펌프' not in page.locator('.e-panel').inner_text()
+    assert not page.locator('.e-hear,[data-do^="hear-"]').count()
+    assert page.evaluate("!('preview' in G.sound) && !('say' in IronGame.EarthSound)")
     snap(page,'00-radio',path)
-    tap(page,'hear-mira.dust1')
-    assert not page.evaluate("G.sound.preview")
-    assert not page.locator('.e-hear[aria-pressed="true"]').count()
     tap(page,'close')
     tap(page,'settings')
-    page.locator('[data-slider="speech"]').focus()
-    page.keyboard.press("Home")
-    assert page.evaluate('readSave().speech')==0
-    tap(page,'close')
-    tap(page,'radio')
-    assert page.locator('.e-log-status').inner_text()=='Voices are off in Options.'
-    assert page.locator('.e-hear').count()==0
-    tap(page,'close')
-    tap(page,'settings')
-    page.locator('[data-slider="speech"]').focus()
-    page.keyboard.press("End")
-    assert page.evaluate('readSave().speech')==100
+    assert page.locator('[data-slider]').count()==2 and not page.locator('[data-slider="speech"]').count()
+    assert '배경음악' in page.locator('.e-panel').inner_text()
+    assert '효과음' in page.locator('.e-panel').inner_text()
     tap(page,'auto')
     snap(page,'00-manual',path)
     tap(page,'close')
     tap(page,'close')
     keep_time(page,15)
-    assert page.evaluate("G.film.line.voice==='mira.dust1'")
+    assert page.evaluate("G.film.line.cue==='mira.dust1'")
     tap(page,'next')
-    assert page.evaluate("G.film.line.voice==='lab.dust2'")
+    assert page.evaluate("G.film.line.cue==='lab.dust2'")
     tap(page,'pause')
     tap(page,'settings')
     tap(page,'auto')
@@ -197,7 +189,11 @@ def go(page, path, engine, url, fast):
         if not legs or legs[-1]!=name:
             assert name==expected[len(legs)], [legs[-1:],name]
             legs.append(name)
-        assert not page.evaluate("/[가-힣]/.test(document.getElementById('earth').innerText)")
+        assert page.evaluate("""(() => {
+          const el=document.getElementById('earth');
+          return el.lang==='ko' && !/(Save & exit|Skip scene|Begin story|Continue|Welcome to Earth)/.test(el.innerText)
+            && (G.mode==='fly' || /[가-힣]/.test(el.innerText));
+        })()""")
         size=max(size,page.evaluate("G.sound.bytes"))
         assert page.evaluate("!printErrors.length && !IronGame.EarthSound.failure().length")
         tag=f'{len(legs):02d}-{name}-{mode}'
@@ -261,13 +257,13 @@ def go(page, path, engine, url, fast):
                 tap(page,'close')
                 keep_time(page,10.2)
                 assert page.evaluate("G.film.line.who==='request' && G.film.k===0")
-                assert 'Could I borrow a machine?' in page.locator('.e-live').text_content()
+                assert '기계를 빌리고 싶습니다.' in page.locator('.e-live').text_content()
                 snap(page,'letter-read',path)
                 tap(page,'pause')
                 tap(page,'radio')
                 assert '02:13:07 UTC' in page.locator('.e-original').inner_text()
-                assert 'please tell me first.' in page.locator('.e-original').inner_text()
-                assert 'Next time you' not in page.locator('[data-record="12"]').inner_text()
+                assert '먼저 알려 주세요.' in page.locator('.e-original').inner_text()
+                assert '다음에 오시면' not in page.locator('[data-record="12"]').inner_text()
                 snap(page,'letter-log',path)
                 tap(page,'close')
                 tap(page,'settings')
@@ -309,7 +305,18 @@ def go(page, path, engine, url, fast):
                 assert page.evaluate("G.mode==='brief' && !G.overlay")
             tap(page,'fly')
         elif mode=='report':
+            if name=='truth':
+                # The invitation fills the previous canvas. Its old heading
+                # must be gone before the incoming chapter text is legible.
+                alpha="Number(getComputedStyle(document.querySelector('.e-head')).opacity)"
+                page.evaluate('stepGame(0);stepGame(130)')
+                assert page.evaluate(alpha)==0
+                snap(page,'report-out',path)
+                page.evaluate('stepGame(108)')
+                assert 0<page.evaluate(alpha)<1
+                snap(page,'report-in',path)
             keep_time(page,3 if name=='peace' else 1)
+            assert page.evaluate("getComputedStyle(document.querySelector('.e-head')).opacity==='1'")
             fitting={'zero':'rig','car':'guard','joint':'cells'}.get(name)
             if fitting:tap(page,'fit-'+fitting)
             snap(page,tag,path)
@@ -345,7 +352,7 @@ def go(page, path, engine, url, fast):
         elif mode=='ticket':
             keep_time(page,.88)
             snap(page,tag,path)
-            assert day=='+10 YEARS'
+            assert day=='10년 뒤'
             assert page.evaluate("G.events.flight && G.events.roundTrip && G.events.roomOn && G.events.spent===1 && G.events.aboard===2")
             break
         else:
@@ -355,14 +362,18 @@ def go(page, path, engine, url, fast):
     assert page.locator('.e-log').count()>=145
     assert page.locator('.e-log-nav option').count()==15
     assert page.locator('.e-original').count()==1
+    assert page.evaluate('''IronGame.EarthStory.chapters.every(ch=>{
+      const record=document.querySelector('[data-record="'+ch.index+'"]');
+      return record && record.textContent.includes(ch.news) && record.textContent.includes(ch.journal);
+    })''')
+    assert '착륙 유도등을 켰다.' in page.locator('[data-record="14"]').inner_text()
     snap(page,'log-end',path)
     page.locator('.e-log-nav select').select_option('0')
     assert page.locator('[data-record="0"]').is_visible()
     assert not page.locator('[data-record="14"]').is_visible()
-    tap(page,'hear-mira.dust1')
-    page.wait_for_function("G.sound.preview==='mira.dust1'")
+    assert '아홉 도시가 전부' in page.locator('[data-record="0"]').inner_text()
     page.locator('.e-log-nav select').select_option('7')
-    assert not page.evaluate("G.sound.preview")
+    assert '비행 제어권을 넘깁니다.' in page.locator('[data-record="7"]').inner_text()
     snap(page,'log-7',path)
     tap(page,'close')
     # Replay a distant chapter with a cold cache. Neither the replay nor

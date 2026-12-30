@@ -32,7 +32,7 @@ window.IronGame.Horizon=(function({Data:D,Stages,Passage:F}) {
     g.beginPath();g.moveTo(x,y);g.lineTo(xx,yy);g.strokeStyle=color;g.lineWidth=width;g.stroke();
   }
   function word(g,text,x,y,px,color,span) {
-    g.font='400 '+px+'px "Russo One", "Arial Black", sans-serif';
+    g.font='400 '+px+'px "Rift Hangul", "Russo One", "Arial Black", sans-serif';
     g.textAlign='center';g.textBaseline='middle';g.lineJoin='round';
     g.strokeStyle='#080d1d';g.lineWidth=3;
     g.strokeText(text,x,y,span);g.fillStyle=color;g.fillText(text,x,y,span);
@@ -596,19 +596,19 @@ window.IronGame.Horizon=(function({Data:D,Stages,Passage:F}) {
   function brief(f) {
     const t=f.age;
     if (f.done!=null) {
-      if(f.id==='orbit' && t>18.62) return ['LOW EARTH ORBIT','Incoming contacts'];
+      if(f.id==='orbit' && t>18.62) return ['지구 저궤도','접근 물체 탐지'];
       const msg=f.reward?'  ·  +'+f.reward+' SP':'';
-      const next={reentry:'ATLANTIC SUNRISE',inlet:'HARBOR AHEAD',pursuit:'RAPTOR IN SIGHT',lights:'RUNWAY AHEAD',orbit:f.linked?'SAM  28000':'RELAY MISSED'};
+      const next={reentry:'대서양의 일출',inlet:'항구 진입',pursuit:'랩터 포착',lights:'활주로 도착',orbit:f.linked?'SAM  28000':'수신 실패'};
       return [next[f.id],f.count+' / '+f.goal+msg];
     }
-    if (f.id==='reentry') return ['REENTRY','Dodge the burning debris'];
-    if (f.id==='inlet') return ['BREAKWATER','Fly between the green buoys'];
-    if (f.id==='pursuit') return ['INTERCEPT','Stay in the trail for 3s'];
-    if (f.id==='lights') return ['CAPE CANAVERAL','Dodge the searchlights'];
-    if (t<3.75) return ['STARSHIP',f.join?(t-f.join.at<.49?'Boarding':'Hatch sealed'):'Move to the hatch'];
-    if (t<6.16) return ['LIFTOFF',t<4.47?'Engines starting':'Steer left and right'];
-    if (t<12.6) return [t>9.33 && t<10.81?'STAGE SEPARATION':'ASCENT','Dodge the debris'];
-    return ['ORBITAL RELAY',f.linked?'Signal captured':'Stay under the dish for 1s'];
+    if (f.id==='reentry') return ['대기권 재진입','불타는 잔해를 피하세요.'];
+    if (f.id==='inlet') return ['방파제','녹색 부표 사이를 통과하세요.'];
+    if (f.id==='pursuit') return ['추적','비행운에 3초간 머무세요.'];
+    if (f.id==='lights') return ['케이프커내버럴','탐조등을 피하세요.'];
+    if (t<3.75) return ['스타십',f.join?(t-f.join.at<.49?'탑승 중':'해치 밀폐 완료'):'해치로 이동하세요.'];
+    if (t<6.16) return ['이륙',t<4.47?'엔진 점화':'좌우로 조종하세요.'];
+    if (t<12.6) return [t>9.33 && t<10.81?'단 분리':'상승','잔해를 피하세요.'];
+    return ['궤도 중계기',f.linked?'신호 확보':'안테나 아래에 1초간 머무세요.'];
   }
   function guide(g,s,f) {
     const t=f.age,w=D.WIDTH,h=D.HEIGHT,cx=w*.5;

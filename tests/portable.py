@@ -102,14 +102,15 @@ def verify(browser,html):
     cached=check('98.0.2')
     cached.tap('#btn-earth')
     cached.tap('[data-do="launch"]',timeout=35000)
-    cached.wait_for_function("IronGame.Earth.state().sound.line==='mira.dust1'",timeout=22000)
+    cached.wait_for_function("IronGame.Earth.state().film?.line?.cue==='mira.dust1'",timeout=22000)
+    assert cached.evaluate("IronGame.Earth.state().film.line.words.includes('아홉 도시') && !('say' in IronGame.EarthSound)")
     cached.tap('[data-do="skip"]')
     cached.tap('[data-do="fly"]')
     cached.wait_for_function("IronGame.Earth.state().flight?.time>.3")
     assert cached.evaluate("IronGame.Earth.state().node.id==='tram'")
     assert not requests,requests
     assert not errors,errors
-    print('Corrupt file rejected, battle and briefing deferred, two upgrades, image, USA, save, offline English speech and tram OK',flush=True)
+    print('Corrupt file rejected, battle and briefing deferred, two upgrades, image, USA, save, offline Korean captions and tram OK',flush=True)
     page.close()
 
 if __name__=='__main__':

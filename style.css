@@ -924,10 +924,13 @@ button:disabled:has(.seal),#btn-review:disabled {cursor:default;filter:saturate(
 .story-switch {display:flex;justify-content:center;align-items:stretch;gap:9px;width:100%}
 .story-switch button {min-width:0;padding:7px 4px}
 .story-switch button small {display:block;font:700 .73em/1.25 var(--body);letter-spacing:.18em}
-.story-switch #btn-earth {flex:1.83;font-size:clamp(14px,4.45vw,20px);letter-spacing:.01em}
+.story-switch #btn-earth {font-family:"Rift Hangul",var(--display);flex:1.83;font-size:clamp(14px,4.45vw,20px);letter-spacing:.01em}
 .story-switch #btn-pilot-confirm {flex:1.1;min-height:48px;font-size:clamp(11px,3.05vw,14px);letter-spacing:0}
 .story-switch #btn-pilot-confirm::before,.story-switch #btn-pilot-confirm::after {display:none}
 #earth {
+  --body:"Rift Hangul","Rajdhani",system-ui,sans-serif;
+  --display:"Rift Hangul","Russo One","Arial Black",sans-serif;
+  word-break:keep-all;overflow-wrap:break-word;
   --frame-h:calc(var(--height) - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));
   position:fixed;inset:0;z-index:8;background:#040914;
   display:flex;align-items:center;justify-content:center;
@@ -942,6 +945,7 @@ button:disabled:has(.seal),#btn-review:disabled {cursor:default;filter:saturate(
 #earth-canvas,.earth-interface,.earth-sheet {position:absolute;inset:0;width:100%;height:100%;image-rendering:auto}
 #earth-canvas {pointer-events:auto;touch-action:none}
 .earth-interface {pointer-events:none}
+.earth-interface :is(.e-head,.e-title,.e-bottom) {opacity:var(--e-enter,1)}
 .earth-interface button,.earth-sheet {pointer-events:auto}
 .earth-frame button {
   color:var(--e-text);letter-spacing:.033em;font:400 3.38cqw/1.14 var(--display);
@@ -958,7 +962,7 @@ button:disabled:has(.seal),#btn-review:disabled {cursor:default;filter:saturate(
 .earth-frame button.e-go {display:flex;align-items:center;justify-content:center;gap:1.3cqw;text-wrap:balance}
 .earth-frame .e-go span {font-size:1.21em;flex:none}
 .earth-frame .e-row button.e-go {font-size:3.81cqw;letter-spacing:.012em;padding-inline:1.7cqw}
-.earth-frame p,.earth-frame .e-inset {font:500 3.83cqw/1.43 system-ui,sans-serif;word-break:normal}
+.earth-frame p,.earth-frame .e-inset {font:500 3.83cqw/1.43 "Rift Hangul",system-ui,sans-serif;word-break:keep-all}
 .earth-frame h2,.earth-frame h3 {font:400 6.7cqw/1.11 var(--display);color:var(--e-text);text-shadow:0 2px 5px #010611;letter-spacing:-.025em}
 .earth-frame h3 {font-size:5.4cqw;letter-spacing:0}
 .e-title {position:absolute;top:6.5%;left:6%;color:var(--e-text);text-shadow:0 3px 7px #01081f}
@@ -1012,8 +1016,9 @@ button:disabled:has(.seal),#btn-review:disabled {cursor:default;filter:saturate(
   background:linear-gradient(150deg,#23425fe6,#061a2cf2);
 }
 .earth-frame button.e-skill:disabled {border-color:#40516a;color:#7c92aa;background:#051125ee}
-.e-skill b,.e-skill small {display:inline-block;width:48%;font:400 3.19cqw/1 var(--display)}
-.e-skill small {font:700 3.06cqw/1 var(--body);color:var(--e-text)}
+.e-skill b,.e-skill small {display:inline-block;white-space:nowrap;letter-spacing:0;width:48%;font:400 3.19cqw/1 var(--display)}
+.e-skill b {width:58%;font-size:3.05cqw}
+.e-skill small {width:42%;font:700 3.06cqw/1 var(--body);color:var(--e-text)}
 .e-skill i {display:block}
 .e-skill .e-cooling:not([hidden]) {
   position:absolute;inset:0 0 30%;display:grid;place-items:center;pointer-events:none;
@@ -1060,7 +1065,7 @@ button:disabled:has(.seal),#btn-review:disabled {cursor:default;filter:saturate(
 .e-upgrades .e-kicker {margin-bottom:1.54cqw;color:var(--e-cool)}
 .earth-frame button.e-fit {text-align:left;text-transform:none;letter-spacing:0;padding:2.17cqw;min-height:24.2cqw}
 .e-fit b {display:block;margin-bottom:1.22cqw;font:400 3.52cqw/1.1 var(--display);color:var(--e-warm)}
-.e-fit small {font:500 3.07cqw/1.3 system-ui,sans-serif;word-break:normal}
+.e-fit small {font:500 3.07cqw/1.3 "Rift Hangul",system-ui,sans-serif;word-break:keep-all}
 .earth-frame .e-fit[aria-pressed="true"] {background:#234756;color:white;border-color:#8ff8df;box-shadow:inset 3px 0 #83f4d1}
 .earth-sheet {display:grid;place-items:center;background:#020713cc;z-index:12;touch-action:pan-y}
 .e-panel {width:92%;display:flex;flex-direction:column;gap:2.8cqw;background:#0b182b;
@@ -1077,17 +1082,13 @@ button:disabled:has(.seal),#btn-review:disabled {cursor:default;filter:saturate(
 .e-panel .e-log {background:#10263e;padding:3cqw;display:flow-root;scroll-margin-top:35cqw}
 .e-panel .e-log+.e-log {margin-top:2.25cqw}
 .e-record-head {position:sticky;top:0;background:#0b182b;z-index:3;padding-bottom:1.5cqw}
-.e-log-nav select {width:100%;min-height:11cqw;color:#bdeeff;font:700 3.85cqw/1.3 system-ui,sans-serif;
+.e-log-nav select {width:100%;min-height:11cqw;color:#bdeeff;font:700 3.85cqw/1.3 "Rift Hangul",system-ui,sans-serif;
   background:#122940;border:1px solid #43648a;border-radius:2px;padding-inline:2.3cqw;margin-top:2.22cqw}
-.earth-frame .e-log-status:not(:empty) {margin-top:1.6cqw;color:#ffd99e;font-size:3.51cqw}
 .e-panel .e-entry {background:#172437;border-left:2px solid var(--e-warm)}
 .e-panel .e-entry small {color:var(--e-warm)}
 .e-panel .e-original p {white-space:pre-line;line-height:1.48}
 .e-panel .e-entry p+small {display:block;margin-top:2.6cqw}
-.e-panel .e-hear[aria-pressed="true"] {background:#ffce8d;color:#0c2138}
-.e-panel .e-log:has([aria-pressed="true"]) {background:#1c354b;box-shadow:inset 3px 0 #ffce8d}
 .e-log p {margin-top:.8cqw}
-.e-panel .e-hear {float:right;margin-left:1.7cqw}
 .earth-frame button.e-route {width:100%;display:flex;align-items:center;gap:3cqw;text-transform:none;letter-spacing:0;text-align:left}
 .e-route span {flex:1;font-size:3.56cqw}
 .e-route b {color:var(--e-warm)}
@@ -1102,3 +1103,25 @@ button:disabled:has(.seal),#btn-review:disabled {cursor:default;filter:saturate(
 }
 
 .earth-frame .e-storage {color:#ffd48b;border-left:.6cqw solid currentColor;padding-left:2cqw;font-weight:650;font-size:3.55cqw}
+
+.earth-frame:lang(ko) :is(.e-kicker,.e-head p,.e-pair span,.e-panel small,.e-stats span,.e-help,.e-safety,.e-loader p) {letter-spacing:.025em}
+.earth-frame:lang(ko) .e-title p {font:700 4.8cqw/1.35 var(--body);letter-spacing:.06em}
+.earth-frame:lang(ko) :is(h2,h3) {line-height:1.25;text-wrap:balance}
+.earth-frame:lang(ko) :is(p,.e-inset) {text-wrap:balance}
+.earth-frame:lang(ko) .e-row button {letter-spacing:0}
+
+/* Korean mission text in the archived campaign, including short radio orders. */
+#country-modal:lang(ko),.case-file,.dispatch,#objective,#log-panel,#flight-brief,.outcome,.debrief,#btn-missions,#mission-name,#pause-loadout,#hud-boss {
+  --body:"Rift Hangul","Rajdhani",system-ui,sans-serif;
+  --display:"Rift Hangul","Russo One","Arial Black",sans-serif;
+}
+#country-modal p,#operation-orders p,.case-file p,.outcome p,#call-log p,#radio-line,#flight-instruction,#pause-loadout {
+  font-family:"Rift Hangul",system-ui,sans-serif;word-break:keep-all;overflow-wrap:break-word
+}
+#country-modal p,#operation-orders p,.outcome p {line-height:1.51}
+#radio-line,.case-file p,.outcome p,#flight-instruction {text-wrap:balance}
+#radio-line {line-height:1.3;letter-spacing:-.025em}
+#objective {letter-spacing:.015em}
+@media (max-width:359px) {
+  #radio-line {font-size:11px}
+}

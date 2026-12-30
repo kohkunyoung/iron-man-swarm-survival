@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 global.window=global;
 global.document={addEventListener() {}};
-for (const file of ['data','missions','atlas','progression','audio','tactics','arsenal','roster','abilities','operations','onslaught','formations','passage','orbital','crisis','campaign']) {
+for (const file of ['data','missions','atlas','progression','audio','tactics','arsenal','roster','abilities','operations','onslaught','formations','passage','orbital','crisis','campaign','entrance']) {
   require('../js/'+file+'.js');
 }
 const {Data:D,Progression:P,Tactics:T,Campaign:C,Arsenal:G,Abilities:A}=IronGame;
@@ -661,7 +661,7 @@ test('모든 지역에서 보스 파괴 후 감속·이륙·환경 교체가 이
   }
 });
 
-test('US English runtime strings and four distinct stereo defeat buffers',()=>{
+test('US equipment identifiers and four distinct stereo defeat buffers',()=>{
   assert.doesNotMatch(JSON.stringify(D),/[가-힣ㄱ-ㅎㅏ-ㅣ]/);
   require('../js/synthesis.js');
   const ctx={createBuffer(ch,n,sr) {
@@ -4040,7 +4040,7 @@ test('랜턴은 교체 가능한 직책이다. 다섯 전투 프로필로 같은
     s.player.safe=30;s.fire=30;
     C.advance(s,.25);
     assert.equal(s.story.call,'LANTERN');
-    assert.ok(s.story.text.includes('second one'));
+    assert.ok(s.story.text.includes('두 번째는 내가 봤어'));
     for(const [name,record] of Object.entries(Crisis.witnesses)) {
       const b=boss(s,name);
       const hp=b.parts.map(p=>p.hp);
@@ -4067,8 +4067,8 @@ test('랜턴은 교체 가능한 직책이다. 다섯 전투 프로필로 같은
       assert.equal(s.story.cover,null);
     }
     assert.equal(s.story.screened,3);
-    assert.equal(Crisis.ending(s.story)[0],'JOINT CEASEFIRE');
-    assert.equal(Crisis.ending(fresh(id,1).story)[0],'STRIKE ON HOLD');
+    assert.equal(Crisis.ending(s.story)[0],'공동 정전');
+    assert.equal(Crisis.ending(fresh(id,1).story)[0],'공격 보류');
   }
 });
 
@@ -4080,7 +4080,7 @@ test('교신을 놓치면 강행 돌파해야 하며 부분 기록과 검수 장
   boss(s,'usa_sub').elapsed=4;Crisis.tick(s,.1);
   assert.equal(s.story.cover,null);
   s.story.secured.push('lin');
-  assert.equal(Crisis.ending(s.story)[0],'RESCUE CORRIDOR');
+  assert.equal(Crisis.ending(s.story)[0],'구조 항로 확보');
   const demo=C.start(P.load({selectedStage:1}),{review:true});
   demo.story.secured.push('ito');C.jump(demo,2);
   assert.deepEqual(demo.story.secured,[]);
@@ -4154,7 +4154,7 @@ test('구간 저장은 난이도와 시연을 분리하고 예비기 0, 증거, 
   assert.equal(C.start(save,{resume:2}).encounter,0);
   s.boundary=2;s.kills=42;s.elapsed=52.44;s.lives=0;s.sp=88;s.power=7;
   s.defeated.push('usa_abrams');
-  s.story.log.push(['YUN','Locate our boat.']);
+  s.story.log.push(['YUN','My recorder is aboard Haedal. Find us.']);
   s.splits.push({end:5244,misses:3,hits:3,cs:5244});
   s.traces.push({id:'inlet',score:3,goal:3,reward:10});
   P.bank(s,save);
@@ -4164,7 +4164,7 @@ test('구간 저장은 난이도와 시연을 분리하고 예비기 0, 증거, 
   const raw=JSON.parse(JSON.stringify(save)),state=P.load(raw);
   const r=C.start(state,{resume:P.history(state).active});
   assert.deepEqual([r.encounter,r.sp,r.power,r.lives,r.kills,r.elapsed,r.sortie],[1,88,7,0,42,52.44,4]);
-  assert.equal(r.story.log.length,1);
+  assert.deepEqual(r.story.log,[['YUN','기록기는 해달호에 있어. 우릴 찾아 줘.']]);
   assert.equal(r.traces[0].score,3);
   assert.equal(r.splits[0].recorded,true);
   r.kills++;
@@ -4203,4 +4203,23 @@ test('대기권 재진입 이후 이어하기는 추락을 다시 시작하지 �
   r.victory=true;P.record(r,save);
   assert.ok(P.history(save).complete && P.history(save).points[4]);
   assert.equal(P.history(save).active,0);
+});
+
+test('archived orders, witness replies and all three outcomes are readable in Korean',()=>{
+  const {Crisis}=IronGame;
+  for(const [id,[intro,line,reply,answer]] of Object.entries(Crisis.beats)){
+    const mission=IronGame.Entrance.contact(id);
+    assert.notEqual(mission,'레이더 포착');
+    if(!['usa_f47','usa_af1'].includes(id))assert.match(mission,/[가-힣]/);
+    assert.ok(intro && reply);
+    assert.match(line,/[가-힣]/);
+    assert.match(answer,/[가-힣]/);
+  }
+  for(const record of Object.values(Crisis.witnesses))for(const k of ['hint','reply','support'])
+    assert.match(record[k],/[가-힣]/);
+  for(let n=0;n<4;n++)for(const text of Crisis.ending({secured:Array(n)}))assert.match(text,/[가-힣]/);
+  assert.equal(Crisis.restoreLine('We tracked no second missile.'),Crisis.witnesses.link_maya.reply);
+  assert.equal(Crisis.restoreLine('확인 완료'), '확인 완료');
+  assert.equal(Crisis.restoreLine('My beacon. My mistake. I give up command.'),'내가 켠 불빛이야. 내 오판이었어. 지휘권을 내려놓겠다.');
+  assert.ok(!('speech' in P.load({speech:89})));
 });

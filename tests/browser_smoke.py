@@ -22,7 +22,7 @@ window.printed=new Set();window.music=[];window.intros=[];
 const proto2d=CanvasRenderingContext2D.prototype;
 const fill=proto2d.fillText;
 proto2d.fillText=function(value,...args) {
-  if (/[가-힣ㄱ-ㅎㅏ-ㅣ]/.test(value)) throw Error('Untranslated canvas text '+value);
+  if (/[\uFFFD]/.test(value)) throw Error('Broken glyph in canvas text '+value);
   printed.add(value);
   return fill.call(this,value,...args);
 };
@@ -147,7 +147,8 @@ def check_ui(page, url):
     page.goto(url)
     run = page.evaluate
     assert run("document.documentElement.lang==='en-US' && !titleStarts")
-    assert run("!/[가-힣ㄱ-ㅎㅏ-ㅣ]/.test(document.body.innerText)")
+    assert run("""document.querySelector('#btn-earth:lang(ko)').innerText.includes('지구의 적') &&
+      !/[가-힣ㄱ-ㅎㅏ-ㅣ]/.test(document.body.innerText.replace('지구의 적',''))""")
     assert run("document.querySelector('.sky img').naturalWidth>500 && document.querySelector('h1 svg').clientWidth>240")
     assert page.locator('#btn-pilot-confirm').is_visible() and page.locator('#btn-start-game').is_hidden()
     source=page.locator('a.source-zip')
@@ -240,6 +241,8 @@ def check_ui(page, url):
     assert run('readSave().selectedStage===1')
     page.tap("#btn-missions")
     assert 'LANTERN' in page.locator('#country-modal').inner_text()
+    assert '두 번째 섬광' in page.locator('#country-modal').inner_text()
+    assert '대피 항로' in page.locator('#operation-orders').inner_text()
     assert page.locator('[data-mission]').count()==0
     page.tap('#btn-close-country')
     assert page.locator('#country-modal').is_hidden()
@@ -291,7 +294,7 @@ def check_ui(page, url):
           if (j===6) {
             tick();
             const panel=document.querySelector('#flight-brief');
-            if (!panel.offsetWidth || panel.dataset.route!==name || !document.querySelector('#flight-instruction').innerText ||
+            if (!panel.offsetWidth || panel.dataset.route!==name || !/[가-힣]/.test(document.querySelector('#flight-instruction').innerText) ||
                  [...document.querySelectorAll('#flight-controls .action')].some(b=>b.offsetWidth))
               throw Error('Piloting controls '+name);
             if (!/^[0-9]{2}:[0-9]{2}$/.test(document.querySelector('#hud-stage').textContent)) throw Error('Local time');
@@ -299,7 +302,7 @@ def check_ui(page, url):
           if (j===68 && name==='orbit') {
             const age=f.age,sp=s.sp;
             document.querySelector('#btn-pause').click();tick(4);
-            if(f.age!==age || s.sp!==sp || !document.querySelector('#pause-loadout').textContent.includes('hatch'))
+            if(f.age!==age || s.sp!==sp || !document.querySelector('#pause-loadout').textContent.includes('해치로 이동하세요.'))
               throw Error('Midair pause');
             document.querySelector('#btn-resume').click();
             await hear('FINAL');
@@ -343,7 +346,7 @@ def check_ui(page, url):
             C.advance(s,t-s.clock);tick();
             if(s.boss || s.bullets.length || s.phase!=='approach') throw Error('Unsafe assembly');
           }
-          if(!['SU-57','F-22','J-20','TRIDENT','TRIDENT  /  HULL'].every(v=>printed.has(v))) throw Error('Assembly cuts');
+          if(!['SU-57','F-22','J-20','TRIDENT','TRIDENT  /  HULL','쌍발 엔진 결합','카나드 연결축 전개','주익 장갑 체결','공동 구조 채널 장악'].every(v=>printed.has(v))) throw Error('Assembly cuts');
         }
         if (s.phase!=='approach' || s.waveSeed!==id || !printed.has(D.BOSSES[id].name)) throw Error('Midboss '+id);
         C.advance(s,s.arrival.duration-s.clock+2.35);tick();
@@ -357,7 +360,7 @@ def check_ui(page, url):
         if (id==='usa_raptor_mid') {
           await artReady('kizaruReaction','yasakani','kizaruFlight');
           for (const dt of [.18,.42,.52,.39,.54,.24]) { C.advance(s,dt);draw(); }
-          if (!D.reversed(s) || !printed.has('CHECK SIX')) throw Error('Rear ambush '+JSON.stringify([s.phase,s.boss?.attack,s.boss?.exposed,s.boss?.breakAway,s.boss?.turnCut?.age,s.boss?.cloak?.age,core.hp,s.ultimateTime,s.skills.length,printed.has('CHECK SIX')])) ;
+          if (!D.reversed(s) || !printed.has('후방 주의')) throw Error('Rear ambush '+JSON.stringify([s.phase,s.boss?.attack,s.boss?.exposed,s.boss?.breakAway,s.boss?.turnCut?.age,s.boss?.cloak?.age,core.hp,s.ultimateTime,s.skills.length,printed.has('후방 주의')])) ;
           const ctx=document.querySelector('#game-canvas').getContext('2d');
           const sprite=IronGame.Stages.hull('kizaruFlight'), original=ctx.drawImage;
           let rotated=false;
@@ -524,7 +527,7 @@ def check_ui(page, url):
           draw();
           if (!s.hazards.some(h=>wanted(h) && h.fired)) throw Error('No active hazard '+id);
           if(id==='usa_raider') {
-            if(!s.boss.cloak || !printed.has('SIGNAL LOST')) throw Error('No stealth flight');
+            if(!s.boss.cloak || !printed.has('신호 소실')) throw Error('No stealth flight');
             // Exercise the actual canvas warning path. A falling Raider
             // bomb must cast a silhouette, with no circular area stroke.
             const tile=document.createElement('canvas');
@@ -553,7 +556,7 @@ def check_ui(page, url):
                 throw Error('Raider bomb silhouette or canvas state');
             }
             C.advance(s,3.02-s.boss.cloak.age);draw();
-            if(!s.boss.cloak || !printed.has('RADAR CONTACT')) throw Error('No reentry');
+            if(!s.boss.cloak || !printed.has('레이더 포착')) throw Error('No reentry');
             C.advance(s,.82);draw();
             if(s.boss.cloak) throw Error('Still cloaked');
           }
@@ -681,7 +684,7 @@ def check_ui(page, url):
         R.renderGame({...s,clock:1.95,cutIns:false,arrival:{...s.arrival,duration:2.2}});
         if(visible) throw Error('Portrait shown with cut-ins off');
       } finally {ctx.drawImage=draw;}
-      for(const key of ['MISSION CLEAR','ARCHIVE  /  REPLAY','MAKE AMERICA','GREAT AGAIN!','REAL FINAL BOSS','Air Force One'])
+      for(const key of ['MISSION CLEAR','녹화 영상  /  재송신','미국을 다시','위대하게!','REAL FINAL BOSS','Air Force One'])
         if(!printed.has(key)) throw Error('Missing reveal '+key);
       C.advance(s,.45);tick();
       if (s.boss.def.id!=='usa_af1') throw Error('No encore');
@@ -1212,9 +1215,9 @@ def check_review(browser, url):
     page.tap('#btn-pause')
     page.tap('#pattern-picker [data-pattern="7"]')
     run('C.advance(s,.65);tick()')
-    assert run("s.boss.launch>9 && printed.has('NUCLEAR LAUNCH') && !s.strike")
+    assert run("s.boss.launch>9 && printed.has('핵 발사까지') && !s.strike")
     run('C.advance(s,10);tick()')
-    assert run("s.strike && printed.has('MISSILE LAUNCHED')")
+    assert run("s.strike && printed.has('핵미사일 발사')")
     run('''() => {
       const stages=IronGame.Stages, hull=stages.hull, draws=[];
       stages.hull=key=>{ draws.push(key);return hull(key); };
@@ -1230,7 +1233,7 @@ def check_review(browser, url):
         C.advance(s,1.03);tick();
       } finally { stages.hull=hull; }
     }''')
-    assert run("s.strike.age>7.05 && printed.has('REVIEW  /  FLEET')")
+    assert run("s.strike.age>7.05 && printed.has('시연  /  선단 피격')")
     page.tap('#btn-review-next')
     assert run("C.section(s)===8 && !s.boss && !s.strike && !s.hazards.length && !s.bullets.length")
     page.tap('#btn-review-prev')

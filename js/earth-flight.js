@@ -1,53 +1,52 @@
 /* Earth flight model. One 120 Hz clock. Civilians, dock hardware, warheads
    and the tow ring never enter either the ordnance or target collections. */
 'use strict';
-window.IronGame.EarthFlight=(function({Data:D,Campaign:C,Arsenal:G,Tactics:T,Abilities:B,Audio:A,EarthSound:S,EarthStory:{refit},Reel}){
+window.IronGame.EarthFlight=(function({Data:D,Campaign:C,Arsenal:G,Tactics:T,Abilities:B,Audio:A,EarthSound:S,EarthStory:{refit,lines,readTime}}){
   const {sin,cos,PI,exp,hypot}=Math,{clamp,distance}=T;
   const sat=n=>clamp(n,0,1), ease=x=>sat(x)**2*(3-2*sat(x));
 
-  const calls=['F-22   /   Raptor','J-20   /   Mighty Dragon','Su-57   /   Felon','UNISON','UNISON'];
+  const calls=['F-22   /   랩터','J-20   /   웨이룽','Su-57   /   펠론','UNISON','UNISON'];
 
   const fittings={
-    rig:['Tow assist','Faster hauls and a longer line.'],
-    flux:['Induction coils','First graze in each chain restores 3 SP.'],
-    guard:['Rescue beacon','One shield charge per sortie.'],
-    focus:['Cutting lens','15% more damage during an opening.'],
-    cells:['Reserve cells','Start each combat with at least 45 SP.'],
-    wake:['Wake drive','Draw in pickups from twice as far.']
+    rig:['견인 보조기','견인 속도와 줄 길이가 늘어납니다.'],
+    flux:['유도 코일','연속 스침의 첫 회에 SP를 3 회복합니다.'],
+    guard:['구조 신호기','비행마다 한 번 피격을 막습니다.'],
+    focus:['절단 렌즈','적의 빈틈을 노리면 피해가 15% 증가합니다.'],
+    cells:['예비 전지','전투를 시작할 때 SP를 최소 45 확보합니다.'],
+    wake:['회수 증폭기','아이템을 끌어오는 거리가 두 배가 됩니다.']
   };
   const briefs={
-    tram:'The ring catches on contact. Climb slowly with the car until it locks into the blue cradle.',
-    rings:'Fly through all four gold marks. Your cutter fires automatically. Q fires a beam. W clears nearby rounds.',
-    locks:'Fly through the sights, then draw them to the marked stretch of open water.',
-    leaders:'Hold their attention. Watch for a diving pass, an arcing fan and a turn back over the beacon.',
-    deckwing:'Watch the deck. Recalled drones can launch again in a tighter formation.',
-    raptor:'Fly between the trails. Shield hits charge SP. Strike on OPEN for more damage.',
-    mechanic:'Tow the occupied lift to the rescue launch. The flight deck stays off your target list.',
-    rail:'The lift is clear. Cut both catapult drives. The red targeting lamps fire in sequence.',
-    lane:'Tag the fan and dive. Keep it below Flight 708. Weapons hold fire over the passenger route.',
-    dragon:'Look for the hole in the rotating fan. Strike when the canards fold back.',
-    relay:'Take both repeaters offline. The second salvo closes the gap between the first six rounds.',
-    polarLocks:'Cross both sights before the wings collide. Move to the marked stretch of empty ice.',
-    felon:'The jet doubles back. A line of rising crystals marks where the next burst will hit.',
-    hangar:'Cut the two ice projectors. Follow a trail only after its crystals fall.',
-    converge:'Evade all three wings until the national controllers release their keys.',
-    unison:'Wake, fan, ice, then all three. Hold the center of the gap during LINK to recover SP.',
-    tanker:'Clear the debris. Stay close while towing. Pull away quickly to release and fire again.',
-    guard:'Shoot the capture boats. If a clamp stops the pump, fly through the blue joint or destroy its tug.',
-    pursuit:'Force the restraint arms open. When the ship can pass, watch for stranded passengers.',
-    brace:'Hook the cabin before the clamp gives way. Tow it up the rescue lane. Weapons track loose debris only.',
-    cargo:'Lower Dawn One onto the central cradle. Keep the ring attached until the clamps close.',
-    connect:'Connect each of the three pump circuits. All three must start together.'
+    tram:'객차에 닿으면 고리가 걸립니다. 위쪽 푸른 받침대에 객차가 고정될 때까지 천천히 올라가세요.',
+    rings:'금빛 표식 네 곳을 통과하세요. 주포는 자동입니다. Q로 빔을 쏘고 W로 주변의 붉은 탄을 없앨 수 있습니다.',
+    locks:'세 조준점을 통과해 조준을 빼앗고, 바다 위에 표시된 지점으로 유도하세요.',
+    leaders:'편대장의 급강하와 부채꼴 탄막을 피하세요. 신호기 위로 되돌아오는 기체도 있습니다.',
+    deckwing:'갑판을 주시하세요. 복귀한 무인기가 간격을 좁혀 다시 발진합니다.',
+    raptor:'두 물살 사이를 비행하세요. 방어막을 때리면 SP가 차고, 빈틈이 열릴 때 큰 피해를 줄 수 있습니다.',
+    mechanic:'정비사가 탄 승강기를 구조정까지 견인하세요. 사람이 남아 있는 갑판에는 사격하지 않습니다.',
+    rail:'승강기가 비었습니다. 발진기 양쪽의 구동부를 자르세요. 붉은 조준등 순서대로 발사됩니다.',
+    lane:'표식을 통과한 뒤 아래로 빠져 708편에서 탄막을 떼어 내세요. 민항로 위에서는 사격이 멈춥니다.',
+    dragon:'회전하는 탄막의 빈 곳을 찾고 기수 양옆의 작은 날개가 접히는 순간을 노리세요.',
+    relay:'중계기를 모두 정지시키세요. 첫 여섯 발 사이의 틈으로 두 번째 일제사격이 들어옵니다.',
+    polarLocks:'편대가 마주치기 전에 양쪽 조준점을 통과하고, 표시된 빈 얼음판으로 이동하세요.',
+    felon:'기체가 방향을 바꿔 돌아옵니다. 얼음 결정이 솟는 자리가 다음 폭발 지점입니다.',
+    hangar:'빙결 장치 두 대를 절단하세요. 얼음이 가라앉은 뒤에 자국 위로 이동하세요.',
+    converge:'각국이 비행 제어권을 넘길 때까지 세 편대의 공격을 피하세요.',
+    unison:'물살, 부채꼴, 빙결에 이어 세 공격이 합쳐집니다. ‘연결’이 뜨면 틈의 중심에서 SP를 회복하세요.',
+    tanker:'잔해를 치우고 급유선 옆에서 견인하세요. 멀어지면 줄이 풀리고 다시 사격할 수 있습니다.',
+    guard:'나포정을 막으세요. 급유가 멈추면 파란 연결부를 통과하거나 달라붙은 나포정을 격추하세요.',
+    pursuit:'스타십을 붙잡은 양쪽 장치를 부수세요. 배가 빠져나가면 근처의 조난 신호를 확인하세요.',
+    brace:'고정쇠가 풀리기 전에 객실을 붙잡고 위쪽 구조 통로로 끌어가세요. 주포는 떠다니는 잔해만 겨눕니다.',
+    cargo:'새벽 1호를 중앙 받침대 위로 내리세요. 고정쇠가 잠길 때까지 견인을 유지하세요.',
+    connect:'세 펌프에 전원을 연결하세요. 세 대를 한꺼번에 돌려야 발전소를 다시 켤 수 있습니다.'
   };
   const prizes={rings:1,leaders:2,deckwing:1,rail:1,relay:1,hangar:1,converge:1,guard:1};
   function radio(s,who,id,duration=2.42) {
     if(s.outcome)return;
-    const voice=who+'.'+(typeof id==='number'?'radio'+id:id);
-    const length=Reel.marks[voice][1],pace=s.id==='brace'?1:s.pace;
-    const m={who,words:Reel.captions[voice],voice,pace,start:s.time,duration:Math.max(duration,length+.23)*pace};
-    // Fast flights can trigger two calls in the space of a word. Keep both in
-    // the recorder but finish the audible line before the next transmission.
-    if(s.radio && (s.inbox.length || s.time<s.radio.start+s.radio.duration-.12*pace))s.inbox.push(m);
+    const cue=who+'.'+(typeof id==='number'?'radio'+id:id),words=lines[cue];
+    const pace=s.id==='brace'?1:s.pace;
+    const m={who,words,cue,pace,start:s.time,duration:Math.max(duration,readTime(words))*pace};
+    // Keep every message readable in real time, even during double-speed flight.
+    if(s.radio)s.inbox.push(m);
     else {s.radio=m;s.message(m);}
   }
   function create(save,n,carry={},message=()=>{}) {
@@ -76,9 +75,9 @@ window.IronGame.EarthFlight=(function({Data:D,Campaign:C,Arsenal:G,Tactics:T,Abi
     if(n.ace) setupBoss(s,n.ace);
     if(n.tow) {
       const [x,y,dx,dy,name]={
-        tram:[142,464,210,192,'Last car'],mechanic:[236,358,99,184,'Lift 4'],
-        tanker:[117,508,289,180,'Tanker'],brace:[181,467,210,172,'Cabin 4'],
-        cargo:[211,240,210,467,'Dawn One']
+        tram:[142,464,210,192,'막차'],mechanic:[236,358,99,184,'4번 승강기'],
+        tanker:[117,508,289,180,'급유선'],brace:[181,467,210,172,'4번 객실'],
+        cargo:[211,240,210,467,'새벽 1호']
       }[id];
       const c=s.cargo={name,x,y,vx:0,vy:0,tilt:0,hook:0,stale:0,reel:0,docked:0};
       s.dock={x:dx,y:dy};s.protected.push(c);
@@ -90,7 +89,7 @@ window.IronGame.EarthFlight=(function({Data:D,Campaign:C,Arsenal:G,Tactics:T,Abi
         }
       }
       if(id==='tanker') {
-        s.protected.push({name:'Starship',x:171,y:130});
+        s.protected.push({name:'스타십',x:171,y:130});
         for(let i=0;i<4;i++)spawn(s,8,59+i*98,326+sin(i*2)*32,'wreck',i);
       }
       if(id==='brace') {
@@ -98,29 +97,29 @@ window.IronGame.EarthFlight=(function({Data:D,Campaign:C,Arsenal:G,Tactics:T,Abi
         // Three twelve-seat handoffs. The target moves only with a hooked
         // cabin nearby, so a dropped line never outruns the player.
         Object.assign(s,{unfold:0,strength:.97,lift:0,evacuated:0,
-          tenders:[],objective:'Touch Cabin 4. Protect the last clamp.'});
+          tenders:[],objective:'4번 객실을 붙잡고 고정쇠를 지키세요.'});
         Object.assign(s.dock,{x:155,y:362});
         s.anchor={x:155,y:417};
         s.protected.push({name:'Unison',x:210,y:174,r:66});
       }
-      if(id==='mechanic')s.protected.push({name:'Rescue launch',x:99,y:165});
+      if(id==='mechanic')s.protected.push({name:'구조정',x:99,y:165});
     }
     const points={
-      rings:[[84,502,'Seattle'],[327,464,'Portland'],[92,240,'Shanghai'],[320,210,'Moscow']],
+      rings:[[84,502,'시애틀'],[327,464,'포틀랜드'],[92,240,'상하이'],[320,210,'모스크바']],
       locks:[[80,401,'US'],[210,218,'CN'],[337,393,'RU']],
       polarLocks:[[98,296,'RU'],[320,305,'US']],
       connect:[[87,398,'01'],[210,216,'02'],[333,398,'03']]
     }[id];
     if(points)s.marks=points.map(([x,y,name],i)=>({x,y,name,i}));
     if(id==='lane') {
-      s.marks=[{x:117,y:320,name:'Tag wing',i:0}];
-      s.protected.push({name:'Flight 708',x:-86,y:255});
+      s.marks=[{x:117,y:320,name:'편대 유인',i:0}];
+      s.protected.push({name:'708편',x:-86,y:255});
       s.fan={x:190,y:216};s.airTime=0;s.danger=0;
     }
     if(id==='rail'||id==='deckwing')s.deck={x:210,y:175};
-    if(id==='guard'||id==='pursuit')s.protected.push({name:'Starship',x:64,y:356});
+    if(id==='guard'||id==='pursuit')s.protected.push({name:'스타십',x:64,y:356});
     if(id==='guard'){
-      s.protected.push({name:'Tanker',x:107,y:367});
+      s.protected.push({name:'급유선',x:107,y:367});
       s.feed={x:84,y:349,stalled:false,lost:0,freed:0};
     }
     // The same hull dimensions as the rendered vertical silhouettes.
@@ -143,7 +142,7 @@ window.IronGame.EarthFlight=(function({Data:D,Campaign:C,Arsenal:G,Tactics:T,Abi
     if(n.wave) {s.required=[0,17,23,21][n.wave];s.remaining=s.required;}
     for(const unit of s.protected) {
       unit.civilian=true;
-      unit.r=unit.r||({'Flight 708':47,'Starship':33,'Cabin 4':63,'Lift 4':39,'Rescue launch':29,'Tanker':41}[unit.name]||53);
+      unit.r=unit.r||({'708편':47,'스타십':33,'4번 객실':63,'4번 승강기':39,'구조정':29,'급유선':41}[unit.name]||53);
     }
     return s;
   }
@@ -571,7 +570,7 @@ window.IronGame.EarthFlight=(function({Data:D,Campaign:C,Arsenal:G,Tactics:T,Abi
       if(!s.group)group(s,1,'flock',5);
       if(!s.count)return;
       if(!s.called){s.called=true;radio(s,'air',0);}
-      s.objective='Pull the drones below the white lane.';
+      s.objective='무인기를 흰 항로 아래로 유도하세요.';
       chase.x+=(clamp(p.x,132,288)-chase.x)*(1-exp(-dt*2));
       chase.y+=(Math.max(s.airTime?365:0,p.y-54)-chase.y)*(1-exp(-dt*1.55));
       if(chase.y>390 || s.airTime) {
@@ -583,13 +582,13 @@ window.IronGame.EarthFlight=(function({Data:D,Campaign:C,Arsenal:G,Tactics:T,Abi
         approach(s);
         const slip=p.y<431 && !T.returning(s);
         s.danger=clamp(s.danger+dt*(slip?1:-2.25),0,1.1);
-        s.objective=s.danger>.17?'Dive now. Keep the fan clear.':'Hold below the lane until 708 passes.';
-        if(s.danger>=1.1)return finish(s,'Lane closing. Rewind to the beacon.',.77);
+        s.objective=s.danger>.17?'지금 아래로! 탄막을 항로에서 떼어 내세요.':'708편이 통과할 때까지 아래에 머무세요.';
+        if(s.danger>=1.1)return finish(s,'항로가 막혔습니다. 유인 지점부터 다시 시도하세요.',.77);
         if(s.airTime>=6.17)finish(s);
       }
     } else {
       if(s.count===marks.length) {
-        s.objective=id==='polarLocks'?'Hold the locks over open ice.':'Hold all three locks over open sea.';
+        s.objective=id==='polarLocks'?'빈 얼음판에서 두 조준을 유지하세요.':'바다 위에서 세 조준을 유지하세요.';
         s.gather={x:210,y:514};
         s.joined=clamp(s.joined+dt*(distance(s.gather,p)<69?1:-.54),0,1.37);
         if(s.joined>=1.37)finish(s,'',1.32);
@@ -613,7 +612,7 @@ window.IronGame.EarthFlight=(function({Data:D,Campaign:C,Arsenal:G,Tactics:T,Abi
     s.strength=Math.max(0,s.strength-.97*dt*(s.caught?.19:1)/s.node.deadline);
     Object.assign(s.protected[1],braceCenter(t,1-s.strength));
     if(!s.strength || !s.timeLeft){
-      finish(s,'The tow joint slipped. Rewind to the catch.',.66);
+      finish(s,'견인 장치가 풀렸습니다. 객실을 다시 붙잡으세요.',.66);
       return;
     }
     if(t>=s.next && s.enemies.length<6 && s.evacuated<36) {
@@ -655,7 +654,7 @@ window.IronGame.EarthFlight=(function({Data:D,Campaign:C,Arsenal:G,Tactics:T,Abi
       const dir=i===1?-1:1;
       let ship=s.tenders[i];
       if(!ship){
-        ship=s.tenders[i]={name:'Lifeboat '+(i+1),r:18,civilian:true};
+        ship=s.tenders[i]={name:'구조정 '+(i+1),r:18,civilian:true};
         s.protected.push(ship);S.cue('sail');
       }
       const q=ease((time-.9)/3.2),away=ease((time-5.9)/2.2);
@@ -706,19 +705,19 @@ window.IronGame.EarthFlight=(function({Data:D,Campaign:C,Arsenal:G,Tactics:T,Abi
       if(id==='brace'){
         c.docked=distance(c,s.anchor)<48 && distance(p,d)<60?Math.min(.78,c.docked+dt):0;
         const moving=(s.lift%5.9)<4.1;
-        s.objective=!c.docked?'Guide the pilot into the moving ring.':
-          moving?'Follow the ring. Keep the line slack.':'Stay close. Lifeboat docking.';
+        s.objective=!c.docked?'움직이는 고리 안에 들어가세요.':
+          moving?'고리를 따라가며 줄을 느슨하게 유지하세요.':'가까이 머무세요. 구조정이 접안 중입니다.';
         if(s.evacuated===36)return finish(s,'',2.33);
       } else if(distance(d,c)<38) {
-        c.docked+=dt;s.objective='Hold the line while the clamps close.';
+        c.docked+=dt;s.objective='고정쇠가 닫힐 때까지 견인하세요.';
         if(c.docked>=.79)return finish(s,'',1.92);
       } else {
         c.docked=0;
-        s.objective=id==='cargo'?'Lower the module onto the lit cradle.':
-          id==='tanker'?'Fly to the dock. Pull away to fire.':'Tow to the lit dock. Keep the line slack.';
+        s.objective=id==='cargo'?'빛나는 받침대 위에 발전기를 내리세요.':
+          id==='tanker'?'도킹 지점으로 가세요. 떨어지면 사격합니다.':'빛나는 곳으로 천천히 견인하세요.';
       }
     } else {
-      c.docked=0;s.objective=id==='brace'?'Touch Cabin 4. Protect the last clamp.':s.node.goal;
+      c.docked=0;s.objective=id==='brace'?'4번 객실을 붙잡고 고정쇠를 지키세요.':s.node.goal;
       c.vy+=dt*((id==='tanker'?30:id==='brace'?10:0)-c.vy)*1.65;
       c.vx+=(id==='brace'?sin(s.time*.84)*19-c.vx:-c.vx)*dt;
     }
@@ -1188,7 +1187,7 @@ window.IronGame.EarthFlight=(function({Data:D,Campaign:C,Arsenal:G,Tactics:T,Abi
         const keep=b.ace===5;
         for(const p of b.parts.slice(0,3))if(!p.brokenAt)
           s.debris.push({x:p.x,y:p.y,time:s.time,turn:p.x<b.x?-1:1,i:p.index});
-        s.objective=keep?'Restraint released. Departure clear.':'Weapons offline. Tow socket intact.';
+        s.objective=keep?'구속 장치 해제. 출항할 수 있습니다.':'무장 정지. 견인 연결구는 무사합니다.';
         radio(s,keep?'watch':'rig',keep?9:8,1.8);
         finish(s,'',keep?2.76:b.joint?2.94:b.ace===3?4.08:3.32);
       }
@@ -1304,7 +1303,7 @@ window.IronGame.EarthFlight=(function({Data:D,Campaign:C,Arsenal:G,Tactics:T,Abi
         if(s.hitStop.life<=0) {
           const {fall,terminal}=s.hitStop;s.hitStop=null;
           if(terminal) {
-            finish(s,'Signal lost. Rewind this sortie.',.75);return;
+            finish(s,'신호 두절. 이번 비행부터 다시 시작하세요.',.75);return;
           }
           if(fall)T.revive(s);
         }

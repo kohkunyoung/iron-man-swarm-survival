@@ -8,6 +8,7 @@ window.IronGame.Progression = (function (D) {
   function load(raw) {
     const s = map(raw);
     s.version = D.META.version;
+    delete s.speech; // Retired narration control in v11.0 saves.
     s.credits = integer(s.credits);
     s.bestTime = number(s.bestTime);
     s.bestKills = integer(s.bestKills);
@@ -141,7 +142,8 @@ window.IronGame.Progression = (function (D) {
     s.traces=f.traces.slice(0,5).map(r=>({id:String(r?.id),score:integer(r?.score),goal:integer(r?.goal),reward:integer(r?.reward)}));
     s.defeated=f.defeated.filter(id=>s.map.bosses.includes(id));
     s.story.log=f.log.filter(row=>Array.isArray(row) && row.length===2 &&
-      row.every(t=>typeof t==='string' && t.length<160 && !/[<>]/.test(t))).slice(-32);
+      row.every(t=>typeof t==='string' && t.length<160 && !/[<>]/.test(t))).slice(-32)
+      .map(([from,line])=>[from,window.IronGame.Crisis.restoreLine(line)]);
     s.story.relieved=(Array.isArray(f.relieved)?f.relieved:[]).filter(id=>D.BOSSES[id]);
     for(const k of ['attempted','secured']) {
       s.story[k]=[...new Set(Array.isArray(f[k])?f[k].filter(v=>validWitness.has(v)):[])];

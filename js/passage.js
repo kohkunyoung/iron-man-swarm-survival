@@ -38,12 +38,12 @@ window.IronGame.Passage=(function({Data:D,Tactics:T,Audio:A}) {
   }
   function message(s) {
     const t=s.clock;
-    if (s.space && t>=3.4) return t<8?'Break the relay links':t<16?'Evade the orbital tugs':'Intercept the CubeSats';
+    if (s.space && t>=3.4) return t<8?'중계 연결부 파괴':t<16?'궤도 예인선 회피':'초소형 위성 요격';
     if (t<3.4) return s.location;
-    if (s.encounter===0) return s.midDefeated?'Mark the evacuation lane':'Breach the cordon';
-    if (s.encounter===1) return s.midDefeated?'Protect the handoff':'Find Haedal';
-    if (s.encounter===2) return s.estuary===1?'Defend the receiver':s.location;
-    return s.aloft?'Reach the command link':'Board Starship';
+    if (s.encounter===0) return s.midDefeated?'대피로 표시':'봉쇄선 돌파';
+    if (s.encounter===1) return s.midDefeated?'인계 구역 방어':'해달호 수색';
+    if (s.encounter===2) return s.estuary===1?'수신소 방어':s.location;
+    return s.aloft?'지휘망 접근':'스타십 탑승';
   }
   const lanes=[
     [.26,.72,.47],[.59,.78,.28],[.77,.32,.63],[.43,.21,.67],[.69,.25,.54],[.3,.67,.21]

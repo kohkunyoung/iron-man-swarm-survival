@@ -256,11 +256,11 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
   }
   let pendingLaunch=null;
   const orders=[
-    ['Kyushu','Mark the evacuation lane and reach the docks.','JPN','usa'],
-    ['Pacific','Find Haedal. Obtain independent radar and rescue footage.','JPN','usa_harbor'],
-    ['Nightfall','Verify the civil clock and trace the orbital downlink.','CAN','usa_estuary'],
-    ['Cape','Board Starship. Recover the original camera before disposal.','USA','usa_launch'],
-    ['Atlantic','Reach the relay and send your correction to both fleets.','USA','usa_dawn']
+    ['Kyushu','대피 항로를 표시하고 부두에 도착하세요.','JPN','usa'],
+    ['Pacific','해달호를 찾고 레이더와 구조 영상 두 기록을 확보하세요.','JPN','usa_harbor'],
+    ['Nightfall','민간 관제 시각을 확인하고 궤도 신호를 추적하세요.','CAN','usa_estuary'],
+    ['Cape','스타십에 탑승해 폐기 직전의 궤도 카메라를 회수하세요.','USA','usa_launch'],
+    ['Atlantic','중계기에 접근해 양측 함대에 정정 보고를 전송하세요.','USA','usa_dawn']
   ];
   let selectedPoint=0;
   function refreshStage(choice=P.history(save).active) {
@@ -276,7 +276,7 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
         (lock?'disabled aria-label="'+label+' locked"':'')+'><small>'+
         (lock?'&#x25C7;':done?'&#x2713;':'0'+(i+1))+'</small>'+label+'</button>';
     }).join('');
-    const status=selectedPoint?'P'+point.power+' · '+point.sp+' SP · '+point.secured.length+'/3 LOGS':'RESCUE CONVOY LEAD';
+    const status=selectedPoint?'P'+point.power+' · '+point.sp+' SP · '+point.secured.length+'/3 LOGS':'구조 선단 호송대장';
     dom.missionName.innerHTML='<strong>LANTERN</strong><small></small>';
     dom.missionName.lastElementChild.textContent=status;
     const text=document.querySelector('.case-file p');
@@ -285,7 +285,7 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
     if(header) header.textContent='0'+(selectedPoint+1)+'  /  '+name.toUpperCase()+'   ·   '+(row.complete?'CLEARED':selectedPoint?'CHECKPOINT':'DEPARTURE');
     dom.btnStartGame.textContent=selectedPoint?'Resume':row.points[1]?'Restart':'Start';
     dom.operationOrders.innerHTML='<h3>0'+(selectedPoint+1)+' &nbsp; / &nbsp; '+name.toUpperCase()+'</h3><p>'+task+
-      (selectedPoint?' Restoring '+point.lives+(point.lives===1?' reserve life at ':' reserve lives at ')+D.clock(point.elapsed)+'.':' Flight progress saves automatically at each crossing.')+'</p>';
+      (selectedPoint?' '+D.clock(point.elapsed)+'부터 예비 목숨 '+point.lives+'개로 이어갑니다.':' 구간을 통과하면 진행 상황이 자동으로 저장됩니다.')+'</p>';
   }
   function select(i) {
     if (s.mode!=='lobby') return;
@@ -470,14 +470,14 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
     const st=s.story;
     const ix=s.encounter===3 && s.aloft && !s.space?4:s.encounter;
     const target=s.boss?.def.id || (s.phase==='approach'?s.waveSeed:'');
-    const aim=s.passage?s.passage.name:s.space?'RECOVER THE CAMERA':
-      s.phase==='clear'?'RETURN TO HAEDAL':st?.link && !st.link.done?'HOLD THE TEAL LINK':
-      target==='trident'?'BREAK THE JAMMER':target==='usa_sub'?'STOP THE LAUNCH':
-      target==='usa_af1' && !classified?'SILENCE THE REPLAY':
-      ['OPEN THE EVACUATION LANE','ESCORT HAEDAL','TRACE THE SIGNAL','REACH STARSHIP','TRANSMIT THE RECALL'][ix];
+    const aim=s.passage?window.IronGame.Horizon.brief(s.passage)[0]:s.space?'궤도 카메라 회수':
+      s.phase==='clear'?'해달호로 귀환':st?.link && !st.link.done?'청록색 고리 안에서 교신':
+      target==='trident'?'교란 장치 파괴':target==='usa_sub'?'발사 저지':
+      target==='usa_af1' && !classified?'명령 재송신 차단':
+      ['대피 항로 확보','해달호 호위','신호 추적','스타십 탑승','공격 철회 명령 전송'][ix];
     set(dom.objective,'0'+(ix+1)+'  /  '+orders[ix][0].toUpperCase()+'     ·     '+aim.toUpperCase());
     set(dom.callSign,st?.call || 'LANTERN');
-    set(dom.radioLine,st?.text || 'Rescue convoy on station.');
+    set(dom.radioLine,st?.text || '구조 선단이 도착했습니다.');
     set(dom.evidence,(st?.secured.length||0)+'/3');
 
     if (s.review) {
@@ -566,24 +566,24 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
     dom.pauseLoadout.textContent=s.review ? 'PATTERN REVIEW · THE SECOND FLASH'+' · '+(s.sector.route||s.sector.title)+
       ' / Enemy fire on · Invincible · No records' : s.suit.name+' · LANTERN'+' · '+s.difficulty.name+' / '+(s.power===s.suit.maxPower?'HOMING ':'POWER ')+s.power+' · '+s.sp+'/'+D.SP_CAP+' SP / '+
       D.actions(s.suit).map(({cost,label},i)=>label+' '+s.suit.skills[i]+' ('+cost+')').join(' · ')+
-      (s.map.code==='USA' && s.suit.id==='kizaru'?' / W cuts through red bullets.':'');
+      (s.map.code==='USA' && s.suit.id==='kizaru'?' / W로 붉은 탄을 지울 수 있습니다.':'');
     dom.logPanel.open=false;
     const records=Object.values(window.IronGame.Crisis.witnesses).filter(w=>s.story?.secured.includes(w.key));
-    dom.callLog.innerHTML=(records.length?'<p><b>ON RECORD</b> '+records.map(w=>w.name).join(' · ')+'</p>':'')+
+    dom.callLog.innerHTML=(records.length?'<p><b>확보한 증언</b> '+records.map(w=>w.name).join(' · ')+'</p>':'')+
       (s.story?.log||[]).slice().reverse().map(([name,msg])=>
       '<p><b>'+name+'</b> '+msg+'</p>').join('');
     dom.logPanel.hidden=!s.story;
     if (s.passage) {
       const f=s.passage;
       const hints={
-        inlet:'Use the gaps between the green buoys. Pass all three mine lines.',
-        pursuit:'Stay in the jet trail for three seconds. You can leave and catch up again.',
-        lights:'Avoid the pools of light on the runway. You can cross the beams.',
-        reentry:'Steer left or right between burning fragments. Only solid debris can hit you.',
-        orbit:'Move to the hatch. Drag sideways to avoid debris, then stay under the dish for one second.'
+        inlet:'녹색 부표 사이로 이동해 기뢰선 세 곳을 통과하세요.',
+        pursuit:'비행운 안에 총 3초간 머무세요. 벗어나도 다시 따라잡을 수 있습니다.',
+        lights:'활주로에 비친 불빛을 피하세요. 공중의 빛줄기는 통과해도 됩니다.',
+        reentry:'좌우로 이동해 불타는 잔해를 피하세요. 파편의 몸체에 닿을 때만 충돌합니다.',
+        orbit:'해치로 이동하세요. 좌우로 잔해를 피한 뒤 접시 안테나 아래에 1초간 머무세요.'
       };
       dom.pauseLoadout.textContent=f.name.toUpperCase()+' · '+f.count+'/'+f.goal+' / '+hints[f.id]+
-        (s.review?' Drag to take control.':' Earn up to '+f.bonus+' SP. Missing a target costs no lives.');
+        (s.review?' 드래그하면 직접 조종합니다.':' 최대 '+f.bonus+' SP를 받습니다. 실패해도 목숨은 줄지 않습니다.');
     }
     dom.pauseModal.classList.toggle('in-flight',!!s.passage);
     dom.pauseBranch.hidden=!s.review;
@@ -725,12 +725,12 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
     dom.resultLabel.textContent=s.personalBest?'NEW BEST TIME':s.victory?'CLEAR TIME':'FLIGHT TIME';
     dom.resultTime.textContent=D.clock(s.elapsed,true);
     const [headline,report,post]=window.IronGame.Crisis.ending(s.story);
-    const wrap=s.victory?'<section class="outcome"><b>'+headline+' &nbsp; / &nbsp; '+s.story.secured.length+' OF 3</b><p>'+report+' '+post+'</p></section>':
-      '<section class="outcome"><b>'+orders[Math.max(0,(s.boundary||1)-1)][0].toUpperCase()+' / '+s.story.secured.length+' OF 3</b><p>'+
-      (lost?'The rescue fleet was lost.':'Your escort was cut off.')+' Rejoin from the last checkpoint in Campaign.</p></section>';
+    const wrap=s.victory?'<section class="outcome" lang="ko"><b>'+headline+' &nbsp; / &nbsp; 증언 '+s.story.secured.length+' / 3</b><p>'+report+' '+post+'</p></section>':
+      '<section class="outcome" lang="ko"><b>'+orders[Math.max(0,(s.boundary||1)-1)][0].toUpperCase()+' / 증언 '+s.story.secured.length+' / 3</b><p>'+
+      (lost?'구조 선단과 연락이 끊겼습니다.':'호위대가 고립됐습니다.')+' 작전 화면에서 마지막 저장 지점부터 재개하세요.</p></section>';
     dom.resultStats.innerHTML=wrap+'<div class="debrief">'+(s.victory?
       (s.continues?'MISSION COMPLETE':s.misses?'ONE CREDIT CLEAR':'NO MISS CLEAR')+' &nbsp; · &nbsp; '+s.summary.rate+'% INTERCEPTED':
-      lost?'VIRGINIA LAUNCHED · FLEET LOST':'LANTERN &nbsp; / &nbsp; '+(s.location||s.sector?.title||s.map.zone))+'</div>'+sectorReport()+'<div class="flight-stats">'+[
+      lost?'버지니아 핵미사일 발사 · 구조 선단 피격':'LANTERN &nbsp; / &nbsp; '+(s.location||s.sector?.title||s.map.zone))+'</div>'+sectorReport()+'<div class="flight-stats">'+[
       ['Contacts resolved',s.defeated.length+(s.midKills||0)],['Intercepts',s.kills],['Parts destroyed',s.parts],
       ['Critical hits',s.criticals],['Grazes',s.grazes],['Best chain',s.bestChain||0],['Skills used',s.uses],['Continues',s.continues],
       ...(s.traces.length?[['Flight goals',s.traces.reduce((a,v)=>a+v.score,0)+' / '+s.traces.reduce((a,v)=>a+v.goal,0)],

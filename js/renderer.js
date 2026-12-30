@@ -116,7 +116,7 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
     rect(x-2,y-2,5,5,'#fffed6');
   }
   function text(value,x,y,size,color,align='center') {
-    g.font='400 '+size+'px "Russo One", "Arial Black", sans-serif';
+    g.font='400 '+size+'px "Rift Hangul", "Russo One", "Arial Black", sans-serif';
     g.textAlign=align; g.textBaseline='middle';
     g.lineWidth=3.5; g.strokeStyle='#06021a';
     const limit=Math.max(1,D.WIDTH-16);
@@ -784,7 +784,7 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
         const dx=side*(22+j*9),v=H-23-j*10-(s.reduced?0:14*sin(t*15));
         line(origin+dx,v,origin,v-14,3,j===0?'#fff':'#ff5574');
       }
-      text('CHECK SIX',W/2,H-85,20,'#fff2b5');
+      text('후방 주의',W/2,H-85,20,'#fff2b5');
       g.restore();
     }
     if(ship && t>.76) {
@@ -1532,9 +1532,9 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
       const bar=y-h/2+20;
       rect(x-width/2,bar-10,width,20,'#751e32');
       disc(x-width/2+10,bar,3,'#ff9c8c');
-      text('PRIORITY  //  28000',x,bar,Math.min(14,width*.068),'#fff0e9');
-      if(t>1.73) text('ARCHIVE  /  REPLAY',x,bar+25,Math.min(16,width*.066),'#badeff');
-      for(const [i,line] of ['MAKE AMERICA','GREAT AGAIN!'].entries()){
+      text('긴급 교신  //  28000',x,bar,Math.min(14,width*.068),'#fff0e9');
+      if(t>1.73) text('녹화 영상  /  재송신',x,bar+25,Math.min(16,width*.066),'#badeff');
+      for(const [i,line] of ['미국을 다시','위대하게!'].entries()){
         const z=smooth((t-1.91-.42*i)/.18);
         if (!z) continue;
         g.globalAlpha=fade*z;
@@ -1559,7 +1559,7 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
       Entrance.nameplate(g,s,W,y,smooth(stage/.23));
       if(short) {
         g.globalAlpha=1-exit;
-        text('ARCHIVE  /  REPLAY',cx,y+64,15,'#c8eeff');
+        text('녹화 영상  /  재송신',cx,y+64,15,'#c8eeff');
       }
       g.restore();
     }
@@ -1639,15 +1639,15 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
       g.restore();
     } else if (s.boss?.cloak && !s.boss.cloak.type) {
       const u=s.boss.cloak.age;
-      text(u<(s.boss.def.world?2.46:2.84)?'SIGNAL LOST':'RADAR CONTACT',cx,43,15,'#85faff');
+      text(u<(s.boss.def.world?2.46:2.84)?'신호 소실':'레이더 포착',cx,43,15,'#85faff');
     }
     if (s.course?.active && s.phase==='wave' && !s.ultimateTime) {
       const c=s.course, end=c.nodes.at(-1).atResult;
       const alpha=Math.min(1,(s.clock-c.first)*4,end==null?1:Math.max(0,1-(s.clock-end-.62)*3));
       if (alpha>0) {
-        const goal=c.sea?'FOLLOW THE PING':'FLY THROUGH THE GATES';
+        const goal=c.sea?'음파 신호에 맞추세요':'유도등 사이로 통과하세요';
         const won=c.complete && c.reward?('  /  '+c.reward+' SP'):'';
-        const prompt=(c.complete?(c.sea?'SIGNAL FOUND':'CLEAN RUN')+won:goal+'  '+c.count+'/'+c.nodes.length);
+        const prompt=(c.complete?(c.sea?'신호 확보':'항로 통과')+won:goal+'  '+c.count+'/'+c.nodes.length);
         const y=s.player.y<75?H-32:30;
         g.save();g.globalAlpha=alpha;
         const strip=g.createLinearGradient(cx-152,0,cx+152,0);
@@ -1667,9 +1667,9 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
       const color=won?'#81ffdd':focus || !r.recon?'#ffe8a2':'#bcefff';
       // Keep the text off the pilot even during close passes above the wing.
       const height=s.player.y<100?H-29:s.boss.rage && r.age<1.17?60:23;
-      const label=won?(r.recon?'EVADED':'BAYS DISRUPTED')+(r.reward?'  /  '+r.reward+' SP':''):
-        r.recon?(r.photos===r.frames.length?'ESCORT FIRE':'DODGE THE SCAN  '+(r.photos+1)+'/'+r.frames.length):
-          released?'BOMBS AWAY':'TRACK THE SHADOW';
+      const label=won?(r.recon?'촬영 회피':'폭탄 투하 저지')+(r.reward?'  /  '+r.reward+' SP':''):
+        r.recon?(r.photos===r.frames.length?'호위기 사격':'촬영 회피  '+(r.photos+1)+'/'+r.frames.length):
+          released?'폭탄 투하':'그림자 아래를 따라가세요';
       g.save();g.globalAlpha=Math.min(1,r.age*6,(r.end-r.age)*5);
       g.translate(cx,height);g.fillStyle='#051327db';g.fillRect(-119,-14,238,28);
       g.fillStyle=color;
@@ -1708,7 +1708,7 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
         const x=k*(122+9*i);
         line(x,10,x+10*k,-11,5,tone);
       }
-      text('NUCLEAR LAUNCH',-38,0,13,'#ffedd7');
+      text('핵 발사까지',-38,0,13,'#ffedd7');
       if (urgent) {
         for (let j=0;j<10;j++) rect(-100+20*j,18,18,4,j<n?tone:'#201a28');
       }
@@ -1954,10 +1954,10 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
             line(x,y-13,x-8*side,y+13,5,'#ff9a2e');
           }
         }
-        text('MISSILE LAUNCHED',W/2,y,23,'#fff4d8');
+        text('핵미사일 발사',W/2,y,23,'#fff4d8');
       } else if (t>D.VIRGINIA.caption && s.mode!=='result') {
         g.globalAlpha=Math.min(1,(t-D.VIRGINIA.caption)*3,(D.VIRGINIA.end-t)*5);
-        text(s.review?'REVIEW  /  FLEET':'FLEET LOST',W/2,H*.52,36,'#fff2c7');
+        text(s.review?'시연  /  선단 피격':'선단과 교신 두절',W/2,H*.52,36,'#fff2c7');
       }
       g.restore();
       return;

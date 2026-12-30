@@ -304,7 +304,10 @@ if (failures.length === 0) {
     art.push('usa_orbitals','usa_x37b','usa_terminator','usa_course','usa_motion','usa_blackbird','usa_nighthawk','usa_hatch','usa_liveries','battery','infinity','flare','sunburst',mid,'techniques','usa_sub','usa_deck','usa_bomb','usa_impact');
     assert(['ARMY','NAVY','AIR FORCE','FINAL','crisis','abyss','title','anthem'].every(key=>IG.Music?.[key]?.length>700000),'Missing long-form music');
     assert(IG.Samples.foley?.length>10000 && Object.keys(IG.Foley).length===18,'Missing impact samples');
-    assert(!IG.Audio.speak && !['finger','blade','yasakani','red','violet','azure','domain'].some(k=>IG.Samples[k]),'Unexpected voice clip');
+    assert(!IG.Audio.speak && !IG.EarthSound.say && !IG.EarthSound.preview &&
+      !['finger','blade','yasakani','red','violet','azure','domain','fallCry'].some(k=>IG.Samples[k]),'Unexpected voice clip');
+    assert(Object.keys(IG.Reel.files).sort().join(',')==='dawn,effects,lock,pulse,room' &&
+      Object.values(IG.EarthStory.lines).every(line=>/[가-힣]/.test(line)),'Expected Korean captions with music and effects only');
     art.push('wreck','badges','flights','elements','combat','usa_reserve','outlet','gojoReaction','kizaruReaction','yasakani','usa_ocean','usa_harbor','usa_air','usa_sky','usa_stryker','usa_bradley',
       'usa_hornet','usa_burke','usa_raptor','usa_valkyrie','usa_cargo');
     assert(assets.usa_units && fs.existsSync(path.join(ROOT,assets.usa_units)), 'Missing US unit atlas');

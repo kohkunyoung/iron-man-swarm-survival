@@ -1,7 +1,7 @@
 /* Continuity sheets for Enemy of Earth. Shot, sound and caption events
    have one playhead. No cutscene advances combat, deadlines or stored days. */
 'use strict';
-window.IronGame.EarthScenes=(function({Data:D,Audio:A,EarthSound:S,Reel,EarthArt:V,
+window.IronGame.EarthScenes=(function({Data:D,Audio:A,EarthSound:S,EarthArt:V,
   EarthStory:Story,EarthFlight:F,Trident,Renderer}){
   const {PI,sin,cos,abs,min,max,floor}=Math;
   const {art,planes,rect,path,line,disk,ring,halo,star,fade,type,wrap,plaque,label,
@@ -11,15 +11,18 @@ window.IronGame.EarthScenes=(function({Data:D,Audio:A,EarthSound:S,Reel,EarthArt
   const fullName=who=>Story.speakers[who]||'';
   function date(n,line=0) {
     if(n.id==='transit')return [38,123,200,217][line];
-    if(n.ch===14)return n.id==='treaty'?(line<3?'+1 YEAR':'+3 YEARS'):'+10 YEARS';
+    if(n.ch===14)return n.id==='treaty'?(line<3?'1년 뒤':'3년 뒤'):'10년 뒤';
     return Story.dayAt(n);
   }
-  function stamp(d){return d===-1?'BEFORE DEPARTURE':typeof d==='string'?d:'D+'+d;}
+  function stamp(d){return d===-1?'출발 전':typeof d==='string'?d:'D+'+d;}
+  // Staging minima keep delayed actions in view, even on a short line.
+  const hold={cave:4.6,shaft:4.5,rig:3.95,windows:3.25,monitor:5.25,glide:5.75,
+    fragments:4.25,blind:4.6,guess:4.3,closed:5,beacon:2.91,bend:4.6,carrier:4.35,
+    ice:3.6,copy:4.3,share:2.6,keys:5.2,pursuit:5.1,arrival:5.9,home:4,
+    oldTicket:3.8,move:4.3,proof:4.1,city:4.7,rewind:4.25,times:4.1};
   function interval(q) {
-    const count=(q.voice?Reel.captions[q.voice]:q.words)?.split(/\s+/).length||0;
-    if(q.voice)return Math.max(q.span||2.37,Reel.marks[q.voice][1]+.59,.49+count*.279);
-    if(q.span)return q.span;
-    return Math.max(2.52,Math.min(7.5,.87+count*.315));
+    if(!q.words)return q.span||2.55;
+    return Math.max(q.span||hold[q.beat]||2.6,Story.readTime(q.words));
   }
   const fusion=[
     [1.36,'reed.key'],[4.36,'lin.key'],[8.2,'anna.key']
@@ -76,18 +79,17 @@ window.IronGame.EarthScenes=(function({Data:D,Audio:A,EarthSound:S,Reel,EarthArt
         head=end;
         for(const [offset,name,n] of queue[q.beat]||[])f.events.push({at:end+offset,name,n});
       }
-      const part={...q,i,start:end,head,words:q.voice?Reel.captions[q.voice]:q.words};
+      const part={...q,i,start:end,head};
       end+=interval(q);part.end=end;f.lines.push(part);
-      if(q.voice)f.events.push({at:part.start+.09,voice:q.voice});
       f.events.push({at:part.start,bed:ambient(node,q.beat)});
       last=q.beat;
     });
     if(node.kind==='fusion'){
       for(let j=0;j<3;j++)f.events.push({at:.01+j*.13,name:'fire',n:j});
-      for(const [at,voice] of fusion) {
-        const who=voice.split('.')[0],length=Reel.marks[voice][1];
-        f.events.push({at,voice});
-        f.lines.push({who,voice,start:at,head:at,end:at+length+.3,words:Reel.captions[voice],pose:1,beat:'fusion'});
+      for(const [at,cue] of fusion) {
+        const who=cue.split('.')[0],words=Story.lines[cue];
+        f.lines.push({who,cue,start:at,head:at,end:at+Math.min(2.85,Story.readTime(words)),
+          words,pose:1,beat:'fusion'});
       }
       f.events.push({at:11.74,name:'pin',n:3},{at:12.86,name:'seal'});
       f.pilot=F.create(save,Story.lookup.unison);
@@ -110,12 +112,24 @@ window.IronGame.EarthScenes=(function({Data:D,Audio:A,EarthSound:S,Reel,EarthArt
     f.total=node.duration||end;
     return f;
   }
+  // A delayed frame belongs to the line that was still visible. Never
+  // spend the whole overrun on the next caption before rendering it once.
+  // Explicit skips, replay seeks and snapshot construction use advance.
+  function play(f,dt,autoRead) {
+    let step=min(dt,.32);
+    if(autoRead===false && f.node.kind==='film' && f.line?.words)
+      step=min(step,max(0,f.line.end-f.t-.008));
+    const current=f.lines[f.k];
+    const upcoming=current && (current.start>f.t?current:f.lines[f.k+1]);
+    if(upcoming?.words && upcoming.start>f.t)
+      step=min(step,upcoming.start-f.t+.04);
+    advance(f,step);
+  }
   function advance(f,dt) {
     const time=f.t=Math.min(f.total,f.t+dt);
     while(f.cursor<f.events.length && f.events[f.cursor].at<=time){
       const q=f.events[f.cursor++];
       if(q.bed!==undefined)S.bed(q.bed);
-      else if(q.voice)S.say(q.voice);
       else S.cue(q.name,q.n);
     }
     while(f.k<f.lines.length-1 && f.lines[f.k].end<=time)f.k++;
@@ -125,33 +139,28 @@ window.IronGame.EarthScenes=(function({Data:D,Audio:A,EarthSound:S,Reel,EarthArt
     f.finished=time>=f.total;
   }
   function resume(f) {
-    if(f.line?.voice && f.at>0)S.say(f.line.voice,Math.max(0,f.at-.09));
     if(f.node.kind==='fusion')A.approach('trident',f.t,1,true);
-  }
-  function waveform(g,x,y,w,t,voice,active,col){
-    const env=Reel.marks[voice]?.[2];
-    for(let i=0;i<24;i++) {
-      const k=env?.[floor(t*24)+i-11],h=active?(env?(parseInt(k,16)||1):8+7*sin(i*2+t*14))*.48:1;
-      rect(g,x+w*i/24,y-h,w/36,2*h,col);
-    }
   }
   function caption(g,f,y=536){
     if(f.finished && (!f.node.act || f.node.id==='choice'))return;
     const q=f.line;if(!q?.words || q.who==='notice'||q.who==='musk' || f.node.id==='exchange' || f.node.id==='timetable'&&f.k===0)return;
     const t=f.at,color=hue[q.who]||blue;
-    const who=q.who==='pilot'?D.SUITS[f.cast].name+'   /   Salvage pilot':fullName(q.who);
+    const who=q.who==='pilot'?Story.pilotName(D.SUITS[f.cast])+'   /   인양 기사':fullName(q.who);
     const u=step(t,0,.19);
     g.save();g.translate(0,5*(1-u));g.globalAlpha*=u;
-    const rows=q.captionRows||(q.captionRows=wrap(g,q.words,360,17.6));
-    // Leave room for both the longest English line and the touch controls.
-    const h=55+rows.length*23;
+    const rows=q.captionRows||(q.captionRows=wrap(g,q.words,360,18.5));
+    const h=56+rows.length*25;
     y=min(y,(f.finished?632:653)-h);
     fade(g,y-88,828-y,ink,.96);
     plaque(g,14,y,392,h,'#071120ed','#91b6ca68');
     rect(g,14,y+16,3,h-23,color);
     type(g,who.toUpperCase(),30,y+22,13,color,'left','mono',265);
-    waveform(g,322,y+21,67,t-.09,q.voice,t+q.start<q.end-.32,color);
-    rows.forEach((str,i)=>type(g,str,30,y+51+23*i,17.6,cream,'left','copy',361));
+    // The markers describe caption order, independently of the sound mix.
+    if(f.lines.length>1)for(let i=0;i<f.lines.length;i++) {
+      const dx=72/f.lines.length;
+      rect(g,319+i*dx,y+19,dx-1.75,i===f.k?4:2,i<=f.k?color:'#557184');
+    }
+    rows.forEach((str,i)=>type(g,str,30,y+53+25*i,18.5,cream,'left','copy',361));
     if(!f.finished)rect(g,30,y+h-1,(t/(q.end-q.start))*352,1.2,color);
     g.restore();
   }
@@ -165,7 +174,7 @@ window.IronGame.EarthScenes=(function({Data:D,Audio:A,EarthSound:S,Reel,EarthArt
       draw(g,art(f.cast+'Portrait'),x,base-width/2,width,width,0,open);
       return;
     }
-    const env=envelope(q.voice,t-.09,t<q.end-q.start-.36);
+    const env=envelope(q,t-.09,t<q.end-q.start-.36);
     if(who==='mira' && ['call','last','home','spill','light','cave','allocation'].includes(q.beat)){
       const seq=({
         cave:[1,2,3,4],call:[2,3,4,4],last:[3,4,5,5],home:[6,7,7,8],
@@ -189,8 +198,8 @@ window.IronGame.EarthScenes=(function({Data:D,Audio:A,EarthSound:S,Reel,EarthArt
     const lean=(closeup?9:4)*sin(PI*step(t,0,2.6))*k;
     halo(g,x,base-.44*width,width*.7,hue[who],.21);
     actor(g,who,q.pose,x-lean,base,width,t,env,open,-.02*k*env);
-    if(q.voice==='pilot.count'||q.voice==='pilot.good'){
-      const look=q.voice==='pilot.good'?0:2;
+    if(q.cue==='pilot.count'||q.cue==='pilot.good'){
+      const look=q.cue==='pilot.good'?0:2;
       if(t<.28)actor(g,who,look,x,base,width,t,0,1-open);
     }
   }
@@ -369,7 +378,7 @@ window.IronGame.EarthScenes=(function({Data:D,Audio:A,EarthSound:S,Reel,EarthArt
     cel(g,'eResolve',cell,210,y,w);
     const mouthX=210+(cell%3===0?3:0);
     const mouthY=y+[69,41,2,2,2,2][cell]*w/512;
-    const env=envelope(f.line.voice,at-.07),open=env**1.14;
+    const env=envelope(f.line,at-.07),open=env**1.14;
     if(open>0){
       const width=(20+5*cos(at*24))*w/512;
       disk(g,mouthX,mouthY,width,'#3d2020',open*.43);
@@ -397,14 +406,14 @@ window.IronGame.EarthScenes=(function({Data:D,Audio:A,EarthSound:S,Reel,EarthArt
       if(t>.37)ring(g,x,y,59+161*step(t,.37,1.09),'#85faff83',2);
       star(g,x,y,99,col,step(t,.34,.49)*(1-step(t,.46,.89)));
     }
-    above(g,'Wide recovery',push?'RETURN BANK   /   DISCHARGING':'RETURN BANK   /   100%   •   SINGLE USE',t,gold);
+    above(g,'광역 인양',push?'귀환 전력   /   방전 중':'귀환 전력   /   100%   •   단 한 번',t,gold);
     if(!push){
       plaque(g,27,496,366,113,'#071425ee',gold);
-      type(g,'After recovery',45,522,14,cream,'left','mono');
-      type(g,'Return to Mars',45,551,17,cream,'left','copy');
+      type(g,'인양 후',45,522,14,cream,'left','mono');
+      type(g,'화성 귀환 전력',45,551,17,cream,'left','copy');
       type(g,'0%',373,551,20,red,'right');
-      type(g,'Local flight',45,581,17,cream,'left','copy');
-      type(g,'Available',373,581,17,mint,'right','copy');
+      type(g,'근거리 비행',45,581,17,cream,'left','copy');
+      type(g,'가능',373,581,17,mint,'right','copy');
     }
   }
   function lamps(g,t,lit=true){
@@ -426,10 +435,10 @@ window.IronGame.EarthScenes=(function({Data:D,Audio:A,EarthSound:S,Reel,EarthArt
       for(let i=0;i<3;i++)halo(g,64+110*i+14*t,268+46*i,152,'#ffc184',.25,.56);
       motes(g,t,'#fed28ba1',111,31,160);
       fade(g,198,542,'#110b1e',.93);
-      type(g,'2049     /     MARS',31,360,15,cream,'left','mono');
-      type(g,'Arcadia Planitia',30,399,36,cream,'left');
+      type(g,q.words,31,360,15,cream,'left','mono');
+      type(g,'아르카디아 평원',30,399,36,cream,'left');
       line(g,31,432,31+180*step(t,.46,1.22),432,gold,2);
-      type(g,'NINE CITIES BELOW THE DUST',32,459,14,gold,'left','mono');
+      type(g,'모래 아래 아홉 도시',32,459,14,gold,'left','mono');
       return;
     }
     if(['cave','shaft','call','rig','windows'].includes(beat)){
@@ -444,14 +453,14 @@ window.IronGame.EarthScenes=(function({Data:D,Audio:A,EarthSound:S,Reel,EarthArt
           }
           burn(g,118,173,t-.47,.86);burn(g,284,282,t-.98,1.04);
         }
-        above(g,'Emergency power','THE GRID   /   BLACK START REQUIRED',t,gold);
+        above(g,'비상 전력','주 전력망 정지   /   외부 시동 전원 필요',t,gold);
         if(beat==='shaft') {
           for(let i=0;i<3;i++){
             const x=110+100*i;
             hatch(g,x,236,66,t*.19);
             label(g,x,297,'12 MW',gold);
           }
-          type(g,'+  4 MW  /  LIFE SUPPORT',210,327,14,cream,'center','mono');
+          type(g,'+  4 MW  /  생명 유지',210,327,14,cream,'center','mono');
         }
         portrait(g,f,206);
       } else {
@@ -460,7 +469,7 @@ window.IronGame.EarthScenes=(function({Data:D,Audio:A,EarthSound:S,Reel,EarthArt
           tug(g,211,350+13*sin(t*2),83,t,.042*sin(t*2));
           cable(g,{x:210,y:267},{x:211,y:341},t,gold,8);
         }
-        above(g,stable?'Last car clear':'Shaft 09',stable?'36 RIDERS   /   ALL ACCOUNTED FOR':'SALVAGE TEAM   /   LAST CAR',t,stable?mint:gold,77);
+        above(g,stable?'막차 구조 완료':'9번 수직갱',stable?'승객 36명 전원 확인':'인양반   /   막차',t,stable?mint:gold,77);
         portrait(g,f,226);
       }
       return;
@@ -468,7 +477,7 @@ window.IronGame.EarthScenes=(function({Data:D,Audio:A,EarthSound:S,Reel,EarthArt
     if(beat==='switch' && f.finished) {
       room(g,.77,0,t,true);
       if(!f.reduced)hand(g,349,341,295,min(.22,f.rest||0),-.07);
-      above(g,'Private line','ROOM 001   /   MANUAL DISCONNECT',t,gold);
+      above(g,'개인 회선','001호   /   수동 전원 차단',t,gold);
       return;
     }
     const black=id==='broadcast'||id==='outbound';
@@ -478,7 +487,7 @@ window.IronGame.EarthScenes=(function({Data:D,Audio:A,EarthSound:S,Reel,EarthArt
       fade(g,425,315,ink,.99);portrait(g,f,157,-1);return;
     }
     if(beat==='switch'){
-      above(g,'Private line','MIRA   /   YOUR SISTER',t,gold);
+      above(g,'개인 회선','미라   /   동생',t,gold);
       portrait(g,f,251,-1);
       return;
     }
@@ -490,30 +499,30 @@ window.IronGame.EarthScenes=(function({Data:D,Audio:A,EarthSound:S,Reel,EarthArt
     if(beat==='receipt'||beat==='departure'){
       if(beat==='receipt'){
         rect(g,0,0,420,740,'#030818e8');
-        type(g,'ARCADIA   /   RELAY',210,318,24,cream);
-        type(g,'18:42   MRT    /    TRANSMITTING',210,359,13,blue,'center','mono');
-        type(g,'AWAITING REPLY',210,414,14,gold,'center','mono');
+        type(g,'아르카디아   /   중계소',210,318,24,cream);
+        type(g,'18:42   화성 시각   /   송신 중',210,359,13,blue,'center','mono');
+        type(g,'답신 대기 중',210,414,14,gold,'center','mono');
         line(g,62,387,62+296*sm(t/1.7),387,blue,1.8);
       } else {
         background(g,'orbit',t);
         rect(g,0,0,420,740,'#090f27a0');
         tug(g,210,520-139*sm(t*.57),98,t,0,1.51);
-        type(g,'Destination     Earth',210,180,25,cream);
-        type(g,'Return power      100%',210,224,21,mint);
+        type(g,'목적지     지구',210,180,25,cream);
+        type(g,'귀환 전력      100%',210,224,21,mint);
       }
       return;
     }
     plaque(g,25,84,370,383,'#020f22ee',blue);
-    type(g,beat==='parts'?'SALVAGE RIG   /   MATCH':'PUBLIC ENGINEERING FEED',44,113,14,blue,'left','mono');
+    type(g,beat==='parts'?'인양선   /   도면 일치':'지구의 공개 기술 방송',44,113,14,blue,'left','mono');
     dawn(g,210,267,206,t,beat==='clamps'?(t-.19)/.67:4,.083*sin(t));
     for(let j=0;j<4;j++)rect(g,164+25*j,409,17,5,(beat!=='clamps'||t>.41+.7*j)?mint:'#49506b');
     const inset=beat==='monitor'||beat==='mail';
-    type(g,beat==='mail'?'DRAWINGS + LETTER':'D–01   /   48 t   •   40 MW',inset?256:210,438,16,cream);
+    type(g,beat==='mail'?'도면과 편지':'D–01   /   48 t   •   40 MW',inset?256:210,438,16,cream);
     if(inset)portrait(g,f,159,-1);
   }
   function dailyMap(g,x,y,w,h,t,days=0){
     plaque(g,x,y,w,h,'#091629f2',gold);
-    type(g,'ARCADIA   /   CITY LIGHTS',x+16,y+24,14,cream,'left','mono');
+    type(g,'아르카디아   /   도시별 전력',x+16,y+24,14,cream,'left','mono');
     for(let i=0;i<9;i++) {
       const district=(i+9-floor(t*.75)%9)%9;
       const u=days===7?i===8&&t<1.2:days===0?i===8:district<2;
@@ -521,8 +530,8 @@ window.IronGame.EarthScenes=(function({Data:D,Audio:A,EarthSound:S,Reel,EarthArt
       rect(g,p,y+47,(w-30)/9-6,46,u?'#e9a054':'#17314c');
       type(g,String(i+1),p+14,y+70,13,u?ink:cream,'center','mono');
     }
-    type(g,'AIR  9/9     HEAT  9/9     WATER  0/9',x+16,y+121,12.4,blue,'left','mono');
-    type(g,days===7?'PRIVATE   /   —':days?'ROTATION   /   TWO DISTRICTS':'ROOM 001   /   SWITCH PENDING',x+16,y+148,13,gold,'left','mono');
+    type(g,'공기  9/9     난방  9/9     급수  0/9',x+16,y+121,12.4,blue,'left','mono');
+    type(g,days===7?'개인 전력   /   —':days?'순환 공급   /   두 구역씩':'001호   /   소등 대기',x+16,y+148,13,gold,'left','mono');
   }
   function veil(g,x,y,r,color,a) {
     g.save();g.translate(x,y);g.globalAlpha*=sat(a);
@@ -560,7 +569,7 @@ window.IronGame.EarthScenes=(function({Data:D,Audio:A,EarthSound:S,Reel,EarthArt
     if(b==='glide'){
       draw(g,V.tile('link',5),210,325,219,197,t*.28);
       tug(g,210,325,65,t);
-      above(g,'Earth orbit','RETURN BANK   /   100%     •     AIR   /   220 DAYS',t,mint);
+      above(g,'지구 궤도','귀환 전력   100%    •    비상 전력   220일',t,mint);
     } else if(b==='tear') {
       sail(g,-1+.01*t);
       const u=sm(t*.82);
@@ -572,7 +581,7 @@ window.IronGame.EarthScenes=(function({Data:D,Audio:A,EarthSound:S,Reel,EarthArt
     } else if(b==='split')sail(g,t-.16);
     else{
       dailyTracks(g,12,152,396,200,t,'raw',0);
-      above(g,'First flash','02:13:10 UTC    /    SOURCE UNKNOWN',t,red);
+      above(g,'첫 섬광','02:13:10 UTC    /    발생 지점 불명',t,red);
       for(let i=0;i<7;i++)star(g,65+46*i,170+135*fract(i*.818+t*.19),10,cream,.37);
     }
   }
@@ -619,13 +628,13 @@ window.IronGame.EarthScenes=(function({Data:D,Audio:A,EarthSound:S,Reel,EarthArt
       const local=['22:15','10:15','05:15'][idx];
       g.save();g.globalAlpha*=w;
       plaque(g,x,431,140,77,'#031427ec',color);
-      type(g,'HOTLINE',x+12,449,12,color,'left','mono');
+      type(g,'직통선',x+12,449,12,color,'left','mono');
       for(let j=0;j<31;j++){
 
         const h=3+10*(.5+.5*sin(t*7+j*2.75))*abs(sin(t*3+j*.58));
         rect(g,x+13+j*3.72,468-h/2,2,h,color);
       }
-      type(g,local+'   LOCAL',x+12,491,13,cream,'left','mono');
+      type(g,local+'   현지',x+12,491,13,cream,'left','mono');
       g.restore();
     }
   }
@@ -670,11 +679,11 @@ window.IronGame.EarthScenes=(function({Data:D,Audio:A,EarthSound:S,Reel,EarthArt
     part(g,'fleet',5,px,lane,43,50,PI/2);
     line(g,46,lane,px-28,lane,cream,.75);
     g.restore();
-    label(g,211,138,arctic?'708    /    LIN WEI’S FILE':'708    /    OVERHEAD TRACK',blue);
+    label(g,211,138,arctic?'708편   /   린웨이의 자료':'708편   /   상공에서 본 항적',blue);
     if(share) {
       const progress=step(t,.6,2.25);
       line(g,241,369,241+133*progress,369,mint,2.5);
-      type(g,progress===1?'SENT  /  US + RU':'CN   /   UPLOAD',307,355,13,progress===1?mint:gold,'center','mono');
+      type(g,progress===1?'미국·러시아 전송 완료':'중국   /   전송 중',307,355,13,progress===1?mint:gold,'center','mono');
     }
   }
   function passage(g,f,b,t) {
@@ -736,8 +745,8 @@ window.IronGame.EarthScenes=(function({Data:D,Audio:A,EarthSound:S,Reel,EarthArt
     if(!evidence) {
       for(let k=0;k<2;k++){
         const loading=k?american:russian,x=22+194*k;
-        countLabel(g,x,111,k?'US    /    REC 02':'RU    /    REC 01',
-          !loading?'Tracking':loading<1?'Saving…':'Hold saved',loading===1?mint:gold,179);
+        countLabel(g,x,111,k?'미국    /    기록 02':'러시아    /    기록 01',
+          !loading?'추적 중':loading<1?'기록 중':'중지 확인',loading===1?mint:gold,179);
         if(loading)rect(g,x,163,179*loading,2,mint);
       }
       portrait(g,f,192);
@@ -745,7 +754,7 @@ window.IronGame.EarthScenes=(function({Data:D,Audio:A,EarthSound:S,Reel,EarthArt
       for(let k=0;k<2;k++) {
         const x=18+k*195,v=step(t,.17+.45*k,1.7+.45*k);
         plaque(g,x,310,186,130,'#05172de5',k?blue:gold);
-        type(g,k?'WASHINGTON':'MOSCOW',x+16,333,13,k?blue:gold,'left','mono');
+        type(g,k?'워싱턴':'모스크바',x+16,333,13,k?blue:gold,'left','mono');
         for(let j=0;j<28*v;j++) {
           const h=4+23*(.52+.48*cos(j*1.24))*abs(sin(j*.71));
           rect(g,x+15+j*5.54,384-h,3,2*h,k?blue:gold);
@@ -756,13 +765,13 @@ window.IronGame.EarthScenes=(function({Data:D,Audio:A,EarthSound:S,Reel,EarthArt
         const v=step(t,2.15,3);
         line(g,209,456,209-169*v,456,mint,2.2);
         line(g,209,456,209+169*v,456,mint,2.2);
-        label(g,209,480,'HOLD RECORDS   /   MATCH',mint,14);
+        label(g,209,480,'사격 중지   /   기록 일치',mint,14);
       }
     }
   }
   function chronometer(g,y,focus,extra=false) {
     const times=['02:13:10','02:16:31','02:17:26','02:20:08'];
-    const labels=['First flash','China authorizes','Russia authorizes','US launches'];
+    const labels=['첫 섬광','중국 승인','러시아 승인','미국 발사'];
     plaque(g,38,y,344,144,'#061125ed','#b78979');
     for(let k=0;k<4;k++) {
       const selected=focus===k||extra && k===0;
@@ -776,15 +785,15 @@ window.IronGame.EarthScenes=(function({Data:D,Audio:A,EarthSound:S,Reel,EarthArt
     for(let j=0;j<2;j++) {
       const x=mix(17+195*j,114,k);
       plaque(g,x,y,186,159,'#09182dfa',j?gold:blue);
-      type(g,'CONSOLE   '+(j?'B':'A'),x+13,y+23,14,cream,'left','mono');
+      type(g,'관제대  '+(j?'B':'A'),x+13,y+23,14,cream,'left','mono');
       for(let i=0;i<5;i++)line(g,x+13,y+40+i*16,x+173,y+40+i*16,'#5285af62');
       for(let i=0;i<36;i++){
         const a=i*4.38,h=21*sin(i*.26)*sin(PI*i/36)+7*cos(i*.87);
         rect(g,x+15+a,y+71-h,2.5,abs(h)+2,i<34*step(t,0,1.16)?gold:blue);
       }
-      type(g,'FEED   A–0417',x+91,y+130,16,same?mint:cream,'center','mono');
+      type(g,'관측 자료   A–0417',x+91,y+130,16,same?mint:cream,'center','mono');
     }
-    if(same && k>.95)label(g,208,305,'ONE INPUT   /   TWO DISPLAYS',mint,13);
+    if(same && k>.95)label(g,208,305,'하나의 관측값   /   두 화면',mint,13);
   }
   // A positive track is shown with the source that produced it. The
   // analytical dotted arcs live on the warning desk only.
@@ -884,7 +893,7 @@ window.IronGame.EarthScenes=(function({Data:D,Audio:A,EarthSound:S,Reel,EarthArt
       g.restore();
       if(i)line(g,sx,51,sx,523,cream+'ce',1.7);
       const tick=first?['02:16:31','02:17:26']:['02:20:08','02:20:08'];
-      const text=first?['CHINA  →  US','RUSSIA  →  US']:['US  →  CHINA','US  →  RUSSIA'];
+      const text=first?['중국  →  미국','러시아  →  미국']:['미국  →  중국','미국  →  러시아'];
       g.save();g.beginPath();g.rect(sx,0,w,539);g.clip();
       fade(g,416,122,ink,1);g.restore();
       if(w>115){
@@ -894,15 +903,15 @@ window.IronGame.EarthScenes=(function({Data:D,Audio:A,EarthSound:S,Reel,EarthArt
         g.restore();
       }
     }
-    if(!map)above(g,first?'Launch confirmed':'Counterstrike','EARTHWIRE   /   NUCLEAR ALERT',t,red);
+    if(!map)above(g,first?'발사 확인':'미국의 반격','지구 속보   /   핵 경보',t,red);
     if(map>0) {
       g.save();g.globalAlpha*=map;
       rect(g,0,0,420,740,ink);
       roomOps(g,t,true);
       dailyTracks(g,17,156,386,180,t,'launch',first?2:4,step(t,3.48,4.96));
-      above(g,first?'Two routes active':'Four routes active','MULTIPLE ICBMs   /   TRACKS CONFIRMED',t-3.61,red);
-      label(g,210,383,first?'CN → US    /    RU → US':'CN → US     RU → US     US → CN     US → RU',gold,12.3);
-      type(g,'FIRST FLASH   02:13:10 UTC',210,438,14,cream,'center','mono');
+      above(g,first?'두 방향 발사':'네 방향 발사','대륙간탄도미사일 다수   /   항적 확인',t-3.61,red);
+      label(g,210,383,first?'중국 → 미국    /    러시아 → 미국':'중 → 미     러 → 미     미 → 중     미 → 러',gold,12.3);
+      type(g,'첫 섬광   02:13:10 UTC',210,438,14,cream,'center','mono');
       g.restore();
     }
   }
@@ -916,34 +925,34 @@ window.IronGame.EarthScenes=(function({Data:D,Audio:A,EarthSound:S,Reel,EarthArt
     else if(!['stand','both','copy','letter'].includes(b))roomOps(g,t,alert);
     const tone=alert?red:blue;
     const title={
-      alarm:'Unidentified tracks',alarmAgain:'Telemetry lost',alarmLast:'Unidentified tracks',mail:'Unregistered message',
-      rules:'Strategic alert',blind:'Three closed networks',duplicate:'Washington',east:'Beijing',north:'Moscow',
-      west:'Washington',guess:'First report',two:'Two launches confirmed',four:'Four routes active',origin:'Salvage rig',
-      answer:'Origin found',seen:'Incoming vehicles',closed:'Airspace closed',later:'Launch timeline',second:'Second strike pending',
-      seal:'Verification requested',radio:'Emergency channel',beacon:'Open transmission',bend:'Target redirect',
-      standDown:'Second strike suspended',sites:'Pursuit network',
-      red:'Hostile 001',hold:'Second launch on hold',tag:'Beacon active',arc:'The missing turn',share:'A gap in the fan',
-      ice:'Independent reports',stand:'First hold',both:'Both sides stop',copy:'Rescue lane open',
-      coalition:'World Coalition',watch:'Support flights',socket:'Recovery coupling',legacy:'Orbital rescue frame',
-      keys:'Transfer pending',rewind:'First flash review',same:'Reed releases the audit',times:'Lin releases the timeline',
-      raw:'Volkova opens the blind spot',restored:'The missing seconds',proof:'Evidence accepted',
-      waveform:'End of recording',audit:'Final finding',manual:'Joint dispatch',invite:'A private invitation',
-      year:'Joint Warning Center',gap:'Open sensor feeds',join:'Corroborated return',rescue:'One rescue capsule',
-      civil:'Flight 001',ghost:'Identification requested',visitor:'Arcadia to Earth',welcome:'Arrival confirmed',routes:'Open skies'
+      alarm:'미확인 항적',alarmAgain:'관측 신호 두절',alarmLast:'미확인 항적',mail:'미등록 신호',
+      rules:'전략 경보',blind:'단절된 세 관측망',duplicate:'워싱턴',east:'베이징',north:'모스크바',
+      west:'워싱턴',guess:'최초 보고',two:'두 방향 발사 확인',four:'네 방향 발사',origin:'인양선',
+      answer:'섬광의 원점',seen:'탄두 접근 중',closed:'민항로 폐쇄',later:'발사 시각 대조',second:'2차 발사 준비',
+      seal:'봉인 검증 요청',radio:'비상 채널',beacon:'공개 송신',bend:'조준 방향 변경',
+      standDown:'2차 발사 보류',sites:'추격망',
+      red:'적성 001',hold:'추가 발사 보류',tag:'위치 신호 송신 중',arc:'비워 둔 항로',share:'포위망의 틈',
+      ice:'각국의 관측 기록',stand:'먼저 멈춘 쪽',both:'양측 사격 중지',copy:'구조 통로 확보',
+      coalition:'세계연합군',watch:'지원 임무',socket:'구조용 연결구',legacy:'궤도 구조 장비',
+      keys:'제어권 이양 대기',rewind:'첫 섬광 재검토',same:'리드의 감사 보고서',times:'린웨이의 발사 기록',
+      raw:'볼코바가 공개한 사각지대',restored:'사라진 몇 초',proof:'증거 채택',
+      waveform:'첫 요청서 대조',audit:'최종 조사 결과',manual:'첫 공동 답신',invite:'개인 초대장',
+      year:'공동경보센터',gap:'관측 원본 공유',join:'항적 교차 확인',rescue:'구조 캡슐 한 대',
+      civil:'001편',ghost:'기체 식별 요청',visitor:'아르카디아에서 지구로',welcome:'도착 확인',routes:'열린 하늘'
     }[b];
     const subtitle={
-      blind:'RAW TRACKS LOCKED    /    3 REGIONS',rules:'FICTIONAL CRISIS PROTOCOL   /   2049',alarm:'02:13:10 UTC    •    NO LAUNCH ORIGIN',
-      alarmAgain:'UNREGISTERED   /   SENSOR LOSS',alarmLast:'AWAITING FLIGHT NUMBER',mail:'02:13:07 UTC    •    STORED BEFORE FLASH',
-      guess:'SOLID   OBSERVED      /      DASHES   ESTIMATED',two:'CN → US   /   RU → US     •     MULTIPLE ICBMs',
-      four:'US → CN   /   US → RU     •     MULTIPLE ICBMs',seen:'OBSERVED   /   CN + RU',later:'FIRST FLASH    ≠    US LAUNCH',
-      standDown:'THREE CAPITALS   /   ONE COMMON TARGET',sites:'AUTONOMOUS BASES   /   SHIPPING EXCLUDED',
-      second:'TARGETS SELECTED    /    NO NEW LAUNCH',red:'THREE INDEPENDENT CONTACTS',
-      watch:'ORDERS LIMITED TO CAPTURE AND RECOVERY',coalition:'TEMPORARY JOINT CONTROL   /   D+6',
-      keys:'ALL THREE COUNTRIES MUST STAND DOWN',rewind:'D+16    /    ORIGINAL FEEDS',
-      times:'FIRST FLASH   /   ACTUAL US LAUNCH',civil:'MARS   →   EARTH     •     PASSENGER SERVICE',
-      year:'NO LAUNCH AUTHORITY',rescue:'INTERNATIONAL RESCUE    /    DISPATCHED',
-      join:'CONFIRMED BY TWO STATIONS',gap:'THE FIRST REPORT IS THE BLIND SPOT',
-      welcome:'HONOLULU    /    CLEARED TO LAND',routes:'FREIGHT   /   PASSENGERS    /    RESEARCH'
+      blind:'세 나라의 관측 원본   /   공유 중단',rules:'2049년   /   가상의 위기 대응 절차',alarm:'02:13:10 UTC    •    발사 지점 불명',
+      alarmAgain:'미등록 항적   /   관측 중단',alarmLast:'편명 응답 대기',mail:'02:13:07 UTC    •    섬광보다 3초 먼저 접수',
+      guess:'실선   관측값      /      점선   추정 경로',two:'중국·러시아 → 미국    •    다수 발사',
+      four:'미국 → 중국·러시아    •    다수 발사',seen:'중국·러시아의 실제 발사 확인',later:'첫 섬광과 미국의 발사 시각 불일치',
+      standDown:'세 나라   /   하나의 표적',sites:'무인 기지   /   민간 항로 제외',
+      second:'표적 지정    /    추가 발사 없음',red:'세 곳에서 독립적으로 확인',
+      watch:'탄두 회수와 001 생포만 허가',coalition:'임시 공동 관제   /   D+6',
+      keys:'세 나라 모두 상호 조준을 해제해야 결합 가능',rewind:'D+16    /    각국의 관측 원본',
+      times:'첫 섬광   /   미국의 실제 발사',civil:'화성  →  지구     •     정기 여객편',
+      year:'발사 권한 없음',rescue:'국제 구조대 출동',
+      join:'관제소 두 곳에서 확인',gap:'첫 보고로 자국의 사각지대 공개',
+      welcome:'호놀룰루    /    착륙 허가',routes:'화물   /   여객   /   연구'
     }[b];
     if(b==='letter') {
       rect(g,0,0,420,740,'#070e1a');
@@ -957,14 +966,14 @@ window.IronGame.EarthScenes=(function({Data:D,Audio:A,EarthSound:S,Reel,EarthArt
       return;
     }
     if(b==='oldTicket'){
-      above(g,'Approach request','PACIFIC   /   SELECT ARRIVAL GATE',t,blue);
+      above(g,'착륙지 요청','태평양   /   도착 공항 선택',t,blue);
       invitation(g,t+(f.rest||0),true);return;
     }
     if(['arc','share'].includes(b)){
       escortArc(g,t,b==='share',id==='first');portrait(g,f,223);
     } else if(b==='proof'||b==='audit') {
-      const data=b==='proof'?['SEALED   /   ALL FOUR ROUTES','06:14   BOARDING     •     06:17   RAIL','FLIGHT 708    /    LANE CLEAR','ARCTIC    /    TWO COPIES']:
-        ['NO THREAT IN ORIGINAL REQUEST','LATER PROVOCATION   /   CONFIRMED','UNCREWED SYSTEMS    /    DAMAGED','PURSUIT ORDER    /    WITHDRAWN'];
+      const data=b==='proof'?['네 방향 탄두 전량 봉인','06:14   구조     •     06:17   레일 절단','708편    /    항로 확보','북극해    /    양측 기록 일치']:
+        ['첫 요청서에 위협 표현 없음','후속 도발   /   확인','무인 장비   /   파손','추격 명령   /   철회'];
       data.forEach((str,k)=>{
         const y=174+67*k,u=step(t,k*.48,k*.48+.31);
         plaque(g,28,y,364,49);rect(g,29,y+7,3,34,u?mint:gold);
@@ -979,15 +988,15 @@ window.IronGame.EarthScenes=(function({Data:D,Audio:A,EarthSound:S,Reel,EarthArt
       g.save();g.translate(53,55);g.scale(.75,.75);
       sail(g,replay?max(0,2.43-.71*t):b==='origin'?1.64:0,true);g.restore();
       if(b==='origin'||b==='answer'||b==='raw')portrait(g,f,193);
-      if(b!=='raw')label(g,210,433,replay?'02:13:07    /    ORIGINAL FEED':'02:13:10    /    RECOVERY RING',gold);
+      if(b!=='raw')label(g,210,433,replay?'02:13:07    /    수신 원본':'02:13:10    /    인양 고리',gold);
     } else if(['stand','both','copy'].includes(b)){
       passage(g,f,b,t);
     } else if(['keys','coalition','watch'].includes(b)){
       dailyTracks(g,17,148,386,176,t,b==='watch'?'quiet':'joint',0,step(t,0,1.41));
       if(b==='keys') {
-        ['US','CN','RU'].forEach((str,k)=>countLabel(g,31+k*122,339,str,'Locked',gold,112));
+        ['US','CN','RU'].forEach((str,k)=>countLabel(g,31+k*122,339,str,'잠김',gold,112));
       } else if(b==='watch') {
-        ['UK + FR   /   MONITORING','IN   /   CLOCK CHECK','KR + JP   /   CIVIL RESCUE'].forEach((str,k)=>
+        ['영국·프랑스   /   참관','인도   /   시각 검증','한국·일본   /   민간 구조'].forEach((str,k)=>
           type(g,str,36,362+32*k,16,cream,'left','mono'));
       }
       portrait(g,f,175);
@@ -1003,8 +1012,8 @@ window.IronGame.EarthScenes=(function({Data:D,Audio:A,EarthSound:S,Reel,EarthArt
     } else if(b==='manual'||b==='invite'){
       if(b==='manual') {
         dawn(g,210,279,171,t);
-        label(g,210,419,'DAWN ONE   /   STARTUP MANUAL',blue);
-        label(g,210,448,'TO   MIRA   /   ARCADIA GRID',mint);
+        label(g,210,419,'새벽 1호   /   시동 설명서',blue);
+        label(g,210,448,'받는 이   미라   /   전력 관제실',mint);
       } else invitation(g,t,false);
     } else if(b==='waveform'){
       const p=sm(t/4.8);
@@ -1014,7 +1023,7 @@ window.IronGame.EarthScenes=(function({Data:D,Audio:A,EarthSound:S,Reel,EarthArt
         rect(g,44+i*3.29,267-a,1.93,a*2,p>i/101?mint:'#405f84');
       }
       line(g,44+329*p,203,44+329*p,331,cream,1.79);
-      type(g,p>.99?'END OF REQUEST':'ORIGINAL MESSAGE',210,349,14,cream,'center','mono');
+      type(g,p>.99?'요청서 끝':'원본 메시지',210,349,14,cream,'center','mono');
     } else if(b==='seal'){
       for(let j=0;j<3;j++){
         hatch(g,81+128*j,229,95,t);
@@ -1036,15 +1045,15 @@ window.IronGame.EarthScenes=(function({Data:D,Audio:A,EarthSound:S,Reel,EarthArt
         g.restore();
       } else dailyTracks(g,17,150,386,180,t,style,count,u??step(t,.13,b==='routes'?4.25:2.74));
       if(b==='standDown'||b==='sites') {
-        const locations=b==='sites'?['CARRIER','COAST','POLAR']:['US','CN','RU'];
+        const locations=b==='sites'?['항모','연안','극지']:['US','CN','RU'];
         locations.forEach((str,k)=> {
-          if(t>.24+k*.37)countLabel(g,23+k*126,351,str,b==='sites'?'Uncrewed':'On hold',b==='sites'?gold:mint,119);
+          if(t>.24+k*.37)countLabel(g,23+k*126,351,str,b==='sites'?'무인':'보류',b==='sites'?gold:mint,119);
         });
       }else if(b==='closed') {
-        type(g,'NO ADDITIONAL LAUNCHES',210,378,16,mint);
-        type(g,'HELD   /   UK   FR   IN   PK   KR   JP',210,414,13,cream,'center','mono');
+        type(g,'추가 발사 없음',210,378,16,mint);
+        type(g,'대기   /   영국·프랑스·인도·파키스탄·한국·일본',210,414,13,cream,'center','mono');
       } else if(b==='year') {
-        ['SHARE WARNING DATA','REGISTER FLIGHTS','HOLD FIRE DURING INQUIRY'].forEach((row,j)=>
+        ['경보 자료 공유','비행 일정 사전 통보','조사 중 사격 보류'].forEach((row,j)=>
           label(g,210,362+j*38,row,mint,14));
       } else if(['rescue','join','gap'].includes(b)) {
         if(b!=='rescue')part(g,'link',4,210,413,119,54,.08*sin(t*2));
@@ -1058,11 +1067,11 @@ window.IronGame.EarthScenes=(function({Data:D,Audio:A,EarthSound:S,Reel,EarthArt
         }
       } else if(['alarm','alarmLast','alarmAgain'].includes(b)){
         veil(g,203,211,62+16*sin(t*7),red,.83);
-        if(b==='alarmLast')label(g,210,401,'ARCHIVE   /   HOSTILE 001',red,13);
+        if(b==='alarmLast')label(g,210,401,'과거 기록   /   적성 001',red,13);
       } else if(b==='red'||b==='ghost'||b==='routes'){
-        const id=b==='routes'?'FLIGHT 001':'HOSTILE 001';
+        const id=b==='routes'?'화성발 001편':'적성 001';
         type(g,id,210,424,35,b==='routes'?mint:red);
-        if(b==='red')type(g,'PURSUIT AUTHORIZED',210,462,14,cream,'center','mono');
+        if(b==='red')type(g,'추격 승인',210,462,14,cream,'center','mono');
       }
       portrait(g,f,office?237:['beacon','tag','welcome'].includes(b)?280:207);
     }
@@ -1073,14 +1082,14 @@ window.IronGame.EarthScenes=(function({Data:D,Audio:A,EarthSound:S,Reel,EarthArt
       if(idx>=0){
         const x=idx===1?227:15,v=step(t,.43,2.08);
         dailyTracks(g,x,365,178,84,t,'guess',idx+v);
-        label(g,x+89,465,['US','CN','RU'][idx]+(v<1?'   /   VERIFYING':'   /   CORRECTED'),v<1?gold:mint,11);
+        label(g,x+89,465,['US','CN','RU'][idx]+(v<1?'   /   검증 중':'   /   정정 완료'),v<1?gold:mint,11);
       } else if(b==='rewind'){
         const k=step(t,.23,3.04);
         plaque(g,42,346,336,70);
         line(g,57,398,361,398,'#84b2d2',1.3);
         for(let i=0;i<31;i++)rect(g,57+10.1*i,396-(i%10?2:7),1,i%10?5:12,blue);
         rect(g,356-298*k,385,4,22,gold);
-        type(g,'REW   /   02:13:'+(10-3*k).toFixed(2).padStart(5,'0')+' UTC',210,368,15,gold,'center','mono');
+        type(g,'역재생   /   02:13:'+(10-3*k).toFixed(2).padStart(5,'0')+' UTC',210,368,15,gold,'center','mono');
       }
     }
     if(b==='coalition') {
@@ -1106,9 +1115,9 @@ window.IronGame.EarthScenes=(function({Data:D,Audio:A,EarthSound:S,Reel,EarthArt
       const r=over?123:142;
       fade(g,0,468,ink,.85,true);
       if(b==='cost'){
-        above(g,'Wide recovery','INTERPLANETARY RETURN BANK',t,gold);
-        countLabel(g,36,163,'AVAILABLE','100%',mint,157);
-        countLabel(g,226,163,'AFTER USE','0%',red,157);
+        above(g,'광역 인양','행성 간 귀환 전력',t,gold);
+        countLabel(g,36,163,'보유 전력','100%',mint,157);
+        countLabel(g,226,163,'인양 후','0%',red,157);
         path(g,[202,182,213,190,202,197],gold,2);
         tug(g,210,334,79,t);
         ring(g,210,331,95+1.7*sin(t*6),gold,2);
@@ -1116,7 +1125,7 @@ window.IronGame.EarthScenes=(function({Data:D,Audio:A,EarthSound:S,Reel,EarthArt
           const a=t*.43+i*PI/2;
           hatch(g,210+r*cos(a),334+89*sin(a),43,t);
         }
-        label(g,210,479,'LOCAL FLIGHT   /   AVAILABLE',blue);
+        label(g,210,479,'근거리 비행   /   가능',blue);
       } else {
         const close=step(t,.28,1.92);
         draw(g,art('usa_orbit'),210,372,640,886,.06,.5);
@@ -1124,19 +1133,19 @@ window.IronGame.EarthScenes=(function({Data:D,Audio:A,EarthSound:S,Reel,EarthArt
           const x=27+370*fract(j*.767),y=203+83*sin(j*3.53);
           star(g,x,y,5,gold,.51+.24*sin(j*1.4+t*2));
         }
-        above(g,'Four routes',b==='commit'?'RETURN RESERVE   100%   /   READY':'CITY FEEDS   /   LIVE',t,gold);
+        above(g,'네 개의 궤적',b==='commit'?'귀환 전력   100%   /   준비 완료':'도시 실황   /   실시간',t,gold);
         if(b==='commit')resolve(g,f,t);
         else portrait(g,f,over?348:253,0,571);
         if(f.line.who==='rig'){
           type(g,String(Math.floor(15185521+close*7744480+92187*t)).replace(/\B(?=(\d{3})+(?!\d))/g,','),210,334,38,cream);
-          type(g,'POPULATION    /    COUNTING',210,378,14,gold,'center','mono');
+          type(g,'지상 인구   /   집계 중',210,378,14,gold,'center','mono');
         }
       }
       return;
     }
     if(b==='zero') {
       rect(g,0,0,420,740,'#030712ee');
-      ['IMPACTS','NUCLEAR DETONATIONS','RETURN POWER'].forEach((title,j)=>{
+      ['지표 충돌','핵폭발','귀환 전력'].forEach((title,j)=>{
         const u=step(t,.18+j*.31,.49+j*.31);
         g.save();g.globalAlpha=u;
         type(g,title,41,264+j*76,15,cream,'left','mono');
@@ -1144,7 +1153,7 @@ window.IronGame.EarthScenes=(function({Data:D,Audio:A,EarthSound:S,Reel,EarthArt
         line(g,39,296+j*76,382,296+j*76,'#42526b');g.restore();
       });
     } else if(b==='echo') {
-      above(g,'Private line','PLAYBACK   /   BEFORE DEPARTURE',t,gold);
+      above(g,'개인 회선','저장된 교신   /   출발 전',t,gold);
       portrait(g,f,345,0);
     } else {
       const take=b==='sealed'?1:step(t,.15,2.77),shut=b==='sealed'?1:step(t,2.45,3.38);
@@ -1162,8 +1171,8 @@ window.IronGame.EarthScenes=(function({Data:D,Audio:A,EarthSound:S,Reel,EarthArt
         }
         if(shut)ring(g,x,y,76,mint,3,a,a+shut*1.47);
       }
-      if(shut>.94)label(g,210,407,'QUARANTINE   /   ALL SEALS HOLD',mint);
-      else type(g,'RETURN POWER   '+Math.ceil(100-take*100)+'%',210,433,21,gold);
+      if(shut>.94)label(g,210,407,'격리 완료   /   탄두 전량 봉인',mint);
+      else type(g,'귀환 전력   '+Math.ceil(100-take*100)+'%',210,433,21,gold);
       tug(g,85,517-24*take,64,t,.15,.53);
     }
   }
@@ -1193,8 +1202,8 @@ window.IronGame.EarthScenes=(function({Data:D,Audio:A,EarthSound:S,Reel,EarthArt
           veil(g,x,y0,32+11*sin(t*3.8),gold,.97);
           line(g,x,y0,x+54,298,gold,2.1);
           car(g,300,301,126,-.04,t,1);
-          label(g,291,365,'LIFT 4    /    1 LIFE SIGN',gold);
-          above(g,'Firing lockout','DECK TRACK   /   REMOVED',t,red);
+          label(g,291,365,'4번 승강기   /   생체 신호 1명',gold);
+          above(g,'사격 차단','갑판 조준 해제',t,red);
           if(b==='mayday')mechanic(g,f,false);
           else portrait(g,f,216,-1);
         }
@@ -1206,9 +1215,9 @@ window.IronGame.EarthScenes=(function({Data:D,Audio:A,EarthSound:S,Reel,EarthArt
         }
         draw(g,art('link_boat'),x,274,95,198,.078*sin(t*3));
         if(b==='rescueRecord'){
-          countLabel(g,47,427,'MECHANIC ABOARD','06:14',mint,153);
-          countLabel(g,214,427,'RAIL SEVERED','06:17',gold,153);
-        } else above(g,'Pacific rescue','PERSONNEL   /   1 ABOARD',t,mint);
+          countLabel(g,47,427,'정비사 승선','06:14',mint,153);
+          countLabel(g,214,427,'레일 절단','06:17',gold,153);
+        } else above(g,'태평양 구조 기록','인원 대조   /   1명 탑승',t,mint);
         if(f.line.who==='tech')mechanic(g,f,true);
       }
       return;
@@ -1233,7 +1242,7 @@ window.IronGame.EarthScenes=(function({Data:D,Audio:A,EarthSound:S,Reel,EarthArt
         const dx=sin(a)*r;
         drone(g,1,210+dx,425-110*h+dy,18+26*spread,f.t,PI+.41*a);
       }
-      above(g,'Flight 708','PRIORITY LANDING REQUEST',f.t,blue);
+      above(g,'708편','우선 착륙 요청',f.t,blue);
       portrait(g,f,214);return;
     }
     if(n.set==='polar'){
@@ -1257,7 +1266,7 @@ window.IronGame.EarthScenes=(function({Data:D,Audio:A,EarthSound:S,Reel,EarthArt
       part(g,'link',6,210+d*(116+81*v),220+212*v,39,48,v*d*3.42,1-v);
       if(b==='guns')burn(g,210+d*112,214,t-.07,.56);
     }
-    if(b==='off')label(g,210,93,t<1?'BEACON    /    ON':'BEACON    /    OFF',t<1?red:mint,14);
+    if(b==='off')label(g,210,93,t<1?'위치 신호   /   송신 중':'위치 신호   /   정지',t<1?red:mint,14);
     portrait(g,f,248);
   }
   function fusionCut(g,f){
@@ -1297,8 +1306,8 @@ window.IronGame.EarthScenes=(function({Data:D,Audio:A,EarthSound:S,Reel,EarthArt
         g.save();g.globalAlpha=step(t,.34,1.2);
         label(g,x,91,keys[i]+(q?'  ●':'  ○'),q?mint:gold,13);g.restore();
       }
-      const captions=[[1.56,2.98,'F-22    /    TOW SOCKET'],[2.98,4.1,'J-20    /    CANARDS'],[4.1,5.38,'SU-57    /    TWIN DRIVE'],
-        [6.11,7.87,'ALIGN   /   DRIVE SHAFT'],[7.87,10.23,'LOCK   /   WING ROOTS'],[10.23,11.76,'FINAL COUPLING']];
+      const captions=[[1.56,2.98,'F-22   /   견인 연결구'],[2.98,4.1,'J-20   /   카나드'],[4.1,5.38,'Su-57   /   쌍발 엔진'],
+        [6.11,7.87,'구동축 정렬'],[7.87,10.23,'주익 뿌리 고정'],[10.23,11.76,'최종 체결']];
       for(const [a,b,k] of captions)if(t>=a && t<b){
         g.save();g.globalAlpha=step(t,a,a+.11)*(1-step(t,b-.11,b));
         label(g,210,119,k,cream,12.5);g.restore();
@@ -1314,14 +1323,14 @@ window.IronGame.EarthScenes=(function({Data:D,Audio:A,EarthSound:S,Reel,EarthArt
       const y=432+32*(1-u);
       fade(g,y-71,70,ink,.92);fade(g,y,110,ink,.97,true);
       line(g,41,y-34,41+338*u,y-34,mint,1.6);
-      type(g,'MISSION SUCCESS',210,y,32,mint);
-      type(g,'MUTUAL STRIKES CANCELED',210,y+34,14,cream,'center','mono');
+      type(g,'작전 성공',210,y,32,mint);
+      type(g,'세 나라의 상호 공격 취소',210,y+34,14,cream,'center','mono');
       if(t>12.93){
-        type(g,'WORLD COALITION',210,y+89,14,gold,'center','mono');
+        type(g,'세계연합군',210,y+89,14,gold,'center','mono');
         type(g,'UNISON',210,y+125,43,cream);
       }
       g.restore();
-      if(t>13.16)bar(g,'UNISON',step(t,13.16,13.89),gold,'WEAPONS');
+      if(t>13.16)bar(g,'UNISON',step(t,13.16,13.89),gold,'무장');
     }
     if(f.line) {
       // The speaking controller is an inset, leaving both latches visible.
@@ -1331,7 +1340,7 @@ window.IronGame.EarthScenes=(function({Data:D,Audio:A,EarthSound:S,Reel,EarthArt
       const j=['reed','lin','anna'].indexOf(who);
       const h=f.at/(f.line.end-f.line.start);
       const phase=f.reduced?2:h<.19?0:h<(j===2?.81:.47)?1:2;
-      gesture(g,'eBridge',3*j+phase,70,571,97,f.at,envelope(f.line.voice,f.at),sm(f.at*6));
+      gesture(g,'eBridge',3*j+phase,70,571,97,f.at,envelope(f.line,f.at),sm(f.at*6));
       g.restore();
       caption(g,f,565);
     }
@@ -1349,8 +1358,8 @@ window.IronGame.EarthScenes=(function({Data:D,Audio:A,EarthSound:S,Reel,EarthArt
       if(b==='empty'){
         rect(g,0,0,420,740,'#010918c7');
         for(let i=0;i<3;i++){
-          const text=['Interplanetary return power','Requested cargo','Cargo aboard'][i];
-          const value=['0%','Dawn One','0 / 1'][i],y=251+77*i;
+          const text=['행성 간 귀환 전력','요청 화물','적재 확인'][i];
+          const value=['0%','새벽 1호','0 / 1'][i],y=251+77*i;
           g.save();g.globalAlpha=step(t,.2+i*.66,.72+i*.66);
           type(g,text,29,y,16,cream,'left','copy',241);
           type(g,value,390,y,19,gold,'right','head',129);
@@ -1359,7 +1368,7 @@ window.IronGame.EarthScenes=(function({Data:D,Audio:A,EarthSound:S,Reel,EarthArt
       } else {
         const v=step(f.t,0,3.1);
         tug(g,83,429-67*v,68,t,.11-v*.19,1-v);
-        label(g,210,133,'NO CONTACTS',mint,13);
+        label(g,210,133,'추격 신호 없음',mint,13);
       }
     } else if(b==='allocation') {
       dailyMap(g,24,110,372,179,t,7);portrait(g,f,273);
@@ -1367,11 +1376,14 @@ window.IronGame.EarthScenes=(function({Data:D,Audio:A,EarthSound:S,Reel,EarthArt
       const u=step(t,.2,.71);
       g.save();g.globalAlpha*=u;
       plaque(g,26,169,368,240,'#071525f2',gold);
-      type(g,'E. MUSK',45,206,27,cream,'left');
-      type(g,'FICTIONAL CORRESPONDENCE',45,236,12.4,gold,'left','mono');
+      type(g,'일론 머스크',45,206,27,cream,'left');
+      type(g,'극중 가상 서신',45,236,12.4,gold,'left','mono');
       dawn(g,305,223,67,t);
-      type(g,'D–01    /    SERIAL MATCH',45,275,13,blue,'left','mono');
-      if(b==='sender')wrap(g,f.line.words,315,20).forEach((r,j)=>type(g,r,46,328+31*j,20,cream,'left','copy'));
+      type(g,'D–01    /    일련번호 일치',45,275,13,blue,'left','mono');
+      if(b==='sender'){
+        const lines=f.line.messageRows||(f.line.messageRows=wrap(g,f.line.words,315,20));
+        lines.forEach((r,j)=>type(g,r,46,328+31*j,20,cream,'left','copy'));
+      }
       g.restore();
     } else {
       if(id==='short') {
@@ -1404,7 +1416,7 @@ window.IronGame.EarthScenes=(function({Data:D,Audio:A,EarthSound:S,Reel,EarthArt
           cable(g,{x:tx,y:ty-41},{x:mix(tx,target.x,capture),y:mix(ty-41,target.y,capture)},f.t,gold,6);
           if(capture===1)hatch(g,target.x,target.y,26,t);
         }
-        above(g,'Last tanker','ORBITAL SERVICE   /   UNCREWED',f.t,gold);
+        above(g,'마지막 급유선','궤도 정비선   /   무인',f.t,gold);
       } else {
         const dock=id==='couplers';
         const contact=dock?step(f.t,0,1.47):1;
@@ -1430,14 +1442,14 @@ window.IronGame.EarthScenes=(function({Data:D,Audio:A,EarthSound:S,Reel,EarthArt
         }
         if(dock){
           plaque(g,217,150,177,60,'#02142ae6',mint);
-          type(g,join===1?'FUEL  /  '+floor(flow*100)+'%':'MATING',306,172,15,cream);
+          type(g,join===1?'연료   /   '+floor(flow*100)+'%':'결합 중',306,172,15,cream);
           rect(g,235,190,140,4,'#244258');rect(g,235,190,140*flow,4,mint);
-          above(g,'Tanker approach','STARSHIP    /    PORT 02',f.t,blue);
+          above(g,'급유선 접근','스타십   /   도킹 구역 02',f.t,blue);
         } else {
         plaque(g,32,155,356,163,'#051628ef',mint);
-        type(g,'FLIGHT RECORDER',51,190,24,cream,'left');
-        type(g,'RECOVERY VOLUME ACCESS',51,224,14,blue,'left','mono');
-        type(g,'REPLY TO   /   MIRA   •   ARCADIA GRID',51,259,14,gold,'left','mono');
+        type(g,'비행 기록 장치',51,190,24,cream,'left');
+        type(g,'탄두 격리 구역 접근 허가',51,224,14,blue,'left','mono');
+        type(g,'답신   /   아르카디아 전력 관제실 미라',51,259,14,gold,'left','mono');
         rect(g,51,289,305*step(f.t,0,6),4,mint);
         }
       }
@@ -1489,9 +1501,9 @@ window.IronGame.EarthScenes=(function({Data:D,Audio:A,EarthSound:S,Reel,EarthArt
     else serviceRack(g,f.t,b==='typing'?t/7.1:b==='rewrite'?(4.6+t)/7.1:0);
     if(limit) {
       rect(g,0,0,420,740,'#0310237f');
-      above(g,'Departure hold','CURRENT MASS   /   LAST VIABLE BURN',t,red);
-      countLabel(g,27,179,'DEPART BY','D+12',gold,174);
-      countLabel(g,218,179,'INQUIRY DUE','D+16',red,174);
+      above(g,'출항 보류','현재 적재량으로 가능한 마지막 출발일',t,red);
+      countLabel(g,27,179,'출항 한계','D+12',gold,174);
+      countLabel(g,218,179,'검증 완료','D+16',red,174);
       const q=step(t,0,3.1);
       for(let j=0;j<23;j++){
         const p=150+18*sin(j*.7);
@@ -1500,32 +1512,32 @@ window.IronGame.EarthScenes=(function({Data:D,Audio:A,EarthSound:S,Reel,EarthArt
       ring(g,126,338,62,blue);ring(g,126,338,41,gold);
       disk(g,126+41*cos(q*2.7),338+41*sin(q*2.7),8,blue);
       disk(g,126+62*cos(q*1.7),338+62*sin(q*1.7),6,gold);
-      type(g,'Next window',223,321,14,cream,'left','copy');
-      type(g,'26 months',223,350,22,gold,'left');
-      type(g,'Reserve   /   212 days',210,465,19,cream);return;
+      type(g,'다음 출발 기회',223,321,14,cream,'left','copy');
+      type(g,'26개월 뒤',223,350,22,gold,'left');
+      type(g,'비상 전력   /   212일',210,465,19,cream);return;
     }
     const inspection=b==='typing'?step(t,.04,.59):b==='rewrite'?1-step(t,1.3,2.21):0;
     if(inspection){
       g.save();g.globalAlpha*=inspection;
       fade(g,0,157,ink,.91,true);fade(g,345,395,ink,.98);
-      type(g,'DAWN ONE   /   INSPECTION',35,95,14,gold,'left','mono');
-      type(g,'STARSHIP   /   CARGO 01',35,122,12,cream,'left','mono');
+      type(g,'새벽 1호   /   화물 확인',35,95,14,gold,'left','mono');
+      type(g,'스타십   /   화물 01',35,122,12,cream,'left','mono');
       plaque(g,20,471,380,121,'#041327ed',blue);
-      type(g,'E. MUSK   /   FICTIONAL CORRESPONDENCE',36,493,12,gold,'left','mono');
+      type(g,'일론 머스크   /   극중 가상 서신',36,493,12,gold,'left','mono');
       const incoming=b==='typing'&&(t<1.42||t>2.14&&t<3.65);
       if(incoming)for(let i=0;i<3;i++)disk(g,46+i*15,538+3*sin(t*5+i*1.91),3.5,gold);
       if(b==='rewrite') {
-        type(g,'Build settlement 01',36,527,17,cream,'left','copy');
+        type(g,'첫 정착지 건설',36,527,17,cream,'left','copy');
         const v=step(t,0,.69);
         line(g,34,528,34+176*v,528,red,2.5);
-        if(t>.63)type(g,'Restore the nine cities'.slice(0,floor(22*step(t,.61,1.43))),36,562,18,mint,'left','copy');
+        if(t>.63)type(g,'아홉 도시 전력 복구'.slice(0,floor(11*step(t,.61,1.43))),36,562,18,mint,'left','copy');
       }
       g.restore();
     }
     g.save();g.globalAlpha*=1-inspection;
     rect(g,0,0,420,740,'#0311269e');
     plaque(g,16,69,388,195,'#071526ec',gold);
-    type(g,'STARSHIP   /   CARGO 01',33,94,13.6,blue,'left','mono');
+    type(g,'스타십   /   화물 01',33,94,13.6,blue,'left','mono');
     const moving=['planSite','move'].includes(b);
     if(moving){
       const x=168+86*(b==='move'?step(t,0,1.29):0);
@@ -1535,35 +1547,36 @@ window.IronGame.EarthScenes=(function({Data:D,Audio:A,EarthSound:S,Reel,EarthArt
         disk(g,dx,181,5,blue);
       }
       line(g,168,142,168,224,gold,2);
-      type(g,'Line 9',35,211,12,cream,'left','mono');
+      type(g,'9호선',35,211,12,cream,'left','mono');
       disk(g,x,181,11,gold);ring(g,x,181,21,mint,2);
-      type(g,b==='move'?'Site moved one stop':'Surface site / Line 9',211,134,18,cream);
+      type(g,b==='move'?'한 정거장 옆으로 이전':'정착 예정지와 지하철 9호선',211,134,18,cream);
     } else {
       dawn(g,91,175,109,t);
-      type(g,'Dawn One',159,145,24,cream,'left');
+      type(g,'새벽 1호',159,145,24,cream,'left');
       type(g,'48 t     /     40 MW',159,172,13,blue,'left','mono');
       const edit=b==='rewrite'?step(t,.11,1.27):f.k>7?1:0;
       if(edit<.67) {
-        const word='Build settlement 01';
+        const word='첫 정착지 건설';
         type(g,word.slice(0,Math.ceil(word.length*sat(1-edit/.65))),159,202,16,cream,'left','copy');
-      } else type(g,'Restore the nine cities'.slice(0,Math.ceil(23*(edit-.66)/.34)),159,202,16,mint,'left','copy');
-      type(g,edit===1?'PRIORITY   /   GRID START':'USE   /   CONSTRUCTION',159,228,11.8,gold,'left','mono');
+      } else type(g,'아홉 도시 전력 복구'.slice(0,Math.ceil(11*(edit-.66)/.34)),159,202,16,mint,'left','copy');
+      type(g,edit===1?'우선 용도   /   전력 복구':'용도   /   정착지 건설',159,228,11.8,gold,'left','mono');
     }
-    type(g,'PRIVATE LINK   /   FICTIONAL CORRESPONDENCE',25,286,12,cream,'left','mono');
+    type(g,'개인 회선   /   극중 가상 서신',25,286,12,cream,'left','mono');
     const rows=f.lines.slice(0,f.k+1).filter(o=>o.words).slice(-3);
     let y=639;
     for(const ln of rows.reverse()){
       const own=ln.who==='pilot',x=own?64:19;
-      const parts=wrap(g,ln.words,299,16);
+      const parts=ln.messageRows||(ln.messageRows=wrap(g,ln.words,299,16));
       const h=43+parts.length*21;
       y-=h+9;
+      if(y<274)break;
       g.save();g.globalAlpha*=ln===f.line?step(f.at,0,.34):.97;
       plaque(g,x,y,337,h,own?'#12354cf7':'#09172cf7',own?blue:gold);
-      type(g,own?D.SUITS[f.cast].call:'E. MUSK',x+14,y+16,11.5,own?blue:gold,'left','mono');
+      type(g,own?Story.pilotName(D.SUITS[f.cast]):'일론 머스크',x+14,y+16,11.5,own?blue:gold,'left','mono');
       parts.forEach((txt,i)=>type(g,txt,x+14,y+39+i*21,16,cream,'left','copy',302));g.restore();
     }
     g.restore();
-    if(b==='rewrite'&&t>2.21)label(g,210,647,'MANIFEST REVISED',mint,13);
+    if(b==='rewrite'&&t>2.21)label(g,210,647,'화물 명세서 수정 완료',mint,13);
   }
   function fractured(g,t,f){
     background(g,'escape',t);
@@ -1606,11 +1619,11 @@ window.IronGame.EarthScenes=(function({Data:D,Audio:A,EarthSound:S,Reel,EarthArt
     burn(g,207,377,t-.61,.45);
     car(g,cab.x,cab.y,122,cab.tilt,t,1,true);
     if(t>2.34)star(g,272,233,28,gold,1-step(t,3,3.6));
-    if(t>1.04)label(g,232,520,'CABIN 4   /   36 SIGNALS',gold,14);
+    if(t>1.04)label(g,232,520,'4번 객실   /   생체 신호 36명',gold,14);
     if(t>2.47) {
-      bar(g,'TOW JOINT STRENGTH',1-.03*step(t,2.47,5),red,'CLAMP 02 LOST');
-      label(g,108,602,'DEPARTURE CLEAR',mint,15);
-    } else bar(g,'UNISON',0,gold,'DISARMED');
+      bar(g,'견인 장치 내구도',1-.03*step(t,2.47,5),red,'고정쇠 02 이탈');
+      label(g,108,602,'출항 가능',mint,15);
+    } else bar(g,'UNISON',0,gold,'무장 해제');
     if(t>3.11)pulse(g,cab.x,cab.y,47,t,gold);
     const pull=sin(PI*step(t,.2,4.97));
     const close=step(t,1.22,3.38);
@@ -1680,7 +1693,7 @@ window.IronGame.EarthScenes=(function({Data:D,Audio:A,EarthSound:S,Reel,EarthArt
     }
     if(t>3.8 && t<f.lines[1].start){
       g.save();g.globalAlpha*=step(t,3.8,4.08);
-      type(g,'CABIN 4',302,217,13,mint,'center','mono');
+      type(g,'4번 객실',302,217,13,mint,'center','mono');
       for(let i=0;i<3;i++) {
         const x=255+i*47;
         ring(g,x,266,18,mint,2,-1.57,tau*step(t,3.8+.17*i,4.14+.17*i)-1.57);
@@ -1718,22 +1731,22 @@ window.IronGame.EarthScenes=(function({Data:D,Audio:A,EarthSound:S,Reel,EarthArt
       halo(g,210,254,180,blue,.46);
       dawn(g,210,254,186+17*v,t,(t+.1)/.47);
       fade(g,373,367,ink,.92);
-      if(t>1.92)type(g,'DAWN ONE   /   CARGO  1 OF 1',210,503,18,mint);
+      if(t>1.92)type(g,'새벽 1호   /   적재 확인  1 / 1',210,503,18,mint);
       return;
     }
     if(b==='pass'||b==='manifest'){
       boardTug(g,f);
       if(b==='manifest') {
         plaque(g,38,178,344,206,'#08172afa',mint);
-        type(g,'PASSENGER MANIFEST',57,214,19,cream,'left');
-        const people=['Elon Musk',D.SUITS[f.cast].name];
+        type(g,'탑승 명부',57,214,19,cream,'left');
+        const people=['일론 머스크',Story.pilotName(D.SUITS[f.cast])];
         for(let i=0;i<2;i++){
           const y=274+43*i;
           type(g,people[i],58,y,17,cream,'left','copy',174);
-          type(g,t>.24+i*.39?'ABOARD':'—',358,y,14,mint,'right','mono');
+          type(g,t>.24+i*.39?'탑승 완료':'—',358,y,14,mint,'right','mono');
           line(g,58,y+19,360,y+19,'#436383');
         }
-        type(g,'D+12    /    FICTIONAL FLIGHT',208,423,13,gold,'center','mono');
+        type(g,'D+12    /    가상 비행 기록',208,423,13,gold,'center','mono');
       }
       return;
     }
@@ -1792,19 +1805,19 @@ window.IronGame.EarthScenes=(function({Data:D,Audio:A,EarthSound:S,Reel,EarthArt
     }
     drone(g,0,planeX,planeY,73,f.t,PI-.86*distance);
     g.restore();
-    if(!run)label(g,210,291,'CIVILIAN IN LINE OF FIRE',gold,12);
-    else if(run>2.42 && run<4.97)label(g,210,346,'PURSUIT LIMIT',mint,13);
+    if(!run)label(g,210,291,'사선에 민간선 진입',gold,12);
+    else if(run>2.42 && run<4.97)label(g,210,346,'추격 한계',mint,13);
     portrait(g,f,177,1,565);
   }
   function transit(g,f,b,t) {
     cargoHold(g,f.t);
     if(b==='delayed') {
-      above(g,'Adapter drawings','ARCADIA   /   DELAYED REPLY',t,blue);
+      above(g,'어댑터 도면','아르카디아   /   지연 도착한 답신',t,blue);
       for(const d of [-1,1]){
         const x=210+d*(91-63*step(t,.34,2.77));
         hatch(g,x,304,127,t*d,.84);
       }
-      label(g,210,436,'NEXT RELAY    /    QUEUED',mint);
+      label(g,210,436,'다음 중계 대기 중',mint);
     } else if(b==='rations')dailyMap(g,21,265,378,183,t,123);
     else if(b==='frost'){
       dawn(g,210,303,216,t);
@@ -1817,7 +1830,7 @@ window.IronGame.EarthScenes=(function({Data:D,Audio:A,EarthSound:S,Reel,EarthArt
         }
       }
       motes(g,t,cream,56,14,-9);
-      label(g,210,459,'CARGO 01   /   SEAL INTACT',mint);
+      label(g,210,459,'화물 01   /   봉인 유지',mint);
     } else {
       landing(g,t,f.reduced);
     }
@@ -1865,9 +1878,9 @@ window.IronGame.EarthScenes=(function({Data:D,Audio:A,EarthSound:S,Reel,EarthArt
     coupled(g,0,0,h,t,thrust);g.restore();
     dust(true);
     fade(g,0,183,ink,.85,true);
-    countLabel(g,38,77,'FLIGHT TIME','205 DAYS',cream,158);
-    countLabel(g,215,77,'POWER LEFT','72 HOURS',gold,166);
-    if(weight)label(g,210,166,'ARCADIA    /    TOUCHDOWN',mint,14);
+    countLabel(g,38,77,'비행 시간','205일',cream,158);
+    countLabel(g,215,77,'남은 전력','72시간',gold,166);
+    if(weight)label(g,210,166,'아르카디아    /    착륙',mint,14);
   }
   function restoration(g,f,b,t) {
     if(b==='power'||b==='start'||b==='stutter') {
@@ -1889,12 +1902,12 @@ window.IronGame.EarthScenes=(function({Data:D,Audio:A,EarthSound:S,Reel,EarthArt
         label(g,x,y-56,'12 MW',working?mint:gold);
       }
       if(running) {
-        type(g,'STARTUP   /   '+('0'+floor(elapsed)).slice(-2)+':'+('0'+floor(fract(elapsed)*60)).slice(-2)+'   /   06:00',
+        type(g,'기동   /   '+('0'+floor(elapsed)).slice(-2)+':'+('0'+floor(fract(elapsed)*60)).slice(-2)+'   /   06:00',
           210,485,17,working?mint:gold,'center','mono');
         rect(g,44,514,332*elapsed/6,4,working?mint:gold);
         if(!working)rect(g,0,0,420,740,'#030516bb');
       } else {
-        above(g,'Dawn One','EXTERNAL POWER   /   40 MW',t,gold,71);
+        above(g,'새벽 1호','외부 전원   /   40 MW',t,gold,71);
         portrait(g,f,161,1);
         if(f.finished) {
           const rest=f.rest||0;
@@ -1912,7 +1925,7 @@ window.IronGame.EarthScenes=(function({Data:D,Audio:A,EarthSound:S,Reel,EarthArt
     }
     if(b==='lit') {
       cityGrid(g,t,true);
-      above(g,'Grid restored',t<1?'EXTERNAL SUPPLY ISOLATING':'SELF-SUSTAINING   /   NINE CITIES',t,mint);
+      above(g,'전력망 복구',t<1?'외부 전원 분리 중':'아홉 도시 자체 발전 중',t,mint);
       for(let j=0;j<9;j++){
         const x=63+36*j;
         const u=step(t,.32+j*.39,.88+j*.39);
@@ -1932,7 +1945,7 @@ window.IronGame.EarthScenes=(function({Data:D,Audio:A,EarthSound:S,Reel,EarthArt
     room(g,last?.18:.18+.82*step(t,.32,.6),0,t,last);
     if(!f.reduced && (last&&f.finished || b==='home' && t<1.48))
       hand(g,349,341,295,last?min(.22,f.rest||0):t+.21,-.07);
-    if(last)above(g,'One room left','PERSONAL CIRCUIT   /   001',t,gold);
+    if(last)above(g,'한 방이 남았다','개인 회로   /   001',t,gold);
     if(last && f.finished)return;
     if(b==='home'){
       if(t<=1.51)return;
@@ -1948,9 +1961,9 @@ window.IronGame.EarthScenes=(function({Data:D,Audio:A,EarthSound:S,Reel,EarthArt
       panel(g,'eVoyage',1,-44,106,300,600);
       rect(g,20,214,231,252,'#382136a2');
       gesture(g,'eMira',f.reduced?(spoken?8:5):k,138,467,242,t-2.45,
-        spoken?envelope(f.line.voice,when-.09):0);
+        spoken?envelope(f.line,when-.09):0);
       g.restore();
-      disk(g,32,472,2.1,mint);type(g,'MIRA    /    PRIVATE',45,472,11.5,cream,'left','mono');
+      disk(g,32,472,2.1,mint);type(g,'미라   /   개인 회선',45,472,11.5,cream,'left','mono');
       g.restore();
     }else if(f.line.who)portrait(g,f,250,-1);
   }
@@ -1969,28 +1982,28 @@ window.IronGame.EarthScenes=(function({Data:D,Audio:A,EarthSound:S,Reel,EarthArt
       if(j>0)rect(g,xx-75,-2,13,7,'#281827');
     }
     halo(g,x-272,1,46,gold,.86);g.restore();
-    if(b==='city')above(g,'Arcadia Station','SCHOOL   /   WORKSHOP   /   GREENHOUSES',t,gold);
+    if(b==='city')above(g,'아르카디아역','학교   /   정비소   /   온실',t,gold);
     if(b==='council'){
       plaque(g,39,107,342,231,'#211929ed',gold);
-      type(g,'Settlement charter',63,151,24,cream,'left');
-      type(g,'ORIGINAL PLAN   /   E. MUSK',63,193,14,cream,'left','mono');
+      type(g,'정착지 헌장',63,151,24,cream,'left');
+      type(g,'최초 설계안   /   일론 머스크',63,193,14,cream,'left','mono');
       line(g,63,218,361,218,gold,1);
-      type(g,'RATIFIED BY BOTH COUNCILS',63,241,13,gold,'left','mono');
-      type(g,'Arcadia   +   Earth settlers',63,284,17,cream,'left','copy');
+      type(g,'두 평의회 비준 완료',63,241,13,gold,'left','mono');
+      type(g,'아르카디아 주민과 지구 정착민',63,284,17,cream,'left','copy');
     }
     if(b==='fuel'){
-      countLabel(g,28,94,'LOCAL INPUT','Ice  +  CO₂',blue,156);
-      countLabel(g,206,94,'PROPELLANT','CH₄  +  O₂',mint,189);
+      countLabel(g,28,94,'현지 원료','얼음  +  CO₂',blue,156);
+      countLabel(g,206,94,'추진제','CH₄  +  O₂',mint,189);
     }
     if(b==='civil'){
       rocket(g,277,310-138*sm(t*.46),175,t,step(t,.12,.62)*.54);
-      above(g,'Flight 001','PASSENGER SERVICE   /   FIRST DEPARTURE',t,mint);
+      above(g,'001편','첫 정기 여객편   /   출발',t,mint);
     }
   }
   function mechanic(g,f,safe) {
     const t=f.at,q=f.line,relief=safe && (f.k>0||t>3.41);
     const a=step(t,0,.33)*(1-step(t,q.end-q.start-.34,q.end-q.start));
-    const amp=envelope(q.voice,t-.09,t<q.end-q.start-.36);
+    const amp=envelope(q,t-.09,t<q.end-q.start-.36);
     const k=f.reduced?(safe?2:1):relief?2:t<.44?0:1;
     const w=!safe?243:f.k?193:228,x=!safe?93:f.k?308:335;
     const y=562+14*(1-a);
@@ -1999,7 +2012,7 @@ window.IronGame.EarthScenes=(function({Data:D,Audio:A,EarthSound:S,Reel,EarthArt
     if(!safe)line(g,x,465,234,222,gold+'99',1.5);
     if(safe && f.k) {
       plaque(g,225,182,172,238,'#071927cd','#89e9ff6a');
-      type(g,'PACIFIC   /   01',311,204,12.5,blue,'center','mono');
+      type(g,'태평양   /   01',311,204,12.5,blue,'center','mono');
       g.beginPath();g.rect(226,219,170,201);g.clip();
     }
     gesture(g,'eMechanic',k,x,safe&&f.k?421:y,w,t,k===1?amp:0,1,.008*sin(t*3));
@@ -2023,20 +2036,20 @@ window.IronGame.EarthScenes=(function({Data:D,Audio:A,EarthSound:S,Reel,EarthArt
     disk(g,3,62,181,'#100c1185',.42);
     paper(false);
     type(g,'HNL',-148,44,32,'#123341','left');
-    type(g,'Daniel K. Inouye',-53,34,16,'#442f29','left','head');
-    type(g,'International Airport',-53,56,14,'#442f29','left','copy');
+    type(g,'대니얼 K. 이노우에',-53,34,16,'#442f29','left','head');
+    type(g,'국제공항',-53,56,14,'#442f29','left','copy');
     line(g,-148,80,148,80,'#906041',1);
-    type(g,'FROM  /  THE MECHANIC IN LIFT 4',0,98,13.1,'#823b21','center','mono');
+    type(g,'보낸 이   /   4번 승강기의 정비사',0,98,13.1,'#823b21','center','mono');
     if(abs(turn)>.014) {
       g.save();
       g.transform(1,0,.048*sin(PI*k),turn,0,0);
       paper(true);
       if(turn>0) {
-        type(g,'Dinner in Honolulu',-148,-68,24,'#16354a','left','head',235);
-        type(g,'I still owe you one.',-146,-34,16,'#71351f','left','copy');
+        type(g,'호놀룰루에서 저녁 한 끼',-148,-68,24,'#16354a','left','head',235);
+        type(g,'아직 제가 살 차례예요.',-146,-34,16,'#71351f','left','copy');
         cel(g,'eConnector',8,118,-65,66,.35);
       } else {
-        g.scale(1,-1);type(g,'TO THE PILOT OF 001',0,70,17,'#824525','center','mono');
+        g.scale(1,-1);type(g,'001의 조종사에게',0,70,17,'#824525','center','mono');
       }
       g.restore();
       if(turn<0)halo(g,0,-turn*122,163,'#704719',-.1*turn,.053);
@@ -2095,8 +2108,8 @@ window.IronGame.EarthScenes=(function({Data:D,Audio:A,EarthSound:S,Reel,EarthArt
     g.restore();
     fade(g,451,226,ink,.74*(1-step(t,3.22,4.28)));
     g.save();g.globalAlpha*=step(t,.18,.84)*(1-step(t,3.24,4.2));
-    type(g,'OAHU    /    18:26  HST',24,579,13,cream,'left','mono');
-    type(g,'Honolulu',24,609,27,cream,'left');g.restore();
+    type(g,'오아후    /    18:26 HST',24,579,13,cream,'left','mono');
+    type(g,'호놀룰루',24,609,27,cream,'left');g.restore();
     if(t>5.72)halo(g,228,339,643,cream,.48*step(t,5.72,6.3));
   }
 
@@ -2162,9 +2175,9 @@ window.IronGame.EarthScenes=(function({Data:D,Audio:A,EarthSound:S,Reel,EarthArt
     rect(g,-165,-121,330,49,'#163046');
     type(g,'ROSTER RIFT     /     001',-152,-95,19,cream,'left','head',300);
     type(g,'HNL     →     ARC',-149,-38,33,ink,'left');
-    type(g,'Honolulu to Arcadia Planitia',-149,17,15,ink,'left','copy',294);
+    type(g,'호놀룰루에서 아르카디아 평원까지',-149,17,15,ink,'left','copy',294);
     g.setLineDash([4,4]);line(g,-156,41,156,41,'#715639',1);g.setLineDash([]);
-    type(g,'ROUND TRIP',-149,83,28,'#874221','left');
+    type(g,'왕복',-149,83,28,'#874221','left');
     for(let j=0;j<24;j++)rect(g,100+j*2.35,59,1+(j%2),51,'#312631');
     cel(g,'eConnector',8,133,-94-138*(1-u),88,.78+.67*(1-u),u);
     g.restore();
@@ -2174,11 +2187,11 @@ window.IronGame.EarthScenes=(function({Data:D,Audio:A,EarthSound:S,Reel,EarthArt
     g.save();g.globalAlpha*=step(t,.26,1.24)*(1-step(t,17.96,20.16));
     rect(g,0,0,420,740,'#07152999');
     const labels=[
-      ['ROSTER RIFT','Enemy of Earth'],['FROM ARCADIA','The pilot   •   Mira'],
-      ['EARTH CONTROL','Evelyn Reed   /   Lin Wei   /   Anna Volkova'],
-      ['THE PASSENGERS','The mechanic   •   Flight 708   •   Cabin 4'],
-      ['2049   /   FICTION','The events and private messages are fictional.'],
-      ['FLIGHT 001','Thank you for flying.']
+      ['ROSTER RIFT','지구의 적'],['아르카디아','인양 기사   •   미라'],
+      ['지구 관제','에벌린 리드   /   린웨이   /   안나 볼코바'],
+      ['우리가 만난 사람들','정비사   •   708편   •   4번 객실'],
+      ['2049년   /   창작','작중 사건과 개인 교신은 모두 허구입니다.'],
+      ['화성발 001편','함께 비행해 주셔서 감사합니다.']
     ];
     labels.forEach(([a,b],i)=>{
       const y=526+i*135-t*59;
@@ -2214,7 +2227,7 @@ window.IronGame.EarthScenes=(function({Data:D,Audio:A,EarthSound:S,Reel,EarthArt
     if(!quiet.has(b)) {
       fade(g,0,85,ink,.87,true);
       const day=date(n,f.k);
-      const title=n.ch===14?'EARTH ACCORD':key==='transit'?'FLIGHT LOG':Story.chapters[n.ch].title;
+      const title=n.ch===14?'공동경보·평화협정':key==='transit'?'항해 일지':Story.chapters[n.ch].title;
       type(g,stamp(day)+'   /   '+title.toUpperCase(),19,28,12.5,cream,'left','mono',299);
     }
     if(!['letter','receipt','departure','empty'].includes(b))caption(g,f);
@@ -2244,11 +2257,11 @@ window.IronGame.EarthScenes=(function({Data:D,Audio:A,EarthSound:S,Reel,EarthArt
   }
   const captures=[0,-1,1,-1,2,3,4,5,6,-1,-1,7,1,-1];
   const receipts=[
-    'SHAFT 09   /   36 ON BOARD','EARLY WARNING   /   4 ROUTES','GROUND REPORT   /   0 IMPACTS',
-    'BEACON ON   /   THIRD PARTY','LIFT 4   /   ABOARD 06:14','708   /   CLEAR TO LAND',
-    '14:11:26 UTC   /   TWO COPIES','THREE KEYS   /   MUTUAL HOLD','INTERPLANETARY BANK   /   0%',
-    'DAWN ONE   /   USE REASSIGNED','FUEL 100%   /   LAUNCH ON HOLD','CABIN 4   /   36 ACCOUNTED FOR',
-    '02:13:07 UTC   /   FIRST CALL','ARCADIA   /   SELF-SUSTAINING'
+    '9번 갱도   /   36명 탑승','조기 경보   /   네 방향','지상 보고   /   피격 0건',
+    '위치 공개   /   제3의 표적','4번 승강기   /   06:14 구조','708편   /   착륙 허가',
+    '14:11:26 UTC   /   양측 기록','제어 키 3개   /   상호 공격 보류','행성 간 귀환 전력   /   0%',
+    '새벽 1호   /   용도 변경','급유 100%   /   출항 보류','4번 객실   /   36명 전원 확인',
+    '02:13:07 UTC   /   최초 요청','아르카디아   /   자체 전력 가동'
   ];
   function evidence(g,t,n){
     const k=n.ch,i=captures[k],day=Story.dayAt(n);
@@ -2274,7 +2287,7 @@ window.IronGame.EarthScenes=(function({Data:D,Audio:A,EarthSound:S,Reel,EarthArt
       g.restore();
     }
     const safe=day>=0 && day<217;
-    const remaining=220-day,caption=day<0?'RETURN  100%':safe?'AIR   '+remaining+' DAYS':'GRID ONLINE';
+    const remaining=220-day,caption=day<0?'귀환  100%':safe?'비상 전력  '+remaining+'일':'전력 복구';
     rect(g,x,310,w,32,'#051329ee');
     type(g,receipts[k],x+8,327,12.1,blue,'left','mono',239);
     type(g,caption,x+w-8,327,13.1,safe?gold:mint,'right','mono',111);
@@ -2311,5 +2324,5 @@ window.IronGame.EarthScenes=(function({Data:D,Audio:A,EarthSound:S,Reel,EarthArt
       fade(g,0,263,ink,.87,true);fade(g,291,449,ink,.99);
     }
   }
-  return {build,advance,render,book,resume,date,stamp,interval,queue,fusion,ambient};
+  return {build,play,advance,render,book,resume,date,stamp,interval,queue,fusion,ambient};
 })(window.IronGame);

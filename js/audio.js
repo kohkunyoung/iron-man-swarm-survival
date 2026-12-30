@@ -22,9 +22,6 @@ window.IronGame = window.IronGame || {};
   var pendingResume = false;
   var masterGain = null;
   var sfxGain = null;
-  // Dialogue rides the main mix directly. Duck only the effects return so
-  // the effects slider, warnings and the legacy campaign keep their levels.
-  var radioGain = null;
   var bgmGain = null;
   var muted = false;
   var unlocked = false;
@@ -59,9 +56,7 @@ window.IronGame = window.IronGame || {};
       limiter.connect(ctx.destination);
       prepareSamples();
 
-      radioGain=ctx.createGain();
-      sfxGain.connect(radioGain);
-      radioGain.connect(masterGain);
+      sfxGain.connect(masterGain);
       defeatMix=ctx.createGain();
       bgmGain.connect(defeatMix);defeatMix.connect(masterGain);
 
@@ -169,7 +164,7 @@ window.IronGame = window.IronGame || {};
     playNoise(0.08, 0.09, 'highpass', 3200, 1400, 0.01);
   }
 
-  // One sustained voice at P10, including changes of target.
+  // One sustained tone at P10, including changes of target.
   let beam=null;
   function guidedBeam(power=0,contact=false) {
     if (power!==window.IronGame.Data.SUITS.kizaru.maxPower || !unlocked || muted || document.hidden || !effectsLevel ||
@@ -462,7 +457,7 @@ window.IronGame = window.IronGame || {};
   function fall(pilot,last,pace=1) {
     if (!canPlay('fall',140)) return;
     const yellow=pilot==='kizaru', k=1/pace;
-    if (yellow) sample('fallCry',.78);
+    if (yellow) playTone('sine',1520,138,.34*k,.085,.025*k);
     if (pilot==='shanks') {
       foley('skin',.36,.68*pace);
       playNoise(.54*k,.19,'highpass',820,5800,.11*k);
@@ -1476,7 +1471,7 @@ window.IronGame = window.IronGame || {};
 
   window.IronGame.Audio = {
     // Both campaigns share the gesture-unlocked context, level controls and limiter.
-    filmBus:()=>ctx && ({ctx,masterGain,sfxGain,radioGain,playNoise,playTone,foley,silence}),
+    filmBus:()=>ctx && ({ctx,masterGain,sfxGain,playNoise,playTone,foley,silence}),
     overdrive, strike, breach, identify, scroll,
     critical() {
       if (!canPlay('critical',157)) return;

@@ -1,22 +1,18 @@
-/* Story stems share Audio's output limiter. Decode lazily and keep only the
-   current film chapter, fight radio and two rotating score cues in memory. */
+/* Local instrumental score, location sounds and combat effects.
+   Keep at most two music cues and a single effects bank resident. */
 'use strict';
 window.IronGame.EarthSound=(function({Audio:A,Reel}){
   const clips=new Map(),pending=new Map(),fx=new Set(),bad=new Set();
-  let io,voice,track,ambience,settings,wanted='',request=0,paused=false;
+  let io,track,ambience,settings,wanted='',request=0,paused=false;
   let position=0,air='',lastFx=0;
-  let session=0,phrase=0,act='',decoder,loadingScore='';
+  let session=0,decoder,loadingScore='';
   function cache(key,buffer) {
     clips.delete(key);clips.set(key,buffer);
     // AudioBufferSourceNode retains exactly what is still playing.
     for(const id of clips.keys()){
-      if(clips.size<=4)break;
-      if(id!==key && id!=='cast' && id!==wanted && id!==act)clips.delete(id);
+      if(clips.size<=3)break;
+      if(id!==key && id!=='effects' && id!==wanted)clips.delete(id);
     }
-  }
-  function chapter(ch) {
-    act='acts'+ch;
-    if(!settings.muted && settings.speech)return warm(act);
   }
   function warm(key) {
     if(!key || !Reel.files[key] || !io || bad.has(key))return Promise.resolve(null);
@@ -42,7 +38,7 @@ window.IronGame.EarthSound=(function({Audio:A,Reel}){
       try {decoder=new OfflineAudioContext(1,1,24000);}catch{/* Hardware decode below. */}
     }
     if(!io || settings.muted)return Promise.resolve();
-    return Promise.all([warm('cast'),warm('room')]);
+    return Promise.all([warm('effects'),warm('room')]);
   }
   function neutral(channel,sec=.04) {
     if (!channel || !io)return;
@@ -52,7 +48,7 @@ window.IronGame.EarthSound=(function({Audio:A,Reel}){
     channel.source.stop(now+sec+.01);
   }
   function play(buffer,offset,duration,volume,rate=1,loop=false,master=false,delay=0) {
-    if (!io || !buffer || duration<=0 || (paused && !master))return;
+    if (!io || !buffer || duration<=0 || paused)return;
     const {ctx}=io,t=ctx.currentTime+delay;
     const source=ctx.createBufferSource(),bus=ctx.createGain();
     source.buffer=buffer;source.loop=loop;source.playbackRate.value=rate;
@@ -60,9 +56,7 @@ window.IronGame.EarthSound=(function({Audio:A,Reel}){
     const ch={source,bus,begin:t-offset/rate,length:buffer.duration};
     bus.gain.setValueAtTime(.00001,t);
     bus.gain.linearRampToValueAtTime(volume,t+(loop?.53:.008));
-    source.onended=()=>{source.disconnect();bus.disconnect();fx.delete(ch);
-      if(ch===voice){voice=null;mix();}
-      if(ch===previewChannel){previewChannel=null;ch.done?.();}};
+    source.onended=()=>{source.disconnect();bus.disconnect();fx.delete(ch);};
     if(loop)source.start(t,offset%buffer.duration);
     else {source.start(t,offset,duration);fx.add(ch);}
     return ch;
@@ -70,16 +64,10 @@ window.IronGame.EarthSound=(function({Audio:A,Reel}){
   function mix() {
     if(!io)return;
     const current=io.ctx.currentTime;
-    const level=io.radioGain.gain;
-    const active=voice && !paused;
-    level.cancelScheduledValues(current);
-    // Attenuate combat chatter and laser repeats more than cinematic foley.
-    const comm=voice?.id && (voice.id.includes('.radio') || ['pilot.stay','anna.brace','lin.crew'].includes(voice.id));
-    level.setTargetAtTime(active?(comm?.39:.75):1,current,active?.025:.17);
     if(!track)return;
-    const volume=(wanted==='room'?.76:.62)*settings.music/100;
+    const volume=(wanted==='room'?.67:.56)*settings.music/100;
     track.bus.gain.cancelScheduledValues(current);
-    track.bus.gain.setTargetAtTime(volume*(voice?.34:1),current,voice?.042:.29);
+    track.bus.gain.setTargetAtTime(volume,current,.29);
   }
   function score(key,from=null) {
     if(key===wanted && track && from===null){mix();return;}
@@ -95,28 +83,9 @@ window.IronGame.EarthSound=(function({Audio:A,Reel}){
       track=play(buffer,position,1,.001,1,true,true);mix();
     });
   }
-  function hush() {
-    phrase++;
-    if(voice){neutral(voice);voice=null;mix();}
-  }
-  function say(id,offset=0) {
-    hush();
-    if(!id || !io || settings.muted || paused || !settings.speech)return;
-    const mark=Reel.marks[id];
-    if(!mark)return;
-    const [at,length,,pack]=mark,token=phrase;
-    function start(buffer){
-      if(!buffer || token!==phrase || paused || !io)return;
-      voice=play(buffer,at+offset,length-offset,settings.speech/100*1.28,1,false,true);
-      if(voice)voice.id=id;
-      mix();
-    }
-    if(clips.has(pack))start(clips.get(pack));
-    else warm(pack).then(start);
-  }
   function sample(name,volume=1,speed=1,delay=0) {
-    const [at,length]=Reel.marks['fx.'+name];
-    return play(clips.get('cast'),at,length,volume,speed,false,false,delay);
+    const [at,length]=Reel.effects[name];
+    return play(clips.get('effects'),at,length,volume,speed,false,false,delay);
   }
   let airBuffer;
   function bed(type) {
@@ -245,44 +214,28 @@ window.IronGame.EarthSound=(function({Audio:A,Reel}){
     if(paused)return;
     paused=true;request++;loadingScore='';
     if(track)position=(io.ctx.currentTime-track.begin)%track.length;
-    hush();neutral(track);neutral(ambience);track=ambience=null;
+    neutral(track);neutral(ambience);track=ambience=null;
     for(const f of fx)neutral(f);
     A.guidedBeam();io?.silence();
   }
   function resume() {
     paused=false;io=A.filmBus();
-    if(!settings.muted){warm('cast');if(act && settings.speech)warm(act);}
+    if(!settings.muted)warm('effects');
     score(wanted,position);bed(air);
   }
   function stop() {
-    stopPreview();pause();session++;air=wanted=act=loadingScore='';
+    pause();session++;air=wanted=loadingScore='';
     clips.clear();bad.clear();pending.clear();fx.clear();
     io=decoder=airBuffer=null;lastFx=0;
   }
-  let previewChannel,previewSerial=0;
-  function stopPreview(){previewSerial++;neutral(previewChannel);previewChannel=null;}
-  async function preview(id,done) {
-    stopPreview();
-    if(!Object.hasOwn(Reel.captions,id) || !Reel.marks[id] || settings.muted || !settings.speech || !paused)return false;
-    io=io||A.filmBus();
-    const generation=previewSerial;
-    const [start,len,,pack]=Reel.marks[id];
-    const buffer=await warm(pack);
-    if(!buffer || generation!==previewSerial || !paused || !io)return false;
-    previewChannel=play(buffer,start,len,settings.speech/100*1.28,1,false,true);
-    if(!previewChannel)return false;
-    previewChannel.id=id;previewChannel.done=done;
-    return true;
-  }
   function setup() {
     if(!settings.muted && !paused){
-      io=A.filmBus();warm('cast');score(wanted);bed(air);
+      io=A.filmBus();warm('effects');score(wanted);bed(air);
     }
-    if(!settings.speech)hush();
     mix();
   }
-  return {init,chapter,warm,preview,stopPreview,bed,score,cue,hush,say,pause,resume,stop,setup,
+  return {init,warm,bed,score,cue,pause,resume,stop,setup,
     cut:()=>io?.silence('approach'),failure:()=>[...bad],
-    now:()=>({music:wanted,playing:!!track,voice:!!voice,line:voice?.id,preview:previewChannel?.id,air,paused,buffered:[...clips.keys()],
+    now:()=>({music:wanted,playing:!!track,air,paused,buffered:[...clips.keys()],
       bytes:[...clips.values()].reduce((v,c)=>v+c.length*c.numberOfChannels*4,0)})};
 })(window.IronGame);

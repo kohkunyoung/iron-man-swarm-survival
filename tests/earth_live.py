@@ -23,8 +23,42 @@ ACTIONS = r"""
  const visible=i=>!!document.querySelector('[data-skill="'+i+'"]:not(:disabled)');
  const quantile=(ds,k)=>ds.slice().sort((a,b)=>a-b)[Math.floor(ds.length*k)]||0;
  const history=window.flightStats=[];
- const lines=window.heardLines=[];
+ const lines=window.shownLines=[];
  const unlocked=window.unlock=[];
+ // Inspect actual canvas text, including wrapped rows and letters. A cue
+ // in game state alone is not evidence that the player can see its text.
+ const ctx=document.querySelector('#earth-canvas').getContext('2d');
+ const fill=ctx.fillText;
+ const paper=window.paper=[];
+ let drawn=[],active=null;
+ const compact=text=>text.replace(/\s+/g,' ').trim();
+ ctx.fillText=function(text,x,y,...rest) {
+   if(this.globalAlpha>.65 && text && y>0 && y<740)drawn.push(String(text));
+   return fill.call(this,text,x,y,...rest);
+ };
+ const visibleText=entry=>{
+   if(active!==entry){
+     active=entry;
+     if(entry?.words && !entry.cue)paper.push({scene:current,who:entry.who,text:entry.words});
+   }
+   if(entry?.words){
+     const data=entry.cue?lines.at(-1):paper.at(-1);
+     if(!data.painted){
+       const target=compact(entry.words);
+       for(let start=0;start<drawn.length;start++){
+         if(!target.startsWith(compact(drawn[start])))continue;
+         let row='';
+         for(let i=start;i<drawn.length;i++){
+           row=compact(row+' '+drawn[i]);
+           if(row===target){data.painted=true;break;}
+           if(!target.startsWith(row))break;
+         }
+         if(data.painted)break;
+       }
+     }
+   }
+   drawn.length=0;
+ };
  let prev,prevT,lastLine=null,start=performance.now(),current,memo,local=0,retry=0,lastSkill=0,seq=0;
  let frames=[],done=false;
  window.addEventListener('unhandledrejection',e=>{window.liveError=String(e.reason)});
@@ -62,12 +96,15 @@ ACTIONS = r"""
      local+=(time-prevT)/1000;
      prevT=time;
    }
-   if(lastLine!==view.sound.line){
-     lines.push({key:view.sound.line||'',at:(time-start)/1000,scene:tag,playhead:f?.t||s?.time||0,
-     text:f?.line?.words||s?.radio?.words,expect:f?.line?.voice||s?.radio?.voice,
-     original:IronGame.Reel.captions[view.sound.line],length:IronGame.Reel.marks[view.sound.line]?.[1]});
-     lastLine=view.sound.line;
+   const entry=mode==='film'?f.line:mode==='fly'?s.radio:null;
+   const cue=entry?.cue||'';
+   if(lastLine!==cue){
+     lines.push({key:cue,at:(time-start)/1000,scene:tag,playhead:f?.t||s?.time||0,
+       text:entry?.words,original:IronGame.EarthStory.lines[cue],
+       length:cue?IronGame.EarthStory.readTime(entry.words):0});
+     lastLine=cue;
    }
+   visibleText(entry);
    if(mode==='ticket'&&local>1.42){
      record();done=true;window.ending=view.events;
    }else if(mode==='board'&&local>1.3)hit('launch');
@@ -120,19 +157,24 @@ def check(result):
     played = [a for a in lines if a['key']]
     absent = set(result['catalogue']) - {line['key'] for line in played}
     assert not absent, sorted(absent)
+    paper = result['paper']
+    assert len(paper) == 16, paper
+    missing = [(row['scene'], row['text']) for row in played + paper if not row.get('painted')]
+    assert not missing, missing
     bad = []
     for current, following in zip(lines, lines[1:]):
         if not current['key']:
             continue
         early = current['at'] + current['length'] - following['at']
-        if (early > .18 or current['key'] != current.get('expect')
+        if (early > .18 or not any('가'<=c<='힣' for c in current['text'])
                 or current.get('text') != current.get('original')):
             bad.append((current['scene'], current['key'], round(early, 3)))
     assert not bad, bad
     frames = sum(x['frames'] for x in result['stats'])
     seconds = result['stats'][-1]['elapsed']
-    print('%d nodes, %d speech cues, %d distinct lines, %.1f seconds, %.1f fps'
+    print('%d nodes, %d Korean captions, %d distinct lines, %.1f seconds, %.1f fps'
           % (len(result['unlock']), len(played), len(result['catalogue']), seconds, frames/seconds))
+    print(len(played), 'captions and', len(paper), 'written messages and notices drawn on canvas')
     print('Boarding pass verified', result['save']['carry'])
 
 
@@ -176,12 +218,12 @@ def run(browser, args, url):
             page.screenshot(path=args.out/('%03d-%s.jpg' % (seq, name.replace('/', '-'))),
                             quality=86, timeout=12000)
         if args.out and seq % 6 == 1:
-            status = page.evaluate('({stats:flightStats,lines:heardLines,unlock})')
+            status = page.evaluate('({stats:flightStats,lines:shownLines,paper,unlock})')
             (args.out/'metrics.json').write_text(json.dumps(status))
     result = page.evaluate("""({
-      stats:flightStats, lines:heardLines, unlock,
+      stats:flightStats, lines:shownLines, paper, unlock,
       order:IronGame.EarthStory.nodes.map(n=>n.id),
-      catalogue:Object.keys(IronGame.Reel.captions), error:window.liveError,
+      catalogue:Object.keys(IronGame.EarthStory.lines), error:window.liveError,
       ending:window.ending, save:IronGame.Earth.state().log, failures:IronGame.EarthSound.failure()
     })""")
     result['errors'] = errors

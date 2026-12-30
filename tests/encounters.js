@@ -152,7 +152,7 @@ async () => {
           await artReady('usa_transmission','usa_hatch');
           printed.clear();
           R.renderGame({...s,clock:2.85+D.COMMAND_ENTRY.hold,cutIns:true});
-          for(const line of ['PRIORITY  //  28000','MAKE AMERICA','GREAT AGAIN!']) check(printed.has(line),'Missing radio line '+line);
+          for(const line of ['긴급 교신  //  28000','미국을 다시','위대하게!']) check(printed.has(line),'Missing radio line '+line);
           R.renderGame({...s,clock:4.84+D.COMMAND_ENTRY.hold,cutIns:true});
           check(g.globalAlpha===1 && g.globalCompositeOperation==='source-over','Backdrop '+s.chart);
         }

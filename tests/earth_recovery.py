@@ -67,7 +67,10 @@ def faulty_images(page, url, capture):
     # A late failure must not invoke the beginning of the story or wipe a refit.
     page.evaluate("""key=>{
       const state = readSave();
-      state.earth['kizaru-standard']={at:'tanker',started:true,carry:{power:8,sp:96,mods:['rig','guard','wake']}};
+      state.speech=62;
+      state.earth['kizaru-standard']={at:'tanker',started:true,carry:{power:8,sp:96,mods:['rig','guard','wake']},
+        radio:[{id:'lane',who:'air',voice:'air.radio0',words:'old untranslated message'},
+               {id:'brace',who:'lin',voice:'lin.crew',words:'future log'}]};
       localStorage.setItem(key, JSON.stringify(state));
     }""", KEY)
     open_lobby(page, url)
@@ -78,12 +81,19 @@ def faulty_images(page, url, capture):
     page.unroute(pattern, corrupt)
     tap(page, 'reload')
     wait_art(page)
-    assert page.evaluate("G.node.id==='tanker' && G.mode==='board'")
+    assert page.evaluate("G.node.id==='tanker' && G.mode==='board' && !('speech' in readSave())")
+    assert page.evaluate("G.log.radio.length===1 && G.log.radio[0].cue==='air.radio0' && !('words' in G.log.radio[0])")
     tap(page, 'launch')
     tap(page, 'fly')
     assert page.evaluate("""G.flight.mods.has('guard') && G.flight.mods.size===3 &&
         G.flight.power===8 && G.flight.sp===96 && G.events.spent===1""")
     tap(page, 'pause')
+    tap(page, 'radio')
+    page.locator('.e-log-nav select').select_option('5')
+    assert '신호 보입니다' in page.locator('[data-record="5"]').inner_text()
+    assert not any(w in page.locator('.e-panel').inner_text() for w in ['old untranslated', 'future log'])
+    snap(page, 'ko-legacy', capture)
+    tap(page, 'close')
     tap(page, 'board')
     tap(page, 'exit')
     print('Recovery OK. Incomplete image, cancelled transfer, fresh load and late checkpoint.')
@@ -100,7 +110,7 @@ def blocked(page, url, capture):
     assert page.evaluate("G.node.id==='tram' && G.mode==='brief'")
     tap(page, 'pause')
     assert page.locator('.e-storage').is_visible()
-    assert 'Save & exit' not in page.locator('.e-panel').inner_text()
+    assert '저장 후 나가기' not in page.locator('.e-panel').inner_text()
     tap(page,'board')
     assert page.evaluate("G.mode==='board' && G.log.at==='tram'")
     tap(page,'exit')

@@ -250,8 +250,8 @@ function plate(g,edge,name,label,tone,open) {
     g.restore();
   }
   g.textAlign='center';g.textBaseline='middle';
-  g.fillStyle=tone;g.font='900 14px "Rajdhani",sans-serif';
-  g.fillText(label,0,-23);
+  g.fillStyle=tone;g.font='900 14px "Rift Hangul","Rajdhani",sans-serif';
+  g.fillText(label,0,-23,edge*2-39);
   g.font='400 36px "Russo One",sans-serif';
   g.lineWidth=5;g.strokeStyle='#02091f';
   g.strokeText(name,0,10,edge*2-39);
@@ -328,16 +328,18 @@ function breach(g,kind,x,u,entry,snow) {
   g.restore();
 }
 const contacts={
-  usa_apache:'AIRFIELD PATROL',usa_abrams:'ROADBLOCK',
-  usa_sub:'SONAR CONTACT',usa_ford:'CARRIER GROUP',
-  usa_raptor_mid:'INTERCEPT',usa_blackbird:'HIGH ALTITUDE',
-  usa_nighthawk:'NIGHT RAID',usa_raider:'STRATEGIC BOMBER',
-  usa_x37b:'ORBITAL TEST VEHICLE',usa_fury:'LAUNCH SITE DEFENSE',usa_f47:'FINAL BOSS',usa_af1:'REAL FINAL BOSS'
+  usa_apache:'비행장 봉쇄',usa_abrams:'부두 진입 차단',
+  link_maya:'일본  /  기뢰 지대 경계',usa_sub:'수중 표적 추적',
+  link_j20:'중국  /  실종 선원 수색',usa_ford:'항모 타격단 보복 출격',
+  link_foxhound:'러시아  /  조기 경보망 방어',usa_raptor_mid:'기록 운반자 요격',
+  link_hornet:'캐나다  /  항적 인계',usa_blackbird:'고고도 정찰',
+  usa_nighthawk:'수신소 은폐',usa_raider:'수신소 접근 차단',
+  usa_fury:'발사장 봉쇄',usa_x37b:'궤도 시험기  /  기록기 탑재',
+  link_rafale:'프랑스  /  구호 선단 호위',trident:'공동 구조 채널 장악',
+  usa_f47:'FINAL BOSS',usa_af1:'REAL FINAL BOSS'
 };
 function contact(id) {
-  return ({trident:'JOINT RESCUE  /  OVERRIDE',link_maya:'JAPAN  /  MINE CORDON',link_j20:'CHINA  /  RECOVERY',
-    link_foxhound:'RUSSIA  /  EARLY WARNING',link_hornet:'CANADA  /  HANDOFF',
-    link_rafale:'FRANCE  /  CONVOY GUARD'})[id] || contacts[id] || 'RADAR CONTACT';
+  return contacts[id] || '레이더 포착';
 }
 function nameplate(g,s,width,y,open) {
   if (open<=0) return;

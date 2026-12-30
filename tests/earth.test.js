@@ -60,11 +60,14 @@ test('chronology — the recorder is a forward cursor, including after every rel
     if(n.kind==='fly'){
       assert.ok(F.briefs[n.id] && n.goal);
       assert.equal(L.commit(log,n),false);
+      let previous;
       flight=F.create(checkpoint,n,log.carry,m=>{
-        assert.equal(m.words,R.captions[m.voice]);
-        assert.ok(m.words.length && m.duration/m.pace>=R.marks[m.voice][1]);
+        assert.equal(m.words,N.lines[m.cue]);
+        assert.ok(m.words.length && m.duration/m.pace+1e-6>=N.readTime(m.words));
+        if(previous)assert.ok(m.start>=previous.start+previous.duration,previous.cue);
+        previous=m;
         L.record(log,n,m);
-        calls.add(m.voice);
+        calls.add(m.cue);
       });
       tick(flight,110,steer);
       assert.equal(flight.outcome,'won',n.id);
@@ -99,7 +102,7 @@ test('chronology — the recorder is a forward cursor, including after every rel
   assert.equal(C.date(node('go')),12);
   assert.equal(C.date(node('truth')),16);
   assert.deepEqual([0,1,2,3].map(i=>C.date(node('transit'),i)),[38,123,200,217]);
-  assert.equal(C.date(node('ticket')),'+10 YEARS');
+  assert.equal(C.date(node('ticket')),'10년 뒤');
   assert.equal(L.commit(log,node('ticket')),false);
   const copy=L.replay(log,7);
   copy.carry.power=1;
@@ -107,35 +110,87 @@ test('chronology — the recorder is a forward cursor, including after every rel
   assert.deepEqual(L.read(checkpoint),log);
 });
 
-test('English subtitle, audio and action continuity, including the 4 launches and 4 latches',()=>{
+test('Korean line breaks keep phrases together, fit the canvas and preserve the original letter',()=>{
+  const {wrap}=IronGame.EarthArt;
+  const g={measureText:t=>({width:t.length})};
+  assert.deepEqual(wrap(g,'아홉 도시가 멈췄어. 집으로 돌아가자.',17,18),['아홉 도시가 멈췄어.','집으로 돌아가자.']);
+  assert.deepEqual(wrap(g,'모두 함께 돌아갈 수 있다.',9,18),['모두 함께','돌아갈 수 있다.']);
+  assert.deepEqual(wrap(g,'이 손을 잡아.\n\n같이 가자.',12,18),['이 손을 잡아.','','같이 가자.']);
+  assert.deepEqual(wrap(g,'UNISON 001',4,18),['UNISON','001']);
+  for(const sentence of Object.values(N.lines)){
+    const rows=wrap(g,sentence,24,18);
+    assert.equal(rows.join(' '),sentence);
+    assert.ok(rows.every(s=>s.length<=24),sentence);
+  }
+});
+
+test('A delayed frame cannot eat into a new caption, trigger its later cues or skip a manual hold',()=>{
   const save=P.load({});
-  const heard=new Set();
   for(const n of N.nodes){
-    assert.ok(!/[가-힣]/.test(JSON.stringify(n)));
+    if(!n.lines && n.kind!=='fusion')continue;
+    const f=C.build(n,save);
+    for(const q of f.lines){
+      if(!q.words || q.start<=0)continue;
+      C.advance(f,q.start-f.t-.001);
+      C.play(f,.31,true);
+      assert.equal(f.line,q);
+      assert.ok(f.at<=.040001 && f.at>=0,q.words);
+      if(f.cursor<f.events.length)assert.ok(f.events[f.cursor].at>f.t);
+      if(n.kind==='film'){
+        C.advance(f,q.end-f.t-.012);
+        C.play(f,.31,false);
+        assert.equal(f.line,q);
+        assert.ok(!f.finished && f.t<q.end);
+      }
+    }
+    const seek=C.build(n,save);
+    C.advance(seek,seek.total);
+    assert.ok(seek.finished,n.id);
+  }
+});
+
+test('Korean captions, instrumental audio and action continuity, including the 4 launches and 4 latches',()=>{
+  const save=P.load({});
+  const seen=new Set();
+  for(const n of N.nodes){
+    if(n.kind==='fly'){
+      assert.match(n.goal,/[가-힣]/);
+      assert.match(F.briefs[n.id],/[가-힣]/);
+    }
+    if(n.act)assert.match(n.act,/[가-힣]/);
     const film=C.build(n,save);
     let last=0;
     for(const q of film.lines){
       if(q.who)assert.ok(N.speakers[q.who],q.who);
       assert.ok(q.start>=last && q.end>q.start && q.end<=film.total);
       last=q.end;
-      if(q.voice){
-        assert.equal(q.words,R.captions[q.voice]);
-        assert.ok(['cast','acts'+n.ch].includes(R.marks[q.voice][3]),q.voice+' must be ready before playback');
-        assert.ok(!/[가-힣]/.test(q.words));
-        assert.ok(q.end-q.start>=R.marks[q.voice][1]+.1,q.voice);
-        heard.add(q.voice);
+      if(q.words)assert.match(q.words,/[가-힣]/,n.id);
+      assert.ok(!('voice' in q));
+      if(q.cue){
+        assert.equal(q.words,N.lines[q.cue]);
+        assert.ok(q.end-q.start+1e-6>=N.readTime(q.words),q.cue);
+        seen.add(q.cue);
       }else if(q.words)assert.ok(['notice','musk','broadcast','request'].includes(q.who)||n.id==='exchange',q.words);
-      if(q.who==='musk')assert.ok(!q.voice && ['exchange','timetable','bill'].includes(n.id));
+      if(q.who==='musk')assert.ok(!q.cue && ['exchange','timetable','bill'].includes(n.id));
     }
-    for(const cue of film.events)assert.ok(cue.at<=film.total && cue.at>=0,n.id);
+    for(const cue of film.events){
+      assert.ok(cue.at<=film.total && cue.at>=0,n.id);
+      assert.ok(!('voice' in cue));
+    }
   }
-  for(const [key,[at,len,env,pack]] of Object.entries(R.marks)){
-    assert.ok(at>0 && len>.05 && R.files[pack].length>25000);
-    assert.ok(env.length>=len*24-1.1 && /^[0-9A-F]+$/.test(env),key);
-    if(!key.startsWith('fx.'))assert.ok(R.captions[key]?.length>0,key);
+  assert.deepEqual(Object.keys(R).sort(),['effects','files']);
+  assert.deepEqual(Object.keys(R.files).sort(),['dawn','effects','lock','pulse','room']);
+  for(const key in R.files)assert.ok(R.files[key].length>25000);
+  assert.equal(Object.keys(R.effects).length,8);
+  let end=0;
+  for(const [at,len] of Object.values(R.effects)){
+    assert.ok(at>end && len>.05);
+    end=at+len;
   }
-  assert.equal(heard.size,155);
-  assert.equal(Object.keys(R.captions).length,180);
+  for(const ch of N.chapters)for(const text of [ch.title,ch.place,ch.journal,ch.news])assert.match(text,/[가-힣]/);
+  for(const text of Object.values(N.lines))assert.match(text,/[가-힣]/);
+  assert.equal(seen.size,155);
+  assert.equal(Object.keys(N.lines).length,180);
   const film=C.build(node('launch'),save);
   const salvos=film.events.filter(q=>q.name==='liftoff');
   assert.equal(salvos.length,4);
@@ -148,9 +203,9 @@ test('English subtitle, audio and action continuity, including the 4 launches an
   assert.match(node('invitation').act,/HNL/);
   const original=node('letter').lines[0];
   assert.equal(original.who,'request');
-  assert.ok(!original.voice && original.words.includes('please tell me first.'));
+  assert.ok(!original.cue && original.words.includes('먼저 알려 주세요.'));
   assert.ok(!N.nodes.slice(0,node('letter').index).some(n=>n.lines?.some(m=>m.who==='request')));
-  assert.equal(N.speakers.request,'Original request  /  02:13:07 UTC');
+  assert.equal(N.speakers.request,'최초 요청서  /  02:13:07 UTC');
 });
 
 test('salvage failure is local. A dropped tow, retry, chapter replay and corrupt saves cannot advance the story',()=>{
@@ -163,7 +218,7 @@ test('salvage failure is local. A dropped tow, retry, chapter replay and corrupt
   const s=start('brace',log.carry);
   tick(s,31);
   assert.equal(s.outcome,'failed');
-  assert.ok(!s.evacuated && !s.misses && s.reason.includes('Rewind'));
+  assert.ok(!s.evacuated && !s.misses && s.reason.includes('다시 붙잡으세요'));
   assert.equal(L.commit(log,s.node,s),false);
   assert.equal(log.at,'brace');
   assert.ok(!L.replay(log,12));
@@ -263,7 +318,7 @@ test('the final linked sweep leaves a reachable gap on all three difficulties',(
 test('Flight 708 crosses once without stopping. Pulling back risks the lane but never the passengers',()=>{
   for (const wrong of [0,.53,2]){
     const calls=[];
-    const s=start('lane',{power:10,sp:150},{},m=>calls.push(m.voice));
+    const s=start('lane',{power:10,sp:150},{},m=>calls.push(m.cue));
     let x=-86,inside=0;
     for(let i=0;i<1600 && !s.outcome;i++){
       if(!s.finish && s.airTime>2 && inside<wrong) {
@@ -316,7 +371,7 @@ test('every displayed cut in the final rescue clears the tow socket, cabin and b
 
 test('the fuel hose feeds continuously across the cut until a visible clamp jams it. Breaking a link costs nothing',()=>{
   const film=C.build(node('couplers'),P.load({}));
-  assert.ok(film.events.find(e=>e.name==='dock').at<film.events.find(e=>e.voice).at);
+  assert.ok(film.events.find(e=>e.name==='dock').at<film.lines.find(q=>q.cue).start);
   for(const difficulty of Object.keys(D.DIFFICULTIES)) {
     const stuck=start('guard',{power:1},{difficulty});
     stuck.player.safe=60;
@@ -357,9 +412,11 @@ test('new flights and chapter replays cannot change a completed ticket or import
   main.at='ticket';main.started=true;
   main.carry.mods=['rig','flux','guard','focus','wake','cells','junk'];
   main.starts[2]={mods:['flux','cells']};
-  main.radio=[{id:'brace',who:'lin',voice:'lin.crew',words:R.captions['lin.crew']}];
+  main.radio=[{id:'brace',who:'lin',voice:'lin.crew',words:'legacy English text'}];
   L.checkpoint(save,main);
   const original=L.read(save);
+  assert.deepEqual(original.radio,[{id:'brace',who:'lin',cue:'lin.crew'}]);
+  assert.match(N.lines[original.radio[0].cue],/[가-힣]/);
   assert.deepEqual(original.carry.mods,['rig','guard','wake']);
   const early=L.replay(original,2);
   assert.deepEqual(early.carry.mods,[]);
