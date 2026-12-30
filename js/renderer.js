@@ -1110,6 +1110,18 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
     if (f.kind==='muzzle') return US.muzzle(g,f.x,f.y,f.angle,f.size,f.life/f.duration,s.reduced);
     if (f.kind==='trick') return RosterArt.effect(g,f);
     const {x,y,size:r,color:c}=f, t=1-f.life/f.duration;
+    if (f.kind==='skim') {
+      // Peel away from the near side. Keep the core and the bullet clear.
+      g.save();g.translate(x,y);g.rotate(f.angle);
+      const radius=r+17*t;
+      g.beginPath();g.arc(0,0,radius,-.58+t*.4,.58-t*.4);
+      g.strokeStyle=c;g.lineWidth=2.5*(1-t);g.stroke();
+      for (const side of [-1,1]) {
+        line(radius-1,side*(5+10*t),radius-6,side*(11+19*t),1.5,'#fcffff');
+        line(radius+2,side*(5+8*t),radius+5,side*(9+12*t),1,c);
+      }
+      g.restore();return;
+    }
     if (f.kind==='scatter') return scatter(s,f,t);
     if (f.kind==='fusion' || f.kind==='redburst') {
       const blue=f.kind==='fusion';
@@ -1823,5 +1835,18 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
     if (s.wreck) g.restore();
     if (s.sector && s.encounter>0 && s.phase==='wave' && s.clock<.4) US.fade(g,1-s.clock/.4);
   }
-  return {init,resize,renderGame};
+  function readySignal(s,left) {
+    const x=D.WIDTH/2, py=D.reversed(s)?D.HEIGHT-s.player.y:s.player.y;
+    const y=py>D.HEIGHT*.5?D.HEIGHT*.32:D.HEIGHT*.68;
+    g.save();
+    rect(0,y-31,D.WIDTH,62,'#04101ee6');
+    const step=Math.ceil(left*2);
+    text('READY   '+step,x,y,26,'#fffbe2');
+    for (const side of [-1,1]) for (let j=0;j<3;j++) {
+      const at=x+side*(88+j*14);
+      line(at,y-10,at+side*5,y+10,6,j<step?'#ffca54':'#32485a');
+    }
+    g.restore();
+  }
+  return {init,resize,renderGame,readySignal};
 })(window.IronGame);

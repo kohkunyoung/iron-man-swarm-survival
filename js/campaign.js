@@ -390,6 +390,11 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
       uses:0,skills:[],hazards:[],
       fire:0,volley:0,defeated:[],settlements:0,continues:0
     };
+    if (!review && D.CHAPTERS[chapter].code==='USA' && id==='kizaru') {
+      s.splits=[];
+      s.bestChain=0;
+      s.midKills=0;
+    }
     if (review) {
       s.reviewed=[];s.stageOnly=stageOnly;
       s.reviewStart=Number.isInteger(encounter) && encounter>=0 && encounter<4 ? encounter*4 : 0;
@@ -1933,7 +1938,17 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
     s.player.y=D.HEIGHT*(a.y+(.84-a.y)*f);
     if (cue(s.cutIns?3.46:.12)) A.setBgmIntensity('anthem');
   }
+  // Finish the outgoing leg at the map swap. Include the final reveal
+  // and destruction in FINAL, but never the results screen.
+  function split(s) {
+    if (!s.splits) return;
+    const prev=s.splits.at(-1);
+    const end=Math.floor(s.elapsed*100+1e-6);
+    s.splits.push({end,recorded:false,cs:end-(prev?.end||0),hits:s.misses-(prev?.misses||0),misses:s.misses});
+    s.chain=null;
+  }
   function settle(s) {
+    split(s);
     const stage=s.stage;
     const rate=Math.round(100*stage.kills/Math.max(1,stage.spawned));
     s.summary={rate,misses:stage.misses,elapsed:s.elapsed};
@@ -2106,6 +2121,7 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
       s.clock+=dt;
       s.scroll+=s.map.speed*dt*(1+s.clock*3);
       if (s.clock>=1.18) {
+        split(s);
         s.encounter++;
         wave(s);
       }

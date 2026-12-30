@@ -323,6 +323,11 @@ test('43개 단독 임무, 172개 전장과 별 난이도, 최종 정산 후 다
       assert.equal(s.chapter,chapter);
       P.bank(s,save);
     }
+    if (map.code==='USA') {
+      assert.equal(s.splits.length,4);
+      assert.equal(s.splits.reduce((v,l)=>v+l.cs,0),Math.floor(s.elapsed*100+1e-6));
+      assert.ok(s.splits.every(l=>l.cs>0 && !l.hits && l.recorded && l.delta===null));
+    }
     assert.equal(s.summary.misses,0);
     assert.equal(s.summary.rate,Math.round(100*s.stage.kills/s.stage.spawned));
     assert.equal(s.summary.elapsed,s.elapsed);assert.ok(s.elapsed>0);
@@ -3069,4 +3074,45 @@ test('미국 보스 9기의 본체에서 키자루 기술이 기본 화력 손�
       prior=value;
     }
   }
+});
+
+test('미국 근접 회피는 방향과 연속 횟수만 기록하고 피격·시간 초과로 끊긴다',()=>{
+  const s=fresh('kizaru',1);
+  s.player.safe=0;
+  const p={x:s.player.x+19,y:s.player.y};
+  T.graze(s,p);T.graze(s,p);
+  assert.equal(s.chain.count,1);
+  assert.equal(s.effects.at(-1).angle,0);
+  s.time+=1.1;
+  T.graze(s,{...p,grazed:false});
+  assert.equal(s.chain.count,2);
+  s.time+=1.16;
+  s.reduced=true;
+  T.graze(s,{...p,grazed:false});
+  assert.deepEqual([s.grazes,s.chain.count,s.bestChain,s.sp],[3,1,2,0]);
+  assert.equal(s.effects.length,2);
+  T.damagePlayer(s);
+  assert.equal(s.chain,null);
+  assert.equal(s.bestChain,2);
+});
+
+test('전장별 최단 시간은 난이도별로 분리하고 재정산 때 기존 차이를 보존한다',()=>{
+  const save=P.load({selectedStage:1,selectedSuit:'kizaru',difficulty:'standard'});
+  const split=cs=>{
+    const s=C.start(save);
+    s.splits.push({cs,recorded:false});
+    P.bank(s,save); P.bank(s,save);
+    return s.splits[0].delta;
+  };
+  assert.equal(split(6201),null);
+  assert.equal(split(6111),-90);
+  assert.equal(split(6300),189);
+  assert.equal(split(6111),0);
+  save.difficulty='overload';
+  assert.equal(split(6412),null);
+  const demo=C.start(save,{review:true});
+  assert.ok(!demo.splits);
+  const before=JSON.stringify(save);
+  P.bank(demo,save);
+  assert.equal(JSON.stringify(save),before);
 });

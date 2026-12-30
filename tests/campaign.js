@@ -112,6 +112,8 @@ async id => {
         if (['warning','approach','flyby'].includes(s.phase)) warnings.add(s.waveSeed);
         if (s.phase==='clear') {
           summaries.add(s.chapter);
+          check(s.midKills===4 && s.defeated.length===5 && s.splits.length===4,'미국 보스 및 구간 집계');
+          check(s.splits.reduce((a,b)=>a+b.hits,0)===s.misses,'전장별 피격 합계');
           check(s.summary.rate<=100 && s.summary.elapsed===s.elapsed && s.elapsed>=166,'정산');
         }
         for (const e of s.enemies) if (e.ground) ground.add(e.kind);

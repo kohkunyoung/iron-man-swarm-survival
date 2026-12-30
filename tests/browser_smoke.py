@@ -154,10 +154,10 @@ def check_ui(page, url):
     assert run("Object.keys(IronGame.Samples).every(k=>!['finger','blade','yasakani','red','violet','azure','domain'].includes(k))")
     run(LEGACY)
     page.reload()
-    run("artReady('yasakani','interceptors',...Object.keys(IronGame.Data.SUITS).map(id=>id+'Flight'))")
+    run("artReady('yasakani','usa_units',...Object.keys(IronGame.Data.SUITS).map(id=>id+'Flight'))")
     run("""() => {
       const {Stages,Data}=IronGame;
-      for (const art of ['yasakani','interceptors']) {
+      for (const art of ['yasakani','usa_units']) {
         const sheet=Stages.hull(art);
         const c=document.createElement('canvas');c.width=c.height=1254;
         const g=c.getContext('2d');g.drawImage(sheet,0,0);
@@ -561,6 +561,9 @@ def check_ui(page, url):
     run("IronGame.Campaign.advance(s,3.3);tick(45)")
     assert run("s.mode==='result' && s.victory && s.map.code==='USA' && readSave().records.kizaru.wins===1")
     assert page.locator('#result-title').inner_text()=='USA MISSION CLEAR'
+    assert page.locator('.sector-report .leg').count()==4
+    assert run("s.splits.every(l=>l.recorded) && s.splits.at(-1).end===Math.floor(s.elapsed*100+1e-6)")
+    assert run("Object.values(readSave().sectorBests).some(r=>Object.keys(r).length===4)")
     if run('!!window.AudioBufferSourceNode'):
         assert run('anthems===1 && anthemStops===0'),run('[anthems,anthemStops,cues]')
 
@@ -682,6 +685,16 @@ def check_ui(page, url):
         const frame=draw(...args); poses.add(frame.i); return frame;
       };
     }''')
+    assert run("document.querySelector('#flight-controls').classList.contains('charged')")
+    run("window.frozen=[s.time,s.elapsed,s.sp,s.uses];window.dispatchEvent(new Event('blur'))")
+    assert run("s.mode==='paused'")
+    page.tap('#btn-resume')
+    run('tick(45)')
+    page.keyboard.press('KeyQ')
+    assert run("printed.has('READY   3') && printed.has('READY   2') && document.querySelector('#btn-skill-1').disabled")
+    assert run("JSON.stringify(frozen)===JSON.stringify([s.time,s.elapsed,s.sp,s.uses])")
+    run('tick(48)')
+    assert run("s.time>frozen[0] && printed.has('READY   1')")
     page.tap("#btn-skill-1")
     assert run('spCells()===10')
     page.tap("#btn-skill-2")

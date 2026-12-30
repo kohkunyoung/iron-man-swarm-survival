@@ -98,6 +98,7 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A}) {
     if (s.review || !Object.hasOwn(D.ITEMS,id)) return false;
     const def=D.ITEMS[id];
     let message;
+    const previous=s.sp;
     if (id==='SP') {
       s.sp=Math.min(D.SP_CAP,s.sp+def.amount);
       message='';
@@ -114,7 +115,8 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A}) {
     }
     if (message) label(s,message,x,y-18,def.color);
     effect(s,'wave',x,y,def.color,54);
-    A.playPickup();
+    const cost=D.actions(s.suit).at(-1).cost;
+    A.playPickup(s.suit.id==='kizaru' && s.map.code==='USA' && previous<cost && s.sp>=cost);
     return true;
   }
   function drift(s, dt) {
@@ -141,6 +143,17 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A}) {
     bullet.grazed = true;
     s.grazes++;
 
+    if (s.suit.id==='kizaru' && s.map.code==='USA') {
+      const count=s.chain && s.time<s.chain.until?s.chain.count+1:1;
+      s.chain={count,until:s.time+1.15};
+      s.bestChain=Math.max(s.bestChain,count);
+      if (!s.reduced) {
+        const angle=Math.atan2(bullet.y-s.player.y,bullet.x-s.player.x);
+        effect(s,'skim',s.player.x,s.player.y,'#80faff',23,.23,{angle});
+      }
+      A.graze(count);
+      return;
+    }
     label(s,'GRAZE',s.player.x,s.player.y-22,'#71faff');
     effect(s,'spark',bullet.x,bullet.y,'#aaffff',19,.21);
     A.graze();
@@ -165,6 +178,7 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A}) {
     s.ray=null;
     s.power = Math.max(1, s.power-1);
     s.stage.misses++; s.misses++;
+    if (s.chain) s.chain=null;
     if (!s.lives) { s.victory=false; return; }
     s.lives--;
     if (fall) {
@@ -309,6 +323,7 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A}) {
         if (boss.mid) {
           clear(s);
           s.midDefeated=true;
+          if (s.midKills!==undefined) s.midKills++;
           s.player.safe=Math.max(s.player.safe,1.6);
           drop(s,'SP',x,y);
           if (boss.def.pattern==='longbow') A.rotor(false);

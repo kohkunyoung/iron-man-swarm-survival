@@ -544,6 +544,14 @@ input[type=checkbox] {width:21px; height:21px}
 #hud-lives svg {width:clamp(16px,4.7vw,20px); height:auto; filter:drop-shadow(0 1px #030a12)}
 #hud-lives .empty {--rim:#678299; --shade:#071523; --face:#132639; --shine:#294258}
 #hud-graze {color:#9fc6dc; font-size:12px}
+#hud-graze.chain {color:#98ffff; text-shadow:0 0 7px #12bfde}
+#flight-controls.charged #btn-ultimate:enabled {
+  border-color:#fff9bd;
+  box-shadow:inset 0 0 0 2px #ffe585,inset 0 -5px #693300,inset 0 0 13px #fff993;
+}
+#flight-controls.charged #btn-ultimate:enabled:after {
+  background:#fffad1; box-shadow:0 0 7px 2px #ffd341;
+}
 #hud-boss {color:#ffc865; font:900 clamp(12px,3.6vw,16px)/1 var(--body); min-width:0; text-align:center; text-shadow:0 1px 2px #000}
 .controls {height:81px; gap:clamp(5px,1.9vw,12px); padding-block:6px 9px}
 .controls .status {flex:1}
@@ -666,7 +674,20 @@ input[type=checkbox] {width:21px; height:21px}
 #result-time {font:400 clamp(32px,9.8vw,46px)/1.12 var(--display); text-shadow:0 0 14px #50ceff55}
 .debrief {color:#fff0ab; font:400 clamp(13px,3.4vw,16px)/1.16 var(--display); padding:7px 4px; margin-bottom:5px; border-left:3px solid #ffb432; background:#05111f}
 #result-stats .stat {padding:5px 10px; margin:0; color:#a5c6dc; line-height:1.16; gap:4px}
-#result-stats .stat:nth-child(even) {background:#88cfff0a}
+#result-stats .flight-stats {display:grid; grid-template-columns:1fr 1fr; gap:1px 5px}
+#result-stats .flight-stats .stat {padding-inline:5px; font-size:clamp(12px,3.6vw,15px)}
+.flight-stats .stat:nth-child(4n+1),.flight-stats .stat:nth-child(4n+2) {background:#88cfff0f}
+.sector-report {margin:8px 0; padding:4px 0; background:#050f1de0; border-block:1px solid #35607c}
+.leg {
+  display:grid; grid-template-columns:1fr 1.1fr 1fr .85fr; align-items:center;
+  text-align:left; padding:6px 5px; color:#b7cee0; font-size:clamp(11px,3.25vw,14px);
+}
+.leg+.leg {border-top:1px solid #1c3246}
+.leg time {color:white; font-variant-numeric:tabular-nums}
+.leg b {color:#ffe298; text-align:right}
+.leg .faster {color:#64fbd9}
+.leg .slower {color:#ffac82}
+@media(max-height:700px) {.leg {padding-block:3px}}
 #result-stats strong {color:#f4faff; text-align:right}
 #result-modal .actions {gap:9px; margin-top:14px}
 #result-modal button,#pause-modal .actions button {font-size:16px; min-height:46px; touch-action:manipulation}

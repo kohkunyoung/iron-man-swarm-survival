@@ -37,6 +37,17 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
     g.fillStyle=metal; g.fillText(s.sector.title,0,0);
     g.fillStyle='#8befff'; g.font='900 15px "Rajdhani",sans-serif';
     g.fillText((s.location?s.location+'  /  '+s.forecast:s.sector.name).toUpperCase(),0,size*.73);
+    const leg=s.splits?.at(-1);
+    if (leg && s.encounter>0) {
+      const y=size*.98+13;
+      const delta=leg.delta;
+      const tag=delta==null?'FIRST':delta===0?'TIED':(delta<0?'−':'+')+(Math.abs(delta)/100).toFixed(2)+'s';
+      g.fillStyle='#031425ec';g.fillRect(-130,y-12,260,24);
+      g.fillStyle=delta>0?'#ffb779':'#76fce5';
+      g.fillRect(-130,y-12,3,24);g.fillRect(127,y-12,3,24);
+      g.font='900 14px "Rajdhani",sans-serif';
+      g.fillText(s.map.sectors[s.encounter-1].title+'   /   '+D.clock(leg.cs/100,true)+'   /   '+tag,0,y+1);
+    }
     g.restore();
   }
   function depart(g,s,pilot,t=s.clock) {

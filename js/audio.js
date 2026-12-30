@@ -313,7 +313,14 @@ window.IronGame = window.IronGame || {};
     }
   }
 
-  function playPickup() {
+  function playPickup(charged) {
+    if (charged) {
+      if (!canPlay('charged',350)) return;
+      playNoise(.16,.055,'highpass',1400,5200,0);
+      playTone('sine',540,1620,.17,.17,0);
+      playTone('triangle',1620,1610,.27,.075,.14);
+      return;
+    }
     if (!canPlay('pickup', 120)) return;
     var notes = [587.33, 739.99, 880.00, 1174.66];
     for (var i = 0; i < notes.length; i++) {
@@ -765,10 +772,11 @@ window.IronGame = window.IronGame || {};
     syncBgm();
   }
 
-  function graze() {
+  function graze(count=1) {
     if (!canPlay('graze', 140)) return;
     playNoise(0.09, 0.13, 'bandpass', 900, 5600, 0);
-    playTone('sine', 980, 2040, 0.12, 0.09, 0.015);
+    const pitch=1+.055*Math.min(7,count-1);
+    playTone('sine',980*pitch,2040*pitch,.12,.09,.015);
   }
 
   function startBgm() {

@@ -12,6 +12,7 @@ window.IronGame.Progression = (function (D) {
     s.bestTime = number(s.bestTime);
     s.bestKills = integer(s.bestKills);
     s.clearTimes = map(s.clearTimes);
+    s.sectorBests = map(s.sectorBests);
     s.unlockedSuits = Object.keys(D.SUITS);
     if (!s.unlockedSuits.includes(s.selectedSuit)) s.selectedSuit = D.DEFAULT_SUIT;
     s.selectedStage = Number.isInteger(s.selectedStage) && s.selectedStage >= 0 && s.selectedStage < D.CHAPTERS.length
@@ -46,6 +47,18 @@ window.IronGame.Progression = (function (D) {
     save.bestKills = Math.max(save.bestKills, s.kills);
     r.time = Math.max(r.time, s.time);
     r.kills = Math.max(r.kills, s.kills);
+    if (s.splits?.length) {
+      const key=runKey(s.map.code,s.suit.id,s.difficulty.name);
+      const best=save.sectorBests[key]=map(save.sectorBests[key]);
+      for (const [i,leg] of s.splits.entries()) {
+        // Continue and the final settlement can bank the same leg twice.
+        if (leg.recorded || leg.cs<=0) continue;
+        const prior=integer(best[i]);
+        leg.delta=prior?leg.cs-prior:null;
+        if (!prior || leg.cs<prior) best[i]=leg.cs;
+        leg.recorded=true;
+      }
+    }
     if (s.victory && !s.winRecorded) {
       r.wins++; s.winRecorded = true;
       const key=runKey(s.map.code,s.suit.id,s.difficulty.name);
