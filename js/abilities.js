@@ -184,15 +184,7 @@ window.IronGame.Abilities = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, R
     T.notice(s,label,color);
     if (s.suit.tech) return Roster.cast(s,index);
     if (id==='ultimate') return ultimate(s);
-    if (id==='mirror') {
-      const origin={x:s.player.x,y:s.player.y}, duration=1.36;
-      const c=s.mirror={id,origin,duration,remaining:duration,elapsed:0,hits:0,
-        visited:new Set(),trail:[{...origin,at:0}],x:origin.x,y:origin.y};
-      s.ray=null;
-      s.skills.push(c);
-      A.lightSound('mirror');
-      return true;
-    }
+    if (id==='mirror') return mirrorCast(s);
     const support=id==='support';
     if (s.suit.id==='kizaru') {
       const duration=support?1.03:1.08;
@@ -263,54 +255,84 @@ window.IronGame.Abilities = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, R
       T.effect(s,'cut',port.x,port.y,'#ffe76e',42,.29);
     }
   }
-  // The live hitbox stays parked and untargetable. Each reflection seeks
-  // a different visible unit before allowing another pass over a survivor.
+  // A hull and its mounts are one opponent. Other weapons still target mounts.
   function mirrorTargets(s) {
-    return T.live(s).filter(o=>o.x>=0 && o.x<=D.WIDTH && o.y<=D.HEIGHT);
+    return T.live(s).filter(o=>(!o.part || o.part==='core') &&
+      o.x>=0 && o.x<=D.WIDTH && o.y<=D.HEIGHT);
+  }
+  const wind=.1, flight=.96, home=.3;
+  function mirrorCast(s) {
+    const origin={x:s.player.x,y:s.player.y}, duration=wind+flight+home;
+    // Fit a full pass over a large formation into the same invulnerability window.
+    const initial=new Set(mirrorTargets(s));
+    const limit=Math.max(D.MIRROR_HITS,initial.size);
+    const c=s.mirror={id:'mirror',origin,duration,remaining:duration,elapsed:0,hits:0,limit,initial,
+      visited:new Set(),trail:[{...origin,at:wind}],...origin};
+    s.ray=null;
+    s.skills.push(c);
+    A.lightSound('mirror');
+    return true;
+  }
+  function rebound(o,index,at) {
+    // Cross the hull from alternating flanks. Bias away from the nearest edge.
+    const [dx,dy]=[[.91,-.66],[-1,.33],[.68,.95],[-.58,-.95],[1,.12]][index%5];
+    const reach=Math.min(D.WIDTH*.39,o.part?166:120);
+    const x=T.clamp(o.x,reach+16,D.WIDTH-reach-16);
+    const y=T.clamp(o.y,reach+16,D.HEIGHT-reach-16);
+    return {x:x+dx*reach,y:y+dy*reach,at,turn:true};
   }
   function reflect(s,c) {
-    const step=.16, wind=.1;
-    while (!c.back && c.hits<D.MIRROR_HITS && c.elapsed+1e-9>=wind+step*(c.hits+1)) {
-      const live=mirrorTargets(s);
-      if (!live.length) break;
-      if (live.every(o=>c.visited.has(o))) c.visited.clear();
-      const target=live.includes(c.target) && !c.visited.has(c.target) ? c.target :
-        live.filter(o=>!c.visited.has(o)).sort((a,b)=>T.distance(c.trail.at(-1),a)-T.distance(c.trail.at(-1),b))[0];
+    const step=flight/c.limit;
+    while (!c.back) {
+      const live=c.hits<c.limit?mirrorTargets(s):[];
+      if (!live.length) {
+        const last=c.trail.at(-1);
+        c.back=last.hit && last.at>c.previous ? last : {x:c.x,y:c.y,at:c.elapsed};
+        A.lightSound('mirror');
+        break;
+      }
+      const at=wind+step*(c.hits+1);
+      if (!live.includes(c.target)) {
+        // Keep moving from the current position if a target cloaks mid-dash.
+        if (c.target) c.trail.push({x:c.x,y:c.y,at:Math.max(wind,c.previous)});
+        const from=c.trail.at(-1);
+        const choices=live.length>1?live.filter(o=>o!==c.last):live;
+        if (choices.every(o=>c.visited.has(o))) c.visited.clear();
+        const fresh=choices.filter(o=>!c.visited.has(o));
+        const pending=fresh.filter(o=>c.initial.has(o));
+        c.target=(pending.length?pending:fresh).reduce((a,b)=>T.distance(from,b)<T.distance(from,a)?b:a);
+        c.via=c.target===c.last ? rebound(c.target,c.hits-1,from.at+(at-from.at)*.48) : null;
+      }
+      if (c.via && c.elapsed>=c.via.at) {
+        c.trail.push(c.via);
+        c.via=null;
+      }
+      const from=c.trail.at(-1), target=c.target;
+      if (c.elapsed+1e-9<at) {
+        const to=c.via || target;
+        const u=ramp((c.elapsed-from.at)/((c.via?.at??at)-from.at));
+        c.x=from.x+(to.x-from.x)*u;
+        c.y=from.y+(to.y-from.y)*u;
+        return;
+      }
+      const hit={x:target.x,y:target.y,at,hit:true,vx:target.x-from.x,vy:target.y-from.y};
+      c.trail.push(hit);
+      c.initial.delete(target);
       c.visited.add(target);
       c.hits++;
-      c.trail.push({x:target.x,y:target.y,at:wind+step*c.hits});
-      T.strike(s,target,D.MIRROR_DAMAGE);
-      T.effect(s,'spark',target.x,target.y,'#ffed7b',38,.22);
+      c.last=target;c.target=null;
+      T.strike(s,target,D.MIRROR_DAMAGE,target.ports?.[0],hit);
+      T.effect(s,'spark',hit.x,hit.y,'#ffed7b',38,.22);
       A.lightSound('reflect');
     }
-    const from=c.trail.at(-1);
-    const next=mirrorTargets(s);
-    const end=c.hits===D.MIRROR_HITS || !next.length;
-    if (end && !c.back) {
-      c.back={x:c.x,y:c.y,at:c.elapsed};
-      if (from.at>c.previous) c.back={...from};
-      A.lightSound('mirror');
+    const t=ramp((c.elapsed-c.back.at)/home);
+    c.x=c.back.x+(c.origin.x-c.back.x)*t;
+    c.y=c.back.y+(c.origin.y-c.back.y)*t;
+    if (t>=1 || c.remaining<1e-9) {
+      c.x=c.origin.x;c.y=c.origin.y;
+      c.remaining=0;s.mirror=null;
+      T.effect(s,'wave',c.origin.x,c.origin.y,'#ffea72',64,.25);
     }
-    if (c.back) {
-      const t=ramp((c.elapsed-c.back.at)/.30);
-      c.x=c.back.x+(c.origin.x-c.back.x)*t;
-      c.y=c.back.y+(c.origin.y-c.back.y)*t;
-      if (t>=1 || c.remaining<1e-9) {
-        c.x=c.origin.x;c.y=c.origin.y;
-        c.remaining=0;s.mirror=null;
-        T.effect(s,'wave',c.origin.x,c.origin.y,'#ffea72',64,.25);
-      }
-      return;
-    }
-    const target=c.target;
-    if (!next.includes(target) || from.at>c.previous) {
-      const unvisited=next.filter(o=>!c.visited.has(o));
-      c.target=(unvisited.length?unvisited:next).sort((a,b)=>T.distance(from,a)-T.distance(from,b))[0];
-    }
-    const u=ramp((c.elapsed-Math.max(wind,from.at))/step);
-    const bend=T.distance(from,c.target)<45?Math.sin(u*Math.PI)*68:0;
-    c.x=from.x+(c.target.x-from.x)*u+bend*(from.x>D.WIDTH/2?-1:1);
-    c.y=from.y+(c.target.y-from.y)*u-bend*.55;
   }
   function update(s,dt) {
     if (s.ultimateTime>0) {

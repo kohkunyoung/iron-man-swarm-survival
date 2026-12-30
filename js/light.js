@@ -238,34 +238,67 @@ window.IronGame.Light=(function({Data:D,Stages,Abilities:Skills,USScenes:US}) {
   function reflections(g,s,c) {
     g.save();
     g.globalAlpha=Math.max(.7,s.opacity);
-    const t=c.elapsed,over=c.remaining/.3;
-    const path=c.trail.concat(c.back?[c.back]:[],[c]);
-    const fade=Math.min(1,over);
+    const t=c.elapsed, path=c.trail.slice();
+    if (c.back && c.back!==path.at(-1)) path.push(c.back);
+    path.push(c);
+    const fade=sat(c.remaining/.26);
     g.lineCap='round';
     for(let i=1;i<path.length;i++) {
       const a=path[i-1],b=path[i];
-      const life=Math.max(0,1-(t-a.at)/.68);
-      if (life<=0) continue;
+      const age=Math.max(0,t-a.at);
+      const life=sat(1-age/(s.reduced ? .21 : .46));
+      if (!life) continue;
       g.save();
       g.globalAlpha*=life*fade;
       for (const [w,col] of [[21,'#ff932122'],[10,'#ffbc36aa'],[5,'#ffe85f'],[2,'#fffff8']])
         stroke(g,a.x,a.y,b.x,b.y,w,col);
       g.translate(a.x,a.y);
-      g.rotate(.76+t*2);
-      g.strokeStyle='#fff8af';g.lineWidth=2;
-      const d=10+9*(1-life);g.strokeRect(-d,-d,2*d,2*d);
-      glint(g,0,0,26,0);
+      if (a.turn) {
+        // A faceted mirror at the bounce, a circular shock front at contact.
+        g.rotate(Math.atan2(a.y-b.y,a.x-b.x));
+        g.scale(.37,1);
+        const r=22+age*31;
+        g.rotate(Math.PI/4);
+        g.fillStyle='#ffe16877';g.fillRect(-r,-r,2*r,2*r);
+        g.lineWidth=4;g.strokeStyle='#fff6b7';g.strokeRect(-r,-r,2*r,2*r);
+        glint(g,0,0,27,0);
+      } else if (a.hit && age<.2) {
+        g.rotate(Math.atan2(a.vy,a.vx));
+        g.globalAlpha*=1-age/.2;
+        ring(g,0,0,12+age*215,3,'#fff8bd');
+        if (!s.reduced) {
+          for (let j=-2;j<=2;j++) {
+            const d=(27+age*180)*(j%2?.74:1);
+            stroke(g,d*.38,j*d*.13,d,j*d*.34,3,'#ffda54');
+          }
+          glint(g,0,0,38,.75);
+        }
+      }
       g.restore();
     }
     ring(g,c.origin.x,c.origin.y,21+6*Math.sin(12*t),2,'#fff5ad');
+    const form=sat(1-t/.12)+sat(1-c.remaining/.13);
+    const contact=path.at(-2);
+    const flash=contact.hit?sat(1-(t-contact.at)/.08):0;
+    const art=Stages.hull('kizaruFlight');
+    if (art && !s.reduced) {
+      // Reassemble the flight sprite out of the same streak that left the player.
+      g.save();
+      g.translate(c.x,c.y);
+      if (D.reversed(s)) g.scale(1,-1);
+      g.globalAlpha*=.76+.24*form;
+      const size=D.PILOT_SIZE*(.87+.13*Math.max(form,flash));
+      g.drawImage(art,264,0,264,264,-size/2,-size/2,size,size);
+      g.restore();
+    }
+    g.globalAlpha*=1-.83*Math.max(form,flash);
     if (!s.reduced) for(let i=0;i<16;i++) {
       const a=seed(i)*tau+t*4,d=12+seed(i+9)*36;
       const x=c.x+Math.cos(a)*d,y=c.y+Math.sin(a)*d;
       stroke(g,x,y,x+6*Math.sin(a),y-6*Math.cos(a),2,'#ffe679');
     }
-    glow(g,c.x,c.y,43,'#ffb119');
-    glint(g,c.x,c.y,34,t*4);
-    glint(g,c.x,c.y,22,-t*3);
+    glow(g,c.x,c.y,36,'#ffb119');
+    glint(g,c.x,c.y,24,s.reduced?0:t*4);
     g.restore();
   }
   function skill(g,s,c) {

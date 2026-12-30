@@ -1977,6 +1977,74 @@ test('야타의 거울은 빈 화면에서 낭비하지 않고 6회 반사 중 �
   T.damagePlayer(s);assert.equal(s.lives,2);
 });
 
+test('야타의 거울은 6기를 넘는 편대도 실제로 접촉한 순서대로 한 번씩 친다',ctx=>{
+  baseDamage(ctx);
+  const s=fresh();s.sp=30;
+  const fleet=Array.from({length:8},(_,i)=>target(s,45+i*42,120+50*(i%3)));
+  assert.ok(A.use(s,2));
+  const c=s.mirror;
+  for(let i=0;i<8;i++) {
+    const hit=.1+(i+1)*.12;
+    A.update(s,hit-c.elapsed-.01);
+    const next=c.target;
+    assert.equal(next.hp,100000);
+    assert.ok(T.distance(c,next)<15);
+    next.x+=8;
+    A.update(s,.01);
+    assert.equal(next.hp,99070);
+    assert.ok(T.distance(c,next)<1e-5);
+  }
+  assert.ok(c.back && fleet.every(e=>e.hp===99070));
+  A.update(s,.3);
+  assert.ok(!s.mirror && !s.sp && T.distance(s.player,c)===0);
+});
+
+test('야타의 거울은 단독 보스를 하나로 보고 화면 안 다섯 방향으로 반사한 뒤 코어에 명중한다',ctx=>{
+  baseDamage(ctx);
+  for(const id of ['usa_abrams','usa_ford','usa_raptor_mid','usa_f47']) {
+    const s=fresh(),b=boss(s,id),core=b.parts[3];
+    s.sp=30;
+    assert.ok(A.use(s,2));
+    const c=s.mirror;
+    A.update(s,.26);
+    const turns=[];
+    for(let i=1;i<6;i++) {
+      A.update(s,.08);
+      assert.ok(T.distance(c,core)>85);
+      assert.ok(c.x>=12 && c.x<=D.WIDTH-12 && c.y>=12 && c.y<=D.HEIGHT-12);
+      turns.push([Math.round(c.x),Math.round(c.y)].join());
+      assert.equal(c.hits,i);
+      core.x+=3;
+      A.update(s,.08);
+      assert.ok(T.distance(c,core)<1e-5);
+    }
+    assert.equal(new Set(turns).size,5);
+    assert.equal(core.hp,core.max-5580);
+    assert.ok(b.parts.every(p=>p===core || p.hp===p.max));
+    A.update(s,.3);
+    assert.ok(!s.mirror && T.distance(c,s.player)===0);
+  }
+});
+
+test('야타의 거울은 이동 중 사라진 적을 건너뛰고 마지막 적이 숨으면 즉시 복귀한다',()=>{
+  const s=fresh(),a=target(s,100,370),b=target(s,230,120);
+  s.sp=30;A.use(s,2);
+  const c=s.mirror;
+  A.update(s,.2);
+  assert.equal(c.target,a);
+  const pos={x:c.x,y:c.y};
+  a.dead=true;
+  A.update(s,.001);
+  assert.ok(c.target===b && T.distance(c,pos)<1);
+  A.update(s,.13);
+  assert.ok(c.hits===1 && c.via);
+  b.cloak=true;
+  A.update(s,.01);
+  assert.ok(c.back);
+  A.update(s,.3);
+  assert.ok(!s.mirror && c.hits===1 && T.distance(c,s.player)===0);
+});
+
 test('추락과 하강은 잠시 조작을 막고 복귀한 다음부터 정확히 3초간 보호한다',()=>{
   const s=fresh('kizaru',1);s.plan=[];s.player.safe=0;s.sp=95;
   T.damagePlayer(s);

@@ -1,9 +1,9 @@
 {
-  "version": "9.6.6",
+  "version": "9.6.7",
   "files": {
     "fonts/arcade.css": "b3ade9b47818977e99d0944b1b457b8fa73efaf5a5ca954b3cee688e6e4ffc0f",
     "style.css": "791f588e650736d18d7fed37fc038e6da3723c3afa1e57b6af77864acf04aa16",
-    "js/data.js": "ab5809d730af5078eff51514e4744569191e2d23f0c5d1f46a1b86918ba719db",
+    "js/data.js": "6b94b2d1930ec3708ffcae29531468873c6e0dabeab086410d7c0a79f5645561",
     "js/missions.js": "834e5bc8607b75e336c86869c9067ce0accbae4788ab5d25c204c295935c8017",
     "js/atlas.js": "bc6a175fd84dd7e1433bac1f37a59f6bcdb45a17033b817cdd9d80add18d3253",
     "js/progression.js": "12740f22b17d45e3da8255aa05d9fa265fe25b2dfcfd298d2a79595335bbc58d",
@@ -13,7 +13,7 @@
     "js/tactics.js": "ff295fff07e1da858405a420fa6c85b23f8cea4dad4abf1a6c8cab256c4698b4",
     "js/arsenal.js": "3c900f4801ff4b355816f9ad62534389517debed8fbda2fdb03f09ce1da4f40c",
     "js/roster.js": "e24c4ac69e1adc5e684132b6a53897a9c7435daec604ffe40ef9a7e5851b8be0",
-    "js/abilities.js": "6ca3570fefe079a5611a24bd53cecd4bb866cb25ffe9723ac455e3677452f4fb",
+    "js/abilities.js": "7cc63060b1e4cbcc50b4505271bc1eec46805516c8575d82d0344d3a1ce3196e",
     "js/operations.js": "cdb57ba04a593b68d2d08207d8966a1fdb4bd9ae9f43f486a719d7df2a8f1af4",
     "js/onslaught.js": "94f126d8ef68cd9f2839d8810bbddee69ff26cbdd9d786aa94c90061e14c7900",
     "js/formations.js": "d3cdc0610fe2ead15fc0f8d972ada8447d6b4698ba68710385be52eb06a35f29",
@@ -21,7 +21,7 @@
     "js/stages.js": "433973cd091c0c6cee1090b72c62a7151f17f1437ff5541fd7029c5940ff324f",
     "js/entrance.js": "ec279d7f70cf93c3619be5823c718a23d296096e4691b669e7c434c283847519",
     "js/us-scenes.js": "8d66cd64352e5bc7aa824af65c24b29278c8f8aa3009040c67397c92a2e86ed1",
-    "js/light.js": "667ce8af79bd32457c7e5947abc80130ba9791ade249f558bb2044e08afcf51f",
+    "js/light.js": "7b3761ed130c67661af957fefdd8642d28cfd0544278855f57b56ee198ddd8f2",
     "js/world-art.js": "cbd2dc3bfbc768bad431efb2b719d176439dff109ae015c476d20d9eb1af6275",
     "js/roster-art.js": "cb3c8ecea7174c690492ec4af646cf1aa4300f89b3d858311f7b452fa4f3d227",
     "js/renderer.js": "14dee743ed51663df392edeeef6ed8828e1fa4de385eb27c5774de00ce74637d",
@@ -194,6 +194,6 @@
     "art/kizaru-flight.webp": "ca9d5a3963884bbac6be08b39c97a822b3e54f398858836d7342dd973c144452",
     "art/gojo-portrait.webp": "98e7a1778541003c5203d1fada1bcab0048b90503d6154531cc77e608f5ee31a",
     "art/gojo-flight.webp": "3e16be9b00c403a59b450c92965bc0bbe6386a130b76d186ad677b32185bf8b5",
-    "index.html": "f8c7896281444bf5ca8047ba77262e975bce3a9c7f16d4ceae425f3485128274"
+    "index.html": "9991ec3311239871aeeb208001c52dcf5444886707fabea40a747a16fb4c3e33"
   }
 }
