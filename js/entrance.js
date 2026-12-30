@@ -332,7 +332,7 @@ const contacts={
   usa_sub:'SONAR CONTACT',usa_ford:'CARRIER GROUP',
   usa_raptor_mid:'INTERCEPT',usa_blackbird:'HIGH ALTITUDE',
   usa_nighthawk:'NIGHT RAID',usa_raider:'STRATEGIC BOMBER',
-  usa_fury:'LAUNCH SITE DEFENSE',usa_f47:'FINAL BOSS',usa_af1:'REAL FINAL BOSS'
+  usa_x37b:'ORBITAL TEST VEHICLE',usa_fury:'LAUNCH SITE DEFENSE',usa_f47:'FINAL BOSS',usa_af1:'REAL FINAL BOSS'
 };
 function contact(id) {return contacts[id] || 'RADAR CONTACT';}
 function nameplate(g,s,width,y,open) {

@@ -50,14 +50,14 @@ async () => {
       C.jump(s,gate);
       const f=s.passage;
       await artReady(f.art,f.next.chart,'usa_signal','usa_clouds',...[
-        ['usa_ocean','outlet'],[],['usa_towers'],[f.orbit,'usa_launch']][branch]);
+        ['usa_ocean','outlet'],[],['usa_towers'],[f.orbit,'usa_launch','usa_orbitals','usa_terminator']][branch]);
       if (branch===2) {
         await artReady('usa_estuary');
         register('usa_estuary',Stages.hull('usa_estuary'));
       }
       if (branch===0) register('usa_shores',Stages.hull('usa_shores'),sortie,3);
       if (branch===3) {
-        for (const key of [f.orbit,'usa_launch',f.next.chart]) register(key,Stages.hull(key));
+        for (const key of [f.orbit,'usa_launch','usa_terminator',f.next.chart]) register(key,Stages.hull(key));
       }
       for(const at of (branch===3?[.46,1.33,3.12,4.33,6.2,8.27,9.64,10.31,13.4,15.6,17.62,19.7]:[.1,1.25,3.35,5.5,6.7,7.53])) {
         C.advance(s,at-f.age);
@@ -66,7 +66,7 @@ async () => {
       }
       check(f.count===f.goal && !s.sp && !s.settlements,'Review objective '+f.id+' sortie '+sortie+' '+f.count);
       C.advance(s,f.seconds-f.age+.03);
-      check(!s.mission && !s.passage && !s.victory && s.chart===f.next.chart,'Seam '+f.id);
+      check(!s.mission && !s.passage && !s.victory && s.chart===(branch===3?'usa_terminator':f.next.chart),'Seam '+f.id);
       C.jump(s,C.reviewRoute(map).findIndex(t=>t.branch===branch));
       await artReady(s.chart,sector.art,'usa_mounts',...sector.escorts,...D.encounters(sector),'usa_motion','usa_rage','usa_wear','blast','foam','wreck','combat','elements','badges');
       if(branch===0) await artReady('usa_af1','usa_raptor');
@@ -159,7 +159,21 @@ async () => {
         for(let j=0;j<45 && s.boss.cloak;j++) C.advance(s,.1);
         const b=s.boss;
         check(!b.cloak,'Cloaked '+id);
-        if (!sortie) {
+        if (!sortie && def.orbital) {
+          const render=()=>{
+            g.clearRect(0,0,canvas.width,canvas.height);
+            IronGame.OrbitalArt.boss(g,s,b);
+            return g.getImageData(0,0,canvas.width,canvas.height).data.reduce((v,n)=>Math.imul(v,31)+n|0,0);
+          };
+          const clean=render();
+          b.wear=3;
+          const broken=render();
+          b.rage={at:b.elapsed-.6,end:b.elapsed+2};
+          const eclipse=render();
+          check(new Set([clean,broken,eclipse]).size===3,'Missing thermal damage or eclipse');
+          profiles.add('orbiter|'+eclipse);
+          b.rage=null;
+        } else if (!sortie) {
           // Compare identical poses without projectiles, including damaged mounts.
           const saved=b.rage,coords=()=>JSON.stringify(b.parts.map(p=>p.ports));
           const original=coords();
@@ -295,7 +309,7 @@ async () => {
     }
   }
   check(weaponOwners.size===18,'Missing weapon drawings');
-  check(profiles.size===11,'Repeated US rage effects');
-  check(charts.size===19 && seen.size===11,'Missing encounters');
+  check(profiles.size===12,'Repeated US rage effects');
+  check(charts.size===20 && seen.size===12,'Missing encounters');
   return charts.size+' CHARTS / '+seen.size+' ENCOUNTERS OK';
 }

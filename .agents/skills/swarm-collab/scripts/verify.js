@@ -13,7 +13,7 @@ const {createHash} = require('node:crypto');
 const ROOT = path.resolve(__dirname, '../../../..');
 const SCRIPTS = [
   'js/data.js', 'js/missions.js', 'js/atlas.js', 'js/progression.js', 'js/samples.js', 'js/anthem.js', 'js/synthesis.js', 'js/audio.js', 'js/tactics.js',
-  'js/arsenal.js', 'js/roster.js', 'js/abilities.js', 'js/operations.js', 'js/onslaught.js', 'js/formations.js', 'js/passage.js', 'js/campaign.js', 'js/stages.js', 'js/entrance.js', 'js/us-scenes.js', 'js/light.js', 'js/world-art.js', 'js/roster-art.js', 'js/horizon.js', 'js/renderer.js', 'js/selection.js', 'js/globe.js', 'js/portable.js', 'js/game.js'
+  'js/arsenal.js', 'js/roster.js', 'js/abilities.js', 'js/operations.js', 'js/onslaught.js', 'js/formations.js', 'js/passage.js', 'js/orbital.js', 'js/campaign.js', 'js/stages.js', 'js/entrance.js', 'js/us-scenes.js', 'js/light.js', 'js/world-art.js', 'js/roster-art.js', 'js/horizon.js', 'js/orbital-art.js', 'js/renderer.js', 'js/selection.js', 'js/globe.js', 'js/portable.js', 'js/game.js'
 ];
 const failures = [];
 
@@ -263,7 +263,7 @@ if (failures.length === 0) {
     const codes='KOR USA JPN CHN RUS EUR ISR IND GBR TUR AUS SWE BRA FRA DEU ITA ESP NLD NOR FIN POL UKR CZE SRB CHE AUT ROU SVK BEL DNK GRC PAK TWN IRN SGP IDN ARE PRK ZAF EGY CAN ARG CHL';
     assert(D.CHAPTERS.map(ch=>ch.code).join(' ')===codes,'Mission order changed, check saved indices');
     assert(D.CHAPTERS.every(ch=>IG.Globe.sites[ch.code]?.length===2),'Incomplete mission location data');
-    assert(D.CHAPTERS.length===43 && all.length===347 && new Set(all).size===347 && Object.keys(D.BOSSES).length===347,'Incomplete campaign');
+    assert(D.CHAPTERS.length===43 && all.length===348 && new Set(all).size===348 && Object.keys(D.BOSSES).length===348,'Incomplete campaign');
     assert(new Set(all.map(id=>D.BOSSES[id].hull)).size===all.length,'Each encounter requires dedicated hull art');
     assert(D.BOSS_SCALE>=10 && D.SPEEDS.includes(2) && D.REVIEW_SPEEDS.includes(4),'Missing pace or durability settings');
     const art=['usa_rage','usa_wear','tricks','rush','orbit',...Object.values(D.SUITS).filter(s=>s.tech).flatMap(s=>[s.id+'Action',s.id+'Reaction']),'runway','flags','blast','foam',...Object.keys(D.SUITS).flatMap(id=>[id+'Flight',id+'Portrait'])];
@@ -279,6 +279,7 @@ if (failures.length === 0) {
         assert([sec.before,sec.after].every(arr=>arr.some(k=>D.medium(D.HULLS[k])==='air')),'Missing flight formation '+sec.art);
         assert(!charts.has(sec.art) && (assets[sec.art] || sec.art===ch.art+'_'+i),'Missing or repeated stage '+sec.art);
         charts.add(sec.art);
+        assert(sec.orbital===(ch.code==='USA' && i===3?'usa_x37b':undefined),'Unexpected orbital encounter');
         assert(sec.encore===(ch.code==='USA' && i===3?'usa_af1':undefined),'Unexpected encore');
         for (const id of D.encounters(sec)) {
           const b=D.BOSSES[id];
@@ -300,7 +301,7 @@ if (failures.length === 0) {
     const sub=D.CHAPTERS.find(c=>c.code==='USA').sectors[1].midboss;
     assert(sub==='usa_sub' && D.BOSSES[sub]?.pattern==='virginia' && !route.includes(sub), 'Missing separate Navy midboss');
     art.push('whiteout','pilots','heavyFX','sheet_aces','sorcery');
-    art.push('usa_course','usa_motion','usa_blackbird','usa_nighthawk','usa_hatch','usa_liveries','battery','infinity','flare','sunburst',mid,'techniques','usa_sub','usa_deck','usa_bomb','usa_impact');
+    art.push('usa_orbitals','usa_x37b','usa_terminator','usa_course','usa_motion','usa_blackbird','usa_nighthawk','usa_hatch','usa_liveries','battery','infinity','flare','sunburst',mid,'techniques','usa_sub','usa_deck','usa_bomb','usa_impact');
     assert(['ARMY','NAVY','AIR FORCE','FINAL','crisis','abyss','title','anthem'].every(key=>IG.Music?.[key]?.length>700000),'Missing long-form music');
     assert(IG.Samples.foley?.length>10000 && Object.keys(IG.Foley).length===18,'Missing impact samples');
     assert(!IG.Audio.speak && !['finger','blade','yasakani','red','violet','azure','domain'].some(k=>IG.Samples[k]),'Unexpected voice clip');
@@ -364,7 +365,7 @@ if (failures.length === 0) {
       elements['btn-review-prev'].click();
       assert(IG.Campaign.section(demo)===0,'Cannot rewind review checkpoint');
       const route=IG.Campaign.reviewRoute(demo.map);
-      assert(route.length===23 && route.filter(t=>t.flight).length===4,'Missing playable crossings');
+      assert(route.length===25 && route.filter(t=>t.flight).length===4,'Missing playable crossings');
       for (const stop of route.filter(t=>t.flight)) {
         const pos=route.indexOf(stop);
         IG.Campaign.jump(demo,pos);
@@ -374,6 +375,14 @@ if (failures.length === 0) {
         IG.Campaign.advance(demo,stop.flight.seconds/2);
         assert(demo.phase==='wave' && !demo.mission && !demo.settlements,'Broken route '+stop.flight.name);
       }
+      assert(demo.space && !demo.aloft && IG.Campaign.section(demo)===20,'Starship must enter the orbital wave');
+      IG.Campaign.advance(demo,1.18);
+      assert(demo.hazards.some(h=>h.orbital && h.fired),'Missing relay crosslink');
+      IG.Renderer.renderGame(demo);
+      IG.Campaign.jump(demo,route.findIndex(t=>t.id==='usa_x37b'));
+      IG.Campaign.advance(demo,2.5);
+      assert(demo.boss?.def.orbital && demo.bullets.length,'Missing X-37B attack');
+      IG.Renderer.renderGame(demo);
       IG.Campaign.jump(demo,route.findIndex(t=>t.id==='usa_sub'));
       IG.Campaign.advance(demo,2.36);
       assert(demo.review && demo.boss?.def.id==='usa_sub' && !demo.shots.length && demo.hazards.length>0,'Virginia review must show torpedoes');
@@ -388,7 +397,7 @@ if (failures.length === 0) {
       assert(demo.boss?.attack==='launch' && demo.boss.launch>0 && demo.boss.launch<=10 && !demo.strike,'Missing Virginia countdown');
       IG.Campaign.advance(demo,5.2);
       assert(demo.strike?.age>0 && demo.strike.age<D.VIRGINIA.end,'Missing Virginia strike');
-      IG.Campaign.advance(demo,284);
+      IG.Campaign.advance(demo,320);
       assert(demo.reviewed.at(-1).moves.includes('diamondBreak'),'Missing command flypast');
       assert(demo.reviewed.at(-1).id==='usa_af1' && demo.victory && demo.settlements===1,'Missing hidden finale');
       assert(demo.mode==='result' && !('score' in demo) && demo.lives===3,'Review did not end safely');

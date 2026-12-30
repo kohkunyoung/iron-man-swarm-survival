@@ -533,18 +533,7 @@ window.IronGame.Horizon=(function({Data:D,Stages,Passage:F}) {
     g.restore();
   }
   function ascent(g,s,f,z) {
-    const t=f.age;
-    const back=fade((t-17.78)/2.74);
-    if (back<1) launchpad(g,s,f,z);
-    if (back>0) {
-      const c=plate(D.WIDTH,D.HEIGHT);
-      terrain(c,s,f,1,(t-f.seconds)*s.map.speed);
-      g.save();g.globalAlpha=back;g.drawImage(buffer,0,0);g.restore();
-    }
-    if (t>=17.48) {
-      clouds(g,s,D.HEIGHT*(1.62-(t-17.48)*.69),1.46,bell(t,17.49,18.21,19.63,20.43)*.79,-.19);
-      clouds(g,s,D.HEIGHT*(2.58-(t-17.48)*.87),1.56,bell(t,18.24,18.77,19.75,20.69)*.79,-.03);
-    }
+    launchpad(g,s,f,z);
     link(g,s,f,z);
     stack(g,s,f,z);
     wreckage(g,s,f,z);
@@ -607,7 +596,7 @@ window.IronGame.Horizon=(function({Data:D,Stages,Passage:F}) {
   function brief(f) {
     const t=f.age;
     if (f.done!=null) {
-      if(f.id==='orbit' && t>18.62) return ['DESCENT','Atlantic sunrise'];
+      if(f.id==='orbit' && t>18.62) return ['LOW EARTH ORBIT','Incoming contacts'];
       const msg=f.reward?'  ·  +'+f.reward+' SP':'';
       const next={inlet:'HARBOR AHEAD',pursuit:'RAPTOR IN SIGHT',lights:'RUNWAY AHEAD',orbit:f.linked?'SAM  28000':'RELAY MISSED'};
       return [next[f.id],f.count+' / '+f.goal+msg];
@@ -675,5 +664,29 @@ window.IronGame.Horizon=(function({Data:D,Stages,Passage:F}) {
     g.restore();
     guide(g,s,f);
   }
-  return {draw,brief};
+  function descent(g,s,pilot,capsule) {
+    const q=s.space,p=s.player,t=s.clock,d=q.descent,w=D.WIDTH,h=D.HEIGHT;
+    const u=sat(t/d),burn=bell(u,.03,.32,.55,.96);
+    const a=fade((u-.13)/.79);
+    if (a<1) window.IronGame.OrbitalArt.sky(g,s);
+    if (a>0) {
+      const c=plate(w,h);
+      Stages.draw(c,{...s,...q.next,phase:'wave',space:null,clock:s.sector.midAt,scroll:(t-d)*s.map.speed});
+      g.save();g.globalAlpha=a;g.drawImage(buffer,0,0);g.restore();
+    }
+    const air={...s,passage:{age:t}};
+    clouds(g,air,h*(1.45-u*2.1),1.46,burn*.82,-.19);
+    const y=p.y-h*.19*burn;
+    if (!s.reduced && burn>0) {
+      light(g,p.x,y-19,89,'#ff8a42',burn,1.6);
+      for(let i=0;i<38;i++) {
+        const x=w*((i*.61803)%1),v=h*((i*.317+3-u*1.7)%1);
+        line(g,x,v,x,v+burn*(12+i%6*9),'#ffd3a567',1.15*burn);
+      }
+    }
+    for (const item of s.items) capsule(item);
+    pilot(s,p.x,y,D.PILOT_SIZE*(1-.26*burn),false,g,.055*burn);
+    clouds(g,air,h*(2.16-u*2.55),1.52,bell(u,.46,.57,.71,.98)*.81,-.08);
+  }
+  return {draw,brief,descent,photo,light};
 })(window.IronGame);

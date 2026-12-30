@@ -111,7 +111,7 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A}) {
   const reinforced={fighter:610,heavy:1350,turret:805,train:950,gunboat:930};
   const usLaserArmor={fighter:1750,heavy:3420,turret:2130,train:2510,gunboat:2440};
   function reinforce(s,e) {
-    const hull=(s.map.code==='USA' && s.suit.id==='kizaru'?usLaserArmor:reinforced)[e.kind];
+    const hull=e.orbital?window.IronGame.Orbital.fleet[e.orbital].armor:(s.map.code==='USA' && s.suit.id==='kizaru'?usLaserArmor:reinforced)[e.kind];
     if (!hull || e.dead || e.armored || !e.initialHP) return;
     const factor=Math.max(1,hull*s.difficulty.hp/e.initialHP);
     e.hp*=factor;
@@ -250,6 +250,10 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A}) {
     boss.impactX=x-boss.x;boss.impactY=y-boss.y;
   }
   function detonate(s,t) {
+    if (t.orbital || t.part && s.boss.def.orbital) {
+      effect(s,'fragments',t.x,t.y,'#b7efff',(t.r||22)*3.4,.68);
+      return;
+    }
     const heavy=t.kind==='heavy' || t.kind==='train' || !!t.part;
     const sea=t.hull?D.medium(D.HULLS[t.hull])==='sea':
       t.part?s.boss.def.medium==='sea':t.kind==='gunboat' || t.model==='burke';
@@ -357,6 +361,10 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A}) {
         if (boss.mid) {
           if (boss.def.raid) boss.lastRage=boss.rage;
           clear(s);
+          if (boss.def.orbital) {
+            for (const satellite of s.enemies) if (!satellite.dead) detonate(s,satellite);
+            s.enemies=[];
+          }
           if (boss.def.id==='usa_fury') {
             for (const drone of s.enemies) if (drone.relay || drone.orbit) effect(s,'burst',drone.x,drone.y,'#ffb948',30,.32);
             s.enemies=s.enemies.filter(e=>!e.relay && !e.orbit);
@@ -405,7 +413,10 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A}) {
     s.kills++; s.stage.kills++;
     A.playExplosion(t.kind==='heavy' || t.kind==='train',t.kind==='gunboat' || t.model==='burke' || D.medium(D.HULLS[t.hull])==='sea');
 
-    if (t.formation) {
+    if (t.orbital) {
+      s.hazards=s.hazards.filter(h=>h.a!==t && h.b!==t);
+      if (t.prize && (t.prize!=='P' || s.power<s.suit.maxPower)) drop(s,t.prize,x,y);
+    } else if (t.formation) {
       if (++t.formation.kills === t.formation.count) {
         s.formations++;
         reward(s,t.formation.prize,x,y);

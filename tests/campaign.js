@@ -136,7 +136,7 @@ async id => {
         if (['warning','approach','flyby'].includes(s.phase)) warnings.add(s.waveSeed);
         if (s.phase==='clear') {
           summaries.add(s.chapter);
-          check(s.midKills===6 && s.defeated.length===5 && s.splits.length===4,'미국 보스 및 구간 집계');
+          check(s.midKills===7 && s.defeated.length===5 && s.splits.length===4,'미국 보스 및 구간 집계');
           check(s.splits.reduce((a,b)=>a+b.hits,0)===s.misses,'전장별 피격 합계');
           check(s.summary.rate<=100 && s.summary.elapsed===s.elapsed && s.elapsed>=166,'정산');
         }
@@ -199,8 +199,8 @@ async id => {
     Math.random=random;
   }
   check(rear,'Missing rear ambush');
-  check(mids.size===6 && mids.has('usa_apache') && mids.has('usa_sub'),'중간보스 누락');
-  check(visited.size===1 && summaries.size===1 && warnings.size===11 && warnings.has('usa_af1') &&
+  check(mids.size===7 && mids.has('usa_apache') && mids.has('usa_sub'),'중간보스 누락');
+  check(visited.size===1 && summaries.size===1 && warnings.size===12 && warnings.has('usa_af1') &&
     D.CHAPTERS[1].sectors.flatMap(D.encounters).every(id=>warnings.has(id)),'미국 보스 소개 누락');
   check(hazards===16,'기습 무기 누락 '+hazards);
   check(['turret','gunboat','heavy'].every(k=>ground.has(k)) && formations && parts && uses,'공격 및 보급 누락');

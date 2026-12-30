@@ -342,10 +342,10 @@ def check_ui(page, url):
           if(!(j%3) || !s.passage || Math.abs(a-f.seconds)<.2) {draw();checkPlate();}
           if (s.phase==='depart' || s.mission || s.settlements) throw Error('Unexpected transfer menu '+name);
         }
-        if(s.phase!=='wave' || s.elapsed-seconds<f.seconds-1 || s.chart!==f.next.chart ||
+        if(s.phase!=='wave' || s.elapsed-seconds<f.seconds-1 || s.chart!==(name==='orbit'?'usa_terminator':f.next.chart) ||
             s.power<power || s.lives!==lives || s.misses!==misses || !f.count ||
             s.traces.at(-1)?.id!==name || s.player.safe<=0) throw Error('Unfinished flight '+name);
-        if (name==='orbit' && (!f.linked || !f.staging || !f.join || !s.aloft || s.traces.length!==4))
+        if (name==='orbit' && (!f.linked || !f.staging || !f.join || !s.space || s.aloft || s.traces.length!==4))
           throw Error('Launch sequence');
         tick();
         if (document.querySelector('#flight-brief').offsetWidth || !document.querySelector('#btn-skill-1').offsetWidth)
@@ -576,6 +576,30 @@ def check_ui(page, url):
       if (['ARMY','NAVY','AIR FORCE','FINAL'].some(t=>printed.has(t))) throw Error('Unwanted chapter titles');
       if(s.chart!=='usa_cape' || s.night!==1) throw Error('Missed Cape');
       await midFlight();
+      await artReady('usa_orbitals','usa_x37b','usa_terminator',s.space.next.chart);
+      const craft=new Set(),next=s.space.next;
+      s.fire=30;
+      let link=false;
+      while(s.space && s.phase==='wave') {
+        C.advance(s,.16);draw();
+        for(const e of s.enemies) craft.add(e.orbital);
+        if(s.hazards.some(h=>h.a && h.fired)) link=true;
+      }
+      if(craft.size!==4 || !link || s.waveSeed!=='usa_x37b') throw Error('Orbital screen '+[...craft]);
+      C.advance(s,1.77);tick();await hear('mid');
+      if(s.phase!=='approach' || !printed.has('X-37B')) throw Error('Spaceplane entry');
+      C.advance(s,s.arrival.duration-s.clock+.05);tick();
+      s.fire=0;s.player.safe=40;
+      const x=s.boss;
+      if(!x.def.orbital) throw Error('No orbiter');
+      x.deck=['gate'];
+      C.advance(s,2.88);tick();
+      if(!s.hazards.some(h=>h.fired && h.orbital)) throw Error('No optical payload');
+      for(let i=0;i<2;i++) IronGame.Tactics.hit(s,x.parts[3],x.parts[3].max);
+      for(const t of [.08,.62,.32,.6,.72,1.02,1.21]) {C.advance(s,t);draw();}
+      tick();await hear('FINAL');
+      if(s.space || s.chart!==next.chart || !s.aloft || s.waveSeed!=='usa_f47') throw Error('Reentry');
+      s.player.safe=60;
       C.advance(s,s.waveLength-s.clock+.05);tick();await hear('boss');
     }""")
     assert run("s.phase==='flyby' && !s.boss && s.suit.id==='kizaru'")
@@ -586,7 +610,7 @@ def check_ui(page, url):
         assert run("rotors===1"),run("rotors")
         assert run("crisis>=8 && cues.filter(c=>c.d>100).some(c=>c.offset>0)"),run("cues")
         # The mid-ascent pause restarts the last bed from its saved offset.
-        assert run("music.length===11 && music.every((d,i)=>Math.abs(d-[74.64,74.64,79.65,79.65,79.54,79.54,79.54,79.54,87.955,87.955,87.955][i])<.095)"), run("music")
+        assert run("music.length===12 && music.every((d,i)=>Math.abs(d-[74.64,74.64,79.65,79.65,79.54,79.54,79.54,79.54,87.955,87.955,87.955,87.955][i])<.095)"), run("music")
         page.wait_for_function("() => { tick(); return jetStarts.length>0; }", timeout=5000)
     page.tap("#btn-pause")
     t = run("s.clock")
@@ -1063,6 +1087,7 @@ def check_review(browser, url):
     assert page.locator('#btn-review-pace').inner_text()=='2×'
     page.tap('#review-branch button:nth-child(4)')
     assert page.locator('#review-parts .flight strong').inner_text()=='Starship'
+    assert page.locator('#review-parts strong').all_text_contents()[3:5]==['Low Earth Orbit','X-37B']
     page.tap('#review-parts .flight')
     page.wait_for_function("IronGame.Game.getState().mode==='playing' && document.querySelector('#loading').hidden",timeout=19000)
     assert run("s=IronGame.Game.getState(); C.section(s)===19 && s.passage.id==='orbit' && !s.passage.manual")
@@ -1075,6 +1100,14 @@ def check_review(browser, url):
     assert run("s.passage.manual && !s.sp && !s.traces.length")
     page.tap('#btn-review-replay')
     assert run("C.section(s)===19 && s.passage.age===0 && !s.passage.manual")
+    page.tap('#btn-review-next')
+    run("C.advance(s,1.46);tick()")
+    assert run("C.section(s)===20 && s.space && s.hazards.some(h=>h.orbital)")
+    page.tap('#btn-review-next')
+    run("C.advance(s,2.62);tick()")
+    assert run("C.section(s)===21 && s.boss.def.orbital && s.bullets.length>0")
+    page.tap('#btn-review-prev')
+    assert run("C.section(s)===20 && !s.boss && !s.hazards.length && !s.bullets.length")
     page.tap('#btn-pause');page.tap('#btn-pause-lobby');page.tap('#btn-pilot-confirm')
     page.tap('#btn-review')
     page.tap('#review-branch button:nth-child(3)')
@@ -1115,9 +1148,9 @@ def check_review(browser, url):
         page.wait_for_function("IronGame.Game.getState().mode==='playing' && document.querySelector('#loading').hidden",timeout=19000)
         assert run("s=IronGame.Game.getState(); s.stageOnly && s.pace===2 && C.section(s)==="+str([0,5,10,17][n]))
         assert page.locator('#btn-review-prev').is_disabled()==(n==0)
-    for i in range(5):
+    for i in range(7):
         page.tap('#btn-review-next')
-    assert page.locator('#btn-review-next').is_disabled() and run("C.section(s)===22")
+    assert page.locator('#btn-review-next').is_disabled() and run("C.section(s)===24")
     run("C.advance(s,10.44);tick()")
     for i,attack in enumerate(['wingLock','thunderRun','lastDirective']):
         page.tap('#btn-pause')
@@ -1129,7 +1162,7 @@ def check_review(browser, url):
         run("C.advance(s,1.06);tick()")
         assert run("s.hazards.length+s.bullets.length>0")
     page.tap('#btn-review-prev')
-    assert run("C.section(s)===21 && s.waveSeed==='usa_f47'")
+    assert run("C.section(s)===23 && s.waveSeed==='usa_f47'")
     page.tap('#btn-pause')
     page.tap('#pause-branch button:nth-child(2)')
     page.wait_for_function("IronGame.Game.getState().mode==='playing' && document.querySelector('#loading').hidden",timeout=19000)
@@ -1215,7 +1248,7 @@ def check_review(browser, url):
         if(s.sector!==v) throw Error('Sector skipped');
         await artReady(v.art,...D.encounters(v));
         let armed=false, steps=0;
-        while(s.mode==='playing' && s.sector===v && steps++<890) {
+        while(s.mode==='playing' && s.sector===v && steps++<1230) {
           if (s.phase!=='clear') C.advance(s,.25);
           tick(s.phase==='clear'?16:1);
           if(s.shots.length || s.items.length || s.uses || 'score' in s || s.lives!==3 || s.grazes)
@@ -1224,7 +1257,7 @@ def check_review(browser, url):
         }
         if(!armed) throw Error('No wave attacks '+v.title);
       }
-      if(s.reviewed.length!==11 || !s.reviewed.every(row=>C.program(D.BOSSES[row.id]).join()===row.moves.join()))
+      if(s.reviewed.length!==12 || !s.reviewed.every(row=>C.program(D.BOSSES[row.id]).join()===row.moves.join()))
         throw Error('Incomplete attack sequence');
     }""")
     assert run("s.mode==='result' && s.victory && readSave().pace===1.5")
@@ -1413,7 +1446,7 @@ def main():
     parser.add_argument("--engine", choices=["firefox", "webkit", "chromium"], default="chromium")
     parser.add_argument("--executable")
     parser.add_argument("--campaign", action="store_true")
-    parser.add_argument("--art", action="store_true",help="Render 18 US locations, 4 playable crossings and 11 bosses")
+    parser.add_argument("--art", action="store_true",help="Render 20 US locations, 4 playable crossings and 12 bosses")
     args = parser.parse_args()
     server = ThreadingHTTPServer(("127.0.0.1", 0), partial(Handler, directory=str(ROOT)))
     Thread(target=server.serve_forever, daemon=True).start()

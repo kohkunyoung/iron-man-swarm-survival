@@ -2,7 +2,16 @@
 
 ## 현재 최신 상태
 
-**v9.7.0** · 기준 커밋 e0bab15. 사용자 지시로 미국과 키자루만 공개한다. 잠긴 42개 국가와 파일럿 6명의 콘텐츠는 작업하지 않는다. 새 공개 지시 전까지 일반 출격과 개발자 모드 모두 잠금을 유지한다.
+**v9.7.1** · 기준 커밋 5294fd6. 사용자 지시로 미국과 키자루만 공개한다. 잠긴 42개 국가와 파일럿 6명의 콘텐츠는 작업하지 않는다. 새 공개 지시 전까지 일반 출격과 개발자 모드 모두 잠금을 유지한다.
+
+## [Codex] v9.7.1 미국 저궤도 편대와 X-37B 보스전
+
+- Data.META.version은 9.7.1이다. 미국 케이프 구간의 sector.orbital은 usa_x37b다. Data.encounters는 FQ-44와 F-47 사이에 X-37B를 넣는다. mid, raid, orbital이 모두 참이며 일반 6종과 광분 Solar eclipse를 포함해 미국 전체는 보스 12기, 패턴 103종, 배경 20개다.
+- 스타쉽 비행 20.8초 뒤 위성 수신 결과와 관계없이 s.space에서 27초간 위성 쌍, Elytra Dawn, Cygnus, CubeSat이 출현한다. 기존 기술과 자동 사격을 복구한다. meetOrbiter가 등장 컷 3.6초와 교전을 시작한다. 격추 1.48초와 재진입 2.9초 뒤 returnFlight가 저장한 항로와 시각을 복구하고 케이프 후속 편대를 18.5초 지점에서 재개한다.
+- js/passage.js와 js/campaign.js 사이에 js/orbital.js, js/horizon.js와 js/renderer.js 사이에 js/orbital-art.js를 읽는다. 스크립트 31개, DOM과 캐시 각 94개다. Orbital.locate와 port의 좌표를 조준과 발사, 그림과 판정에 함께 사용한다. 날개 두 곳과 사출구를 파괴하면 해당 장비의 예약과 지속 광선이 취소된다. 이미 분리된 탄과 위성은 계속 움직인다.
+- usa_terminator, usa_orbitals, usa_x37b 원화를 추가했다. tools/us-reserve.sh로 7×6 축소 시트를 갱신한다. 실물의 용도와 가상 공격의 차이는 docs/US-ROUTES.md에 기록했다.
+- Campaign.reviewRoute는 25개 지점이다. Dev mode → Cape에서 Low Earth Orbit은 section 20, part 8이고 X-37B는 section 21, part 9다. 키자루의 새 미국 코스 기록은 /orbit2로 구분하고 기존 /orbit 기록과 저장 키는 보존한다.
+- 규칙 테스트 157개, 계약 검증, 미국 위협도 864회 측정과 Chromium·Firefox·WebKit 캠페인 완주를 확인했다. 세 엔진에서 동일 입력으로 577초, 피격 1회, 이어하기 0회다. 공개판의 미국 완주와 단일 HTML 오프라인판의 저궤도 진입부터 새벽 복귀까지 확인했다. 다음 확인은 실제 저사양 휴대폰에서 광선과 다수의 위성이 겹칠 때 드래그 반응과 프레임 유지다.
 
 ## [Codex] v9.7.0 미국 연속 출격과 스타쉽 궤도 비행
 

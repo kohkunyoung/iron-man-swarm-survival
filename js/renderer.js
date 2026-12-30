@@ -1,6 +1,7 @@
 /* 화면 비율에 맞춘 정수 픽셀 버퍼. 국가별 실존 전투기·무인기 도트와 기습 무기 예고선을 렌더링한다. */
 'use strict';
 window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, WorldArt, Light, RosterArt, Tactics:T, Abilities:Skills}) {
+  const Orbit=window.IronGame.OrbitalArt;
   const tau=Math.PI*2;
   const round=Math.round, sin=Math.sin, cos=Math.cos;
   let g;
@@ -375,6 +376,7 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
     g.restore();
   }
   function enemy(e,s) {
+    if (e.orbital) return Orbit.satellite(g,s,e);
     drawEnemyHull(e,s);
     if (s.map.code!=='USA' || e.dead || e.y<0 || e.rail || e.cloak?.type==='deep') return;
     const {unitMuzzle}=window.IronGame.Campaign;
@@ -625,6 +627,7 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
   }
   function boss(b,time,reduced,s) {
     if (!b || b.dead) return;
+    if (b.def.orbital) return Orbit.boss(g,s,b);
     const image=Stages.hull(b.def.id);
     if (!image) {
       // An asset that has not decoded yet still has visible, hittable mounts.
@@ -1118,6 +1121,7 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
     }
   }
   function effect(f,s) {
+    if (f.kind==='fragments') return Orbit.fragments(g,f.x,f.y,f.size,1-f.life/f.duration,s.reduced);
     if (f.kind==='sequence') return US.sequence(g,f.row,1-f.life/f.duration,f.x,f.y,f.size,f.angle,s.reduced?.42:1);
     if (f.kind==='raidImpact') return US.raidImpact(g,f,s.reduced);
     if (f.kind==='muzzle') return US.muzzle(g,f.x,f.y,f.angle,f.size,f.life/f.duration,s.reduced);
@@ -1851,6 +1855,7 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
         if (D.flightContact(h) && h.launched && !h.fired) US.flightBadge(g,h.x,h.y,true);
       }
     }
+    if (s.space) Orbit.links(g,s);
     const bright=s.map.code==='USA' && s.bullets.length?threatSprite():null;
     for (const b of s.bullets) {
       const {x,y}=b, c=D.THREAT;
@@ -1903,12 +1908,14 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
   }
   function renderGame(s) {
     const W=D.WIDTH, H=D.HEIGHT;
+    if (s.phase==='reentry') return window.IronGame.Horizon.descent(g,s,pilot,capsule);
     if (s.passage) return window.IronGame.Horizon.draw(g,s,pilot,capsule);
     if (s.phase==='flyby') { Entrance.draw(g,s); return; }
     if (s.phase==='approach') {
       if (s.waveSeed==='usa_af1') return commandEntry(s);
       const def=D.BOSSES[s.waveSeed];
-      if (def.world || ['virginia','emals'].includes(def.pattern)) WorldArt.approach(g,s,shadow);
+      if (def.orbital) Orbit.approach(g,s);
+      else if (def.world || ['virginia','emals'].includes(def.pattern)) WorldArt.approach(g,s,shadow);
       else US.approach(g,s,shadow);
       player(s); drawEnemyDangerForeground(s);
       return;
@@ -1920,7 +1927,8 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
       g.save();g.translate(k*Math.sin(s.time*82),k*Math.cos(s.time*67));
     }
     if (s.strike) { g.save();US.strikeCamera(g,s); }
-    Stages.draw(g,s);
+    if (s.space) Orbit.sky(g,s);
+    else Stages.draw(g,s);
     if (s.boss?.run || s.falling?.run) US.interceptSky(g,s);
     if (s.course?.active) US.course(g,s);
     escortShadow(s);
@@ -1957,19 +1965,20 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
     const domain=s.ultimateTime>0 && s.suit.id==='gojo';
     if (domain) { Light.voidSky(g,s);g.save();Light.domainCamera(g,s); }
     for (const e of s.enemies) if (e.ground) enemy(e,s);
-    for (const e of s.enemies) if (!e.ground && !e.emals && !e.role && !e.launched) enemy(e,s);
+    for (const e of s.enemies) if (!e.ground && !e.emals && !e.role && !e.launched && !e.fromBay) enemy(e,s);
     // Damage is applied after the phase step. Keep the hull visible
     // until the real-time wreck clock takes over on the next step.
     const fallen=s.falling || (s.boss?.dead && s.boss.mid?s.boss:null);
     if (fallen) {
       const b=fallen,hull=Stages.hull(b.def.id),age=s.falling?s.clock:0;
-      if (b.def.world || b.def.raid) US.remains(g,b,age/1.48,s.reduced);
+      if (b.def.orbital) Orbit.fall(g,s,b,age);
+      else if (b.def.world || b.def.raid) US.remains(g,b,age/1.48,s.reduced);
       else if (hull) (b.def.pattern==='virginia'?US.submarine:US.apache)(g,b,hull,s.time,s.reduced,age);
-      US.pressure(g,b,age,s.reduced);
+      if (!b.def.orbital) US.pressure(g,b,age,s.reduced);
     }
     boss(s.boss,s.time,s.reduced,s);
     // Flight-deck launches must pass over the hull, including the dive telegraph.
-    for (const e of s.enemies) if (e.emals || e.role || (e.launched && !e.ground)) enemy(e,s);
+    for (const e of s.enemies) if (e.fromBay || e.emals || e.role || (e.launched && !e.ground)) enemy(e,s);
     if (domain) g.restore();
     if (s.stasis>0) Light.stun(g,s);
     US.lightSpill(g,s);

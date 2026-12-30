@@ -352,7 +352,7 @@ window.IronGame = window.IronGame || {};
     battery:['steel',1.18], rockets:['skin',.87], train:['plate',.94], flak:['steel',1.15],
     carrier:['steel',.67], landing:['steel',.89], destroyer:['steel',.79],
     frigate:['steel',.94], patrol:['plate',1.19], sub:['depth',.92],
-    rotor:['rotorHit',1.1], bomber:['skin',.79], jet:['skin',1.17],
+    spaceplane:['plate',1.48],rotor:['rotorHit',1.1], bomber:['skin',.79], jet:['skin',1.17],
     prop:['rotorHit',.91], command:['skin',.92], drone:['skin',1.38], transport:['plate',1.17]
   };
   let tap=0;
@@ -649,6 +649,15 @@ window.IronGame = window.IronGame || {};
     }
     const def=window.IronGame.Data.BOSSES[id],span=def?.intro;
     if (!span || offset>=span) return;
+    if (def.orbital) {
+      stopApproach();
+      for (const [at,key,gain,pitch] of [[0,'beam',.34,.57],[.62,'gust',.27,.66],
+           [1.32,'plate',.26,.82],[1.44,'plate',.18,1.15],[2.09,'beam',.21,1.77]]) {
+        const time=at-offset;
+        foley(key,gain,pitch*pace,Math.max(0,time/pace),Math.max(0,-time*pitch),'approach');
+      }
+      return;
+    }
     // Cache reusable hull profiles rather than hundreds of stereo buffers.
     const family=id==='usa_raider'?id:def.kind==='sub'?'sub':
       def.medium==='sea'?'usa_ford':def.medium==='land'?'usa_abrams':def.kind==='rotor'?'rotor':'jet';
@@ -725,6 +734,13 @@ window.IronGame = window.IronGame || {};
       layer(last+.095,water?'depth':air?'dive':'gravel',.32,.81);
     }
     layer(.016,contact[kind]?.[0]||'plate',.47,.86);
+    if (def.orbital) {
+      layer(.13,'beam',.46,.69);
+      layer(.39,'rupture',.41,1.54);
+      layer(.62,'plate',.26,.86);
+      layer(.94,'depth',.55,.72);
+      return;
+    }
     if (finale) {
       finale.chain.forEach((at,i)=>{
         layer(at,i<4?'turbine':'groan',.32,1.18-i*.105);
@@ -833,6 +849,26 @@ window.IronGame = window.IronGame || {};
     if (!canPlay('pattern-'+kind,single?35:100)) return;
     if (bore) return abramsShot();
     switch (kind) {
+      case 'orbitReady':
+        playTone('sine',365,365,.19,.058,0);
+        playTone('sine',730,730,.36,.049,.14);
+        break;
+      case 'aperture':
+        playTone('triangle',160,705,.31,.049,0);
+        playNoise(.28,.074,'bandpass',350,1670,0);
+        break;
+      case 'crosslink':
+        playTone('sine',967,482,.22,.041,0);
+        playNoise(.31,.087,'bandpass',2300,380,.03);
+        break;
+      case 'sunbeam':
+        foley('beam',.34,1.07);
+        playTone('triangle',214,67,.65,.089,0);
+        break;
+      case 'eject':
+        playNoise(.17,.1,'highpass',1240,620,.023);
+        playTone('triangle',348,87,.113,.045,0);
+        break;
       case 'breaker':
         playNoise(1.42,.21,'lowpass',310,2210,0);
         playNoise(1.16,.11,'bandpass',3180,480,.54);

@@ -73,7 +73,7 @@ window.IronGame.Progression = (function (D) {
   // US times remain in the save, but they were set over a shorter course.
   function runKey(country,id,mode) {
     const key=[country,id,mode].join('/');
-    return country==='USA' && id==='kizaru'?key+'/orbit':key;
+    return country==='USA' && id==='kizaru'?key+'/orbit2':key;
   }
   function best(save) {
     const key=runKey(D.CHAPTERS[save.selectedStage].code,save.selectedSuit,D.DIFFICULTIES[save.difficulty].name);

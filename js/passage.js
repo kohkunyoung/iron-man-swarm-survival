@@ -20,7 +20,12 @@ window.IronGame.Passage=(function({Data:D,Tactics:T,Audio:A}) {
     const u=sat(at/s.sector.duration);
     let value;
     if (i===3) {
-      if (f) value=mix(1445,1804,ease((f.age-3.65)/15.92));
+      if (f) value=mix(1445,1740,ease((f.age-3.65)/15.92));
+      else if (s.space) {
+        const q=s.space;
+        const here=1740+40*sat(q.age/q.duration)+19*sat((q.time-q.duration)/44);
+        value=s.phase==='reentry'?mix(here,1804,ease(s.clock/q.descent)):here;
+      }
       else if (s.aloft) value=1804+27*sat((at-s.sector.midAt)/(s.sector.duration-s.sector.midAt));
       else value=mix(timeline[3],1445,sat(at/s.sector.midAt));
     } else {
@@ -32,6 +37,7 @@ window.IronGame.Passage=(function({Data:D,Tactics:T,Audio:A}) {
   }
   function message(s) {
     const t=s.clock;
+    if (s.space && t>=3.4) return t<8?'Break the relay links':t<16?'Evade the orbital tugs':'Intercept the CubeSats';
     if (t<3.4) return s.location;
     if (s.encounter===0) return s.midDefeated?'Reach the coast':'Trace the signal';
     if (s.encounter===1) return s.midDefeated?'Follow the fleet':'Cross the harbor';
@@ -216,7 +222,7 @@ window.IronGame.Passage=(function({Data:D,Tactics:T,Audio:A}) {
     if (t>=9.55 && !f.staging) f.staging={x:vessel.x/w,y:vessel.y/h,angle:vessel.angle};
     for (const at of [1.5,2.35,3.2]) cue(f,prev,at,'countdown');
     cue(f,prev,2.8,'clamp');cue(f,prev,3.85,'ignition');cue(f,prev,9.55,'stageSep');
-    cue(f,prev,12.45,'acquire');cue(f,prev,17.38,'hatchOpen');cue(f,prev,18.95,'reentry');
+    cue(f,prev,12.45,'acquire');cue(f,prev,17.38,'hatchOpen');cue(f,prev,18.95,'orbitReady');
     for(const n of f.rocks) {
       if(n.resolved) continue;
       const gap=t-n.at, debris=rock(f,n);

@@ -5,6 +5,7 @@
 (function (D) {
   const titles=['ARMY','NAVY','AIR FORCE','FINAL'];
   const fleet={
+    usa_x37b:'spaceplane',
     // Single images inherited from the original game.
     kor_aegis:'destroyer', jpn_izumo:'carrier', jpn_asev:'destroyer', chn_sichuan:'carrier',
     chn_fujian:'carrier', rus_nakhimov:'destroyer', eur_pang:'carrier', isr_saar:'destroyer',
@@ -42,6 +43,7 @@
   sheet('v16_','jet jet jet jet jet jet jet jet jet jet jet jet jet jet jet jet');
   sheet('v17_','jet jet jet jet jet jet jet jet jet jet jet jet jet jet jet jet');
   const arms={
+    orbiter:'Optical payload bay',
     bracer:'Staggered cannons',flak:'Airburst shells',salvos:'Ripple rockets',scout:'Flanking patrol',
     sonar:'Sonar mines',wake:'Wake torpedoes',vls:'Bow launch',squadron:'Flying wedge',
     bank:'Banking pass',rotary:'Rotor sweep',cluster:'Cluster bombs',scissors:'Scissor turn',
@@ -53,7 +55,7 @@
     executive:'Command fortress', virginia:'Torpedoes', longbow:'Hellfire missiles', pincer:'Bunker busters'
   };
   const sea=['sub','patrol','frigate','destroyer','carrier','landing'];
-  const air=['jet','prop','rotor','command','transport','bomber','drone'];
+  const air=['spaceplane','jet','prop','rotor','command','transport','bomber','drone'];
   D.HULLS=fleet;
   D.medium=kind=>sea.includes(kind)?'sea':air.includes(kind)?'air':'land';
   D.PATTERNS=arms;
@@ -148,6 +150,7 @@
     return 'break';
   };
   const fullFire={
+    orbiter:'Solar eclipse',
     recon:'Mach three exposure', blackout:'Eclipse cascade',
     swarm:'Drone relay', eagle:'Eagle storm', prism:'Prism lattice', reactor:'Twin reactor sweep', rails:'Triple catapult', trench:'Deep-water rupture',
     flight:'All decks launch', broadside:'Rolling broadside', howitzer:'Siege cannon',flak:'Skyburst',
@@ -155,6 +158,8 @@
   };
   // The keys here are also the live shuffle bag and developer's playlist.
   D.FLIGHT_PLANS={
+    usa_x37b:{iris:'Rotating aperture',shear:'Crossed vectors',scan:'Ground track',
+      seed:'CubeSat train',gate:'Narrow pass',pulse:'Pulse echo'},
     usa_blackbird:{snapshots:'Double exposure',parallax:'Parallax',sideLook:'Side-looking radar',
       lineScan:'Strip mapping',sunRun:'Mach dash',doublePrint:'Ghost image'},
     usa_nighthawk:{paveway:'Paveway',scissorsDrop:'Crossing shadows',skipBomb:'Stepping stones',
@@ -477,6 +482,10 @@
       index:serial++,country:'USA',world:false,mid:true,raid:true,hp:hp*D.BOSS_SCALE,intro};
     return {at,id};
   });
+  final.orbital='usa_x37b';
+  D.BOSSES[final.orbital]={id:final.orbital,name:'X-37B',hull:final.orbital,
+    pattern:'orbiter',arms:arms.orbiter,kind:'spaceplane',medium:'air',branch:3,
+    index:serial++,country:'USA',world:false,mid:true,raid:true,orbital:true,hp:18700*D.BOSS_SCALE,intro:3.6};
   D.encounters=sector=>[sector.midboss,...(sector.raids||[]).map(r=>r.id),
-    sector.boss,sector.encore].filter(Boolean);
+    sector.orbital,sector.boss,sector.encore].filter(Boolean);
 })(window.IronGame.Data);

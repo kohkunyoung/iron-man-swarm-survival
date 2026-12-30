@@ -307,6 +307,7 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
         save.selectedSuit!==pilot || save.selectedStage!==country) return;
     const map=D.CHAPTERS[country], {branch:index,part}=Campaign.reviewRoute(map)[checkpoint], sector=map.sectors[index];
     const route=Campaign.usRoute(save.sortie,index,sector,save.rain===true,index===3 && [2,3,6].includes(part));
+    if (part===8 || part===9) {route.chart='usa_terminator';route.location='Low Earth Orbit';route.forecast='Space';}
     if (index===2 && [3,4,5,7].includes(part)) {
       if (part!==4) route.location='Jacksonville';
       route.forecast=route.weather==='Rain'?'Rain at night':'Night';
@@ -419,7 +420,7 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
       const name=b?.attack && D.attackName(b.def,b.attack);
       const support=s.phase==='wave' && s.hazards.find(h=>h.label);
       const action=s.wreck || s.phase==='down'?'Destruction':s.passage?.name || support?.label || name || ({
-        approach:'Entrance',flyby:'Flyover',wave:s.midDefeated?'Second wave':'Opening wave',
+        approach:'Entrance',flyby:'Flyover',reentry:'Reentry',wave:s.space?'Orbital contacts':s.midDefeated?'Second wave':'Opening wave',
         boss:'Engaging',clear:'Complete',depart:'Transfer',salvage:'Exit'
       })[s.phase];
       set(dom.hudTime,'DEV');
@@ -582,9 +583,9 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
       const stop=stops[i];
       b.hidden=!stop;
       if (!stop) {b.textContent='';return;}
-      const label=stop.flight?'Pilot challenge':['Opening','Contact',index===3?'Return':'Pursuit','Encounter','Intercept','Night raid'][stop.part];
-      const boss=D.BOSSES[stop.id], name=stop.flight?.name || boss?.name || (stop.part===0?route.location:index===3?'Atlantic Sunrise':'Reinforcements');
-      const key=stop.flight?(index===3?'usa_launch':index===1?'usa_raptor':stop.flight.art):
+      const label=stop.part===8?'Orbit':stop.part===9?'Orbital duel':stop.flight?'Pilot challenge':['Opening','Contact',index===3?'Return':'Pursuit','Encounter','Intercept','Night raid'][stop.part];
+      const boss=D.BOSSES[stop.id], name=stop.part===8?'Low Earth Orbit':stop.flight?.name || boss?.name || (stop.part===0?route.location:index===3?'Atlantic Sunrise':'Reinforcements');
+      const key=stop.part===8?'usa_terminator':stop.flight?(index===3?'usa_launch':index===1?'usa_raptor':stop.flight.art):
         boss?(boss.id==='usa_fury'?boss.id:boss.hull):index===3 && stop.part===2?(save.sortie%3===0?'usa_sky':'usa_dawn'):route.chart;
       const hull=boss || key==='usa_raptor'?'airframe':'map';
       b.className=stop.flight?'flight':boss?.raid?'intercept':boss?'duel':'sortie';

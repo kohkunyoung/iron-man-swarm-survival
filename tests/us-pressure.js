@@ -10,7 +10,7 @@ global.window=global;
 global.document={addEventListener(){}};
 const root=process.argv[2]||resolve(__dirname,'..');
 for (const f of ['data','missions','atlas','progression','audio','tactics','arsenal','roster',
-                 'abilities','operations','onslaught','formations','passage','campaign'])
+                 'abilities','operations','onslaught','formations','passage','orbital','campaign'])
   require(resolve(root,'js',f+'.js'));
 const {Data:D,Campaign:C,Tactics:T,Progression:P,Arsenal:G}=IronGame;
 const sectors=D.CHAPTERS.find(c=>c.code==='USA').sectors;

@@ -2476,7 +2476,7 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
   }
   function signatures(g,s,shadow) {
     for (const h of s.hazards) {
-      if (!h.signature || h.pending) continue;
+      if (!h.signature || h.pending || h.orbital) continue;
       const {x1:x,y1:y,radius:r}=h;
       const t=sat(h.fired?1-h.life/h.duration:1-h.warn/h.maxWarn);
       g.save();
@@ -3171,7 +3171,7 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
     usa_af1:       ['#fff2d4','#17223d','#090d23',.93]
   };
   function deployment(b,reduced) {
-    if (b.dead || b.cloak || !finishes[b.def?.id]) return 0;
+    if (b.dead || b.cloak || (!finishes[b.def?.id] && !b.def?.orbital)) return 0;
     // Keep a warm hull after the armor sheds. The full finish blooms
     // over it at each combination, then cools back to its hot idle.
     const idle=b.exposed && b.overheatAt!=null ?
@@ -3703,7 +3703,7 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
     if (b) {
       const t=s.wreck?.age??s.clock;
       const pulse=Math.max(0,1-Math.abs(t-D.finishAt(b.def))/.56);
-      const source=b.def.raid?lossCenter(b,t,s.reduced):b;
+      const source=b.def.raid && !b.def.orbital?lossCenter(b,t,s.reduced):b;
       heat(g,source.x,source.y,Math.min(385,b.width*1.32),(.17+.73*pulse)*scale);
     }
   }
