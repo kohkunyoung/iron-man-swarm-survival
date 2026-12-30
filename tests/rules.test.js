@@ -2236,3 +2236,30 @@ test('빔 합성은 루프 경계에서 튀거나 끊기지 않고 일정한 음
     assert.ok(rms>.15 && rms<.48);
   }
 });
+
+test('미국 8기 광분 장갑은 교전 시계에 맞춰 열리고 은신·격추·취소 시 사라진다',()=>{
+  require('../js/us-scenes.js');
+  const {deployment}=IronGame.USScenes;
+  const group=D.CHAPTERS[1].sectors.flatMap(v=>[v.midboss,v.boss]);
+  assert.equal(group.length,8);
+  for(const id of group) {
+    const b={def:D.BOSSES[id],elapsed:1.1};
+    assert.equal(deployment(b,false),0);
+    b.rage={at:1.1,end:4.64};
+    assert.equal(deployment(b,false),0);
+    b.elapsed+=.18;
+    const u=deployment(b,false);
+    assert.ok(u>0 && u<1);
+    assert.equal(deployment(b,true),1);
+    b.elapsed=2;
+    assert.equal(deployment(b,false),1);
+    assert.equal(deployment({...b,cloak:{}},false),0);
+    assert.equal(deployment({...b,dead:true},true),0);
+    assert.equal(deployment({...b,rage:null},false),0);
+    b.elapsed=4.5;
+    assert.ok(deployment(b,false)>0 && deployment(b,false)<1);
+    b.elapsed=4.64;assert.equal(deployment(b,false),0);
+  }
+  for (const def of Object.values(D.BOSSES).filter(d=>d.country!=='USA'))
+    assert.equal(deployment({def,elapsed:2,rage:{at:1,end:4}},true),0);
+});

@@ -764,6 +764,8 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
       }
     }
     g.drawImage(ship,-w/2,-h/2,w,h);
+    const open=fall?0:deployment(b,reduced);
+    unfold(g,b,reduced,open);
     // The radar dome sits above the spinning rotor, at the sprite's center.
     g.save();
     // Integrate the slowing rotor until the gearbox seizes at 0.63 s.
@@ -780,6 +782,14 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
       ray(g,0,0,len,-4,7,'#0e1428ba');
       ray(g,0,-2,len,-6,2,'#91a48fd0');
       ray(g,len*.92,-3,len,-4,4,'#ffcc46');
+      if (open) {
+        ray(g,len*(1-.38*open),-4,len,-4,4,'#ff470b');
+        ray(g,len*(1-.34*open),-5,len,-5,1.6,'#fff4b9');
+        if(!reduced) {
+          g.beginPath();g.arc(0,0,len,-.65*open,0);
+          g.lineWidth=3;g.strokeStyle='#ff730da6';g.stroke();
+        }
+      }
     }
     g.restore();
     g.drawImage(ship,208,346,96,70,-w*.094,-h*.05,w*.188,h*.091);
@@ -795,13 +805,27 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
       g.restore();
     }
   }
-  function tank(g,b,ship,shadow=false) {
+  function tank(g,b,ship,shadow=false,open=0,reduced=false) {
     const {pivotX,pivotY,angle,k,x,y,recoil}=window.IronGame.Campaign.tankGun(b);
     // Reuse the hull armor below the turret to cover the stowed barrel.
     g.save();g.translate(pivotX,pivotY);g.scale(k,k);
     g.drawImage(ship,0,0,254,324,-126,-207,254,324);
     g.drawImage(ship,86,231,19,93,-15,24,31,93);
+    if (open) {
+      g.save();g.scale(1/k,1/k);g.translate(b.x-pivotX,b.y-pivotY);
+      unfold(g,b,reduced,open);g.restore();
+    }
     g.rotate(-angle);
+    if (open) {
+      g.save();g.globalAlpha*=open;
+      for (const d of [-1,1]) {
+        const offset=d*(11+8*open);
+        ray(g,offset,12,offset,140-recoil,17,'#0b0f1b');
+        ray(g,offset,13,offset,136-recoil,12,'#555c6b');
+        for (let j=0;j<7;j++)ray(g,offset,19+j*15-recoil,offset,28+j*15-recoil,7,'#ff8f1a');
+      }
+      g.restore();
+    }
     g.beginPath();
     g.moveTo(-18,-4);g.lineTo(18,-4);g.lineTo(12,58);g.lineTo(12,186);
     g.lineTo(-12,186);g.lineTo(-12,58);g.closePath();g.clip();
@@ -958,6 +982,7 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
     g.beginPath();g.ellipse(0,6,w*.33,h*.51,0,0,tau);g.fill();
     g.globalAlpha=surface;
     g.drawImage(ship,-w/2,-h/2,w,h);
+    if (!fall) unfold(g,b,reduced,deployment(b,reduced));
     for (let i=0;i<(reduced?20:96);i++) {
       const v=(time*.75+seed(i))%1;
       const dy=seed(i+73)-.5, spread=1-surface;
@@ -1474,6 +1499,291 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
     }
     g.restore();
   }
+  // All dimensions below are local to the hull. Only the outer armor moves:
+  // weapon pivots, impact markers and hit masks stay on the original hardpoints.
+  const rigs={
+    usa_apache:    [176,264,'#ff681f','#ffdb76'],
+    usa_abrams:    [164,254,'#ff560c','#ffec92'],
+    usa_sub:       [147,309,'#00c9ff','#aafff7'],
+    usa_ford:      [386,250,'#ff7119','#fff0a5'],
+    usa_raptor_mid:[230,310,'#12c8ff','#c8ffff'],
+    usa_raider:    [386,104,'#ff7d16','#ffefd2'],
+    usa_fury:      [223,256,'#ff4921','#ffcd5a'],
+    usa_f47:       [386,193,'#ae6bff','#e7faff']
+  };
+  function deployment(b,reduced) {
+    if (!b.rage || b.dead || b.cloak || !rigs[b.def.id]) return 0;
+    if (reduced) return 1;
+    return smooth((b.elapsed-b.rage.at)/.39)*smooth((b.rage.end-b.elapsed)/.32);
+  }
+
+  // Cut steel, engraved ribs, glowing seams and fasteners. Paint each moving
+  // component once and animate its hinges rather than redrawing its detail.
+  const hardware=new Map();
+  function part(name,ink,hot) {
+    const key=name+ink;
+    if (hardware.has(key)) return hardware.get(key);
+    const tile=document.createElement('canvas'), size=104;
+    tile.width=tile.height=4*size;
+    const c=tile.getContext('2d');
+    c.scale(2,2);c.translate(size,size);
+    c.lineJoin='round';
+    function path(points) {
+      c.beginPath();
+      for(let i=0;i<points.length;i+=2)c.lineTo(points[i],points[i+1]);
+      c.closePath();
+    }
+    function steel(points,light=false) {
+      path(points);
+      c.strokeStyle='#05091a';c.lineWidth=4;c.stroke();
+      const grad=c.createLinearGradient(-18,-27,31,35);
+      for(const [i,v] of [[0,'#151c30'],[.23,'#54617a'],[.245,'#202a43'],[.58,'#0d1426'],[.79,'#434d66'],[1,'#110f21']])
+        grad.addColorStop(i,v);
+      c.fillStyle=grad;c.fill();c.strokeStyle=light?'#d8e4ee':'#8992aa';c.lineWidth=1.1;c.stroke();
+      c.save();c.clip();c.translate(-1,-2);path(points);
+      c.strokeStyle='#040914';c.lineWidth=3;c.stroke();
+      c.translate(2,3);path(points);
+      c.strokeStyle='#dae8ff99';c.lineWidth=1;c.stroke();
+      // Sparse scoring and rivet heads keep the finish close to the sprite art.
+      for(let j=0;j<154;j++) {
+        c.fillStyle=j%2?'#c0e2ff35':'#02081e77';
+        c.fillRect(seed(j)*126-27,seed(j+256)*163-73,1+seed(j+90)*4,1);
+      }
+      c.restore();
+    }
+    function bar(x,y,X,Y,r=2) {
+      ray(c,x,y,X,Y,r+3,'#050817');
+      ray(c,x,y,X,Y,r+1,ink);
+      ray(c,x,y,X,Y,r*.42,hot);
+    }
+    function bolt(x,y,r) {
+      circle(c,x,y,r+1,'#040915');circle(c,x,y,r,'#a6adbe');
+      circle(c,x,y+.5,r*.76,'#1b243b');circle(c,x,y,r*.44,ink);
+    }
+    function vent(x,y,w,n) {
+      c.fillStyle='#060816';c.fillRect(x-2,y-2,w+4,n*5+3);
+      for(let i=0;i<n;i++) {
+        ray(c,x,y+5*i,x+w,y+5*i-1,3,ink);
+        ray(c,x,y+5*i,x+w*.65,y+5*i-.65,1,hot);
+        ray(c,x,y+5*i+2,x+w,y+5*i+1,1,'#79839c');
+      }
+    }
+    if(name==='salvo') {
+      steel([-19,-20,5,-37,21,-30,24,6,16,27,-16,27,-21,10]);
+      vent(-9,-22,20,3);
+      for(let i=-1;i<=1;i++) {
+        const x=i*13;
+        steel([x-6,0,x,-8,x+6,0,x+6,24,x-6,24]);
+        bar(x,-1,x,12,1);
+        for(let j=0;j<2;j++) {
+          const y=19+j*10-Math.abs(i)*4;
+          bolt(x,y,6.4);circle(c,x,y,4.7,'#140911');circle(c,x,y,2.85,ink);
+          circle(c,x,y+1,1.65,hot);
+        }
+      }
+      bar(20,-24,21,5);
+    } else if(name==='brace') {
+      steel([-18,-49,5,-58,13,-49,21,-8,17,39,1,54,-20,45,-12,8]);
+      steel([-5,-42,9,-35,12,26,2,39,-11,31,0,-8],true);
+      vent(-3,-26,10,8);bar(14,-29,18,0);bar(17,2,14,31);
+      for(const y of [-42,28,42])bolt(1,y,3.2);
+      for(let j=0;j<3;j++)ray(c,-14+j*6,36,-8+j*6,42,3,'#ffc559');
+    } else if(name==='silo') {
+      steel([-12,-54,7,-47,17,-30,16,32,6,47,-14,53,-18,8]);
+      for(let i=0;i<5;i++) {
+        const y=-32+16*i;
+        bolt(0,y,8);circle(c,0,y,6,'#050922');circle(c,0,y,4.7,ink,1.4);
+        ray(c,-4,y-1,4,y-1,1,hot);
+      }
+      bar(13,-28,13,29);
+      for(let j=0;j<4;j++)ray(c,-14,j*19-36,-10,j*19-25,3,'#eca538');
+    } else if(name==='tower') {
+      steel([-17,24,-14,-16,-6,-54,9,-64,17,-58,19,-19,25,22,12,32,-6,32]);
+      steel([-5,-22,-1,-45,11,-50,15,-42,13,-18,4,6]);
+      bar(12,-53,15,-23);vent(-4,-13,17,6);
+      for (const y of [-24,20])bolt(5,y,4);
+      for(let i=0;i<3;i++)bar(-11,-3+i*8,-13,2+i*8,1.5);
+      bar(-8,24,15,24);
+    } else if (name==='bay') {
+      steel([-27,-13,16,-21,30,-11,20,19,-28,13]);
+      for(let i=-2;i<=2;i++){
+        const x=i*9;
+        c.fillStyle='#08091a';c.fillRect(x-4,-9,8,19);
+        ray(c,x,-8,x,10,4,'#9cacc7');
+        bar(x,2,x,11,2);circle(c,x,10,1.6,hot);
+      }
+      bar(-21,-12,17,-16);
+    } else if(name==='sickle') {
+      steel([-17,-23,13,-35,39,-55,28,10,4,61,-6,82,-3,25,-14,5]);
+      steel([2,-14,34,-47,23,5,2,51,10,5],true);
+      bar(31,-37,21,2);bar(20,5,2,49,3);
+      vent(-8,-16,13,5);bolt(0,15,4);
+    } else if(name==='prism') {
+      steel([-14,39,-9,-21,60,-69,54,-32,34,13,9,40,-18,58],true);
+      steel([-3,7,49,-51,35,-6,7,25]);
+      bar(2,10,47,-45,4);bar(8,23,35,-5,1.5);bar(37,-9,54,-47,1.5);
+      for(let i=0;i<4;i++)ray(c,5+i*8,-24-i*5,9+i*8,-25-i*6,2,'#b2efff');
+      bolt(-3,28,5);
+    } else if (name==='talon') {
+      steel([-13,-6,33,-58,74,-73,53,-42,9,27,-18,37]);
+      steel([-3,-5,41,-54,65,-67,16,-3,0,15],true);
+      bar(2,2,55,-59,3);bar(4,14,30,-17,1);
+      bolt(-5,15,4);
+    }
+    hardware.set(key,tile);return tile;
+  }
+  // Retain the sprite's engraved highlights and alpha. Never read pixels:
+  // the same finish works on local file URLs and in the portable edition.
+  const armor=new WeakMap();
+  let transition;
+  function ragePlating(b,ship,amount) {
+    if (!amount) return ship;
+    if (!armor.has(ship)) {
+      const [,,ink,hot]=rigs[b.def.id], tile=document.createElement('canvas');
+      const w=tile.width=ship.width,h=tile.height=ship.height;
+      const c=tile.getContext('2d');
+      c.drawImage(ship,0,0);
+      c.globalCompositeOperation='multiply';
+      const wash=c.createLinearGradient(0,0,w,0);
+      for(const [i,v] of [[0,ink],[.16,'#343655'],[.36,'#9a93aa'],[.46,ink],[.5,'#dddce6'],
+          [.54,ink],[.64,'#9a93aa'],[.84,'#343655'],[1,ink]])wash.addColorStop(i,v);
+      c.fillStyle=wash;c.fillRect(0,0,w,h);
+      c.globalCompositeOperation='overlay';c.drawImage(ship,0,0);
+      c.globalCompositeOperation='screen';c.globalAlpha=.72;
+      c.strokeStyle=hot;c.lineWidth=Math.max(2,w*.004);
+      for(const d of [-1,1]){
+        c.beginPath();c.moveTo(w*(.5+d*.43),0);c.lineTo(w*(.5+d*.18),h*.47);
+        c.lineTo(w*(.5+d*.125),h*.55);c.lineTo(w*(.5+d*.06),h*.93);c.stroke();
+      }
+      c.globalAlpha=1;c.globalCompositeOperation='destination-in';c.drawImage(ship,0,0);
+      armor.set(ship,tile);
+    }
+    const painted=armor.get(ship);
+    if (amount===1) return painted;
+    // There is only one active boss. Blend the two skins in a single reusable
+    // buffer so material, opacity and wing articulation change in sync.
+    transition??=document.createElement('canvas');
+    if (transition.width!==ship.width || transition.height!==ship.height) {
+      transition.width=ship.width;transition.height=ship.height;
+    }
+    const c=transition.getContext('2d');
+    c.globalCompositeOperation='copy';c.globalAlpha=1;
+    c.drawImage(ship,0,0);
+    c.globalCompositeOperation='source-atop';c.globalAlpha=amount;
+    c.drawImage(painted,0,0);
+    return transition;
+  }
+  // Called on the hull layer before the rotor, barrel, gun turrets and hit cues.
+  function unfold(g,b,reduced,amount) {
+    if (!amount) return;
+    const id=b.def.id,[w,h,ink,hot]=rigs[id],age=b.elapsed-b.rage.at;
+    const pulse=reduced?.82:.84+.16*Math.sin(15*age);
+    const lock=smooth((amount-.3)/.7);
+    g.save();g.globalAlpha*=amount;g.scale(b.width/w,b.height/h);
+    function add(key,x,y,angle=0,k=1) {
+      g.save();g.translate(x,y);g.rotate(angle);g.scale(k,k);
+      const tile=part(key,ink,hot);
+      g.drawImage(tile,-104,-104,208,208);g.restore();
+    }
+    function trace(x,y,X,Y,r=2) {
+      ray(g,x,y,X,Y,r+5,'#070a19');
+      ray(g,x,y,X,Y,r+2,ink);
+      ray(g,x,y,X,Y,r,hot);
+    }
+    function rim(x,y,r) {
+      circle(g,x,y,r+4,'#0b1022',5);
+      circle(g,x,y,r+2,'#b9c4d7',1);
+      circle(g,x,y,r,ink,3);
+      circle(g,x,y,r-2,hot,1);
+    }
+    for (const side of [-1,1]) {
+      g.save();g.scale(side,1);
+      const live=!b.parts[side<0?0:1].dead;
+      switch(id) {
+        case 'usa_apache':
+          trace(12,13,31,27,2);
+          if(live) {
+            trace(55,23,57+41*amount,9);
+            add('salvo',58+40*amount,23,-.47+.44*amount,1.1);
+          }
+          trace(5,36,13,51,1.5);
+          if (!b.parts[2].dead) trace(20,-17,20,-4);
+          break;
+        case 'usa_abrams':
+          // Open the stabilizers and reveal the glowing recoil rails.
+          add('brace',59+35*amount,-9,-.44+.32*amount,1.23);
+          trace(33,-8,47,-30,3);trace(39,0,46,-13,1);
+          trace(10,-89,32,-81,2);
+          if(live) trace(28,8,48,19);
+          break;
+        case 'usa_sub':
+          if (live) {
+            add('silo',20+29*amount,-57,.24*(1-amount),.95);
+            trace(18,-93,34,-98);
+          }
+          add('sickle',25+21*amount,39,.75-.24*amount,.74);
+          trace(13,117,28,66);trace(10,121,5,134,1);
+          break;
+        case 'usa_ford':
+          if(live) {
+            add('tower',97+27*amount,-31,.98-.86*amount,1.05);
+            trace(77,24,111,15,2);
+          }
+          trace(25,-41,50,1,3);trace(61,18,89,10,2);
+          trace(11,80,68,53,2);
+          break;
+        case 'usa_raptor_mid':
+          add('sickle',49+24*amount,-28,.7*amount-.44,1.04);
+          trace(24,-20,16,51,2);trace(16,51,4,86,2);
+          if (!b.parts[2].dead) trace(33,-61,46,-111,2);
+          break;
+        case 'usa_raider':
+          if (live) add('bay',107+19*amount,-21+25*amount,-.22,1.12);
+          add('talon',53+18*amount,-6,.69-.30*amount,.96);
+          trace(12,29,49,8,2);trace(53,6,87,-5,1.3);
+          break;
+        case 'usa_fury':
+          add('talon',40+22*amount,-28,.35-.56*amount,.78);
+          if(live) add('bay',66,-17+21*amount,-.44,.73);
+          trace(12,9,18,49,2);trace(17,54,6,76);
+          break;
+        case 'usa_f47':
+          // Two independent wing hinges on each side form the prism crown.
+          add('prism',38+18*amount,-12,.7-.96*amount,1.15);
+          add('prism',83+30*lock,0,1.14-.73*lock,.92);
+          add('sickle',39+15*lock,19,.42-.14*lock,.80);
+          trace(103,14,175,0,2);trace(18,60,5,81,2);
+          trace(11,-35,33,-68,1.5);
+          break;
+      }
+      g.restore();
+    }
+    if(id==='usa_f47' || id==='usa_ford' || id==='usa_fury') {
+      const y=id==='usa_ford'?35:id==='usa_f47'?10:-45;
+      const r=id==='usa_f47'?32:id==='usa_ford'?18:16;
+      g.save();g.translate(0,y);
+      rim(0,0,r);
+      g.rotate(reduced?0:age*1.8);
+      for (let j=0;j<6;j++) {
+        g.rotate(tau/6);
+        ray(g,r+1,-4,r+1,4,6,'#11142c');
+        ray(g,r+2,-3,r+2,3,2,hot);
+      }
+      g.restore();
+    }
+    if(!b.parts[2].dead && id==='usa_apache')rim(0,0,17);
+    if (!reduced && lock>0) {
+      const span=id==='usa_sub'?39:w*.36;
+      for(const side of [-1,1]) {
+        g.save();g.globalCompositeOperation='lighter';g.globalAlpha*=lock*pulse*.4;
+        const x=side*span;
+        const a=g.createRadialGradient(x,0,0,x,0,42);
+        a.addColorStop(0,ink);a.addColorStop(1,ink+'00');
+        g.fillStyle=a;g.fillRect(x-42,-42,84,84);g.restore();
+      }
+    }
+    g.restore();
+  }
   function battleWear(g,b,ship,time,reduced) {
     if (!seams[b.def.id] || b.cloak || b.dead || !b.wear && !b.rage) return;
     g.save();g.translate(b.x,b.y);g.rotate(b.bank||0);
@@ -1494,6 +1804,20 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
     const hot=jets && !nozzles.dead?nozzles.ports:b.parts.slice(0,2).filter(p=>!p.dead);
     if (!hot.length) hot.push(b.parts[3]);
     for(const o of hot) {
+      if (jets && !nozzles.dead && (id==='usa_f47' || id==='usa_raptor_mid' || id==='usa_fury')) {
+        const [,,ink,tint]=rigs[id];
+        const length=35+flare*(id==='usa_f47'?56:28);
+        g.save();g.translate(o.x,o.y);g.rotate(b.bank||0);
+        const flame=g.createLinearGradient(0,0,0,-length);
+        flame.addColorStop(0,tint);flame.addColorStop(.32,ink);flame.addColorStop(1,ink+'00');
+        g.globalCompositeOperation='lighter';
+        for (const side of [-1,1]) {
+          g.beginPath();g.moveTo(-12,0);g.lineTo(4*side,-length);
+          g.lineTo(12,0);g.fillStyle=flame;g.fill();
+        }
+        ray(g,-15,0,15,0,3,tint);ray(g,0,0,0,-length*.38,4,'#ffffff');
+        g.restore();continue;
+      }
       heat(g,o.x,o.y,42,flare);
       const len=jets?25+24*flare:11;
       const dx=jets?Math.sin(b.bank||0)*len:0;
@@ -1592,5 +1916,5 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
     }
   }
 
-  return {battleWear,terrainScars,seaWake,lightSpill,pressure,blast,whiteout,payload,submarine,stealth,apache,rotorShade,tank,signatures,title,remains,explode,shake,depart,fade,approach,fireball};
+  return {deployment,ragePlating,unfold,battleWear,terrainScars,seaWake,lightSpill,pressure,blast,whiteout,payload,submarine,stealth,apache,rotorShade,tank,signatures,title,remains,explode,shake,depart,fade,approach,fireball};
 })(window.IronGame);

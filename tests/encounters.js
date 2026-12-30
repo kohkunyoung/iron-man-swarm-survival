@@ -51,6 +51,28 @@ async () => {
         for(let j=0;j<45 && s.boss.cloak;j++) C.advance(s,.1);
         const b=s.boss;
         check(!b.cloak,'Cloaked '+id);
+        if (!sortie) {
+          // Compare identical poses without projectiles, including damaged mounts.
+          const saved=b.rage,coords=()=>JSON.stringify(b.parts.map(p=>p.ports));
+          const original=coords();
+          const pose=age=>{
+            b.rage=age==null?null:{at:b.elapsed-age,end:b.elapsed-age+3.54};
+            R.renderGame(s);
+            return g.getImageData(0,80,canvas.width,Math.floor(canvas.height*.35)).data;
+          };
+          const basic=pose(null);
+          pose(.17);
+          const armed=pose(.86);
+          let changed=0;
+          for(let j=0;j<basic.length;j+=4) if(Math.abs(basic[j]-armed[j])>30) changed++;
+          check(changed>500,'Missing rage armor '+id);
+          const dead=b.parts[0].dead;
+          b.parts[0].dead=true;b.parts[0].brokenAt=s.time;s.reduced=true;
+          pose(.05);
+          b.parts[0].dead=dead;s.reduced=false;
+          pose(3.39);b.rage=saved;
+          check(original===coords() && g.globalAlpha===1 && g.globalCompositeOperation==='source-over','Rage altered mounts '+id);
+        }
         for (let n=0;n<2;n++) T.hit(s,b.parts[3],b.parts[3].max);
         R.renderGame(s);
         check(s.phase==='boss' && !!b.dead,'Exit '+id);

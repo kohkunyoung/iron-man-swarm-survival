@@ -536,7 +536,7 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
     }
     g.restore();
   }
-  function drawUSABoss(b,ship,time,reduced) {
+  function drawUSABoss(b,ship,time,reduced,open) {
     if (b.cloak) { US.stealth(g,b,ship,reduced);return; }
     const {x,y,width:w,height:h}=b;
     const wing=b.def.pattern==='pincer';
@@ -556,7 +556,7 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
         rect(x+u*w*.38,y+h*(.48-.24*t)+6*sin(i+time*5),3+(i%8),2,i%3?'#93eaffaa':'#ffffff');
       }
     }
-    if (b.def.pattern==='sentinel' && !b.parts[2].dead) {
+    if (b.def.pattern==='sentinel' && !open && !b.parts[2].dead) {
       for (const o of b.parts[2].ports) {
         const trail=34+sin(time*34)*8;
         rect(o.x-5,o.y-trail,11,trail,'#47affca3');
@@ -567,8 +567,13 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
       US.submarine(g,b,ship,time,reduced);
       if (b.age<1) return;
     } else if (b.mid) US.apache(g,b,ship,time,reduced);
-    else if (b.def.pattern==='cannon') US.tank(g,b,ship);
-    else g.drawImage(ship,round(x-w/2),round(y-h/2),round(w),round(h));
+    else if (b.def.pattern==='cannon') US.tank(g,b,ship,false,open,reduced);
+    else {
+      g.drawImage(ship,round(x-w/2),round(y-h/2),round(w),round(h));
+      if (open) {
+        g.save();g.translate(x,y);US.unfold(g,b,reduced,open);g.restore();
+      }
+    }
     for (const t of b.parts) for (const o of t.ports) {
       if (carrier && t.index<2) {
         fordBattery(t,time,reduced);
@@ -615,12 +620,17 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
       }
     }
     if (b.cloak?.type==='raptor') return WorldArt.raptor(g,b,image,reduced);
-    const veil=!b.cloak && !b.ambush && !(b.rear && b.rage) && (b.def.pattern==='veil' || D.isStealth(b.def.hull));
-    const shade=veil?stealth(b.elapsed,reduced,b.def.hull):1;
+    const open=US.deployment(b,reduced);
+    const veil=!b.cloak && !b.ambush && !(b.rear && b.rage) && open<1 && (b.def.pattern==='veil' || D.isStealth(b.def.hull));
+    const shade=veil?open+(1-open)*stealth(b.elapsed,reduced,b.def.hull):1;
+    const skin=US.ragePlating(b,image,open);
     if (veil) { g.save();g.globalAlpha=shade; }
+    // A transitioning skin is reused between hulls. Cache shadows against
+    // the immutable original, which has the exact same silhouette.
+    if (open && open<1) silhouettes.set(skin,silhouette(image));
     if (b.def.pattern==='emals') fujian(b,image,time,reduced);
-    else if (b.def.world) WorldArt.hull(g,b,image,time,reduced,shadow);
-    else drawUSABoss(b,image,time,reduced);
+    else if (b.def.world) WorldArt.hull(g,b,skin,time,reduced,shadow,false,open);
+    else drawUSABoss(b,skin,time,reduced,open);
     US.battleWear(g,b,image,time,reduced);
     if (veil) {
       g.restore();
