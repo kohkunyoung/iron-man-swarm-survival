@@ -163,6 +163,27 @@ test('두 드롭만 생성, 벽 반사, SP 누적, 구버전 아이템 거부',(
   assert.equal(T.points,undefined);assert.equal(s.items.length,1);
 });
 
+test('키자루 Q는 착탄점을 고정하고 0.34초에 전 방향으로 한 번만 폭발한다',t=>{
+  baseDamage(t);
+  const s=usaEncounter(0);
+  s.sp=10;
+  const direct=target(s,210,250), rear=target(s,275,315), outside=target(s,380,425);
+  assert.ok(A.use(s,0));
+  const q=s.skills[0];
+  A.update(s,.28);
+  assert.deepEqual(q.impact,{x:210,y:250});
+  assert.ok(!q.blast && direct.hp===99560 && rear.hp===100000);
+  s.player.x+=75;
+  A.update(s,.061);
+  assert.ok(q.blast && s.sp===0);
+  assert.equal(q.radius,Math.min(202,D.WIDTH*.39));
+  assert.deepEqual(q.impact,{x:210,y:250});
+  assert.deepEqual([direct.hp,rear.hp,outside.hp],[98460,98900,100000]);
+  A.update(s,.75);
+  assert.equal(s.skills.length,0);
+  assert.equal(rear.hp,98900);
+});
+
 test('파일럿 다섯 명의 기술 비용, 중복 차단과 전용 공격',()=>{
   assert.deepEqual(D.SKILLS.map(k=>k.cost),[10,20,30,40]);
   for (const id of Object.keys(D.SUITS)) {

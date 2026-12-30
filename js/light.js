@@ -61,34 +61,69 @@ window.IronGame.Light=(function({Data:D,Stages,Abilities:Skills,USScenes:US}) {
       }
     }
     g.restore();
-    if (!v) return;
-    const r=c.radius, edge=r*(1-(1-v)**4);
+    if (c.blast) laserDome(g,s,x,y,c.radius,v);
+  }
+
+  function laserDome(g,s,x,y,r,v) {
+    const reduced=s.reduced;
+    const rise=1-(1-v)**6;
+    const radius=r*(.09+.91*rise);
+    // Keep the contact point inside the cap even for shots at the top edge.
+    const base=Math.min(radius*.78,Math.max(0,radius+10-y));
+    const fade=sat((1-v)*2.25);
+    const alpha=g.globalAlpha*fade*(reduced?.6:1);
     g.save();
-    const alpha=g.globalAlpha;
-    g.globalAlpha=alpha*(1-v);
-    const atlas=Stages.hull('flare');
-    // Crossfade successive hand-painted stages while the expanding front outruns the smoke.
-    const frame=sat(v**.68)*5;
-    const size=r*(.42+1.68*(1-(1-v)**6));
-    if (atlas) for(let j=0;j<6;j++) {
-      const weight=1-Math.abs(j-frame);
-      if (weight<=0) continue;
-      g.globalAlpha=alpha*weight**.58*sat((1-v)*3.2)*(s.reduced?.58:.95);
-      g.drawImage(atlas,j%3*512,Math.floor(j/3)*512,512,512,x-size/2,y-size/2-v*r*.19,size,size);
+    g.translate(x,y+base);
+    g.globalAlpha=alpha;
+    const shock=radius*(1+.42*v);
+    function footprint(size,width,color) {
+      g.beginPath();g.ellipse(0,0,size,size*.18,0,0,tau);
+      g.strokeStyle=color;g.lineWidth=width;g.stroke();
     }
-    g.globalAlpha=alpha*(1-v);
-    ring(g,x,y,edge,1+6*(1-v),'#ffb234');
-    ring(g,x,y,edge*.96,1.5,'#fff9cf');
-    if (!s.reduced) {
-      g.save();g.translate(x,y);g.scale(1,.26);
-      ring(g,0,0,edge*1.38,4,'#ffe491'); g.restore();
-      for(let j=0;j<36;j++) {
-        const a=2.4*j,d=edge*(.63+.7*seed(j)),px=x+Math.cos(a)*d,py=y+Math.sin(a)*d+v*v*50;
-        stroke(g,px,py,px-Math.cos(a)*23*(1-v),py-Math.sin(a)*23*(1-v),2,'#ff913d');
-        stroke(g,px,py,px-Math.cos(a)*12*(1-v),py-Math.sin(a)*12*(1-v),1.5,'#fffacc');
+    footprint(shock,5*(1-v)+1,'#ff981e99');
+    footprint(shock,1.8,'#fff5bf');
+    // The upper shell and the near half of its footprint share one silhouette.
+    g.save();
+    g.beginPath();
+    g.arc(0,0,radius,Math.PI,tau);
+    g.ellipse(0,0,radius,radius*.18,0,0,Math.PI);
+    g.closePath();
+    g.clip();
+    const shell=g.createRadialGradient(0,0,0,0,0,radius);
+    shell.addColorStop(0,'#ffffee');
+    shell.addColorStop(.35,'#ffef75dc');
+    shell.addColorStop(.72,'#ff821b79');
+    shell.addColorStop(.91,'#ffae199b');
+    shell.addColorStop(.98,'#fff476ed');
+    shell.addColorStop(1,'#fffde1');
+    g.fillStyle=shell;
+    g.fillRect(-radius,-radius,2*radius,radius*1.2);
+    // Animate the existing painted fire inside the shell, never below its lip.
+    const atlas=Stages.hull('flare'), frame=5*v**.68;
+    const size=radius*1.83;
+    if (atlas) for (let j=Math.floor(frame);j<=Math.min(5,Math.floor(frame)+1);j++) {
+      g.globalAlpha=alpha*(1-Math.abs(j-frame))*.82;
+      g.drawImage(atlas,j%3*512,Math.floor(j/3)*512,512,512,-size/2,-size*(.57+.19*v),size,size);
+    }
+    g.globalAlpha=alpha;
+    glow(g,0,-radius*.12,radius*(.86-.48*v),'#ffdc40');
+    g.restore();
+    g.beginPath();g.arc(0,0,radius,Math.PI,tau);
+    g.strokeStyle='#fffbd4';g.lineWidth=2+3*(1-v);g.stroke();
+    footprint(radius,2.5,'#fffed5');
+    if (!reduced) {
+      // Short, tapered ejecta fan away from the rim, then fall under gravity.
+      g.globalCompositeOperation='lighter';
+      for (let j=0;j<26;j++) {
+        const a=Math.PI*(j+.2+.6*seed(j))/26, dx=Math.cos(a),dy=-Math.sin(a);
+        const d=radius*(.92+(.28+.48*seed(j+27))*Math.sqrt(v));
+        const px=dx*d,py=dy*d+v*v*r*.44;
+        const len=(1-v)*(7+seed(j)*24);
+        stroke(g,px,py,px-dx*len,py-dy*len,2,'#ff9f2a');
+        stroke(g,px,py,px-dx*len*.52,py-dy*len*.52,1.3,'#fffbb9');
       }
+      glint(g,0,-base,r*(.38-.32*v),v);
     }
-    glint(g,x,y,r*(.6-v*.56),v);
     g.restore();
   }
 

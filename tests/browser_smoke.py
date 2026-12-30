@@ -553,6 +553,24 @@ def check_ui(page, url):
       s.bullets=[];
     }""")
     run("artReady('yasakani','sunburst','techniques','flare')")
+    # Q has a lit upper shell and a shallow elliptical base. Check its silhouette
+    # without letting a moving map, damage label or second skill bias the sample.
+    run('''() => {
+      const canvas=document.createElement('canvas');
+      canvas.width=360;canvas.height=300;
+      const g=canvas.getContext('2d');
+      const q={id:'strike',impact:{x:180,y:165},radius:105,blast:true,elapsed:.64};
+      const alpha=(x,y)=>g.getImageData(x,y,1,1).data[3];
+      for (const reduced of [false,true]) {
+        g.clearRect(0,0,360,300);
+        g.globalAlpha=.8;
+        IronGame.Light.skill(g,{...s,reduced},q);
+        if (alpha(180,85)<20 || alpha(115,125)<18 || alpha(180,248)>0)
+          throw Error('Q hemisphere shape');
+        if (Math.abs(g.globalAlpha-.8)>.001 || g.globalCompositeOperation!=='source-over')
+          throw Error('Q canvas state');
+      }
+    }''')
     # The charge faces the viewer and the barrage faces the enemies.
     run('''() => {
       window.poses=new Set();
