@@ -2044,3 +2044,24 @@ test('포드 양쪽 이온포는 2차 예고를 기다리고 포구에서만 발
   T.hit(s,b.parts[1],1e6);
   assert.equal(s.hazards.length,0);
 });
+
+test('미국 중간보스는 짧게 정지 후 전장만 감속하고 실제 격파 시계로 후속 편대를 재개한다',()=>{
+  for (const {midboss} of D.CHAPTERS[1].sectors) {
+    const s=fresh('kizaru',1),b=boss(s,midboss);
+    const core=b.parts[3];
+    T.hit(s,core,1e8);T.hit(s,core,1e8);
+    C.advance(s,1/120);
+    const start=s.time;
+    assert.equal(s.phase,'down');
+    C.advance(s,.06);
+    assert.equal(s.time,start);
+    C.advance(s,.5);
+    assert.ok(s.time-start>.12 && s.time-start<.15);
+    const t=s.clock;s.mode='paused';C.advance(s,1);
+    assert.equal(s.clock,t);
+    s.mode='playing';C.advance(s,.85);
+    assert.ok(s.clock>D.finishAt(b.def) && s.falling===b);
+    C.advance(s,.1);
+    assert.equal(s.phase,'wave');
+  }
+});

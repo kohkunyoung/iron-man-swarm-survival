@@ -343,10 +343,42 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
     }
     g.restore();
   }
+  // Separate the outward shock from the slower incandescent debris. The
+  // pressure front reaches the screen edges while the center is still bright.
+  function pressure(g,b,t,reduced) {
+    const age=t-D.finishAt(b.def);
+    if (age<0 || age>.69 || b.def.country!=='USA') return;
+    const u=age/.69, k=1-(1-u)**3, water=b.def.medium==='sea';
+    const r=(b.mid?147:258)*(b.def.branch===3?1.18:1);
+    const center=b.mid?b:b.parts[3];
+    g.save();g.translate(center.x,center.y+(b.mid?32:0));
+    const shine=g.createRadialGradient(0,0,0,0,0,r);
+    shine.addColorStop(0,'#fffee9');shine.addColorStop(.28,water?'#ffd69b':'#ffb54e');
+    shine.addColorStop(1,'#ff661000');
+    g.globalCompositeOperation='lighter';
+    g.globalAlpha=(reduced?.18:.68)*(1-u)**4;
+    circle(g,0,0,r,shine);
+    if(!reduced) {
+      for (let i=0;i<42;i++) {
+        const a=i*2.4, x=Math.cos(a),y=Math.sin(a);
+        const d=(.16+u*.85)*r*(.39+seed(i)*1.37);
+        const gravity=u*u*94;
+        g.globalAlpha=(1-u)**1.45;
+        ray(g,x*d,y*d+gravity,x*(d+9),y*(d+9)+gravity,1+seed(i+85)*2,water?'#abdfff':'#ffd174');
+      }
+      g.scale(1,water?.46:.83);
+      g.globalAlpha=(1-u)**2;
+      circle(g,0,0,21+r*k,water?'#bcfaff':'#fff6cf',1+(1-u)*5);
+      circle(g,0,0,18+r*k*.9,'#ffac5c',2);
+    }
+    g.restore();
+  }
   function explode(g,s) {
     const {boss:b,age:t}=s.wreck;
     const water=b.def.medium==='sea';
-    remains(g,b,sat((t-.1)/2.14),s.reduced);
+    const u=sat((t-.1)/2.14);
+    // Hold the broken hull in the blast, then accelerate the pieces away.
+    remains(g,b,b.def.country==='USA'?u*(.46+.54*u):u,s.reduced);
     g.save();
     g.translate(b.x,b.y);
     const [left,right,motor,core]=b.parts,second=motor.ports[1] || motor;
@@ -361,6 +393,7 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
       g.restore();
     });
     g.restore();
+    pressure(g,b,t,s.reduced);
     if (!s.reduced) {
       g.fillStyle='rgba(255,233,177,'+(.32*pulse(t))+')';
       g.fillRect(0,0,D.WIDTH,D.HEIGHT);
@@ -733,7 +766,7 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
     g.save();
     // Integrate the slowing rotor until the gearbox seizes at 0.63 s.
     const spin=Math.min(fall,.63);
-    const phase=13*(t-fall+spin-spin*spin/1.26);
+    const phase=13*((b.rotorEpoch??(t-fall))+spin-spin*spin/1.26);
     g.rotate(phase);
     for (let i=0;i<4;i++) {
       g.rotate(Math.PI/2);
@@ -1354,5 +1387,5 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
     }
     g.globalAlpha=1;
   }
-  return {blast,whiteout,payload,submarine,stealth,apache,rotorShade,tank,signatures,title,remains,explode,shake,depart,fade,approach,fireball};
+  return {pressure,blast,whiteout,payload,submarine,stealth,apache,rotorShade,tank,signatures,title,remains,explode,shake,depart,fade,approach,fireball};
 })(window.IronGame);

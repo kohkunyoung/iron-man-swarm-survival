@@ -1409,7 +1409,8 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
     A.playEvolution();
   }
   function flow(s,dt) {
-    s.clock+=dt;
+    // Keep the destruction cue and handoff on the same unscaled clock.
+    if (s.phase!=='down' || s.falling?.def.country!=='USA') s.clock+=dt;
     if (s.phase==='wave') {
       // Pause the wave schedule for each duel and resume at its exact break.
       if (s.sector?.midAt && !s.midDefeated) s.clock=Math.min(s.clock,s.sector.midAt);
@@ -1462,6 +1463,7 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
     else if (s.phase==='boss' && s.boss.dead && s.boss.mid) {
       s.phase='down'; s.clock=0; s.shots=[]; s.notice=null;
       s.falling=s.boss; s.boss=null;s.ray=null;
+      if (s.falling.def.id==='usa_apache') s.falling.rotorEpoch=s.time;
     } else if (s.phase==='down' && s.clock>=1.48 && !s.ultimateTime) {
       s.falling=null;
       s.phase='wave';s.clock=s.sector.midAt??s.waveLength;
@@ -1522,6 +1524,12 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
         if (s.clock<onset && s.clock+dt>=onset) A.identify(s.pace);
       }
       if (s.clock<trigger && s.clock+dt>=trigger) A.breach(D.branch(s.waveSeed),s.pace);
+    }
+    if (s.phase==='down' && s.falling?.def.country==='USA') {
+      s.clock+=dt;
+      const u=T.clamp((s.clock-.94)/.54,0,1);
+      const rate=s.clock<.075?0:.28+.72*u*u*(3-2*u);
+      dt*=rate;
     }
     // Each death sequence has a real-time clock. The salvage window,
     // drops and skills continue to consume the same amount of game time.

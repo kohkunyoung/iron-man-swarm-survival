@@ -57,7 +57,8 @@ window.IronGame = window.IronGame || {};
       prepareSamples();
 
       sfxGain.connect(masterGain);
-      bgmGain.connect(masterGain);
+      defeatMix=ctx.createGain();
+      bgmGain.connect(defeatMix);defeatMix.connect(masterGain);
 
       buildNoiseBuffer();
       return true;
@@ -629,7 +630,14 @@ window.IronGame = window.IronGame || {};
     menuActive=active;
     syncBgm();
   }
+  // The music duck is independent of the user's volume. Cancel it on seek.
+  let defeatMix;
   function stopDefeat() {
+    if (defeatMix) {
+      const now=ctx.currentTime;
+      defeatMix.gain.cancelScheduledValues(now);
+      defeatMix.gain.setTargetAtTime(1,now,.045);
+    }
     silence('defeat');
     if (crash) { crash.stop(); crash.disconnect(); crash=null; }
   }
@@ -640,10 +648,22 @@ window.IronGame = window.IronGame || {};
     if (!ctx || !def || !unlocked || !bgmActive || offset>=(def.mid?1.48:2.24)) return;
     stopDefeat();
     const {kind,medium,mid}=def, water=medium==='sea', air=medium==='air';
-    const last=mid?.91:1.54, shape=.96+(def.index%7)*.014;
+    const last=def.country==='USA'?window.IronGame.Data.finishAt(def):mid?.91:1.54, shape=.96+(def.index%7)*.014;
     function layer(at,name,volume,speed=1) {
       const start=at-offset, pitch=speed*shape;
       foley(name,volume,pitch*pace,Math.max(0,start/pace),Math.max(0,-start*pitch),'defeat');
+    }
+    if (def.country==='USA') {
+      const now=ctx.currentTime, release=last+.27;
+      if (offset<release) {
+        defeatMix.gain.setTargetAtTime(.34,now,.043);
+        defeatMix.gain.setTargetAtTime(1,now+(release-offset)/pace,.29/pace);
+      }
+      // Preserve the thump on phones and the low tail on headphones.
+      const rate=mid?1.18:water?.88:def.branch===3?.82:air?1.06:.96;
+      layer(last,'collapse',mid?.79:.96,rate);
+      layer(mid?.075:.105,'burst',mid?.38:.53,mid?1.06:.84);
+      layer(last+.095,water?'depth':air?'dive':'gravel',.32,.81);
     }
     layer(.016,contact[kind]?.[0]||'plate',.47,.86);
     if (id==='usa_apache') {

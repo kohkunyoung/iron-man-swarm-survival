@@ -241,6 +241,40 @@ window.IronGame.Stages = (function () {
     return tile;
   }
 
+  // Paint once per branch. Keep the exact original alpha, panel seams, and
+  // registration of the radar cap. No pixel readback, including on file://.
+  function usFinish(key,image) {
+    const tile=document.createElement('canvas');
+    const w=tile.width=image.width,h=tile.height=image.height;
+    const c=tile.getContext('2d'), pearl=key==='usa_raider';
+    c.drawImage(image,0,0);
+    c.globalCompositeOperation='saturation';
+    c.globalAlpha=pearl?.82:.91;
+    c.fillStyle='#808080';c.fillRect(0,0,w,h);
+    c.globalCompositeOperation='screen';
+    c.globalAlpha=pearl?.79:.23;
+    for(let i=0;i<(pearl?3:1);i++) c.drawImage(tile,0,0);
+    c.globalCompositeOperation='soft-light';
+    c.globalAlpha=.76;
+    c.fillStyle=pearl?'#dceaff':'#8196b8';c.fillRect(0,0,w,h);
+    // Leave the canopy, apertures and navigation lamps in their original colors.
+    c.globalCompositeOperation='source-over';c.globalAlpha=1;
+    c.save();c.beginPath();
+    if (pearl) {
+      c.moveTo(405,160);c.lineTo(421,134);c.lineTo(474,134);
+      c.lineTo(490,160);c.lineTo(460,184);c.lineTo(434,184);c.closePath();
+      c.rect(0,48,31,36);c.rect(w-31,48,31,36);
+    } else {
+      c.rect(223,472,68,141);
+      for (const x of [0,w-39]) c.rect(x,426,39,56);
+      for (const x of [120,369]) c.rect(x,88,24,40);
+    }
+    c.clip();c.drawImage(image,0,0);c.restore();
+    c.globalCompositeOperation='destination-in';c.drawImage(image,0,0);
+    sprites.set(key,tile);
+    return tile;
+  }
+
   function hull(id) {
     const key=id==='usa_fury'?id:D.BOSSES[id]?.hull || id;
     if (sprites.has(key)) return sprites.get(key);
@@ -257,7 +291,8 @@ window.IronGame.Stages = (function () {
       return sheet ? region(key,sheet,...entry.rect) : null;
     }
     const sprite=load(key);
-    return sprite && sprite.complete && sprite.naturalWidth ? sprite : null;
+    if (!sprite?.complete || !sprite.naturalWidth) return null;
+    return key==='usa_apache' || key==='usa_raider'?usFinish(key,sprite):sprite;
   }
 
   function onArtReady(id,useImage) {

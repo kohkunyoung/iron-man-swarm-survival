@@ -16,7 +16,7 @@ class Handler(SimpleHTTPRequestHandler):
 
 INIT = """
 window.jetStarts=[];window.jetStops=0;
-window.rotors=0;window.crisis=0;window.cues=[];window.titleStarts=0;window.titleStops=0;window.crashes=[];
+window.rotors=0;window.crisis=0;window.cues=[];window.titleStarts=0;window.titleStops=0;window.crashes=[];window.collapses=[];
 window.printed=new Set();window.music=[];window.intros=[];
 const proto2d=CanvasRenderingContext2D.prototype;
 const fill=proto2d.fillText;
@@ -49,6 +49,7 @@ if (window.AudioBufferSourceNode) {
         else titleStops++;
       }
       if (name==='start' && this.buffer?.duration===2.24) crashes.push(this.buffer);
+      if (name==='start' && Math.abs(this.buffer?.duration-2.91)<.005 && !this.loop) collapses.push(this.buffer);
       return original.apply(this,args);
     };
   }
@@ -443,7 +444,7 @@ def check_ui(page, url):
       IronGame.Campaign.advance(s,.78);tick();
     }''')
     if run('!!window.AudioBufferSourceNode'):
-        assert run('new Set(crashes).size===4')
+        assert run('new Set(crashes).size===4 && collapses.length>=4')
     page.tap("#btn-pause")
     age=run('s.wreck.age')
     run('tick(10)')
@@ -581,7 +582,18 @@ def check_ui(page, url):
     run("tick(60)")
     assert run("s.player.descent>0 && !s.hitStop")
     run("tick(28)")
-    assert run("s.player.shield>2.9 && printed.has('INVINCIBLE  3')")
+    assert run("s.player.shield>2.9 && !printed.has('INVINCIBLE  3')")
+    run("""() => {
+      const ctx=document.querySelector('#game-canvas').getContext('2d');
+      const shield=s.player.shield;
+      const sample=t=>{
+        s.player.shield=t; IronGame.Renderer.renderGame(s);
+        return ctx.getImageData(s.player.x-13,s.player.y-20,26,40).data;
+      };
+      const a=sample(3),b=sample(2.75);
+      sample(shield);
+      if(a.filter((v,i)=>Math.abs(v-b[i])>35).length<70) throw Error('Missing revival shimmer');
+    }""")
     run("""() => {
       const b=IronGame.Campaign.spawnBoss(s);
       b.age=1.2; IronGame.Campaign.locate(b);
