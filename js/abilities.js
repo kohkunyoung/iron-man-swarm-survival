@@ -84,17 +84,10 @@ window.IronGame.Abilities = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, R
     const x=s.player.x+(D.WIDTH/2-s.player.x)*dock-sw*k/2;
     const base=s.player.y+D.PILOT_SIZE/2;
     const y=base+(D.HEIGHT*.953+hover-base)*dock-sh*k;
-    if (D.reversed(s)) {
-      // Front-facing crossed hands. The card stays upright, the bolts travel down.
-      const size=D.PILOT_SIZE+(Math.min(232,D.HEIGHT*.29)-D.PILOT_SIZE)*dock;
-      const scale=size/crossed[3],cx=s.player.x+(D.WIDTH/2-s.player.x)*dock;
-      const cy=s.player.y+(D.HEIGHT-size*.61-s.player.y)*dock;
-      const lights=[-1,1].map(side=>({x:cx+side*96*scale,y:cy+282*scale}));
-      return {i:5,t,at:1.04,sx:640,sy:578,sw:600,sh:676,x:cx-scale*300,y:cy-size/2,
-        k:scale,lights,recovery,sheet:'yasakani',front:true};
-    }
+    const flipped=D.reversed(s);
     const lights=lx?[{x:x+(lx-sx)*k,y:y+(ly-sy)*k},{x:x+(rx-sx)*k,y:y+(ry-sy)*k}]:[];
-    return {i,t,at,sx,sy,sw,sh,x,y,k,lights,recovery,sheet:i===5?'sunburst':'yasakani'};
+    if (flipped) for (const light of lights) light.x=2*x+sw*k-light.x;
+    return {i,t,at,sx,sy,sw,sh,x,y,k,lights,recovery,flipped,sheet:i===5?'sunburst':'yasakani'};
   }
   function barrage(s) {
     const t=3-s.ultimateTime;
@@ -205,13 +198,14 @@ window.IronGame.Abilities = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, R
 
   // The glowing fingertip and the actual ray share their anchor. Lock on release.
   function fingertip(s,c) {
+    const side=D.reversed(s)?-1:1;
     if (c.id==='strike') {
       const k=fingerScale(s,c), t=c.elapsed;
       const frame=t<.104?0:t<.27?1:t<.53?2:3;
       const [dx,dy]=[[103,-108],[61,-143],[62,-145],[78,-90]][frame];
-      return {x:T.clamp(s.player.x+dx*k,5,D.WIDTH-5),y:Math.max(5,s.player.y+dy*k),frame,k,dx,dy};
+      return {x:T.clamp(s.player.x+side*dx*k,5,D.WIDTH-5),y:Math.max(5,s.player.y+dy*k),frame,k,dx,dy};
     }
-    return c.origin || {x:Math.min(s.player.x+13,D.WIDTH-3),y:Math.max(4,s.player.y-29)};
+    return c.origin || {x:T.clamp(s.player.x+side*13,3,D.WIDTH-3),y:Math.max(4,s.player.y-29)};
   }
   function fingerScale(s,c) {
     return (D.PILOT_SIZE+10+(s.reduced?0:30*ramp(c.elapsed/.23)*(1-ramp((c.elapsed-.52)/.29))))/362;

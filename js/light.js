@@ -213,7 +213,7 @@ window.IronGame.Light=(function({Data:D,Stages,Abilities:Skills,USScenes:US}) {
     g.globalAlpha=fade;
     g.imageSmoothingEnabled=true;
     g.save();
-    if (p.front) {g.translate(0,2*y+sh*k);g.scale(1,-1);}
+    if (p.flipped) {g.translate(2*x+sw*k,0);g.scale(-1,1);}
     g.drawImage(sheet,sx,sy,sw,sh,x,y,sw*k,sh*k);
     g.restore();
     if (!s.reduced) {
@@ -320,7 +320,7 @@ window.IronGame.Light=(function({Data:D,Stages,Abilities:Skills,USScenes:US}) {
       // Reassemble the flight sprite out of the same streak that left the player.
       g.save();
       g.translate(c.x,c.y);
-      if (D.reversed(s)) g.scale(1,-1);
+      if (D.reversed(s)) g.scale(-1,1);
       g.globalAlpha*=.76+.24*form;
       const size=D.PILOT_SIZE*(.87+.13*Math.max(form,flash));
       g.drawImage(art,264,0,264,264,-size/2,-size/2,size,size);
@@ -345,12 +345,13 @@ window.IronGame.Light=(function({Data:D,Stages,Abilities:Skills,USScenes:US}) {
     if (s.suit.id!=='kizaru' || !s.skills.length || s.ultimateTime) return false;
     const c=s.skills.find(o=>o.id==='strike' && o.elapsed<.52)||s.skills.at(-1);
     const sheet=Stages.hull(c.id==='strike'?'pilots':'techniques');
-    if (!sheet || c.elapsed>.87) return false;
+    if (!sheet || c.elapsed>.87 || (s.ray && c.id==='strike' && c.elapsed>=.52)) return false;
     const blade=c.id==='support', t=c.elapsed;
     const k=.08+(s.reduced?0:.063*Math.sin(Math.PI*t/.87));
     const hand=Skills.fingertip(s,c.id==='strike'?c:{});
     g.save();
     g.imageSmoothingEnabled=true;
+    if (D.reversed(s)) {g.translate(2*hand.x,0);g.scale(-1,1);}
     if (blade) {
       // Follow the sweeping light with the torso, settling into the left follow-through.
       const swing=s.reduced?0:.18*Math.cos(c.angle);
@@ -373,8 +374,19 @@ window.IronGame.Light=(function({Data:D,Stages,Abilities:Skills,USScenes:US}) {
   }
   function guided(g,s) {
     const {points,port,width}=s.ray;
-    g.save();g.lineCap='round';g.lineJoin='round';
-    g.beginPath();g.moveTo(points[0].x,points[0].y);
+    const focused=s.map.code==='USA';
+    g.save();g.lineCap=focused?'butt':'round';g.lineJoin='round';
+    const tip=points[0];
+    // A wide, round cap would cover the wrist. Taper the first few pixels.
+    if (focused && tip.y-points[1].y>5) {
+      const x=tip.x,y=tip.y;
+      g.beginPath();g.moveTo(x-2,y);g.lineTo(x+2,y);
+      g.lineTo(x+width,y-16);g.lineTo(D.WIDTH+32,y-16);
+      g.lineTo(D.WIDTH+32,-32);g.lineTo(-32,-32);
+      g.lineTo(-32,y-16);g.lineTo(x-width,y-16);
+      g.closePath();g.clip();
+    }
+    g.beginPath();g.moveTo(tip.x,tip.y);
     for(const p of points) g.lineTo(p.x,p.y);
     for (const [scale,color] of [[1.78,'#ff9e1039'],[1,'#ff8f1a'],[.76,'#ffe43e'],[.43,'#ffffe5']]) {
       g.lineWidth=width*scale;g.strokeStyle=color;g.stroke();
@@ -382,10 +394,14 @@ window.IronGame.Light=(function({Data:D,Stages,Abilities:Skills,USScenes:US}) {
     if (!s.reduced) {
       g.lineWidth=3;g.strokeStyle='#ffffff';g.setLineDash([32,64]);
       g.lineDashOffset=-s.time*870;g.stroke();g.setLineDash([]);
-      glint(g,points[0].x,points[0].y,17,s.time*3);
-      if (port) glint(g,port.x,port.y,19+5*Math.sin(s.time*35),s.time*4);
     }
     g.restore();
+    if (!s.reduced) {
+      g.save();
+      glint(g,tip.x,tip.y,focused?8:17,s.time*3);
+      if (port) glint(g,port.x,port.y,19+5*Math.sin(s.time*35),s.time*4);
+      g.restore();
+    }
   }
   // The painted cels have irregular gutters. Feather each cut once, keeping
   // the corona and ink flecks while excluding the adjacent row's glow.

@@ -193,19 +193,28 @@ window.IronGame.Arsenal = (function ({Data:D, Audio:A, Tactics:T}) {
     }
     A[s.suit.sound]();
   }
+  // Frame 1 of the 264px flight sheet points at (184,12). The sprite rotates
+  // with the pilot while the simulation keeps forward along negative Y.
+  function flightTip(s) {
+    const scale=D.PILOT_SIZE/264;
+    return {x:T.clamp(s.player.x+(D.reversed(s)?-52:52)*scale,2,D.WIDTH-2),
+      y:Math.max(1,s.player.y-120*scale)};
+  }
   // One curved light column. Damage samples the displayed centerline each firing tick.
   function guided(s,fire) {
     const x=s.player.x,y=s.player.y-23, targets=T.live(s);
+    const tip=s.map.code==='USA'?flightTip(s):{x,y};
     let best=Infinity, lock=null, port=null;
     for (const t of targets) for (const o of ports(t)) {
       if (o.y>=y-15 || o.y<0 || o.x<0 || o.x>D.WIDTH) continue;
       const price=Math.hypot(o.x-x,(y-o.y)*.62)-(t===s.ray?.lock?67:0);
       if (price<best) {best=price;lock=t;port=o;}
     }
-    const tx=port?.x??x,ty=port?.y??-15,points=[{x,y}];
+    const tx=port?.x??tip.x,ty=port?.y??-15,points=[tip];
     for(let i=1;i<=18;i++) {
       const u=i/18;
-      points.push({x:x+(tx-x)*u*u*(3-2*u),y:y+(ty-y)*u});
+      const blend=u*u*(3-2*u);
+      points.push({x:tip.x+(tx-tip.x)*blend,y:tip.y+(ty-tip.y)*u});
     }
     const tier=s.power-D.SEEKER, width=19+tier;
     let contact=null;
@@ -233,13 +242,16 @@ window.IronGame.Arsenal = (function ({Data:D, Audio:A, Tactics:T}) {
       // Keep every muzzle on the field, including at the edges on touch screens.
       const span=12*(power-1), x=T.clamp(p.x,span/2+4,D.WIDTH-span/2-4);
       const damage=suit.damage*D.PWR[power-1]/power;
+      const tip=s.map.code==='USA'?flightTip(s):null;
       for (let i=0;i<power;i++) {
         const dx=i*12-span/2;
         // Stagger the muzzle line into a chevron, retaining parallel trajectories.
         const lift=power<4 ? 18 : 13+span/2-Math.abs(dx);
         const shoulder=power>=4 && Math.abs(dx)===span/2;
-        shot(s,'ray',x+dx,p.y-lift,0,-1120,suit.color,damage,4,
-          {pierce:true,originY:p.y-lift,shoulder:shoulder?Math.sign(dx):0});
+        const hand=shoulder?null:tip;
+        const originY=hand?hand.y-9-(power===5 && dx===0?12:0):p.y-lift;
+        shot(s,'ray',x+dx,originY,0,-1120,suit.color,damage,4,
+          {pierce:true,originY,tip:hand,flashTip:i===Math.floor(power/2),shoulder:shoulder?Math.sign(dx):0});
       }
       A.playKizaruLaser();
       return;

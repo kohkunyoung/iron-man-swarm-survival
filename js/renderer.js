@@ -737,9 +737,11 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
       impact(p,p.ports[0]);
     }
   }
-  function pilot(s,x,y,size,attack,ctx=g) {
+  function pilot(s,x,y,size,attack,ctx=g,angle=0,flipX=false) {
     const image=Stages.hull(s.suit.id+'Flight');
     ctx.save();ctx.translate(round(x),round(y));
+    if (angle) ctx.rotate(angle);
+    if (flipX) ctx.scale(-1,1);
     const frame=s.suit.tech?Math.floor(s.time*10)%4:attack?1:0;
     if (image) ctx.drawImage(image,frame*264,0,264,264,-size/2,-size/2,size,size);
     else {ctx.fillStyle=s.suit.color;ctx.beginPath();ctx.arc(0,0,size*.35,0,tau);ctx.fill();}
@@ -806,46 +808,25 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
       line(0,2,w,-12,6,'#ffc844');line(0,h+3,w,h-10,5,'#fff2ab');
       g.restore();
     }
+    const turn=at=>Math.PI*(s.reduced?Number(at>=1.55):ease((at-1.34)/.42));
     if (leap && !s.reduced) {
       g.save();g.globalCompositeOperation='lighter';
       for(let i=1;i<=7;i++) {
         const u=ease((t-1.08-i*.033)/.94);
         const yy=Math.max(36,H*(y+(Math.min(.18,y*.63)-y)*u));
         g.globalAlpha=(1-i/8)*.47*(1-leap);
-        pilot(s,p.x,yy,65,false);
+        pilot(s,p.x,yy,65,false,g,turn(t-i*.033));
         line(p.x-4,p.y,p.x-4,yy,4,'#ffb32c');
         line(p.x+4,p.y,p.x+4,yy,4,'#ffb32c');
       }
       g.restore();
     }
-    if (t<1.5) pilot(s,p.x,p.y,66,false);
-    else facing(s,g,p.x,p.y,66);
+    pilot(s,p.x,p.y,D.PILOT_SIZE,t>=1.54,g,turn(t));
     if (t>1.06 && t<1.46) {
       const yy=p.y-36;
       star(p.x+20,yy,10,'#ffde55');text('!',p.x+19,yy-8,23,'#fff7cf');
     }
     if (!s.reduced && t>1.4 && t<1.69) star(p.x,p.y,47*sin((t-1.4)*Math.PI/.29),'#fff7c1');
-  }
-
-  function facing(s,ctx,x,y,size) {
-    const art=Stages.hull('yasakani');
-    if (!art || s.suit.id!=='kizaru') return pilot(s,x,y,size,true,ctx);
-    ctx.save();ctx.translate(x,y);
-    ctx.imageSmoothingEnabled=true;
-    ctx.drawImage(art,640,578,600,676,-size*.44,-size*.5,size*.88,size);
-    ctx.restore();
-  }
-
-  function rearPilot(s,ctx,p) {
-    ctx.save();ctx.translate(0,2*p.y);ctx.scale(1,-1);
-    const cast=s.skills.some(c=>c.elapsed<.6);
-    facing(s,ctx,p.x,p.y,cast?75:64);
-    ctx.restore();
-    if (cast) {
-      const hand=Skills.fingertip(s,s.skills.find(c=>c.id==='strike')||{});
-      ctx.save();ctx.strokeStyle='#fff1a0';ctx.lineWidth=3;ctx.beginPath();
-      ctx.moveTo(p.x+6,p.y);ctx.lineTo(hand.x,hand.y);ctx.stroke();ctx.restore();
-    }
   }
 
   function scatter(s,f,t) {
@@ -855,8 +836,7 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
     for(let j=0;j<3;j++) {
       const d=(j+1)*r*.31, x=f.x+d*f.dx, y=f.y+d*f.dy;
       g.globalAlpha=(1-t)**2*(.59-j*.12);
-      if (D.reversed(s)) rearPilot(s,g,{x,y});
-      else pilot(s,x,y,64-j*2,true);
+      pilot(s,x,y,64-j*2,true,g,0,D.reversed(s));
     }
     for(let i=0;i<37;i++) {
       const v=(i*.618)%1,a=i*2.4;
@@ -930,7 +910,7 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
     if (D.reversed(s)) {
       g.save();g.translate(0,D.HEIGHT);g.scale(1,-1);
       for (const d of [-1,1]) line(p.x+d*6,D.HEIGHT-y,p.x+d*6,D.HEIGHT-y-143*(1-t),3,'#ffea78');
-      facing(s,g,p.x,D.HEIGHT-y,64);g.restore();return;
+      pilot(s,p.x,D.HEIGHT-y,D.PILOT_SIZE,false,g,Math.PI);g.restore();return;
     }
     g.save();
     for (const d of [-1,1]) {
@@ -979,6 +959,22 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
     }
     g.restore();
   }
+  // A short, diffuse wake stays distinct from the solid beams in front.
+  function lightWake(s,p) {
+    if (s.reduced) return;
+    g.save();
+    g.translate(p.x,p.y+24);
+    g.globalCompositeOperation='lighter';
+    const halo=g.createRadialGradient(0,0,0,0,0,13);
+    halo.addColorStop(0,'#fff4a5ac');halo.addColorStop(1,'#ffaf1200');
+    g.fillStyle=halo;g.fillRect(-13,-13,26,26);
+    for (let i=0;i<9;i++) {
+      const u=(s.time*3.8+i*.618)%1;
+      g.globalAlpha=.85*(1-u);
+      disc(sin(i*4.1+u)*(4+u*7),u*17,1.8-u,'#ffe278');
+    }
+    g.restore();
+  }
   function player(s) {
     if (s.hitStop?.fall || s.mirror || s.hitStop?.terminal || (s.mode==='result' && !s.victory)) return;
     const p=s.player, color=s.suit.color;
@@ -986,8 +982,8 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
     if(s.falling?.rear && !s.ultimateTime) {
       const u=T.clamp((s.falling.returnAge||0)/.68,0,1);
       g.save();g.translate(0,D.HEIGHT);g.scale(1,-1);
-      if (u<.48) facing(s,g,p.x,D.HEIGHT-p.y,64);
-      else pilot(s,p.x,D.HEIGHT-p.y,66,false);
+      const turn=s.reduced?Number(u<.5):.5+.5*cos(Math.PI*u);
+      pilot(s,p.x,D.HEIGHT-p.y,D.PILOT_SIZE,u<.5,g,Math.PI*turn);
       if (u>0 && u<1 && !s.reduced) {
         g.globalAlpha=sin(u*Math.PI);star(p.x,D.HEIGHT-p.y,32,'#ffc842');
         line(p.x,D.HEIGHT-p.y,p.x,D.HEIGHT-p.y-77,4,'#ffffbc');
@@ -996,6 +992,7 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
     }
     const trail=round(11+6*sin(s.time*42));
     if (s.suit.tech) RosterArt.trail(g,s);
+    else if (s.suit.id==='kizaru' && s.map.code==='USA') lightWake(s,p);
     else for (const dir of [-1,1]) {
       rect(p.x+dir*5-3,p.y+17,6,trail+8,color);
       rect(p.x+dir*5-1,p.y+17,2,trail+4,'#fff');
@@ -1011,10 +1008,12 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
       g.restore();
     }
     if (!p.shield && p.safe && Math.floor(s.time*11)%2) g.globalAlpha=.62;
-    const attack=s.ultimateTime>0 || s.skills.length>0 || s.boss || s.enemies.some(e=>e.y>0 && e.y<p.y);
+    const shooting=s.suit.id==='kizaru' && s.map.code==='USA' && (s.ray || s.shots.some(b=>b.kind==='ray'));
+    const attack=shooting || s.ultimateTime>0 || s.skills.length>0 || s.boss || s.enemies.some(e=>e.y>0 && e.y<p.y);
     const draw=ctx=>{
-      if (D.reversed(s)) return rearPilot(s,ctx,p);
-      if (!(s.suit.tech?RosterArt.pose(ctx,s):Light.pose(ctx,s))) pilot(s,p.x,p.y,D.PILOT_SIZE,attack && !p.entry,ctx);
+      if (s.suit.tech?RosterArt.pose(ctx,s):Light.pose(ctx,s)) return;
+      // The world already flips Y. Flip the pilot's X locally for a true half-turn.
+      pilot(s,p.x,p.y,D.PILOT_SIZE,shooting || (attack && !p.entry),ctx,0,D.reversed(s));
     };
     if (p.shield>0) revival(s,p,draw);
     else draw(g);
@@ -1051,6 +1050,11 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
       return;
     }
     const tail=Math.min(b.originY??Infinity,y-b.vy*.056);
+    if (b.tip && b.age<.056) {
+      line(b.tip.x,b.tip.y,x,b.originY,3,'#ffca36');
+      line(b.tip.x,b.tip.y,x,b.originY,1.5,'#fffddd');
+      if (b.flashTip) star(b.tip.x,b.tip.y,5,c);
+    }
     if (b.shoulder && b.age<.062) {
       const strength=1-b.age/.062;
       const sx=x-b.shoulder*8;

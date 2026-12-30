@@ -2104,7 +2104,7 @@ test('키자루 P6~10은 첫 접촉에서 멈추며 피해가 매 단계 증가�
     G.update(s,.01);
     assert.equal(hp-front.hp,dmg);
     assert.equal(rear.hp,backHP);
-    assert.equal(s.ray.points.at(-1).y,front.y+front.r+s.ray.width/2);
+    assert.ok(Math.abs(T.distance(s.ray.points.at(-1),front)-front.r-s.ray.width/2)<1e-6);
   }
   get(s,'P');assert.equal(s.power,10);
   for(let i=0;i<17;i++) get(s,'SP');
@@ -2294,6 +2294,40 @@ test('미국 중간보스는 짧게 정지 후 전장만 감속하고 실제 격
   }
 });
 
+test('미국 키자루 주포와 Q는 역습 전후에도 검지에서 전방으로 발사된다',()=>{
+  for (const rear of [false,true]) {
+    const s=usaEncounter(2),b=boss(s,'usa_raptor_mid');
+    b.rear=rear;
+    const {x,y}=s.player, side=rear?-1:1;
+    const tip={x:x+side*13,y:y-30};
+    for (let power=1;power<=10;power++) {
+      Object.assign(s,{power,fire:0,shots:[]});
+      G.update(s,1/120);
+      if (power<6) {
+        assert.equal(s.shots.length,power);
+        assert.equal(s.shots.filter(o=>o.shoulder).length,power>=4?2:0);
+        for (const shot of s.shots.filter(o=>!o.shoulder)) {
+          assert.deepEqual(shot.tip,tip);
+          assert.ok(shot.y<shot.originY && shot.originY<tip.y);
+        }
+      } else {
+        assert.deepEqual(s.ray.points[0],tip);
+        assert.ok(s.ray.points.slice(1).every(o=>o.y<tip.y));
+      }
+    }
+    s.sp=10;
+    assert.ok(A.use(s,0));
+    A.update(s,.28);G.update(s,.01);
+    const q=s.skills[0];
+    assert.equal(s.ray,null);
+    assert.equal(q.origin.x,x+side*q.origin.dx*q.origin.k);
+    assert.ok(q.impact.y<q.origin.y && q.origin.y<y);
+    T.move(s,27,15);
+    A.update(s,.27);G.update(s,.01);
+    assert.deepEqual(s.ray.points[0],{x:tip.x+27,y:tip.y+side*15});
+  }
+});
+
 test('랩터 최종 광분은 과잉 피해에도 한 번만 상하를 바꾸며 입력과 격파 후 복귀를 보존한다',()=>{
   const s=usaEncounter(2), b=boss(s,'usa_raptor_mid'), c=b.parts[3];
   s.fire=80;s.sp=150;s.player.safe=0;
@@ -2338,7 +2372,9 @@ test('랩터 역습은 궁극기를 완주한 후 시작하고 시연 탐색으�
   assert.ok(A.use(s,3));
   C.advance(s,1.2);
   const pose=A.cinema(s);
-  assert.ok(pose.front && pose.lights.every(o=>o.y>D.HEIGHT*.6));
+  assert.ok(pose.flipped && pose.sheet==='sunburst' && pose.lights.every(o=>o.y>D.HEIGHT*.35));
+  assert.ok(pose.lights[0].x>pose.lights[1].x);
+  assert.ok(s.shots.some(o=>o.kind==='star' && o.vy<0));
   const r=C.start(P.load({selectedStage:1}),{review:true,pace:1,encounter:2,part:1});
   C.advance(r,3.1);
   r.mode='paused';C.seekAttack(r,3);r.mode='playing';C.advance(r,2.81);

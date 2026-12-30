@@ -252,10 +252,21 @@ def check_ui(page, url):
         const core=s.boss.parts[3];
         IronGame.Tactics.hit(s,core,core.max);
         if (id==='usa_raptor_mid') {
-          await artReady('kizaruReaction','yasakani');
+          await artReady('kizaruReaction','yasakani','kizaruFlight');
           for (const dt of [.18,.42,.52,.39,.54,.24]) { C.advance(s,dt);draw(); }
           if (!D.reversed(s) || !printed.has('CHECK SIX')) throw Error('Rear ambush');
           const ctx=document.querySelector('#game-canvas').getContext('2d');
+          const sprite=IronGame.Stages.hull('kizaruFlight'), original=ctx.drawImage;
+          let rotated=false;
+          ctx.drawImage=function(image,...args) {
+            if (image===sprite && args[0]===264) {
+              const m=this.getTransform();
+              rotated=m.a===-1 && m.d===-1;
+            }
+            return original.call(this,image,...args);
+          };
+          try {draw();} finally {ctx.drawImage=original;}
+          if (!rotated) throw Error('Rear ambush flight sprite must face down');
           if (ctx.getTransform().d!==1) throw Error('Upside-down HUD');
           C.advance(s,1.3);draw();
         }
