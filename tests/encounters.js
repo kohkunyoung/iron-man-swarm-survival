@@ -41,6 +41,31 @@ async () => {
         const def=D.BOSSES[id], intro=def.intro||D.FLYBY_DURATION;
         const ship=Stages.hull(id);
         check(!!ship && ship.width>=42 && ship.height>=45,'Missing ship '+id);
+        if (id==='usa_apache' && sortie) {
+          await artReady('usa_towers');
+          const sheet=Stages.hull('usa_towers');
+          const cells=sortie===1?[0,1]:[3,2];
+          const draw=g.drawImage,parts=[];
+          g.drawImage=function(image,...args) {
+            if(image===sheet) parts.push([args[0]/192,args[1],this.getTransform().f]);
+            return draw.call(this,image,...args);
+          };
+          try {
+            let ground;
+            for (const time of [.82,2.08,3.23,4.24]) {
+              parts.length=0;
+              if (time<3.2) R.renderGame({...s,clock:time,time});
+              else {
+                const ruins={duration:3.2,scroll:0,towers:s.arrival.towers};
+                IronGame.USScenes.runwayDamage(g,{...s,scroll:(time-3.2)*s.map.speed},ruins);
+                if (ground!=null) check(parts[0][2]>ground+100,'Stationary debris '+s.chart);
+                ground=parts[0][2];
+              }
+              check(parts.length===4 && parts.every(([cell,y],i)=>
+                cell===cells[i>>1] && y===(i%2?0:207)), 'Tower layers '+s.chart);
+            }
+          } finally {g.drawImage=draw;}
+        }
         printed.clear();
         C.advance(s,D.plateStart(s)-.12); R.renderGame(s);
         check(printed.has(def.name),'Missing introduction '+id);

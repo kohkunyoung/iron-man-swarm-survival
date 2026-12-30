@@ -252,7 +252,21 @@ function plate(g,edge,name,label,tone,open) {
   g.restore();
 }
 
-function breach(g,kind,x,u,entry) {
+// Reuse the painted dust silhouette for blowing snow, once per atlas.
+let snowSheet;
+function snowPlume(src) {
+  if (snowSheet) return snowSheet;
+  const tile=document.createElement('canvas');
+  tile.width=tile.height=src.width/2;
+  const c=tile.getContext('2d');
+  c.filter='grayscale(1) brightness(1.35)';
+  c.drawImage(src,0,0);
+  c.filter='none';
+  c.globalCompositeOperation='source-atop';
+  c.fillStyle='#b6d9ff80';c.fillRect(0,0,tile.width,tile.height);
+  return snowSheet=tile;
+}
+function breach(g,kind,x,u,entry,snow) {
   const sheet=Stages.hull('elements');
   if (!sheet) return;
   const cell=sheet.width/2,tone=tones[kind];
@@ -286,7 +300,7 @@ function breach(g,kind,x,u,entry) {
     if (wind) g.rotate(3.2*u-i*1.13);
     else if (!laser) g.rotate(Math.sin(9*u+i)*.105);
     g.globalAlpha=power*(1-i*.28);
-    g.drawImage(sheet,cell*(kind%2)+2,cell*(kind>>1)+2,cell-4,cell-4,-d*.5,-d*.5,d,d);
+    g.drawImage(snow?snowPlume(sheet):sheet,cell*(kind%2)+2,cell*(kind>>1)+2,cell-4,cell-4,-d*.5,-d*.5,d,d);
     g.restore();
   }
   for (let j=0;j<(laser?30:58);j++) {
@@ -295,7 +309,7 @@ function breach(g,kind,x,u,entry) {
     const yy=sea||dust?dy-4*v*(1-v)*k*63+v*v*62:dy+Math.sin(v*5+j)*13;
     const xx=(laser?-yy:0)+20-(88+132*k)*v;
     g.globalAlpha=power*(1-v*v);
-    g.fillStyle=dust?['#945029','#ffdd9b','#ffc266'][j%3]:j%2?tone:'#fff';
+    g.fillStyle=snow?'#e3f7ff':dust?['#945029','#ffdd9b','#ffc266'][j%3]:j%2?tone:'#fff';
     if (wind || laser) g.fillRect(xx,yy,5+k*17,1+z);
     else {
       g.beginPath();g.ellipse(xx,yy,1+(dust?5:2)*k,1+z*3,4*v,0,TAU);g.fill();
@@ -329,7 +343,7 @@ function nameplate(g,s,width,y,open) {
   // Keep the text run present for assistive capture throughout the reveal.
   plate(g,edge,name,label,s.waveSeed==='usa_af1'?'#ffcf65':tones[kind],open);
   g.restore();
-  if ((u>0 || entry) && !s.reduced) breach(g,kind,x,v,entry);
+  if ((u>0 || entry) && !s.reduced) breach(g,kind,x,v,entry,s.waveSeed==='usa_apache' && s.chart==='usa_zone10');
   g.restore();
 }
 

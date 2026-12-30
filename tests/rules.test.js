@@ -2169,19 +2169,42 @@ test('미국 12회 출격은 병과별로 장소 세 곳과 날씨 네 종류를
   }
 });
 
-test('아파치는 실제 로터가 양쪽 구조물을 차례로 스칠 때 파괴음을 한 번씩 낸다',ctx=>{
-  const log=[];
-  ctx.mock.method(IronGame.Audio,'lightSound',kind=>log.push(kind));
-  const s=C.start(P.load({selectedStage:1}),{review:true,part:1,pace:1});
+test('아파치 로터는 날씨와 무관하게 전장별 구조물 두 개를 차례로 절단한다',ctx=>{
+  const cues=[];
+  ctx.mock.method(IronGame.Audio,'lightSound',(kind,prop,pace)=>{
+    if (kind==='mast') cues.push([prop,pace]);
+  });
+  const props=[['lights','dish'],['relay','radome'],['weather','lookout']];
   const {width:w,height:h,top}=C.geometry('longbow');
-  const [right,left]=s.arrival.towers;
-  assert.ok(right.at<left.at);
-  for (const tower of [right,left]) {
-    const p=C.longbowPose(tower.at,w,h,top+Math.sin(1.15*1.6)*8);
-    assert.ok(Math.hypot(tower.x-p.x,tower.head-p.y)<w*.91*p.scale);
+  for (let sortie=0;sortie<12;sortie++) {
+    const pace=D.REVIEW_SPEEDS[sortie%4];
+    const s=C.start(P.load({selectedStage:1,sortie}),{review:true,part:1,pace});
+    const towers=s.arrival.towers;
+    const expected=props[sortie%3];
+    assert.deepEqual(towers.map(t=>t.kind),expected);
+    assert.ok(towers[0].at<towers[1].at);
+    for (const tower of towers) {
+      const p=C.longbowPose(tower.at,w,h,top+Math.sin(1.15*1.6)*8);
+      assert.ok(Math.hypot(tower.x-p.x,tower.head-p.y)<w*.91*p.scale);
+    }
+    cues.length=0;
+    C.advance(s,3.34/pace);
+    assert.deepEqual(cues,expected.map(prop=>[prop,pace]));
+    assert.equal(s.boss.ruins.towers,towers);
+    assert.ok(s.scroll>s.boss.ruins.scroll);
+    assert.ok(C.jump(s,2) && !s.boss && !s.arrival);
+    assert.ok(C.jump(s,1));
+    assert.deepEqual(s.arrival.towers.map(t=>t.kind),expected);
   }
-  C.advance(s,3.18);
-  assert.equal(log.filter(v=>v==='mast').length,2);
+});
+test('일반 출격에서 아파치 등장 연출을 켜야 해당 맵의 구조물이 배치된다',()=>{
+  for (const cutIns of [true,false]) {
+    const s=C.start(P.load({selectedStage:1,sortie:2,cutIns}));
+    s.fire=s.player.safe=40;
+    C.advance(s,s.sector.midAt+.2);
+    if (cutIns) assert.deepEqual(s.arrival.towers.map(t=>t.kind),['weather','lookout']);
+    else assert.ok(!s.arrival && s.boss.def.id==='usa_apache' && !s.boss.ruins);
+  }
 });
 
 test('키자루 Q·W·Ult는 발사와 명중을 구별하고 허공에서는 명중음을 내지 않는다',ctx=>{

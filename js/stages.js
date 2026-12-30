@@ -4,7 +4,7 @@ window.IronGame.Stages = (function () {
   'use strict';
 
   var paths = {
-    usa_rage:'art/usa_rage.webp',
+    usa_rage:'art/usa_rage.webp', usa_towers:'art/usa_towers.webp',
     usa_wear:'art/usa_wear.webp',
     usa_clouds:'art/usa_clouds.webp', usa_af1:'art/usa_af1.webp',
     usa_fury:'art/usa_fury.webp',
@@ -184,6 +184,7 @@ window.IronGame.Stages = (function () {
       if (!us && branchNeedsGun(map,sector)) add(map.gunHull);
       const branch=map.sectors.indexOf(sector);
       if (us) {
+        if (branch===0 && (chart==='usa_zone00' || chart==='usa_zone10')) add('usa_towers');
         if (branch===1) {add('whiteout');add('fordGun');}
         add('usa_cargo');add('usa_wear');add('usa_rage');
         if (branch===2 && suit==='kizaru') add('kizaruReaction');
@@ -304,7 +305,7 @@ window.IronGame.Stages = (function () {
     flights:[864,576],battery:[1536,1024],fordGun:[384,384],
     usa_apache:[512,768],usa_abrams:[254,393],usa_sub:[300,630],usa_ford:[1561,1008],
     usa_raider:[895,240],usa_fury:[398,507],usa_f47:[1180,590],usa_af1:[820,820],
-    n3:[114,347],n5:[108,338],n12:[118,357]
+    n3:[114,347],n5:[108,338],n12:[118,357],usa_towers:[768,384]
   };
   const reserveKeys=Object.keys(reserveSizes);
   function reserve(key) {

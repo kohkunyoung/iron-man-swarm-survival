@@ -1618,6 +1618,7 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
       g.save();g.translate(k*Math.sin(s.time*82),k*Math.cos(s.time*67));
     }
     Stages.draw(g,s);
+    if (s.boss?.ruins) US.runwayDamage(g,s,s.boss.ruins);
     if (s.surfaceMarks?.length) US.terrainScars(g,s);
     if (s.vapor?.length) US.seaWake(g,s);
     if (s.boss?.turnCut) {rearCut(s);return;}

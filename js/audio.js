@@ -980,8 +980,8 @@ window.IronGame = window.IronGame || {};
   }
 
   // Short cues triggered on combat ticks, without a second playback clock.
-  function lightSound(kind) {
-    if (!canPlay('light-'+kind,kind==='shatter'?105:70)) return;
+  function lightSound(kind,prop,pace=1) {
+    if (!canPlay('light-'+(kind==='mast'?prop:kind),kind==='shatter'?105:70)) return;
     if (kind==='mirror' || kind==='return') {
       playNoise(.29,.17,'bandpass',310,5300,0);
       playTone('sine',340,1890,.28,.21,0);
@@ -1033,10 +1033,15 @@ window.IronGame = window.IronGame || {};
       return;
     }
     if (kind==='mast') {
-      foley('plate',.43,1.39);
-      foley('skin',.38,1.22,.145);
-      foley('crush',.49,.84,.61);
-      foley('gravel',.55,1.22);
+      const snow=prop==='weather' || prop==='lookout', dome=prop==='radome';
+      const impact=.62/pace;
+      foley('plate',.43,prop==='relay'?1.65:1.39);
+      foley('skin',.38,dome?.79:1.22,.145/pace);
+      foley('crush',snow?.34:.49,dome?.62:.84,impact);
+      if (snow) {
+        playNoise(.46,.21,'lowpass',2700,180,impact);
+        for (const f of [3200,4610,5700]) playTone('sine',f,f*.63,.13,.055,.04/pace);
+      } else foley('gravel',.55,1.22,dome?impact:0);
       playNoise(.34,.26,'bandpass',5600,215,0);
       playTone('triangle',721,95,.21,.21,0);
       playTone('sine',135,42,.31,.24,.03);

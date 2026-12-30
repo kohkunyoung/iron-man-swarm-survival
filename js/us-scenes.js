@@ -504,16 +504,48 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
     runwayParts.set(key,canvas);
     return canvas;
   }
-  function runwayDamage(g,s) {
-    for (const {side,x,head,at} of s.arrival.towers || []) {
-      const t=s.clock-at, wind=smooth((t+.43)/.43);
+  // Four cells, each 192×384. Register the truss (not the asymmetric
+  // antenna outline) on the shear point. Both halves share a texel there.
+  const structures={
+    relay:  {cell:0,axis:91,width:80},
+    radome: {cell:1,axis:94,width:82},
+    lookout:{cell:2,axis:96,width:85},
+    weather:{cell:3,axis:105,width:83}
+  };
+  function towerLayer(g,tower,top,sheet) {
+    const prop=structures[tower.kind];
+    if (!prop || !sheet) {
+      g.drawImage(mastPart(tower.side,top),-40,top?-84:-6,80,top?90:100);
+      return;
+    }
+    const {cell,axis,width}=prop;
+    const z=width/192, cut=207;
+    const y=top?0:cut, h=top?cut+1:384-cut;
+    g.drawImage(sheet,cell*192,y,192,h,-axis*z,(y-cut)*z,width,h*z);
+  }
+  function runwayDamage(g,s,field=s.arrival) {
+    const {towers}=field;
+    if (!towers) return;
+    const settled=field.scroll!=null;
+    const clock=settled?field.duration:s.clock;
+    const drift=settled?s.scroll-field.scroll:0;
+    if (drift>D.HEIGHT) return;
+    const sheet=structures[towers[0].kind] && Stages.hull('usa_towers');
+    for (const tower of towers) {
+      const {side,x,head,at,kind}=tower;
+      const snow=kind==='weather' || kind==='lookout', dome=kind==='radome';
+      const t=clock-at, wind=smooth((t+.43)/.43);
       // Short flex at the footing, shear at the crossbar, then a free fall.
       const flex=side*(wind*.023+Math.sin(25*t)*wind*.012+
         (t>0?.1*Math.exp(-4*t)*Math.sin(19*t):0));
-      g.save();g.translate(x,head);
-      g.globalAlpha=smooth(s.clock/.28)*(1-smooth((s.clock-2.85)/.34));
+      // Follow the ground scroll. At t=0 the blade and cut line coincide.
+      g.save();g.translate(x,head+drift+t*s.map.speed*.45);
+      const opacity=smooth(clock/.28)*(1-.36*smooth((clock-2.85)/.34));
+      g.globalAlpha=opacity;
+      g.save();g.translate(5,73);g.scale(1,.28);
+      circle(g,0,0,36,snow?'#0f25435e':'#260f1b66');g.restore();
       g.translate(0,68);g.rotate(flex);g.translate(0,-68);
-      g.drawImage(mastPart(side,false),-40,-6,80,100);
+      towerLayer(g,tower,false,sheet);
       // A cut cable whips back against the stationary half.
       const snap=sat(t/.37),whip=side*Math.sin(snap*Math.PI)*24;
       g.beginPath();g.moveTo(9*side,37);
@@ -534,8 +566,8 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
         ray(g,-7,0,6,23,2,'#fff5a3');
         g.restore();
       }
-      g.drawImage(mastPart(side,true),-40,-84,80,90);
-      if (side>0) {
+      towerLayer(g,tower,true,sheet);
+      if (kind==='lights') {
         for(let j=0;j<2;j++) for(let i=0;i<4;i++) {
           if (t>.025+(.022*i+.043*j)) continue;
           const x=i*13-19.5,y=j*13-54;
@@ -543,10 +575,22 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
           circle(g,x,y,3,'#fff7bb');ray(g,x-2,y-1,x+2,y-1,1.4,'#ffffff');
         }
       }
-      if (t<.06) {
+      if (t<.06 && !structures[kind]) {
         circle(g,0,-75,6,'#f3231e88');circle(g,0,-75,3,s.clock%.5>.2?'#fff49a':'#ff4138');
       }
+      // The relay beacon goes dark on contact. Snow shaken off the roof
+      // falls behind the detached section, independent of its rotation.
+      if (kind==='relay' && t<0) circle(g,5,-81,3.4,'#ff594cc9');
       g.restore();
+      if (snow && !s.reduced && t>-.35 && t<.84) {
+        for (let i=0;i<27;i++) {
+          const a=t+.35-seed(i+19)*.54;
+          if (a<0 || a>1) continue;
+          g.globalAlpha=opacity*(1-a);
+          circle(g,(seed(i)-.5)*52-side*a*54,-44+a*a*162,1+seed(i+32)*3.2,'#effaff');
+        }
+        g.globalAlpha=opacity;
+      }
       if (t>=0 && t<1.08) {
         g.save();
         // The advancing blade throws a tangential fan of hot metal.
@@ -567,11 +611,12 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
           for(let i=0;i<11;i++) {
             const px=-side*43+(seed(i+2)-.5)*(28+110*a),py=70-seed(i)*42*a;
             const r=9+a*28, dust=g.createRadialGradient(px,py,0,px,py,r);
-            dust.addColorStop(0,'#f8cf92');dust.addColorStop(1,'#bf794700');
-            g.globalAlpha=.79*(1-a);circle(g,px,py,r,dust);
+            dust.addColorStop(0,snow?'#e3f6ff':dome || kind==='relay'?'#ffb76e':'#f8cf92');
+            dust.addColorStop(1,snow?'#add5ff00':'#bf794700');
+            g.globalAlpha=opacity*.79*(1-a);circle(g,px,py,r,dust);
           }
         }
-        g.globalAlpha=smooth(s.clock/.28)*(1-smooth((s.clock-2.85)/.34));
+        g.globalAlpha=opacity;
         const count=s.reduced?6:29;
         for (let i=0;i<count;i++) {
           const age=t/(.5+seed(i)*.56);
@@ -580,8 +625,13 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
           const px=vx*age,py=age*(259*age-vy);
           g.save();g.translate(px,py);g.rotate(age*i);
           g.globalAlpha*=1-age*age;
-          if(i%4===1) circle(g,0,0,6+age*17,'#59424588');
-          else {
+          if(i%4===1) circle(g,0,0,6+age*17,snow?'#cfe5ff7a':'#59424588');
+          else if (dome || snow) {
+            const r=3+seed(i+12)*(dome?8:5);
+            g.beginPath();g.moveTo(-r,0);g.lineTo(r*.72,-r*.84);g.lineTo(r,r*.56);g.closePath();
+            g.fillStyle=dome?(i%3?'#fff4d9':'#936843'):kind==='lookout' && i%3===0?'#ffc747':'#d4f6ff';
+            g.fill();g.strokeStyle=snow?'#7195c9':'#553b38';g.lineWidth=1;g.stroke();
+          } else {
             g.fillStyle=i%2?'#262539':'#ffa431';g.fillRect(-4,-3,9,5);
             g.fillStyle=age<.42?'#fff9ac':'#928073';g.fillRect(-4,-3,9,1.5);
           }
@@ -596,6 +646,7 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
     const t=s.clock, W=D.WIDTH, x=W/2, reduced=s.reduced;
     const sweep=smooth(t/1.14),settle=smooth((t-1.65)/1.35),bank=reduced?0:1-settle;
     const {scale,angle,approach,x:cx,y:cy}=window.IronGame.Campaign.longbowPose(t,w,h,y);
+    const snow=s.chart==='usa_zone10', desert=s.chart==='usa_zone00';
     runwayDamage(g,s);
     const sx=x+7+W*.21*bank*(1-sweep)-bank*27*sweep;
     const sy=y+18+(reduced?0:105*(1-settle))-(y+245)*(1-sweep);
@@ -603,9 +654,11 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
     if (ship) {
       const dark=smooth(t/.42);
       if (!reduced) {
-        // Warm dust catches the projected blades over the dark Nevada runway.
+        // Use reflected snow or sand to separate the projected blades from the map.
         const pool=g.createRadialGradient(sx,sy,9,sx,sy,w*1.42);
-        pool.addColorStop(0,'#ffc2717a');pool.addColorStop(.64,'#ffa94c47');pool.addColorStop(1,'#d5743300');
+        pool.addColorStop(0,snow?'#deefff82':'#ffc2717a');
+        pool.addColorStop(.64,snow?'#99c6ff4d':'#ffa94c47');
+        pool.addColorStop(1,snow?'#87b4fa00':'#d5743300');
         g.save();g.globalAlpha=bank*dark;circle(g,sx,sy,w*1.42,pool);g.restore();
       }
       g.save();g.translate(sx,sy);g.rotate(angle);
@@ -620,10 +673,10 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
           const r=w*(.32+1.14*p),px=Math.cos(a)*r,py=Math.sin(a)*r*.69;
           g.globalAlpha=Math.sin(p*Math.PI)*.51*strength;
           const cloud=g.createRadialGradient(px,py,0,px,py,22+48*p);
-          cloud.addColorStop(0,i%2?'#e0a462':'#ffe2a7');
-          cloud.addColorStop(1,'#e7ba8500');
+          cloud.addColorStop(0,snow?(i%2?'#bad9ff':'#ffffff'):desert?(i%2?'#e67939':'#ffbd74'):(i%2?'#e0a462':'#ffe2a7'));
+          cloud.addColorStop(1,snow?'#a6cfff00':'#e7ba8500');
           circle(g,px,py,22+48*p,cloud);
-          ray(g,px,py,px+Math.cos(a)*13,py+Math.sin(a)*9,2,'#fff1b3');
+          ray(g,px,py,px+Math.cos(a)*13,py+Math.sin(a)*9,2,snow?'#ffffff':'#fff1b3');
         }
         g.restore();
       }
@@ -631,7 +684,7 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
         g.save();g.translate(cx,cy);g.rotate(angle);
         g.scale(scale,scale);
         g.globalAlpha=smooth((t-.88)/1.20);
-        apache(g,{x:0,y:0,width:w,height:h,age:approach*1.15},ship,s.time,reduced);
+        apache(g,{x:0,y:0,width:w,height:h,age:approach*1.15,snow},ship,s.time,reduced);
         g.restore();
       }
     }
@@ -829,7 +882,7 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
       for (let i=0;i<23;i++) {
         const a=i*2.4, v=(t*.88+seed(i))%1, r=(.28+.65*v)*w;
         const dx=Math.cos(a)*r,dy=Math.sin(a)*r*.73+27;
-        g.fillStyle='rgba(255,184,106,'+(.24*(1-v)*(1-.62*rise))+')';
+        g.fillStyle=(b.snow?'rgba(213,238,255,':'rgba(255,184,106,')+(.24*(1-v)*(1-.62*rise))+')';
         circle(g,dx,dy,5+14*v,g.fillStyle);
       }
     }
@@ -2079,5 +2132,5 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
     }
   }
 
-  return {deployment,ragePlating,rageWake,rageDetail,battleWear,brokenMount,terrainScars,seaWake,lightSpill,pressure,blast,whiteout,payload,submarine,stealth,apache,rotorShade,tank,signatures,title,remains,explode,shake,depart,fade,approach,fireball};
+  return {runwayDamage,deployment,ragePlating,rageWake,rageDetail,battleWear,brokenMount,terrainScars,seaWake,lightSpill,pressure,blast,whiteout,payload,submarine,stealth,apache,rotorShade,tank,signatures,title,remains,explode,shake,depart,fade,approach,fireball};
 })(window.IronGame);
