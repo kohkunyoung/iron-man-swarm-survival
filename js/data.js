@@ -31,6 +31,12 @@ window.IronGame.Data = (function () {
       sound:'playCannon',interval:.17,damage:69,style:'Air pressure',tech:['air','door','pocket']
     }
   };
+  // Selection-only profiles never enter the combat registry or unlockedSuits.
+  const PILOTS = {
+    ...SUITS,
+    akainu:{id:'akainu',name:'Akainu',call:'AKAINU',origin:'One Piece',trait:'Magma',color:'#ff8556',alias:'Sakazuki'},
+    aokiji:{id:'aokiji',name:'Aokiji',call:'AOKIJI',origin:'One Piece',trait:'Ice',color:'#74eaff',alias:'Kuzan'}
+  };
   const BASE_SKILLS = [
     {id:'strike', key:'Q', label:'Q', cost:10, color:'#74ecff'},
     {id:'support', key:'W', label:'W', cost:20, color:'#c9acff'},
@@ -83,7 +89,7 @@ window.IronGame.Data = (function () {
       const y=Math.max(r+40,Math.min(this.HEIGHT-r-12,a.v*this.HEIGHT));
       return {x,y,r};
     },
-    META: {title: 'ROSTER RIFT', version: '9.6.25'}, CONFIG: {saveKey:'ironman_swarm_save_v1'},
+    META: {title: 'ROSTER RIFT', version: '9.6.26'}, CONFIG: {saveKey:'ironman_swarm_save_v1'},
     AUDIO: {master: .80, music: .84, sfx: .82},
     BASE_WIDTH: 420, BASE_HEIGHT: 740, WIDTH: 420, HEIGHT: 740, CORE: 5.5, GRAZE: 24, TRACKING: 1.15,
     // Final detonation on the unscaled cutscene timeline.
@@ -93,7 +99,7 @@ window.IronGame.Data = (function () {
     REAR_CUT:2.24,
     SP_CAP:150, RETURN_TIME:.58, SHIELD_TIME:3,
     GUIDED:[7.5,8.5,9.5,10.5,12], MIRROR_HITS:6, MIRROR_DAMAGE:930,
-    PWR:[1.3,2.45,3.85,5.4,6.5], SEEKER, actions, INFINITY_RADIUS:116, INFINITY_SLOW:.4, REVIVE_SP:80, PURPLE_CHARGE:2, PURPLE_DAMAGE:22000, VOID_STUN:3, SUITS, ITEMS, SKILLS, THREAT:'#ff1460', CHAPTERS, BOSSES,
+    PWR:[1.3,2.45,3.85,5.4,6.5], SEEKER, actions, INFINITY_RADIUS:116, INFINITY_SLOW:.4, REVIVE_SP:80, PURPLE_CHARGE:2, PURPLE_DAMAGE:22000, VOID_STUN:3, PILOTS, SUITS, ITEMS, SKILLS, THREAT:'#ff1460', CHAPTERS, BOSSES,
     DEFAULT_SUIT: 'kizaru', DEFAULT_STAGE: 0, DEFAULT_DIFFICULTY: 'standard',
     DIFFICULTIES: {
       standard: {name: 'STANDARD', speed: 1, hp: 1.15, usaBossScale:1, launch:VIRGINIA_LAUNCH_SECONDS, supply:.64},

@@ -728,6 +728,18 @@ input[type=checkbox] {width:21px; height:21px}
   padding:.55em .95em;background:linear-gradient(#23334a,#081020);
   border:1px solid #e1ab4a;box-shadow:0 2px 6px #0009;border-radius:5px;font-size:18px
 }
+/* Keep the admiral portraits in color. Their seals occupy the dossier footer. */
+.card.preview-pilot:has(.seal)>:not(.seal) {filter:none}
+.preview-pilot .portrait img {top:0;height:100%;object-position:50% 22%}
+.preview-pilot .admiral {
+  align-items:center;text-align:center;justify-content:center;gap:6%;padding:4px 2px 32%;color:var(--tone);
+  background:repeating-linear-gradient(0deg,#07101b33 0 1px,transparent 1px 4px),
+    radial-gradient(ellipse at 50% 44%,color-mix(in srgb,var(--tone) 22%,#081321),#05111e 77%);
+}
+.admiral small {font-size:clamp(10px,2.9vw,14px);letter-spacing:.15em}
+.admiral svg {height:39%;max-width:60%;filter:drop-shadow(0 2px 3px #010919)}
+.admiral b {font-weight:400;font-size:1.15em;text-transform:uppercase;color:white}
+.card.preview-pilot>.seal {left:74%;top:85%;font-size:clamp(12px,3.65vw,17px);padding:.52em .72em}
 .stage-btn>.seal {top:32%;font-size:clamp(9px,2.24vw,12px);letter-spacing:0;gap:.28em;padding:.45em .31em}
 button:disabled:has(.seal),#btn-review:disabled {cursor:default;filter:saturate(.46);opacity:.87}
 .primary .seal {font-size:20px;color:white}

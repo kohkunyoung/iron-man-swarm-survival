@@ -40,6 +40,19 @@ def verify(browser,html):
     print(browser.browser_type.name,html.name,page.evaluate('[location.protocol,window.IronGame?.Data?.META.version,!!window.indexedDB,document.querySelector("#save-notice")?.hidden]'), flush=True)
     page.wait_for_timeout(700)
     assert 'js/data.js' in requests and not page.frames[1:],(requests,errors)
+    for i in range(4):
+        page.tap('#pilot-next')
+    for pilot in ['akainu','aokiji']:
+        page.tap('#pilot-next')
+        card=page.locator(f'.card[data-pilot="{pilot}"][aria-pressed="true"]')
+        assert card.locator('.seal').inner_text()=='SOON'
+        assert card.locator('img').evaluate('async img=>{await img.decode();return img.naturalWidth>0}')
+        assert page.locator('#btn-pilot-confirm').is_disabled()
+        card.focus()
+        page.keyboard.press('Enter')
+        assert page.locator('#mission-step').is_hidden()
+    for i in range(6):
+        page.tap('#pilot-prev')
     page.tap('#btn-pilot-confirm')
     page.tap('#btn-start-game')
     page.wait_for_function("IronGame.Game.getState().mode==='playing' && document.querySelector('#loading').hidden",timeout=19000)

@@ -176,7 +176,7 @@ def check_ui(page, url):
     }""")
     assert run("readSave().records.gojo.total===430 && readSave().bestScore===12700")
     assert run("readSave().credits===1000 && readSave().upgrades.damage===2 && readSave().muted")
-    assert page.locator('#suit-index button').count() == run('Object.keys(IronGame.Data.SUITS).length')
+    assert page.locator('#suit-index button').count() == run('Object.keys(IronGame.Data.PILOTS).length') == 7
     assert page.locator('#stage-index button').count() == 43
     assert page.locator('#suit-index button[aria-pressed=true]').inner_text().find("KIZARU") >= 0
     for w, h in [(320, 568), (390, 844), (1280, 720), (360, 640)]:
@@ -194,7 +194,7 @@ def check_ui(page, url):
         card.querySelectorAll('.rating g svg[width="10"][overflow="hidden"]').length===2*(stars%1) &&
         stars>=1 && stars<=5 && card.getAttribute('aria-label').includes(stars+' out of 5');
     })''')
-    assert page.locator('.card .seal').count()==4 and page.locator('.stage-btn .seal').count()==42
+    assert page.locator('.card .seal').count()==6 and page.locator('.stage-btn .seal').count()==42
     page.tap('#pilot-next')
     assert page.locator('#btn-pilot-confirm').is_disabled()
     page.locator('#suit-index [aria-pressed=true]').focus()
@@ -1173,6 +1173,27 @@ def check_roster(browser, url):
         scenes.add(page.locator('.sky .visible').get_attribute('data-scene'))
         page.evaluate('tick(485)')
     assert len(scenes)==4
+    for i in range(4):
+        page.tap('#pilot-next')
+    for index,pilot in enumerate(['akainu','aokiji'],5):
+        page.tap('#pilot-next')
+        card=page.locator(f'.card[data-pilot="{pilot}"][aria-pressed="true"]')
+        assert card.locator('.seal').inner_text()=='SOON'
+        assert card.locator('.origin').inner_text().lower()=='one piece'
+        assert card.locator('img').evaluate("async img=>{await img.decode();return img.naturalWidth===384 && img.naturalHeight===576}")
+        assert page.locator('#pilot-pages i').nth(index).get_attribute('class')=='selected'
+        assert page.locator('#btn-pilot-confirm').is_disabled()
+        card.focus()
+        page.keyboard.press('Enter')
+        assert page.evaluate('''() => {
+          for (const id of ['btn-pilot-confirm','btn-start-game','btn-review-all'])
+            document.getElementById(id).click();
+          return document.getElementById('mission-step').hidden && IronGame.Game.getState().mode==='lobby' &&
+            readSave().selectedSuit==='kizaru' && !readSave().sortie;
+        }''')
+    assert page.locator('#pilot-next').is_disabled()
+    for i in range(6):
+        page.tap('#pilot-prev')
     page.tap('#btn-pilot-confirm')
     for i in range(3):
         page.tap('#btn-start-game')

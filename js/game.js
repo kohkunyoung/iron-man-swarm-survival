@@ -1,7 +1,7 @@
 /* 브라우저 진입점. 메인 루프와 DOM, 스테이지 선택, 키보드·터치, 저장소를 처리한다. */
 'use strict';
 window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Globe, Renderer, Campaign, Abilities, Tactics:T, Audio:A}) {
-  const dom={}, keys=new Set(), pilots=Object.keys(D.SUITS);
+  const dom={}, keys=new Set(), pilots=Object.keys(D.PILOTS);
   let s={mode:'lobby'}, save, blocked=false, last=null, drag=null;
   // An editable checkout keeps local changes visible even after a new release.
   const editing=window.location?.search==='?edit=1';
@@ -203,7 +203,7 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
   }
   function refreshPilot(animate=false) {
     dom.bestClear.textContent=bestTime();
-    const suit=D.SUITS[pilot];
+    const suit=D.PILOTS[pilot];
     dom.btnPilotConfirm.disabled=pilot!=='kizaru';
     dom.btnPilotConfirm.innerHTML=dom.btnPilotConfirm.disabled?seal:'Select pilot <span aria-hidden="true">❯</span>';
     pilotPicker.show(pilots.indexOf(suit.id),animate);
@@ -240,17 +240,19 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
     Globe.init(dom.globe);
     document.body.style.setProperty('--flags','url("'+Stages.paths.flags+'")');
     pilots.forEach((id,i)=>{
-      const suit=D.SUITS[id];
+      const suit=D.PILOTS[id];
       const b=document.createElement('button');
-      b.className='card';
+      b.className=D.SUITS[id]?'card':'card preview-pilot';
       b.dataset.pilot=id;
       b.style.setProperty('--tone',suit.color);
       b.innerHTML=Selection.card(suit,Stages.paths[id+'Portrait'],D);
-      b.setAttribute('aria-label',suit.name+' · '+suit.origin+' · '+suit.trait+' · '+
-        Math.round(suit.damage*D.PWR[0])+' damage, '+(1/suit.interval).toFixed(1)+' per second, '+D.CRIT_CHANCE*100+'% critical');
+      const label=suit.name+' · '+suit.origin+' · '+suit.trait+' · ';
       if (id!=='kizaru') {
         b.innerHTML+=seal;
-        b.setAttribute('aria-label',suit.name+' · Locked · Soon');
+        b.setAttribute('aria-label',label+'Locked · Soon');
+      } else {
+        b.setAttribute('aria-label',label+Math.round(suit.damage*D.PWR[0])+' damage, '+
+          (1/suit.interval).toFixed(1)+' per second, '+D.CRIT_CHANCE*100+'% critical');
       }
       b.addEventListener('click',()=>select(i));
       dom.suitIndex.appendChild(b);

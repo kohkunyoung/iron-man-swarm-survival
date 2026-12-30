@@ -182,7 +182,7 @@ window.IronGame.Selection=(function () {
   }
   // Small original series emblems, backed by an accessible title.
   function insignia(suit) {
-    const marine=suit.id==='kizaru';
+    const marine=suit.origin==='One Piece';
     const extras={
       shanks:'<circle r="16" fill="#4b1c33" stroke="#ffe479" stroke-width="2"/><path d="M-11 -4 1 12M-5 -10 7 9M2 -13 11 4" stroke="#ff8665" stroke-width="3.6"/><path d="M-11 11 11-11M-10 2l8 8" stroke="white" stroke-width="2.8"/>',
       shinchan:'<circle r="16" fill="#ce303b" stroke="#fff471" stroke-width="2"/><g fill="#ffe76e">'+star(1,0,14)+'</g><path d="M-10 0-3-4 1 0 6-6 11-1" fill="none" stroke="#371c43" stroke-width="3"/>',
@@ -198,15 +198,28 @@ window.IronGame.Selection=(function () {
     return '<span class="origin"><svg viewBox="-18 -18 36 36" aria-hidden="true">'+glyph+'</svg>'+
       suit.origin+'</span>';
   }
+  function admiral(suit) {
+    const emblem=suit.id==='akainu'
+      ? '<path fill="currentColor" d="M32 3 48 24 50 15Q68 44 44 56L30 61 16 55Q1 44 13 23L18 32 27 19Z"/>'+
+        '<path fill="#892d27" d="M25 56 19 45 31 24 35 36 41 31 45 48 39 56 33 43Z"/><path fill="#ffe7a5" d="M25 56 32 39 39 56 32 60Z"/>'
+      : '<g stroke="currentColor" fill="none" stroke-width="3.6" stroke-linejoin="round">'+
+        repeat(6,i=>'<path transform="rotate('+60*i+' 32 32)" d="M32 32V2M23 8 32 17 41 8M26 20 32 26 38 20"/>')+
+        '</g><path fill="white" d="m32 23 8 5v8l-8 5-8-5v-8z"/>';
+    return '<span class="profile admiral"><small>ADMIRAL</small>'+
+      '<svg aria-hidden="true" viewBox="0 0 64 64">'+emblem+'</svg>'+
+      '<b>'+suit.alias+'</b></span>';
+  }
   function card(suit,src,D) {
     const k=suit.id==='kizaru';
     function stat(title,value,pct,tone) {
       return '<span class="meter"><span>'+title+'</span><b>'+value+'</b><i style="--value:'+Math.min(100,pct)+'%;--hue:'+tone+'"></i></span>';
     }
+    const portrait='<span class="portrait"><img alt="" draggable="false" src="'+src+'">'+insignia(suit)+
+      '<strong>'+suit.call+'<small>'+suit.trait+'</small></strong></span>';
+    if (!D.SUITS[suit.id]) return portrait+admiral(suit);
     const dmg=suit.damage*D.PWR[0],rate=1/suit.interval;
     const trait=suit.style || (k?'Piercing beams':'Slow field · '+Math.round(D.INFINITY_SLOW*100)+'%');
-    return '<span class="portrait"><img alt="" draggable="false" src="'+src+'">'+insignia(suit)+
-      '<strong>'+suit.call+'<small>'+suit.trait+'</small></strong></span>'+
+    return portrait+
       '<span class="profile"><span class="loadout">'+trait+'</span>'+
       stat('Power',Math.round(dmg),dmg/1.5,'#ff904d')+stat('Rate',+rate.toFixed(1)+'/s',rate*10,'#4feeff')+
       stat('Critical',Math.round(D.CRIT_CHANCE*100)+'%',D.CRIT_CHANCE*100,'#ffdb60')+

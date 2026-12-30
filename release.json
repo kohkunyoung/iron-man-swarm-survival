@@ -1,9 +1,9 @@
 {
-  "version": "9.6.25",
+  "version": "9.6.26",
   "files": {
     "fonts/arcade.css": "b3ade9b47818977e99d0944b1b457b8fa73efaf5a5ca954b3cee688e6e4ffc0f",
-    "style.css": "861c8b28c084754fa9f39564e5fc16010f1f27c8eb1d9e97c54c6f415a6136bb",
-    "js/data.js": "69b86cb9bb9d7dcf0111d88ed59c4f8cd540e879b35c9b181bbe1a52b50777f8",
+    "style.css": "4cb7814a102c93df061c51003702fcde91f2cfaf4cd17f738469b02942938495",
+    "js/data.js": "f2a07851ddea0e5ac30ce01ae708428d5e0642c37100565ad049c0f91ba9f8f7",
     "js/missions.js": "5cef162b92f14aaa33324696c2db662a917b76557f060962925402d742112e33",
     "js/atlas.js": "bc6a175fd84dd7e1433bac1f37a59f6bcdb45a17033b817cdd9d80add18d3253",
     "js/progression.js": "12740f22b17d45e3da8255aa05d9fa265fe25b2dfcfd298d2a79595335bbc58d",
@@ -18,17 +18,17 @@
     "js/onslaught.js": "630cd582809c5113e0362fcc3ad9482541d75605598a865b9163ca99e230c4ab",
     "js/formations.js": "d3cdc0610fe2ead15fc0f8d972ada8447d6b4698ba68710385be52eb06a35f29",
     "js/campaign.js": "ef300e39047faee41d27b69d3d74cfdc06b3be6d3c86cc818bc0290fda44bc91",
-    "js/stages.js": "63fe50dc2396c3f25f5212537cdc8ddf23d911dbad882bb4869aa089c4e544ad",
+    "js/stages.js": "947f2c2274820a032b0896a019be37fa5ff56e70353ce883d16fd690c3b92a96",
     "js/entrance.js": "c6e6db304c22f30e9d22d54f5b75cd4c18557993abf6cd87e7c77f4cad36374b",
     "js/us-scenes.js": "4ab283204dc434e844be1685c95ebd521ce66124675d4b00c2067f46faebf804",
     "js/light.js": "f6813309da8ad40a79c31d503d67312ec6d896166c0d7fad7a4c116f782bce42",
     "js/world-art.js": "f230a5889800f3d62271834eb1e11ced39ab77775f449e281fa9124a307fd47b",
     "js/roster-art.js": "cb3c8ecea7174c690492ec4af646cf1aa4300f89b3d858311f7b452fa4f3d227",
     "js/renderer.js": "3f5a5d5ce08867b6bf3494680e9944e6a15c27f3c87cc7381f9ebbb7edcf1ccc",
-    "js/selection.js": "7b822d3a232007a6fbbbe2cb7d691f9ddf7d844b1b9c406db59f433c99360fc5",
+    "js/selection.js": "687836d1eff47d3262c9ded1e1847eb405783fd3513f7c483fcf48e4804d0afe",
     "js/globe.js": "dc1e88dcea058e67fad4e00dee8dc0576e93de713a162b5dc4cdbe7fe37ab86e",
     "js/portable.js": "0b09de965a9ceb7017a634bbe9bfd917ae24baacb375ab68c9ccd4df768c4a4e",
-    "js/game.js": "7c7b370c570e7378fc7ba18b4389146fdd63ffbe7fa16457eaa67c80f6164ec8",
+    "js/game.js": "4a394d1ffef0911830cdb10f7f74ad5eb933fbc2ddd662ec298692ba98afa136",
     "art/usa_rage.webp": "2339582f3d16391ce081c89b837b7120c93396766a62a2248c20f8dc947c4d00",
     "art/usa_towers.webp": "38e2295b945fcb0f6a893427aab08450abf1e177527f6b54e7a4fa4a2f231193",
     "art/usa_wear.webp": "38787e8e1b8f93123fe24a6d2c3ccfefbae5562dc9932b375ead0b6ac8df73f6",
@@ -47,6 +47,8 @@
     "art/title-a.webp": "706e698773370c3739580d13111302ddf4421e406a58edd6942f1168198b9940",
     "art/title-b.webp": "3088590c72c6f9f7efe5edf0fb006377535440d738da0438a9395cbf54bee321",
     "art/title-c.webp": "77d1e602a1f40769aaeecf353069cef1e761ae03adb395cbf17cbdd166bd2790",
+    "art/roster/akainu-portrait.webp": "f772ba8b227dea7e87b5693fc3773049387f0101b66db129f451b7d9a18fbebf",
+    "art/roster/aokiji-portrait.webp": "4875e7ff22cdbde2bacb7a424045609b5647bf585e62e73c42662b326310eeba",
     "art/roster/shanks-portrait.webp": "d457658cab878236d0303181c6b9743fb5c5d785ed74261cc2252626c757897b",
     "art/roster/shanks-flight.webp": "04a9cbc7385bf12dd0f99b36d97d655e46d66fdfafc314370d31c832acca89c7",
     "art/roster/shanks-action.webp": "c5b12423874cad4b6717e0da13c19e13fbc5fcc06e9b98a14f86f8de6191eee5",
@@ -203,6 +205,6 @@
     "art/kizaru-flight.webp": "ca9d5a3963884bbac6be08b39c97a822b3e54f398858836d7342dd973c144452",
     "art/gojo-portrait.webp": "98e7a1778541003c5203d1fada1bcab0048b90503d6154531cc77e608f5ee31a",
     "art/gojo-flight.webp": "3e16be9b00c403a59b450c92965bc0bbe6386a130b76d186ad677b32185bf8b5",
-    "index.html": "65c8f6f101471801add1b6541ac274bc9cc8b105ba65d8778f11efcab64ba8d6"
+    "index.html": "47d366f4487824fa25b2bbb0ad12088ce00a24d79cd15fe689e074bbdf5b7a52"
   }
 }

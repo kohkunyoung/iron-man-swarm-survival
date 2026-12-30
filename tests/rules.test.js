@@ -32,6 +32,18 @@ function bullet(s,dx,dy=0,vx=0,vy=0) {
   s.bullets.push({x:s.player.x+dx,y:s.player.y+dy,vx,vy,r:4});
 }
 
+test('아카이누와 아오키지는 선택창에만 보이며 저장값으로 해제할 수 없다',()=>{
+  assert.deepEqual(Object.keys(D.PILOTS),[...Object.keys(D.SUITS),'akainu','aokiji']);
+  for (const [id,trait] of [['akainu','Magma'],['aokiji','Ice']]) {
+    assert.equal(D.PILOTS[id].trait,trait);
+    assert.equal(D.PILOTS[id].origin,'One Piece');
+    const save=P.load({selectedSuit:id,unlockedSuits:[id],credits:123});
+    assert.equal(save.credits,123);
+    assert.equal(save.selectedSuit,'kizaru');
+    assert.ok(!save.unlockedSuits.includes(id));
+  }
+});
+
 test('저장 키 하위 호환 보존, 아이언맨 제거 이관, 스테이지 선택 저장 및 순수 실력 초기 조건',()=>{
   assert.equal(D.CONFIG.saveKey,'ironman_swarm_save_v1');
   assert.deepEqual(Object.keys(D.SUITS),['kizaru','gojo','shanks','shinchan','doraemon']);

@@ -316,10 +316,17 @@ if (failures.length === 0) {
     try {
       nowMs += 16;
       if (rafCb) rafCb(nowMs);
-      const suitKeys = Object.keys(D.SUITS);
+      const suitKeys = Object.keys(D.PILOTS);
+      assert(suitKeys.join(',')==='kizaru,gojo,shanks,shinchan,doraemon,akainu,aokiji','Pilot card order');
+      assert(elements['suit-index'].children.length===suitKeys.length,'Missing pilot card');
       for (const [i, sid] of suitKeys.entries()) {
         if (sid==='kizaru') continue;
-        elements['suit-index'].children[i].click();
+        const card=elements['suit-index'].children[i];
+        assert(assets[sid+'Portrait'] && card.innerHTML.includes('SOON'),'Missing locked portrait '+sid);
+        card.click();
+        elements['btn-start-game'].click();
+        elements['btn-review-all'].click();
+        assert(IG.Game.getState().mode==='lobby','Locked selection started '+sid);
         elements['btn-pilot-confirm'].click();
         assert(elements['mission-step'].hidden && elements['btn-pilot-confirm'].disabled,'Locked pilot '+sid);
       }

@@ -14,6 +14,8 @@ window.IronGame.Stages = (function () {
     usa_zone10:'art/usa_zone10.webp', usa_zone11:'art/usa_zone11.webp',
     usa_zone12:'art/usa_zone12.webp', usa_zone13:'art/usa_zone13.webp',
     titleA:'art/title-a.webp', titleB:'art/title-b.webp', titleC:'art/title-c.webp',
+    akainuPortrait:'art/roster/akainu-portrait.webp',
+    aokijiPortrait:'art/roster/aokiji-portrait.webp',
     shanksPortrait: 'art/roster/shanks-portrait.webp',
     shanksFlight: 'art/roster/shanks-flight.webp',
     shanksAction: 'art/roster/shanks-action.webp',
