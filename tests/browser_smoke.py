@@ -489,12 +489,26 @@ def check_ui(page, url):
     assert run("s.phase==='approach' && !s.wreck && !s.victory && s.defeated.length===4 && !s.settlements")
     assert not page.locator('#hud-boss').inner_text()
     run('''async () => {
-      await artReady('usa_af1','usa_clouds','usa_raptor');
+      await artReady('usa_af1','usa_clouds','usa_raptor','usa_transmission');
       const {Campaign:C,Renderer:R,Tactics:T}=IronGame;
-      for (const t of [.85,1.32,2.48,3.9,5.23,6.92]) {
-        C.advance(s,t-s.clock);R.renderGame(s);
-        if (s.boss || s.summary || s.victory || s.shots.length) throw Error('Early settlement');
-      }
+      const ctx=document.querySelector('#game-canvas').getContext('2d');
+      const face=IronGame.Stages.hull('usa_transmission'),draw=ctx.drawImage;
+      let visible=false;
+      ctx.drawImage=function(src,...args){
+        if (src===face) visible=true;
+        return draw.call(this,src,...args);
+      };
+      try {
+        for (const t of [.85,1.32,2.48,3.9,5.23,6.92]) {
+          visible=false;
+          C.advance(s,t-s.clock);R.renderGame(s);
+          if (visible!==(t===2.48 || t===3.9)) throw Error('Transmission portrait timing');
+          if (s.boss || s.summary || s.victory || s.shots.length) throw Error('Early settlement');
+        }
+        visible=false;
+        R.renderGame({...s,clock:1.95,cutIns:false,arrival:{...s.arrival,duration:2.2}});
+        if(visible) throw Error('Portrait shown with cut-ins off');
+      } finally {ctx.drawImage=draw;}
       for(const key of ['MISSION CLEAR','PRESIDENT TRUMP ABOARD','REAL FINAL BOSS','Air Force One'])
         if(!printed.has(key)) throw Error('Missing reveal '+key);
       C.advance(s,.45);tick();

@@ -1390,16 +1390,40 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
     }
     player(s);
     if (!short && t<4.64) {
-      const y=H*.55, len=Math.min(W-34,416);
-      g.save();g.globalAlpha=smooth((t-1.55)/.19)*(1-smooth((t-4.12)/.52));
-      rect(cx-len/2,y-47,len,94,'#041025ed');
-      line(cx-len/2,y-47,cx+len/2,y-47,2,'#ff495f');
-      line(cx-len/2,y+47,cx+len/2,y+47,1,'#649ab9');
-      text('PRIORITY TRANSMISSION',cx,y-26,15,'#ff6f75');
-      if(t>1.83) text('PRESIDENT TRUMP ABOARD',cx,y+4,22,'#ffffff');
-      for(let i=-42;i<=42;i++){
-        const a=s.reduced?4:2+Math.abs(sin(i*24)*cos(.36*i+13*t))*8;
-        line(cx+i*3,y+28-a,cx+i*3,y+28+a,1,'#76dfff');
+      const portrait=Stages.hull('usa_transmission');
+      const y=round(H*.55), len=Math.min(W-24,444), left=round(cx-len/2);
+      const size=portrait?128:0, h=portrait?size+16:108;
+      const x=left+size+(len-size)/2, width=len-size-30;
+      const fade=smooth((t-1.55)/.19)*(1-smooth((t-4.12)/.52));
+      g.save();g.globalAlpha=fade;
+      rect(left,y-h/2,len,h,'#030d1af5');
+      rect(left+2,y-h/2+3,len-4,h-5,'#112541');
+      rect(left+3,y-h/2+4,len-6,h-8,'#061325');
+      rect(left,y-h/2,len,3,'#ff4757');
+      rect(left,y+h/2-2,len,2,'#67b7d6');
+      if (portrait) {
+        const px=left+8,py=y-size/2;
+        g.imageSmoothingQuality='high';
+        g.drawImage(portrait,px,py,size,size);
+        for (const dx of [0,size-2]) for (const dy of [0,size-2]) {
+          rect(px+dx-(dx?9:0),py+dy,11,2,'#c6f7ff');
+          rect(px+dx,py+dy-(dy?9:0),2,11,'#c6f7ff');
+        }
+        if (!s.reduced) {
+          const scan=py+((t-1.55)*94)%(size-3);
+          rect(px,scan,size,3,'#60dbff24');
+          rect(px,scan+2,size,1,'#d9ffff45');
+        }
+      }
+      const bar=y-(portrait?42:35);
+      rect(x-width/2,bar-11,width,22,'#501829');
+      disc(x-width/2+10,bar,3,'#ff6674');
+      text('PRIORITY TRANSMISSION',x,bar,14,'#ffb2ab');
+      if(t>1.83) text('PRESIDENT TRUMP ABOARD',x,y-1,portrait?16:22,'#ffffff');
+      const base=y+(portrait?37:31);
+      for(let i=-38;i<=38;i++){
+        const a=s.reduced?4:2+Math.abs(sin(i*24)*cos(.36*i+13*t))*10;
+        line(x+i*3,base-a,x+i*3,base+a,1,'#76dfff');
       }
       g.restore();
     }
