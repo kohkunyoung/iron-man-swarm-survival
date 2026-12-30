@@ -794,8 +794,12 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
     if (!s.review && s.map.code==='USA' && id==='usa_sub') boss.launch=s.difficulty.launch;
     const parts=['left','right','engine','core'];
     if (def.pattern==='emals') parts.push('portGun','starboardGun');
+    // Keep equipment durability proportional to the hull. Review retains its original timing and stats.
+    const hullHP=def.country==='USA' && !s.review
+      ? Math.round(def.hp*D.DIFFICULTIES.standard.hp)*s.difficulty.usaBossScale
+      : def.hp*s.difficulty.hp;
     boss.parts=parts.map((part,index)=>{
-      const max=def.hp*s.difficulty.hp*[.14,.14,.11,1,.065,.065][index];
+      const max=hullHP*[.14,.14,.11,1,.065,.065][index];
       return {part,index,hp:max,max,r:[27,27,20,29,14,14][index],x:W/2,y:-130,flash:0,
         ports:index===2 ? [{},{}] : [{}]};
     });

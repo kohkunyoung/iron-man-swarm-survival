@@ -221,7 +221,11 @@ def check_ui(page, url):
     assert all(text not in lobby for text in ['SHOT','ULTIMATE','BOSSES','FINAL','F-47'])
     assert run("new Set([...document.querySelectorAll('.stage-btn strong')].map(e=>getComputedStyle(e).color)).size===6")
     colors=set()
-    for _ in range(3):
+    for hp in [235750,353625,471500]:
+        assert run('''() => {
+          const c=IronGame.Campaign, trial=c.start(readSave());
+          return c.spawnBoss(trial,'usa_f47').parts[3].hp;
+        }''')==hp
         colors.add(run("getComputedStyle(document.querySelector('#btn-difficulty')).color"))
         page.tap('#btn-difficulty')
     assert len(colors)==3 and run("readSave().difficulty==='standard'")

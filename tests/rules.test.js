@@ -362,6 +362,28 @@ function usaEncounter(index,cutIns=true) {
   return s;
 }
 
+test('미국 보스 8기와 장비는 일반 출격에서만 Standard 대비 1배, 1.5배, 2배다',()=>{
+  const ids=D.CHAPTERS[1].sectors.flatMap(v=>[v.midboss,v.boss]);
+  assert.equal(ids.length,8);
+  for (const [difficulty,scale,mob] of [['standard',1,1.15],['overload',1.5,1.5],['apocalypse',2,2]]) {
+    const save=P.load({selectedSuit:'kizaru',selectedStage:1,difficulty});
+    const s=C.start(save),review=C.start(save,{review:true});
+    assert.equal(C.spawn(s,'supply',110,20).hp,82*mob);
+    for (const id of ids) {
+      const b=C.spawnBoss(s,id), hp=Math.round(b.def.hp*1.15)*scale;
+      for (const [i,part] of b.parts.entries()) {
+        assert.equal(part.max,hp*[.14,.14,.11,1][i],id+' '+difficulty);
+        assert.equal(part.hp,part.max);
+      }
+      assert.equal(C.spawnBoss(review,id).parts[3].max,b.def.hp*mob);
+    }
+    const other=C.start(P.load({selectedStage:2,difficulty}));
+    const b=C.spawnBoss(other);
+    assert.notEqual(b.def.country,'USA');
+    assert.equal(b.parts[3].max,b.def.hp*mob);
+  }
+});
+
 test('미국 보스 내구도, 전장 4개와 보급·공격 모델',()=>{
   const models=new Set();
   const route=D.CHAPTERS[1].bosses;
@@ -383,7 +405,7 @@ test('미국 보스 내구도, 전장 4개와 보급·공격 모델',()=>{
     }
     assert.equal(s.hazardCount,1);
     const b=C.spawnBoss(s);
-    assert.equal(b.parts[3].hp,[80000,110000,120000,205000][i]*s.difficulty.hp);
+    assert.equal(b.parts[3].hp,[92000,126500,138000,235750][i]);
     if (b.def.pattern==='carrier') {
       b.age=1.15; C.locate(b);
       assert.equal(b.height/b.width,1008/1561);
