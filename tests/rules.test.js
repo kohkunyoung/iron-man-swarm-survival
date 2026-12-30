@@ -1825,14 +1825,19 @@ test('버지니아 발사 10초 전 경보는 1·2·4 Hz로 가속하며 정지�
   const cues=[];
   ctx.mock.method(IronGame.Audio,'strike',cue=>cues.push(cue));
   const s=usaEncounter(1), b=boss(s,'usa_sub');
-  b.launch=10.25;s.player.safe=b.timer=s.fire=100;
-  C.advance(s,.2);
+  s.player.safe=b.timer=s.fire=100;
+  assert.equal(D.clock(b.launch),'01:00');
+  C.advance(s,49.95);
   assert.deepEqual(cues,[]);
-  C.advance(s,.1);
+  C.advance(s,.05);
+  assert.equal(b.launch,10);
   assert.deepEqual(cues,['warn']);
   s.mode='paused';C.advance(s,4);s.mode='playing';
   assert.equal(cues.length,1);
-  C.advance(s,10);
+  C.advance(s,9.95);
+  assert.ok(!s.strike && b.launch>0);
+  C.advance(s,.05);
+  assert.ok(s.strike);
   assert.deepEqual(cues,[...Array(5).fill('warn'),...Array(6).fill('alarm'),...Array(8).fill('critical'),'launch']);
   C.advance(s,3.4);
   assert.deepEqual(cues.slice(-4),['dive','fall','blast','echo']);
@@ -1846,15 +1851,15 @@ test('버지니아 발사 10초 전 경보는 1·2·4 Hz로 가속하며 정지�
 });
 
 test('미국 버지니아 제한 시간과 최종 패배는 다른 잠수함과 시연에 영향을 주지 않는다',()=>{
-  for(const [difficulty,seconds] of [['standard',110],['overload',135],['apocalypse',165]]) {
+  for(const difficulty of Object.keys(D.DIFFICULTIES)) {
     const s=C.start(P.load({selectedSuit:'gojo',selectedStage:1,difficulty}));
     const b=boss(s,'usa_sub');
-    assert.equal(b.launch,seconds);
+    assert.equal(b.launch,60);
     b.timer=1000;
     s.fire=s.player.safe=1000;
     s.sp=110;
     C.advance(s,1);
-    assert.ok(Math.abs(b.launch-(seconds-1))<1e-6);
+    assert.equal(b.launch,59);
     b.launch=.12;
     assert.ok(A.use(s,3));
     C.advance(s,4);

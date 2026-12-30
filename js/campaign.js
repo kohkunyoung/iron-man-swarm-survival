@@ -1541,7 +1541,10 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
     if (b.rage && b.elapsed>=b.rage.end) b.rage=null;
     if (b.launch!=null && !s.ultimateTime) {
       const before=b.launch;
-      b.launch=Math.max(0,b.launch-dt);
+      // Snap away accumulated frame error so the HUD and alarm switch at exactly 10 s.
+      const remaining=Math.max(0,b.launch-dt);
+      const quarter=Math.round(remaining*4)/4;
+      b.launch=Math.abs(remaining-quarter)<1e-8?quarter:remaining;
       if (b.launch<1e-8) {startStrike(s,b);return;}
       // Cross thresholds on the same simulation clock as launch. Never queue future beeps.
       if (b.launch<=10) {
