@@ -341,20 +341,24 @@ if (failures.length === 0) {
       elements['stage-index'].children[1].click();
       elements['btn-review-all'].click();
       const demo=IG.Game.getState();
+      assert(demo.pace===2 && elements['btn-review-prev'].disabled,'Review must start at 2x on the first checkpoint');
+      elements['btn-review-next'].click();
+      elements['btn-review-prev'].click();
+      assert(IG.Campaign.section(demo)===0,'Cannot rewind review checkpoint');
       IG.Campaign.jump(demo,5);
-      IG.Campaign.advance(demo,1.18);
+      IG.Campaign.advance(demo,2.36);
       assert(demo.review && demo.boss?.def.id==='usa_sub' && !demo.shots.length && demo.hazards.length>0,'Virginia review must show torpedoes');
       demo.mode='paused';
       assert(IG.Campaign.seekAttack(demo,1),'Cannot seek review attack');
       demo.mode='playing';
-      IG.Campaign.advance(demo,.45);
+      IG.Campaign.advance(demo,.9);
       assert(demo.boss?.attack==='silos' && demo.hazards.some(h=>h.launched && h.kind==='cruise'),'Review jumped to wrong attack');
-      // The Navy review now includes the live ten-second alert at 4x speed.
-      IG.Campaign.advance(demo,3);
+      // The Navy review now includes the live ten-second alert at 2x speed.
+      IG.Campaign.advance(demo,6);
       assert(demo.boss?.attack==='launch' && demo.boss.launch>0 && demo.boss.launch<=10 && !demo.strike,'Missing Virginia countdown');
-      IG.Campaign.advance(demo,2);
+      IG.Campaign.advance(demo,4);
       assert(demo.strike?.age>0 && demo.strike.age<5.3,'Missing Virginia strike');
-      IG.Campaign.advance(demo,72);
+      IG.Campaign.advance(demo,144);
       assert(demo.reviewed.at(-1).id==='usa_af1' && demo.victory && demo.settlements===1,'Missing hidden finale');
       assert(demo.mode==='result' && !('score' in demo) && demo.lives===3,'Review did not end safely');
     } catch (err) {

@@ -1532,6 +1532,47 @@ test('Dev mode는 각 지점으로 즉시 이동하고 아군 무기와 피해·
   assert.equal(C.start(save).pace,1.5);
 });
 
+test('미국 전장 단독 시연은 선택한 전장에서 끝나고 FINAL은 마지막 교전까지 표시한다',()=>{
+  const save=P.load({selectedStage:1,selectedSuit:'kizaru',pace:1.5});
+  for (const [i,sector] of D.CHAPTERS[1].sectors.entries()) {
+    const s=C.start(save,{review:true,stageOnly:true,encounter:i,pace:99});
+    assert.equal(s.pace,2);
+    assert.equal(C.section(s),i*4);
+    assert.equal(s.phase,'wave');
+    C.advance(s,150);
+    assert.equal(s.mode,'result');
+    assert.equal(s.encounter,i);
+    assert.equal(s.settlements,1);
+    assert.deepEqual(s.reviewed.map(r=>r.id),encounters(sector));
+    for (const row of s.reviewed) assert.deepEqual(row.moves,C.program(D.BOSSES[row.id]));
+  }
+  const single=C.start(save,{review:true,stageOnly:true,encounter:1});
+  C.advance(single,16);
+  assert.equal(single.reviewed.length,1);
+  assert.ok(C.jump(single,3));
+  assert.equal(single.reviewStart,0);
+  assert.equal(single.reviewed.length,0);
+  C.advance(single,90);
+  assert.deepEqual(single.reviewed.map(row=>row.id),['usa_abrams']);
+  assert.equal(single.mode,'result');
+  assert.ok(!C.start(save,{stageOnly:true}).stageOnly);
+});
+
+test('시연은 마지막부터 첫 구간까지 역순으로 이동하며 직전 교전과 완료 상태를 정리한다',()=>{
+  const s=C.start(P.load({selectedStage:1}),{review:true});
+  for(let i=16;i>=0;i--) {
+    assert.ok(C.jump(s,i));
+    assert.equal(C.section(s),i);
+    assert.equal(s.pace,2);
+    assert.ok(!s.strike && !s.wreck && !s.falling && !s.hazards.length && !s.bullets.length);
+    assert.ok(!s.victory && !s.settlements && !s.summary);
+    if(i===16) {
+      for(let t=0;t<500 && s.phase!=='clear';t++) C.advance(s,.1);
+      assert.equal(s.phase,'clear');
+    } else C.advance(s,3);
+  }
+});
+
 // Check live output, including delayed attacks: a card name alone is not
 // proof that a missile, bomb, fighter or round actually left the launcher.
 test('다섯 파일럿으로 43개 작전 전체 시연 시 적 편대와 모든 보스 패턴이 실제로 공격하고 자동 종료한다',()=>{
@@ -1542,9 +1583,9 @@ test('다섯 파일럿으로 43개 작전 전체 시연 시 적 편대와 모든
     const s=C.start(save,{review:true});
     const waves=m.sectors.map(()=>new Set()),armed=new Set(),fired=new Set();
     const units=new WeakSet();
-    assert.equal(s.pace,4);
+    assert.equal(s.pace,2);
     for(let t=0;t<1100 && s.mode==='playing';t++) {
-      C.advance(s,.1);
+      C.advance(s,.2);
       if(s.shots.length || s.skills.length || s.ray || s.uses || s.items.length ||
         s.lives!==3 || s.grazes || 'score' in s || s.sp) assert.fail(label+' player combat leaked');
       for (const e of s.enemies) {

@@ -26,7 +26,7 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
     };
     next.src=Stages.paths[scene];
   }
-  let savedStage=0, pilotPicker, stagePicker, reviewStage=0, reviewSpeed=4;
+  let savedStage=0, pilotPicker, stagePicker, reviewStage=0, reviewSpeed=D.REVIEW_DEFAULT;
   function cacheDomElements() {
     const ids = {
       saveNotice: 'save-notice',
@@ -60,6 +60,8 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
       btnReviewPace: 'btn-review-pace',
       patternPicker: 'pattern-picker',
       btnReviewAll: 'btn-review-all',
+      btnReviewStage: 'btn-review-stage',
+      pauseBranch: 'pause-branch',
       reviewBranch: 'review-branch',
       reviewParts: 'review-parts',
       hudTimeLabel: 'hud-time-label',
@@ -68,6 +70,7 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
       reviewControls: 'review-controls',
       reviewIndex: 'review-index',
       reviewAction: 'review-action',
+      btnReviewPrev: 'btn-review-prev',
       btnReviewReplay: 'btn-review-replay',
       btnReviewNext: 'btn-review-next',
       btnReviewSpeed: 'btn-review-speed',
@@ -264,7 +267,7 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
     stagePicker=Selection.picker(dom.stageIndex,dom.stagePrev,dom.stageNext,selectStage);
   }
   function clearInput() { keys.clear(); drag=null; last=null; }
-  function start(review=false,checkpoint=0) {
+  function start(review=false,checkpoint=0,stageOnly=false) {
     if (!launchReady || pilot!=='kizaru' || country!==usa || save.selectedSuit!==pilot || save.selectedStage!==country) return;
     dom.lobby.inert=false;
     dom.reviewModal.hidden=true;
@@ -278,7 +281,7 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
     dom.lobby.hidden=dom.resultModal.hidden=dom.pauseModal.hidden=true;
     dom.battle.hidden=false;
     Renderer.resize(dom.gameCanvas);
-    s=Campaign.start(save,{review,encounter:Math.floor(checkpoint/4),part:checkpoint%4,pace:reviewSpeed});
+    s=Campaign.start(save,{review,encounter:Math.floor(checkpoint/4),part:checkpoint%4,pace:reviewSpeed,stageOnly});
     if (!review) { save.sortie=(save.sortie+1)%12;write(); }
     savedStage=0;
     A.startBgm();
@@ -308,6 +311,7 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
       set(dom.reviewIndex,s.sector.title+' · '+String(part+1).padStart(2,'0')+'/'+Campaign.stops(s));
       set(dom.reviewAction,action);
       set(dom.btnReviewSpeed,s.pace+'×');
+      dom.btnReviewPrev.disabled=part===0;
       dom.btnReviewNext.disabled=part>=Campaign.stops(s)-1;
       return;
     }
@@ -352,6 +356,11 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
     dom.pauseLoadout.textContent=s.review ? 'PATTERN REVIEW · '+s.map.country+' · '+s.sector.title+
       ' / Enemy fire on · Invincible · No records' : s.suit.name+' · '+s.map.name+' · '+s.difficulty.name+' / '+(s.power>=D.SEEKER?'HOMING ':'POWER ')+s.power+' · '+s.sp+'/'+D.SP_CAP+' SP / '+
       D.actions(s.suit).map(({cost,label},i)=>label+' '+s.suit.skills[i]+' ('+cost+')').join(' · ');
+    dom.pauseBranch.hidden=!s.review;
+    if (s.review) [...dom.pauseBranch.children].forEach((button,i)=>{
+      button.setAttribute('aria-current',String(i===s.encounter));
+      button.setAttribute('aria-label','Watch '+s.map.sectors[i].title+' only');
+    });
     const b=s.review && s.boss;
     dom.patternPicker.hidden=!b || b.dead;
     if(!dom.patternPicker.hidden) {
@@ -398,6 +407,7 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
     const route=Campaign.usRoute(save.sortie,index,sector);
     Stages.prepare(map,sector,save.selectedSuit,route.chart);
     [...dom.reviewBranch.children].forEach((b,i)=>b.setAttribute('aria-pressed',String(i===index)));
+    dom.btnReviewStage.textContent='Watch '+sector.title+' only';
     const stops=[
       ['Wave 1',route.location],['Midboss',D.BOSSES[sector.midboss].name],
       ['Wave 2','Reinforcements'],['Boss',D.BOSSES[sector.boss].name]
@@ -414,8 +424,8 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
     dom.btnReviewPace.setAttribute('aria-label','Review speed '+reviewSpeed+'×');
     dom.reviewModal.hidden=false;
     dom.lobby.inert=true;
-    checkpoints(0);
-    dom.btnReviewAll.focus();
+    checkpoints(reviewStage);
+    dom.btnReviewStage.focus();
   }
   function closeReview() {
     dom.reviewModal.hidden=true;
@@ -439,8 +449,8 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
     if (s.review) {
       const moves=s.reviewed.reduce((sum,r)=>sum+r.moves.length,0);
       dom.resultTitle.textContent='REVIEW COMPLETE';
-      dom.resultLabel.textContent='MISSION';
-      dom.resultTime.textContent=s.map.code;
+      dom.resultLabel.textContent=s.stageOnly?'STAGE':'MISSION';
+      dom.resultTime.textContent=s.stageOnly?s.sector.title:s.map.code;
       dom.resultStats.innerHTML='<div class="debrief">DEV MODE · NO RECORDS SAVED</div>'+
         '<div class="stat"><span>Encounters shown</span><strong>'+s.reviewed.length+'</strong></div>'+
         '<div class="stat"><span>Attacks shown</span><strong>'+moves+'</strong></div>';
@@ -529,7 +539,7 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
     dom.btnPilotConfirm.addEventListener('click',()=>showStep(true));
     dom.btnChangePilot.addEventListener('click',()=>showStep(false));
     dom.btnStartGame.addEventListener('click',()=>start());
-    dom.btnRetry.addEventListener('click',()=>start(s.review,s.reviewStart));
+    dom.btnRetry.addEventListener('click',()=>start(s.review,s.reviewStart,s.stageOnly));
     dom.btnMissions.addEventListener('click',openCountries);
     dom.btnCloseCountry.addEventListener('click',closeCountries);
     dom.missionSearch.addEventListener('input',missionList);
@@ -559,8 +569,15 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
     });
     dom.btnCloseReview.addEventListener('click',closeReview);
     dom.btnReviewAll.addEventListener('click',()=>start(true));
+    dom.btnReviewStage.addEventListener('click',()=>start(true,4*reviewStage,true));
+    [...dom.pauseBranch.children].forEach((button,i)=>button.addEventListener('click',()=>{
+      if (!s.review || s.mode!=='paused') return;
+      reviewStage=i;
+      start(true,4*i,true);
+    }));
     [...dom.reviewBranch.children].forEach((b,i)=>b.addEventListener('click',()=>checkpoints(i)));
     [...dom.reviewParts.children].forEach((b,i)=>b.addEventListener('click',()=>start(true,4*reviewStage+i)));
+    dom.btnReviewPrev.addEventListener('click',()=>seek(-1));
     dom.btnReviewNext.addEventListener('click',()=>seek(1));
     dom.btnReviewReplay.addEventListener('click',()=>seek(0));
     dom.btnContinue.addEventListener('click',()=>{

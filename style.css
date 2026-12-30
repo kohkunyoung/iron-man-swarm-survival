@@ -399,10 +399,13 @@ input[type=checkbox] {width:21px; height:21px}
 #review-modal p {font:500 13px/1.45 system-ui; color:#c1d8ee; margin:5px 0 12px; text-align:left}
 #review-modal p:last-child {margin:10px 0 0}
 #review-modal h3 {font-size:12px; color:#9ccded; letter-spacing:.06em; text-transform:uppercase; margin:18px 0 9px}
-#review-branch {display:grid; grid-template-columns:1fr 1fr 1.45fr 1fr; gap:4px}
-#review-branch button {font-size:clamp(10px,2.9vw,13px); padding:0; min-height:40px}
-#review-branch [aria-pressed=true] {background:linear-gradient(#237795,#0d3a67); border-color:#8deaff; color:#fff}
-#btn-review-all {width:100%; min-height:48px}
+.review-tabs {display:grid; grid-template-columns:1fr 1fr 1.45fr 1fr; gap:4px}
+.review-tabs button {font-size:clamp(10px,2.9vw,13px); padding:0; min-height:40px}
+.review-tabs :is([aria-pressed=true],[aria-current=true]) {background:linear-gradient(#237795,#0d3a67); border-color:#8deaff; color:#fff}
+#btn-review-stage,#btn-review-all {width:100%; margin-top:7px; min-height:44px}
+#btn-review-stage {font-size:16px}
+#btn-review-all {color:#b6e6ff; font-size:12px}
+#pause-branch {margin-bottom:10px}
 #review-parts {margin-top:9px; display:grid; gap:4px}
 #review-parts button {
   display:grid; grid-template-columns:64px 1fr 12px; gap:5px; align-items:center;
@@ -415,8 +418,8 @@ input[type=checkbox] {width:21px; height:21px}
 #review-parts button strong {text-transform:none; line-height:1.25}
 .review-controls .status {min-width:0; white-space:normal; color:#d4f5ff; font:700 13px/1.16 system-ui}
 .review-controls .status small {display:block; color:#ffcb67; font:900 11px/1.35 monospace}
-.review-controls button {height:100%; width:min(17%,96px); font-size:clamp(10px,2.8vw,13px); padding:4px 0; letter-spacing:0}
-#btn-review-speed {color:#80faff; font-size:18px; width:min(13.5%,76px)}
+.review-controls button {height:100%; width:clamp(44px,14%,84px); padding:4px 0; letter-spacing:0}
+#btn-review-speed {color:#80faff; font-size:18px; width:clamp(44px,12%,70px)}
 @media (max-width:359px) {
   .utilities button {font-size:9px}
   .mission-entry {font-size:12px; gap:5px; grid-template-columns:40px 1fr 50px}
@@ -449,6 +452,7 @@ input[type=checkbox] {width:21px; height:21px}
 #pattern-picker:not([hidden])~label:has(#cinema-enabled) {display:none}
 @media (max-height:700px) {
   #review-modal .box {padding:12px}
+  .review-setup {margin-top:3px}
   #review-modal p {font-size:12px; margin:4px 0 9px}
   #review-modal h3 {margin:10px 0 6px}
   #review-parts button {min-height:40px;padding-block:5px}
@@ -458,6 +462,15 @@ input[type=checkbox] {width:21px; height:21px}
 }
 
 
+@media(max-height:610px) {
+  #review-modal {padding:6px}
+  #review-modal .box {padding:9px 12px}
+  #review-modal p {font-size:11px; line-height:1.25}
+  #review-modal p:last-child {margin-top:6px}
+  #review-modal h3 {margin-top:6px}
+  #btn-review-all {min-height:40px; margin-top:4px}
+}
+#pause-branch:not([hidden])~label:has(:is(#fx-opacity,#cinema-enabled)) {display:none}
 /* The cabinet rails are outside the canvas, including the touch targets.
    The right thumb can keep a continuous pointer capture under the gauges. */
 .hud,.controls {
@@ -567,7 +580,10 @@ input[type=checkbox] {width:21px; height:21px}
 .controls .action:disabled:before {opacity:.65}
 .controls .action:disabled i {opacity:.76}
 .controls button:enabled:is(:hover,:focus-visible) {border-color:white; filter:brightness(1.16)}
-.review-controls button {font-size:clamp(10px,3vw,15px)}
+.review-controls button {font-size:clamp(10px,2.75vw,14px)}
+.review-controls button:disabled {opacity:.42}
+#btn-review-replay {width:clamp(51px,16%,95px); --c2:#52637c; --c3:#2a415b; --c4:#102536; --c1:#8da8c5}
+#review-action {display:block; overflow-wrap:anywhere; max-height:3.15em; overflow:hidden}
 #btn-review-speed {--c1:#a9c5ff; --c2:#365f9b; --c3:#294178; --c4:#17285b; --heel:#0c1e32}
 .review-controls .status,.review-controls .status small {font-family:var(--body); font-weight:900}
 .review-controls .status b {font:400 clamp(13px,4vw,18px)/1.05 var(--display)}

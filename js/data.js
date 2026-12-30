@@ -63,7 +63,7 @@ window.IronGame.Data = (function () {
   const CHAPTERS=[], BOSSES={};
   return {
     FLYBY_DURATION:7.2, BREAK_TIME:1.02,
-    BOSS_SCALE:10, BOSS_WARNING:.74, BOSS_SHOT:1.16, SOLAR_RADIUS:54, SPEEDS:[1,1.25,1.5,2], REVIEW_SPEEDS:[1,2,4,6],
+    BOSS_SCALE:10, BOSS_WARNING:.74, BOSS_SHOT:1.16, SOLAR_RADIUS:54, SPEEDS:[1,1.25,1.5,2], REVIEW_SPEEDS:[1,2,4,6], REVIEW_DEFAULT:2,
     clock(seconds,fine=false) {
       const cs=Math.floor(seconds*100+1e-6);
       const pad=n=>String(n).padStart(2,'0');
@@ -83,7 +83,7 @@ window.IronGame.Data = (function () {
       const y=Math.max(r+40,Math.min(this.HEIGHT-r-12,a.v*this.HEIGHT));
       return {x,y,r};
     },
-    META: {title: 'ROSTER RIFT', version: '9.6.19'}, CONFIG: {saveKey:'ironman_swarm_save_v1'},
+    META: {title: 'ROSTER RIFT', version: '9.6.20'}, CONFIG: {saveKey:'ironman_swarm_save_v1'},
     AUDIO: {master: .80, music: .84, sfx: .82},
     BASE_WIDTH: 420, BASE_HEIGHT: 740, WIDTH: 420, HEIGHT: 740, CORE: 5.5, GRAZE: 24, TRACKING: 1.15,
     // Final detonation on the unscaled cutscene timeline.

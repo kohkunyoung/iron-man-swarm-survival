@@ -340,13 +340,13 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
     if (s.review) jump(s,s.reviewStart);
     else wave(s);
   }
-  function start(save,{review=false,encounter=0,part=0,pace=4}={}) {
+  function start(save,{review=false,encounter=0,part=0,pace=D.REVIEW_DEFAULT,stageOnly=false}={}) {
     const id=save.selectedSuit;
     const chapter=Number.isInteger(save.selectedStage) && D.CHAPTERS[save.selectedStage] ? save.selectedStage : D.DEFAULT_STAGE;
     const s={
       sortie:Math.abs(Math.trunc(save.sortie||0))%12,
       mode:'playing',suit:D.SUITS[id],difficulty:D.DIFFICULTIES[save.difficulty],
-      review,pace:review?(D.REVIEW_SPEEDS.includes(pace)?pace:4):(D.SPEEDS.includes(save.pace)?save.pace:1),cutIns:review || save.cutIns,reduced:save.reducedEffects,opacity:save.opacity/100,
+      review,pace:review?(D.REVIEW_SPEEDS.includes(pace)?pace:D.REVIEW_DEFAULT):(D.SPEEDS.includes(save.pace)?save.pace:1),cutIns:review || save.cutIns,reduced:save.reducedEffects,opacity:save.opacity/100,
       player:{x:D.WIDTH/2,y:D.HEIGHT-118,safe:1.5,entry:0,precision:false},
       time:0,lag:0,victory:false,power:1,lives:3,sp:0,
       critSeed:review?0:Math.floor(Math.random()*4294967296),criticals:0,
@@ -356,7 +356,7 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
       fire:0,volley:0,defeated:[],settlements:0,continues:0
     };
     if (review) {
-      s.reviewed=[];
+      s.reviewed=[];s.stageOnly=stageOnly;
       s.reviewStart=Number.isInteger(encounter) && encounter>=0 && encounter<4 ? encounter*4 : 0;
       if (Number.isInteger(part) && part>=0 && part<4) s.reviewStart+=part;
     }
@@ -377,10 +377,18 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
   }
   function jump(s,index) {
     if (!s.review || s.mode!=='playing' || !Number.isInteger(index) || index<0 || index>=stops(s)) return false;
-    s.encounter=Math.min(s.map.sectors.length-1,Math.floor(index/4));
+    const encounter=Math.min(s.map.sectors.length-1,Math.floor(index/4));
+    // Manual Prev/Next may cross a stage boundary even in a single-stage
+    // review. Scope the debrief and Watch again to the newly entered stage.
+    if (s.stageOnly && encounter!==s.encounter) {
+      s.reviewStart=encounter*4;
+      s.reviewed=[];
+    }
+    s.encounter=encounter;
     const part=index%4;
     s.wreck=s.falling=s.notice=null;
-    s.scroll=0;s.lag=0;s.victory=false;
+    // A manual seek can interrupt the brief completion overlay as well.
+    s.scroll=0;s.lag=0;s.victory=false;s.summary=null;s.settlements=0;
     s.effects=[];s.items=[];s.shots=[];s.bullets=[];
     s.player.x=D.WIDTH/2;s.player.y=D.HEIGHT-118;s.player.safe=1;s.player.entry=0;
     wave(s);
@@ -1799,7 +1807,7 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
       s.enemies=[];T.clear(s);
     } else if (s.phase==='salvage' && s.clock>=1.08 && s.ultimateTime<=0 && !s.wreck) {
       if (s.sector.encore && s.waveSeed===s.sector.boss) reveal(s);
-      else if (s.encounter===s.map.bosses.length-1) settle(s);
+      else if ((s.review && s.stageOnly) || s.encounter===s.map.bosses.length-1) settle(s);
       else {
         s.phase='depart';s.clock=0;
         s.shots=[];s.effects=[];s.notice=s.ray=null;

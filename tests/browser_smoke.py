@@ -833,7 +833,35 @@ def check_review(browser, url):
     page.tap('.mission-entry:enabled')
     saved=run('readSave()')
     page.tap('#btn-review')
-    for rate in [6,1,2,4]:
+    assert page.locator('#btn-review-pace').inner_text()=='2×'
+    page.tap('#review-branch button:nth-child(3)')
+    assert page.locator('#btn-review-stage').inner_text()=='WATCH AIR FORCE ONLY'
+    page.tap('#btn-review-stage')
+    assert run("s=IronGame.Game.getState(); s.stageOnly && s.pace===2 && C.section(s)===8")
+    page.tap('#btn-review-prev')
+    assert run("C.section(s)===7 && s.waveSeed==='usa_ford' && s.phase==='approach'")
+    page.tap('#btn-review-next')
+    assert run("C.section(s)===8 && s.phase==='wave' && !s.arrival && s.pace===2")
+    for n in [0,1,3]:
+        page.tap('#btn-pause')
+        page.tap('#pause-branch button:nth-child('+str(n+1)+')')
+        assert run("s=IronGame.Game.getState(); s.stageOnly && s.pace===2 && C.section(s)==="+str(n*4))
+        assert page.locator('#btn-review-prev').is_disabled()==(n==0)
+    for i in range(4):
+        page.tap('#btn-review-next')
+    assert page.locator('#btn-review-next').is_disabled() and run("C.section(s)===16")
+    page.tap('#btn-review-prev')
+    assert run("C.section(s)===15 && s.waveSeed==='usa_f47'")
+    page.tap('#btn-pause')
+    page.tap('#pause-branch button:nth-child(2)')
+    run("s=IronGame.Game.getState();for(let i=0;i<600 && s.phase!=='clear';i++) C.advance(s,.25);tick(120)")
+    assert page.locator('#result-time').inner_text()=='NAVY' and run("s.reviewed.length===2")
+    page.tap('#btn-retry')
+    assert run("s=IronGame.Game.getState();s.stageOnly && s.pace===2 && C.section(s)===4")
+    page.tap('#btn-pause');page.tap('#btn-pause-lobby');page.tap('#btn-pilot-confirm')
+    page.tap('#btn-review')
+    assert run('readSave()')==saved
+    for rate in [4,6,1,2,4]:
         page.tap('#btn-review-pace')
         assert page.locator('#btn-review-pace').inner_text()==str(rate)+'×' and run("readSave().pace===1.5")
     page.tap('#review-branch button:nth-child(2)')
@@ -892,6 +920,8 @@ def check_review(browser, url):
     assert run("s.strike.age>4.39 && printed.has('REVIEW  /  NAVY')")
     page.tap('#btn-review-next')
     assert run("C.section(s)===6 && !s.boss && !s.strike && !s.hazards.length && !s.bullets.length")
+    page.tap('#btn-review-prev')
+    assert run("C.section(s)===5 && s.waveSeed==='usa_sub' && !s.strike && !s.hazards.length")
     page.tap('#btn-pause');page.tap('#btn-pause-lobby');page.tap('#btn-pilot-confirm')
     page.tap('#btn-review');page.tap('#btn-review-all')
     run("""async () => {
@@ -923,6 +953,10 @@ def check_review(browser, url):
     page.tap('#btn-start-game')
     run("s=IronGame.Game.getState(); tick(15)")
     assert run("!s.review && s.pace===1.5 && s.shots.length")
+    assert page.locator('#review-controls').is_hidden()
+    page.tap('#btn-pause')
+    assert page.locator('#pause-branch').is_hidden()
+    page.tap('#btn-resume')
     assert page.locator('#flight-controls').is_visible()
     assert not errors,errors
     page.close()
