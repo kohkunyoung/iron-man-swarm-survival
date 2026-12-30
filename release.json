@@ -1,9 +1,9 @@
 {
-  "version": "9.6.8",
+  "version": "9.6.9",
   "files": {
     "fonts/arcade.css": "b3ade9b47818977e99d0944b1b457b8fa73efaf5a5ca954b3cee688e6e4ffc0f",
     "style.css": "735dc63cff9da1d88d8c4fde6eb2b0a3b226566d5472c9ec5804b5b406bfba28",
-    "js/data.js": "227cb71d6b1c1d436373a838cf69a987950016a35bb45875b59194b658a1e889",
+    "js/data.js": "6270cc23c5f8f90a6359a032cbad9699871ebb7623026f0fbde921e11c714350",
     "js/missions.js": "834e5bc8607b75e336c86869c9067ce0accbae4788ab5d25c204c295935c8017",
     "js/atlas.js": "bc6a175fd84dd7e1433bac1f37a59f6bcdb45a17033b817cdd9d80add18d3253",
     "js/progression.js": "12740f22b17d45e3da8255aa05d9fa265fe25b2dfcfd298d2a79595335bbc58d",
@@ -17,7 +17,7 @@
     "js/operations.js": "cdb57ba04a593b68d2d08207d8966a1fdb4bd9ae9f43f486a719d7df2a8f1af4",
     "js/onslaught.js": "94f126d8ef68cd9f2839d8810bbddee69ff26cbdd9d786aa94c90061e14c7900",
     "js/formations.js": "d3cdc0610fe2ead15fc0f8d972ada8447d6b4698ba68710385be52eb06a35f29",
-    "js/campaign.js": "671861e4795596b859295fecd383b19df97a0e33313e6381665069c46e7aa0a0",
+    "js/campaign.js": "9af73bf81b9171cddf6be5e303ac08c1f556171772a6ac8b5bac2b46522aafbe",
     "js/stages.js": "e7eb10bcbc2d16b1fbd840a1ba868ea22f7290f5dd313a83faec7c7af44375f4",
     "js/entrance.js": "ec279d7f70cf93c3619be5823c718a23d296096e4691b669e7c434c283847519",
     "js/us-scenes.js": "38fc941e63183adb57676403d3cb8b93b32fc758a1851237747608a818a46c81",
@@ -194,6 +194,6 @@
     "art/kizaru-flight.webp": "ca9d5a3963884bbac6be08b39c97a822b3e54f398858836d7342dd973c144452",
     "art/gojo-portrait.webp": "98e7a1778541003c5203d1fada1bcab0048b90503d6154531cc77e608f5ee31a",
     "art/gojo-flight.webp": "3e16be9b00c403a59b450c92965bc0bbe6386a130b76d186ad677b32185bf8b5",
-    "index.html": "306ff501f27e08abd4314949407643fead38b580b9915eea12e859f07eb1847c"
+    "index.html": "24fb0d2f8d17c91db95884b79b5621a2e63d89d7c21a448e7e1b4181b130d3ed"
   }
 }

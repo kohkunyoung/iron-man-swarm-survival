@@ -29,6 +29,73 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
   // after the aircraft show up; a new wave cannot retarget a plane in flight.
   function vary(center,range) { return center+(Math.random()*2-1)*range; }
   function flankSign() { return Math.random()<.5?-1:1; }
+  // Keep a single ordinary formation per half, plus the scripted F-117
+  // escorts and carrier wings. Pick once so pause and frame rate don't
+  // influence which flights split up.
+  function disperse(s) {
+    const flights=s.plan.filter(p=>['strafe','sweep','drones'].includes(p.kind) && !p.role);
+    for (const after of [false,true]) {
+      const half=flights.filter(p=>(p.at>=s.sector.midAt)===after);
+      const retained=s.review?Math.floor(half.length/2):1+Math.floor(Math.random()*(half.length-1));
+      half.forEach((p,i)=>{p.dispersed=i!==retained;});
+    }
+  }
+  // Fraction of the flight spent reaching each lateral waypoint. Mirror
+  // the path at entry; neither the pilot nor the RNG steers it afterwards.
+  const tracks={
+    cross: [[0,.07],[.65,.91],[1,.81]],
+    hook:  [[0,.19],[.48,.78],[.86,.14],[1,.09]],
+    weave: [[0,.31],[.29,.68],[.62,.2],[1,.77]],
+    feint: [[0,.41],[.25,.17],[.44,.17],[.91,.89],[1,.86]],
+    drift: [[0,.09],[.32,.48],[.73,.54],[1,.28]],
+    cut:   [[0,.26],[.39,.34],[.64,.83],[1,.69]]
+  };
+  const routes=Object.keys(tracks);
+  function pathX(path,u) {
+    const points=tracks[path.route];
+    let i=1;
+    while (i<points.length-1 && u>points[i][0]) i++;
+    const [a,x]=points[i-1], [b,y]=points[i];
+    const k=T.clamp((u-a)/(b-a),0,1);
+    const lane=x+(y-x)*k*k*(3-2*k);
+    return .5+path.side*((lane-.5)*path.span+path.offset);
+  }
+  function airModel(kind,sector,offset,lead) {
+    if (kind==='strafe') return 'a10';
+    if (kind==='drones') return 'valkyrie';
+    const wingman=(Math.abs(offset)%2===0)===(lead>0);
+    return sector===1?(wingman?'hornet':'f35c'):(wingman?'raptor':'f16');
+  }
+  function independent(s,event,formation) {
+    // The shared counter is for supply drops only. Delay each entry above
+    // the top edge, with a full firing window before the next boss cut.
+    const pool=routes.slice(), count=formation.count;
+    const lead=s.review?1:flankSign(),side=s.review?1:flankSign();
+    const end=event.at<s.sector.midAt?s.sector.midAt:s.waveLength;
+    const gap=T.clamp((end-event.at-1.36)/(count-1),0,.38);
+    let delay=0;
+    for (let i=0;i<count;i++) {
+      const offset=i-(count-1)/2;
+      const model=airModel(event.kind,s.encounter,offset,lead);
+      const index=s.review?(event.i+s.encounter+i)%pool.length:Math.floor(Math.random()*pool.length);
+      const path={route:pool.splice(index,1)[0],side:i%2?-side:side,
+        span:s.review?1:vary(.93,.07),offset:s.review?0:vary(0,.028)};
+      const speed=(model==='a10'?148:176)*(s.review ? .94+.04*(i%4) : vary(1,.13));
+      const fire=delay+(s.review ? .97+.07*(i%3) : vary(1.05,.16));
+      spawn(s,'fighter',D.WIDTH*pathX(path,0),-38-delay*speed,
+        {formation,model,offset,path,delay,speed,fire,bank:0});
+      delay+=gap*(s.review ? .91 : vary(.84,.15));
+    }
+  }
+  function flyPath(e,dt) {
+    // Integrate only the lateral delta so stun and displacement remain intact.
+    const rate=e.speed/(D.HEIGHT+38),u=(e.age-e.delay)*rate;
+    const dx=(pathX(e.path,u)-pathX(e.path,u-dt*rate))*D.WIDTH;
+    e.x=T.clamp(e.x+dx,23,D.WIDTH-23);
+    e.y+=dt*e.speed;
+    const bank=T.clamp(-Math.atan2(dx,dt*e.speed),-.93,.93);
+    e.bank+=(bank-e.bank)*Math.min(1,dt*11);
+  }
   function airWing(s) {
     const W=D.WIDTH,side=flankSign();
     // Three different entries between Virginia and Ford, in a shuffled order.
@@ -49,7 +116,8 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
     }
     A.playEnemyLockOn();
   }
-  function deployUSA(s,{kind,role}) {
+  function deployUSA(s,event) {
+    const {kind,role}=event;
     const W=D.WIDTH, mid=W/2, sector=s.encounter;
     const gap=Math.min(74,W*vary(.127,.012));
     if (kind==='hazard') { launchHazard(s,role); return; }
@@ -60,23 +128,20 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
       return;
     }
     if (kind==='airWing') return airWing(s);
-    const group=s.groups++, side=flankSign();
+    const group=s.groups++;
     const ground=kind==='column'||kind==='ships';
     const count=ground || kind==='strafe' ? 3 : 5;
     const formation={count,kills:0,prize:group%2?'SP':'P'};
-    const lead=flankSign(),stride=vary(42,7),stagger=Math.random()<.45;
+    if (event.dispersed) return independent(s,event,formation);
+    const side=flankSign(),lead=flankSign();
+    const stride=vary(42,7),stagger=Math.random()<.45;
     const center=vary(mid,gap*.49), tempo=vary(1,.12);
     for (let n=0;n<count;n++) {
       const offset=n-(count-1)/2;
       let model;
       if (kind==='column') model=!offset?'bradley':offset===lead?'m113':'stryker';
       else if (kind==='ships') model='burke';
-      else if (kind==='drones') model='valkyrie';
-      else if (kind==='strafe') model='a10';
-      else {
-        const wingman=(Math.abs(offset)%2===0)===(lead>0);
-        model=sector===1?(wingman?'hornet':'f35c'):(wingman?'raptor':'f16');
-      }
+      else model=airModel(kind,sector,offset,lead);
       // Two strike aircraft fly inside the five-ship formation. Keep its
       // normal escort, spawn count and supply award on both sides of the duel.
       if (role==='nighthawk' && Math.abs(offset)===1) {
@@ -97,7 +162,8 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
       else if (e.age>1.34) e.y+=dt*(e.ground?120:288);
       return;
     }
-    if (e.model==='f117') {
+    if (e.path) flyPath(e,dt);
+    else if (e.model==='f117') {
       // Shallow inward bank, level bomb run, then peel away to the flanks.
       const turn=T.clamp((e.age-2.17)/.96,0,1);
       const vx=e.offset*(turn*116-30*Math.max(0,1-e.age));
@@ -149,9 +215,12 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
       case 'm113':
         for (const speed of [v*.84,v*1.07]) fire(s,{x:e.x,y:e.y+7},aim(s,e),speed);
         break;
-      case 'a10':
-        for (let i=0;i<3;i++) fire(s,{x:e.x,y:e.y+21},Math.PI/2-e.bank,v+46*i,'cross');
+      case 'a10': {
+        const angle=Math.PI/2+e.bank;
+        const nose={x:e.x+21*Math.cos(angle),y:e.y+21*Math.sin(angle)};
+        for (let i=0;i<3;i++) fire(s,nose,angle,v+46*i,'cross');
         break;
+      }
       case 'f117': {
         const bomb=payload(s,'glide',e,.54,e.offset*10,8);
         bomb.radius=35;bomb.arc=0;bomb.flight=.87;
@@ -210,6 +279,7 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
       const fixed=s.review || at===0 || kind==='hazard' || kind==='supply';
       return {at:fixed?at:at+vary(0,.16),kind,role,i};
     }).sort((a,b)=>a.at-b.at);
+    if (s.map.code==='USA') disperse(s);
     A.setSector(s.sector.title,'normal');
   }
   function stage(s,chapterIndex) {
@@ -527,9 +597,10 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
       return h.life>0;
     });
   }
-  function deploy(s,{kind,role,i}) {
+  function deploy(s,event) {
+    const {kind,role,i}=event;
     if (kind==='hazard') { launchHazard(s,role); return; }
-    if (s.map.code==='USA') { deployUSA(s,{kind,role}); return; }
+    if (s.map.code==='USA') return deployUSA(s,event);
     const W=D.WIDTH, step=s.threat;
     const profile=window.IronGame.Formations.profiles[s.map.code];
     const models=s.midDefeated?s.sector.after:s.sector.before;

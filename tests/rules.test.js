@@ -698,6 +698,62 @@ test('미국 중간보스와 보스 8기의 명판 퇴장과 효과음은 일시
   } finally { IronGame.Audio.breach=old; }
 });
 
+test('미국 47회 항공 출격 중 34회는 시차를 두고 분산하고 전장마다 여섯 경로를 시연한다',()=>{
+  const s=C.start(P.load({selectedStage:1}),{review:true,pace:1});
+  let total=0,split=0;
+  for(let stage=0;stage<4;stage++) {
+    const routes=new Set(), waves=new Map();
+    for(const part of [0,2]){
+      C.jump(s,4*stage+part);
+      const plan=s.plan.filter(p=>['sweep','strafe','drones','airWing'].includes(p.kind)
+        && (p.at<s.sector.midAt)===(part===0));
+      total+=plan.length;
+      split+=plan.filter(p=>p.dispersed).length;
+      assert.equal(plan.filter(p=>!p.dispersed && p.kind!=='airWing' && !p.role).length,1);
+      assert.ok(plan.every(p=>!p.dispersed || (!p.role && p.kind!=='airWing')));
+      while(s.phase==='wave'){
+        C.advance(s,.05);
+        for(const e of s.enemies) if(e.path) {
+          assert.ok(Number.isFinite(e.bank) && Math.abs(e.bank)<=.93 && e.x>=22 && e.x<=D.WIDTH-22);
+          assert.ok(e.kind==='fighter' && !e.ground && !e.wing);
+          routes.add(e.path.route);
+          if(!waves.has(e.formation)) waves.set(e.formation,new Set());
+          waves.get(e.formation).add(e);
+        }
+      }
+    }
+    assert.equal(routes.size,6);
+    assert.equal(waves.size,[5,6,11,12][stage]);
+    for(const [group,units] of waves) {
+      assert.equal(units.size,group.count);
+      assert.equal(new Set([...units].map(e=>e.path.route)).size,group.count);
+      assert.equal(new Set([...units].map(e=>e.delay)).size,group.count);
+      assert.ok([...units].every(e=>e.fire>2),'all ships should fire before the boss cut');
+    }
+  }
+  assert.deepEqual([total,split],[47,34]);
+  assert.ok(!fresh().plan.some(p=>p.dispersed));
+});
+
+test('분산 비행은 도중에 경로를 바꾸지 않고 기절과 일시정지 후 이어지며 전멸 보급은 한 번만 지급한다',()=>{
+  const s=usaEncounter(2);s.fire=s.player.safe=60;
+  C.advance(s,1.95-s.clock);
+  const flight=s.enemies.filter(e=>e.path);
+  assert.equal(flight.length,5);
+  const e=flight[0], {x,y,age,path}=e;
+  e.stun=.15;s.mode='paused';
+  C.advance(s,1);
+  s.mode='playing';C.advance(s,.11);
+  assert.deepEqual([e.x,e.y,e.age],[x,y,age]);
+  C.advance(s,.4);
+  assert.ok(e.y>y && e.path===path);
+  s.items=[];
+  for (const t of flight.slice(1)) T.hit(s,t,1e5);
+  assert.equal(s.items.length,0);
+  T.hit(s,e,1e5);
+  assert.deepEqual(s.items.map(t=>t.id),['P']);
+});
+
 test('일반 편대와 함재기는 출격마다 경로와 점사 시각을 바꾸고 보급 시각은 유지한다',()=>{
   const original=Math.random;
   try {
