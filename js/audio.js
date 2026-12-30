@@ -965,17 +965,22 @@ window.IronGame = window.IronGame || {};
   }
 
   function strike(cue,pace=1) {
-    if (!canPlay('strike-'+cue,62)) return;
+    if (!canPlay('strike-'+cue,0)) return;
     const k=1/pace;
-    if (cue==='tick' || cue==='alarm') {
-      const urgent=cue==='alarm';
-      playTone('triangle',urgent?1160:780,urgent?760:535,.14*k,.16,0);
-      if (urgent) playTone('sine',840,1190,.13*k,.15,.17*k);
+    if (cue==='warn' || cue==='alarm' || cue==='critical') {
+      // A rising klaxon with a lower, slightly detuned horn under each pulse.
+      const pitch=cue==='warn'?620:cue==='alarm'?755:915;
+      const duration=(cue==='critical'?.16:.3)*k;
+      playTone('triangle',pitch,pitch*1.24,duration,.32,0);
+      playTone('sine',pitch*.51,pitch*.62,duration,.22,0);
+      playTone('sine',pitch*1.27,pitch*1.21,duration*.61,.19,duration*.29);
     } else if (cue==='launch') {
+      playTone('triangle',950,1440,.78*k,.24,0);
       foley('spray',.53,1.16*pace);
       playNoise(.86*k,.27,'bandpass',240,2300,.03*k);
       playTone('sine',48,208,.54*k,.35,0);
     } else if (cue==='dive') {
+      playTone('triangle',1170,456,1.02*k,.23,0);
       foley('depth',.56,1.09*pace);
       playTone('sine',581,97,.74*k,.23,.02*k);
     } else if (cue==='fall') {

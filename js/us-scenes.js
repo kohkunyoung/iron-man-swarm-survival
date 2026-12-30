@@ -28,14 +28,14 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
     for (const side of [-1,1]) {
       for (let j=0;j<4;j++) g.fillRect(side*(90+10*j),-size*.86,side*6,5);
     }
-    g.font='900 14px "Nunito",sans-serif';
+    g.font='900 14px "Rajdhani",sans-serif';
     g.fillText(s.map.code+'  /  0'+(s.encounter+1)+' OF 04',0,-size*.8);
-    g.font='400 '+size+'px "Lilita One",sans-serif';
+    g.font='400 '+size+'px "Russo One",sans-serif';
     const metal=g.createLinearGradient(0,-size*.4,0,size*.44);
     for (const [stop,c] of [[0,'#ffffff'],[.47,'#d3f3ff'],[.51,'#87afcf'],[1,'#ffffff']]) metal.addColorStop(stop,c);
     g.lineWidth=6; g.strokeStyle='#061626'; g.strokeText(s.sector.title,0,2);
     g.fillStyle=metal; g.fillText(s.sector.title,0,0);
-    g.fillStyle='#8befff'; g.font='900 15px "Nunito",sans-serif';
+    g.fillStyle='#8befff'; g.font='900 15px "Rajdhani",sans-serif';
     g.fillText((s.location?s.location+'  /  '+s.forecast:s.sector.name).toUpperCase(),0,size*.73);
     g.restore();
   }
@@ -1049,18 +1049,144 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
       g.restore();
     }
   }
-  // A missile clears the hatch, then the hull recedes below the wake.
-  // Eight hand-painted exposures are dissolved at their waterline. Independent
-  // fronts first travel across the sea, then roll over the entire viewport.
+  // Look across the water once the boat dives. Register the skyline and all
+  // eight exposures to the same point, even on a wide or very tall canvas.
+  function strikeSky(g,W,H,t,red) {
+    const sea=Stages.hull('horizon'), cx=W/2, cy=H*.646;
+    const u=t-2.13, reveal=smooth((t-1.1)/.38);
+    if (!reveal) return;
+    g.save();
+    g.globalAlpha=reveal;
+    if (sea) {
+      const w=Math.max(W,H*sea.width/sea.height),h=w*sea.height/sea.width;
+      g.drawImage(sea,cx-w/2,cy-h*.646,w,h);
+    } else {
+      const sky=g.createLinearGradient(0,0,0,H);
+      for (const [stop,c] of [[0,'#030922'],[.645,'#4187a9'],[.646,'#103a62'],[1,'#020616']]) sky.addColorStop(stop,c);
+      g.fillStyle=sky;g.fillRect(0,0,W,H);
+    }
+    if (!red && reveal<1) {
+      for(let i=0;i<40;i++) {
+        const x=W*seed(i),y=H*((seed(i+17)+reveal*.68)%1);
+        g.globalAlpha=Math.sin(reveal*Math.PI)*.5;
+        ray(g,x,y,x,y+130*seed(i+35),1+i%3,'#adebff');
+      }
+    }
+    g.globalAlpha=1;
+    if (u<0) {
+      if (t>1.43) reentry(g,W,cx,cy,(t-1.43)/.7,red);
+    } else {
+      const wave=sat(u/1.12);
+      if (!red) {
+        g.translate(cx,cy);
+        const zoom=1+.039*(1-wave);
+        g.scale(zoom,zoom);
+        g.translate(-cx+Math.sin(u*75)*5*(1-wave),-cy+Math.sin(u*49)*8*(1-wave));
+      }
+      seaBlast(g,W,H,cx,cy,u,red);
+    }
+    g.restore();
+  }
+
+  function reentry(g,W,cx,cy,p,red) {
+    // Draw the hot bow and the wake in the local tangent of the flight path.
+    const dx=W*.38,dy=cy+50,x=cx+dx*(1-p*p),y=-50+dy*p*p;
+    g.save();
+    g.translate(x,y);g.rotate(Math.atan2(dx,dy));
+    const tail=g.createLinearGradient(0,-320,0,0);
+    for (const [k,c] of [[0,'#ff662200'],[.66,'#ff4d1180'],[.94,'#ffffb3'],[1,'white']]) tail.addColorStop(k,c);
+    g.fillStyle=tail;g.beginPath();g.moveTo(-28,-320);g.lineTo(-9,0);
+    g.lineTo(9,0);g.lineTo(28,-320);g.fill();
+    ray(g,0,-142,0,0,4,'#ffffe2');
+    for (let j=0;j<(red?8:44);j++) {
+      const a=(p*3+seed(j))%1, v=(seed(j+89)-.5)*72;
+      g.globalAlpha=1-a;
+      ray(g,a*v,-240*a,a*v*1.1,-264*a,1+j%3,j%3?'#ffbf42':'#fffce4');
+    }
+    g.globalAlpha=1;
+    const nose=g.createRadialGradient(0,0,1,0,0,46);
+    nose.addColorStop(0,'#fff');nose.addColorStop(.24,'#ffdc72');nose.addColorStop(1,'#ff320000');
+    circle(g,0,0,46,nose);
+    g.scale(1.25-p*.62,1.25-p*.62);
+    const body=g.createLinearGradient(-8,0,8,0);
+    for(const [k,c] of [[0,'#ff9f55'],[.25,'#fffce1'],[.47,'#8d9eb2'],[.7,'#212a42'],[1,'#ff9f46']]) body.addColorStop(k,c);
+    g.fillStyle=body;g.beginPath();g.moveTo(-8,-49);g.lineTo(8,-49);
+    g.lineTo(7,-12);g.lineTo(0,2);g.lineTo(-7,-12);g.fill();
+    g.fillStyle='#c73022';g.fillRect(-8,-21,16,5);
+    ray(g,-20,-7,20,-7,2,'#fff5b0');
+    circle(g,0,0,5,'#ffffed');
+    g.restore();
+  }
+
+  function seaBlast(g,W,H,cx,cy,u,red) {
+    const sheet=Stages.hull('whiteout');
+    const heat=1-smooth((u-1.16)/1.93),rise=smooth(u/.29);
+    const r=Math.hypot(W,H);
+    const size=Math.min(W*1.24,H*.77)*(.37+.38*smooth(u/.58)+.25*smooth((u-.58)/1.85));
+    g.save();
+    g.globalAlpha=heat;
+    const fire=g.createRadialGradient(cx,cy,0,cx,cy,1+r*(.15+rise*.62));
+    for (const [k,c] of [[0,'#fffee3'],[.19,'#ffbb3c'],[.42,'#ee4c17af'],[.82,'#94110847'],[1,'#47082100']]) fire.addColorStop(k,c);
+    g.fillStyle=fire;g.fillRect(0,0,W,H);
+    // Shimmer from the horizon out to the camera, then a wall of spray.
+    for(let i=0;i<(red?36:144);i++) {
+      const q=(seed(i)+u*.21)%1,y=cy+q*q*(H-cy);
+      const x=cx+(seed(i+121)-.5)*W*(.28+q*.63);
+      g.globalAlpha=heat*(.8-.6*q);
+      ray(g,x,y,x+(8+q*38)*Math.sin(8*u+17*i),y,1+3*q,i%3?'#fff7af':'#ff8a32');
+    }
+    if (sheet) {
+      const cell=sheet.width/4;
+      const stops=[0,.13,.32,.58,.96,1.42,1.98,2.54,3.3];
+      let i=0;
+      while (i<7 && u>=stops[i+1]) i++;
+      const k=smooth((u-stops[i])/(stops[i+1]-stops[i]));
+      for(let j=i;j<=Math.min(7,i+1);j++) {
+        g.globalAlpha=i===7?1:j===i?1-k*k:k;
+        g.drawImage(sheet,j%4*cell+5,(j>>2)*cell+2,cell-10,cell-4,
+          cx-size/2,cy-size*(j<4?.79:.82),size,size);
+      }
+    }
+    for(let i=0;i<3;i++) {
+      const q=sat((u-i*.22)/1.45);
+      if (!q || q===1) continue;
+      const rx=q*W*1.7,ry=q*q*(H-cy)*1.58;
+      g.globalAlpha=1-q*.86;
+      g.beginPath();g.ellipse(cx,cy,rx,ry,0,0,Math.PI);
+      g.strokeStyle='#ff9c5780';g.lineWidth=8+24*q;g.stroke();
+      g.strokeStyle='#fffee0';g.lineWidth=2+6*q;g.stroke();
+      for(let j=0;j<(red?13:64);j++) {
+        const a=seed(j+40*i)*Math.PI;
+        const x=cx+Math.cos(a)*rx, y=cy+Math.sin(a)*ry;
+        const h=seed(j+31)*q*54;
+        ray(g,x,y,x+Math.cos(a)*h,y-h,1+j%4,'#fff6ddc9');
+      }
+    }
+    // Ballistic ejecta arc out from the flash, separate from the water front.
+    for(let j=0;j<(red?12:106);j++) {
+      const a=seed(j+53)*Math.PI, q=u-seed(j)*.94;
+      if(q<0 || q>2) continue;
+      const v=H*(.46+.78*seed(j+28)),vx=v*Math.cos(a)*.62,vy=-v*Math.sin(a);
+      const x=cx+vx*q,y=cy+vy*q+H*.43*q*q;
+      if(y>H || x<0 || x>W) continue;
+      g.globalAlpha=1-q/2;
+      ray(g,x,y,x-vx*.027,y-(vy+H*.86*q)*.027,1+j%3,j%4?'#ffcc64':'#43101a');
+    }
+    g.globalAlpha=(red?.14:.94)*(1-smooth(u/.48));
+    g.fillStyle='#fffbed';g.fillRect(0,0,W,H);
+    g.globalAlpha=1;
+    fade(g,smooth((u-2.04)/1.06)*.91);
+    g.restore();
+  }
+
   function whiteout(g,s,player) {
     const W=D.WIDTH,H=D.HEIGHT,t=s.strike.age,red=s.reduced;
     const x=s.strike.x*W,y=s.strike.y*H,b=s.boss;
-    const dive=smooth((t-.51)/1.26), hull=Stages.hull('usa_sub');
-    const u=t-2.13, cx=W*.5, cy=H*.58;
+    const dive=smooth((t-.45)/.92), hull=Stages.hull('usa_sub');
     g.save();
     g.imageSmoothingEnabled=true;
     fade(g,.28+smooth(t/2)*.32);
-    if (t<2.5) {
+    if (t<1.48) {
       g.save();
       g.translate(x,y);
       const z=1-.42*dive;
@@ -1099,60 +1225,15 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
         g.save();g.translate(x,py);g.scale(.54+.5*smooth(t*5),1);
         g.beginPath();g.moveTo(-6,0);g.lineTo(-13,3);g.lineTo(-6,-17);g.lineTo(-6,-50);
         g.lineTo(0,-64);g.lineTo(6,-50);g.lineTo(6,-17);g.lineTo(13,3);g.lineTo(6,0);
-        g.fillStyle='#e4edf9';g.fill();g.strokeStyle='#17314a';g.lineWidth=2;g.stroke();
-        g.fillStyle='#ec1f4f';g.fillRect(-6,-45,12,7);g.restore();
-      }
-      if (t>1.43 && u<=0) {
-        const a=(t-1.43)/.7;
-        const dx=cx+(.33*W)*(1-a),dy=-35+(cy+35)*a*a;
-        for(let j=5;j>=0;j--) {
-          const k=a-j*.05;
-          ray(g,cx+W*.33*(1-k),-35+(cy+35)*k*k,dx,dy,3+j*3,'#ff50202f');
-        }
-        ray(g,dx+13,dy-67,dx,dy,4,'#fff3ab');
-        circle(g,dx,dy,4+a*7,'#fff');
+        const metal=g.createLinearGradient(-6,0,6,0);
+        for(const [k,c] of [[0,'#465878'],[.31,'#ffffff'],[.72,'#afb9c5'],[1,'#32415b']]) metal.addColorStop(k,c);
+        g.fillStyle=metal;g.fill();g.strokeStyle='#17314a';g.lineWidth=2;g.stroke();
+        g.fillStyle='#ec1f4f';g.fillRect(-6,-45,12,7);
+        g.fillStyle='#35435a';g.fillRect(-6,-17,12,3);g.fillRect(-6,-5,12,5);
+        g.restore();
       }
     }
-    if (u>=0) {
-      const sheet=Stages.hull('whiteout');
-      const wave=sat((u-.25)/1.14), r=Math.hypot(W,H)*.91;
-      const scale=W*(.83+smooth(u/.9)*.44+smooth((u-.94)/2)*.79);
-      if (!red) g.translate(Math.sin(u*81)*6*(1-wave),Math.sin(u*53)*10*(1-wave));
-      const fire=g.createRadialGradient(cx,cy,0,cx,cy,1+r*sat(u*1.36));
-      for (const [n,color] of [[0,'#ffffee'],[.38,'#ffac38'],[.68,'#df4621bf'],[1,'#a7230000']]) fire.addColorStop(n,color);
-      g.fillStyle=fire;g.fillRect(-11,-11,W+22,H+22);
-      if (sheet) {
-        const cell=sheet.width/4;
-        const stops=[0,.13,.32,.58,.96,1.42,1.98,2.54,3.3];
-        let i=0;
-        while (i<7 && u>=stops[i+1]) i++;
-        const k=smooth((u-stops[i])/(stops[i+1]-stops[i]));
-        // Register the receding waterline of each exposure on the same origin.
-        for(let j=i;j<=Math.min(7,i+1);j++) {
-          const m=scale*(j<2?.88:1), fy=cy+wave*H*.16;
-          g.globalAlpha=i===7?1:j===i?1-k*k:k;
-          g.drawImage(sheet,j%4*cell+5,(j>>2)*cell+2,cell-10,cell-4,cx-m/2,fy-m*(j<4?.79:.82),m,m);
-        }
-        g.globalAlpha=1;
-      }
-      for (let j=0;j<3;j++) {
-        const p=sat((u-j*.23)/1.18);
-        if (!p || p===1) continue;
-        g.globalAlpha=(1-p)**.5;
-        g.strokeStyle='#fff7c8';g.lineWidth=j===0?12:4;
-        g.beginPath();g.ellipse(cx,cy,p*r,p*r*(.18+.71*p),0,0,tau);g.stroke();
-      }
-      for (let j=0;j<(red?14:94);j++) {
-        const a=seed(j+86)*tau,q=sat((u-.22-seed(j)*1.73)/1.23);
-        if (!q || q===1) continue;
-        const d=(q*q*1.4+.17)*r,dx=Math.cos(a),dy=Math.sin(a);
-        g.globalAlpha=1-q;
-        ray(g,cx+d*dx,cy+d*dy,cx+(d+q*71)*dx,cy+(d+q*71)*dy,1+j%4,j%4?'#ffe6a2':'#490b12');
-      }
-      g.globalAlpha=red?.16:Math.max(1-smooth(u/.52),.86*Math.exp(-(((u-1.16)/.21)**2)));
-      g.fillStyle='#fffaea';g.fillRect(-11,-11,W+22,H+22);g.globalAlpha=1;
-      fade(g,smooth((u-2.21)/.91)*.83);
-    }
+    strikeSky(g,W,H,t,red);
     g.restore();
   }
 

@@ -868,7 +868,12 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
     const [port,starboard,stern,core]=b.parts;
     const silos=[port,starboard].filter(p=>!p.dead);
     const bow={x:b.x,y:b.y+b.height*.46};
-    if (move==='launch') { startStrike(s,b);return; }
+    if (move==='launch') {
+      // The review deck jumps straight to the last ten seconds of live play.
+      b.launch=10;
+      A.strike('warn',s.pace);
+      return;
+    }
     // Always leave the last four seconds targetable.
     if (move==='breach' && !(b.launch<7)) { submerge(s,b);return; }
     if (move==='silos' && silos.length) {
@@ -1196,7 +1201,7 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
   // in the live game. Give the last missile/cloak time to finish before exit.
   function review(s,b) {
     if (b.round>=Math.ceil((b.mid?3:6)/2)) b.exposed=true;
-    if (b.deck.length) return;
+    if (b.deck.length || b.launch!=null) return;
     if (b.timer>0 || b.cloak || b.launches?.length || b.queue.length || s.hazards.length ||
         s.enemies.some(e=>e.role && !e.dead)) return;
     b.exitAt??=b.elapsed+1.06;
@@ -1239,10 +1244,15 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
     b.shock=Math.max(0,(b.shock||0)-dt);
     if (b.rage && b.elapsed>=b.rage.end) b.rage=null;
     if (b.launch!=null && !s.ultimateTime) {
-      const before=Math.ceil(b.launch);
+      const before=b.launch;
       b.launch=Math.max(0,b.launch-dt);
       if (b.launch<1e-8) {startStrike(s,b);return;}
-      if (b.launch<=15 && Math.ceil(b.launch)!==before) A.strike(b.launch<=5?'alarm':'tick',s.pace);
+      // Cross thresholds on the same simulation clock as launch. Never queue future beeps.
+      if (b.launch<=10) {
+        const rate=b.launch<=2?4:b.launch<=5?2:1;
+        if (Math.ceil(before*rate)!==Math.ceil(b.launch*rate))
+          A.strike(rate===1?'warn':rate===2?'alarm':'critical',s.pace);
+      }
     }
     for (const p of b.parts) p.flash=Math.max(0,p.flash-dt);
     if (b.def.world) field.update(s,b,dt);

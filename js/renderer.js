@@ -112,7 +112,7 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
     rect(x-2,y-2,5,5,'#fffed6');
   }
   function text(value,x,y,size,color,align='center') {
-    g.font='400 '+size+'px "Lilita One", "Arial Black", sans-serif';
+    g.font='400 '+size+'px "Russo One", "Arial Black", sans-serif';
     g.textAlign=align; g.textBaseline='middle';
     g.lineWidth=3.5; g.strokeStyle='#06021a';
     const limit=Math.max(1,D.WIDTH-16);
@@ -911,7 +911,7 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
     }
     g.closePath();g.fillStyle=gold;g.fill();g.strokeStyle='#fff4c5';g.lineWidth=1;g.stroke();
     text(s.map.code+'   /   '+s.suit.call,0,-79,15,ice);
-    g.font='400 44px "Lilita One",sans-serif';
+    g.font='400 44px "Russo One",sans-serif';
     g.textAlign='center';g.textBaseline='middle';g.lineWidth=6;g.strokeStyle='#020917';
     g.strokeText('MISSION CLEAR',0,-39,351);
     const shine=g.createLinearGradient(0,-60,0,-21);
@@ -971,7 +971,7 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
       }
     }
     if (s.boss?.launch!=null && !s.boss.dead) {
-      const n=Math.ceil(s.boss.launch), urgent=n<=15;
+      const n=Math.ceil(s.boss.launch), urgent=n<=10;
       g.save();
       g.translate(cx,24);
       const tone=urgent?'#ff3962':'#ffd769';
@@ -982,10 +982,13 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
         const x=k*(122+9*i);
         line(x,10,x+10*k,-11,5,tone);
       }
-      text('NUCLEAR LAUNCH',-27,0,15,'#ffedd7');
-      text(D.clock(n),65,0,23,urgent?'#ff715f':tone);
+      text('NUCLEAR LAUNCH',-38,0,13,'#ffedd7');
+      if (urgent) {
+        for (let j=0;j<10;j++) rect(-100+20*j,18,18,4,j<n?tone:'#201a28');
+      }
+      text(D.clock(n),66,0,22,urgent?'#ff715f':tone);
       if (urgent && !s.reduced) {
-        g.globalAlpha=.12+.23*(.5+.5*Math.sin(s.time*7));
+        g.globalAlpha=.12+.29*(s.boss.launch%1)**3;
         g.strokeStyle='#ff2546';g.lineWidth=12;g.strokeRect(-cx,-24,W,H);
       }
       g.restore();
@@ -1080,9 +1083,18 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
       g.save();
       if (t<1.83) {
         g.globalAlpha=Math.min(1,t*9,(1.83-t)*4);
-        text('MISSILE LAUNCHED',W/2,H*.72,29,'#ffcf72');
-      } else if (t>4.39) {
-        g.globalAlpha=Math.min(1,(t-4.39)*3);
+        const y=H*.68;
+        rect(0,y-20,W,40,'#100f18cf');
+        for (const side of [-1,1]) {
+          rect(0,y+side*20,W,2,'#ff6534');
+          for (let j=0;j<4;j++) {
+            const x=W/2+side*(142+j*11);
+            line(x,y-13,x-8*side,y+13,5,'#ff9a2e');
+          }
+        }
+        text('MISSILE LAUNCHED',W/2,y,23,'#fff4d8');
+      } else if (t>4.39 && s.mode!=='result') {
+        g.globalAlpha=Math.min(1,(t-4.39)*3,(5.3-t)*5);
         text(s.review?'REVIEW  /  NAVY':'FLEET LOST',W/2,H*.52,36,'#fff2c7');
       }
       g.restore();

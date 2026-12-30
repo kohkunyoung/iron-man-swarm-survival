@@ -1369,7 +1369,7 @@ test('시연 일시정지에서 개별 공격으로 이동하면 잔탄과 이�
   s.mode='playing';C.advance(s,.55);
   assert.equal(s.boss.attack,'breach');assert.ok(s.boss.cloak && s.hazards[0].sonar);
   C.advance(s,1.64);assert.ok(s.bullets.length);
-  C.advance(s,14);assert.equal(s.phase,'wave');assert.equal(s.encounter,1);
+  C.advance(s,24);assert.equal(s.phase,'wave');assert.equal(s.encounter,1);
   const live=fresh();boss(live,'usa_sub');live.mode='paused';
   assert.equal(C.seekAttack(live,1),false);
 });
@@ -1646,6 +1646,30 @@ test('출격 시간 기록은 승리 때만 국가·파일럿·난이도별로 �
   assert.equal(save.records.gojo.wins,3);
 });
 
+test('버지니아 발사 10초 전 경보는 1·2·4 Hz로 가속하며 정지와 격파를 따른다',ctx=>{
+  const cues=[];
+  ctx.mock.method(IronGame.Audio,'strike',cue=>cues.push(cue));
+  const s=usaEncounter(1), b=boss(s,'usa_sub');
+  b.launch=10.25;s.player.safe=b.timer=s.fire=100;
+  C.advance(s,.2);
+  assert.deepEqual(cues,[]);
+  C.advance(s,.1);
+  assert.deepEqual(cues,['warn']);
+  s.mode='paused';C.advance(s,4);s.mode='playing';
+  assert.equal(cues.length,1);
+  C.advance(s,10);
+  assert.deepEqual(cues,[...Array(5).fill('warn'),...Array(6).fill('alarm'),...Array(8).fill('critical'),'launch']);
+  C.advance(s,3.4);
+  assert.deepEqual(cues.slice(-4),['dive','fall','blast','echo']);
+  const run=usaEncounter(1), sub=boss(run,'usa_sub');
+  sub.launch=4.1;run.fire=100;
+  C.advance(run,.15);
+  assert.equal(cues.pop(),'alarm');
+  T.hit(run,sub.parts[3],1e8);T.hit(run,sub.parts[3],1e8);
+  C.advance(run,1.5);
+  assert.equal(cues.at(-1),'echo');
+});
+
 test('미국 버지니아 제한 시간과 최종 패배는 다른 잠수함과 시연에 영향을 주지 않는다',()=>{
   for(const [difficulty,seconds] of [['standard',110],['overload',135],['apocalypse',165]]) {
     const s=C.start(P.load({selectedSuit:'gojo',selectedStage:1,difficulty}));
@@ -1695,7 +1719,8 @@ test('미국 버지니아 제한 시간과 최종 패배는 다른 잠수함과 
   C.advance(rev,rev.arrival.duration+.05);
   assert.equal(rev.boss.launch,undefined);
   rev.mode='paused';assert.ok(C.seekAttack(rev,4));rev.mode='playing';
-  C.advance(rev,1);assert.ok(rev.strike);
+  C.advance(rev,1);assert.ok(!rev.strike && rev.boss.launch>9 && rev.boss.launch<10);
+  C.advance(rev,10);assert.ok(rev.strike);
   C.advance(rev,5);assert.ok(rev.midDefeated && !rev.strike && rev.phase==='wave' && !rev.defeat);
 });
 

@@ -240,9 +240,9 @@ function plate(g,edge,name,label,tone,open) {
     g.restore();
   }
   g.textAlign='center';g.textBaseline='middle';
-  g.fillStyle=tone;g.font='900 14px "Nunito",sans-serif';
+  g.fillStyle=tone;g.font='900 14px "Rajdhani",sans-serif';
   g.fillText(label,0,-23);
-  g.font='400 36px "Lilita One",sans-serif';
+  g.font='400 36px "Russo One",sans-serif';
   g.lineWidth=5;g.strokeStyle='#02091f';
   g.strokeText(name,0,10,edge*2-39);
   g.fillText(name,0,12,edge*2-39);

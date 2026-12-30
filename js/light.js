@@ -422,7 +422,7 @@ window.IronGame.Light=(function({Data:D,Stages,Abilities:Skills,USScenes:US}) {
       g.beginPath();g.arc(0,0,r,-tau/4,tau*(u-.25));
       g.strokeStyle='#fff0ff';g.lineWidth=3;g.stroke();
       const pos=Math.max(-x+37,Math.min(0,D.WIDTH-x-37)), top=y>98?-r-16:r+49;
-      g.font='400 18px "Lilita One", sans-serif';g.textAlign='center';g.lineWidth=4;
+      g.font='400 18px "Russo One", sans-serif';g.textAlign='center';g.lineWidth=4;
       const label=Math.max(0,D.PURPLE_CHARGE-t).toFixed(1)+' s';
       g.strokeStyle='#1f0e43';g.strokeText(label,pos,top);
       g.fillStyle='#ffecff';g.fillText(label,pos,top);

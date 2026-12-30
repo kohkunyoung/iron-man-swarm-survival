@@ -685,7 +685,7 @@ def check_review(browser, url):
     page.tap('#review-parts button:nth-child(2)')
     run("""async () => {
       window.s=IronGame.Game.getState();
-      await artReady('usa_sub','usa_ocean','outlet','usa_harbor');
+      await artReady('usa_sub','usa_ocean','outlet','usa_harbor','horizon','whiteout');
       tick(26);
     }""")
     assert run("s.review && s.pace===4 && s.waveSeed==='usa_sub' && printed.has('Virginia-class Submarine')")
@@ -712,8 +712,16 @@ def check_review(browser, url):
     run('C.advance(s,1.64);tick()')
     assert run("s.mode==='playing' && s.boss.attack==='silos' && s.hazards.some(h=>h.kind==='cruise' && h.launched)")
     assert 'Vertical launch' in page.locator('#review-action').inner_text()
+    page.tap('#btn-pause')
+    page.tap('#pattern-picker [data-pattern="4"]')
+    run('C.advance(s,.65);tick()')
+    assert run("s.boss.launch>9 && printed.has('NUCLEAR LAUNCH') && !s.strike")
+    run('C.advance(s,10);tick()')
+    assert run("s.strike && printed.has('MISSILE LAUNCHED')")
+    run('C.advance(s,1.45);tick();C.advance(s,1.5);tick();C.advance(s,1.5);tick()')
+    assert run("s.strike.age>4.39 && printed.has('REVIEW  /  NAVY')")
     page.tap('#btn-review-next')
-    assert run("C.section(s)===6 && !s.boss && !s.hazards.length && !s.bullets.length")
+    assert run("C.section(s)===6 && !s.boss && !s.strike && !s.hazards.length && !s.bullets.length")
     page.tap('#btn-pause');page.tap('#btn-pause-lobby');page.tap('#btn-pilot-confirm')
     page.tap('#btn-review');page.tap('#btn-review-all')
     run("""async () => {
@@ -770,7 +778,7 @@ def check_mobile_update(browser, url):
     page.tap('#btn-start-game')
     run('window.s=IronGame.Game.getState();s.sp=100;tick(3)')
     assert run('s.suit.id==="kizaru" && s.map.code==="USA"')
-    assert run('document.fonts.ready.then(()=>document.fonts.check("18px Lilita One"))')
+    assert run('document.fonts.ready.then(()=>document.fonts.check("18px Russo One") && document.fonts.check("900 14px Rajdhani"))')
     for width,height in [(320,568),(390,844),(430,932),(390,844)]:
         page.set_viewport_size({"width":width,"height":height})
         run("tick()")

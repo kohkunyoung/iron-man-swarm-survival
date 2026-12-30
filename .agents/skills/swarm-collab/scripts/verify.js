@@ -348,7 +348,12 @@ if (failures.length === 0) {
       demo.mode='playing';
       IG.Campaign.advance(demo,.45);
       assert(demo.boss?.attack==='silos' && demo.hazards.some(h=>h.launched && h.kind==='cruise'),'Review jumped to wrong attack');
-      IG.Campaign.advance(demo,60);
+      // The Navy review now includes the live ten-second alert at 4x speed.
+      IG.Campaign.advance(demo,3);
+      assert(demo.boss?.attack==='launch' && demo.boss.launch>0 && demo.boss.launch<=10 && !demo.strike,'Missing Virginia countdown');
+      IG.Campaign.advance(demo,2);
+      assert(demo.strike?.age>0 && demo.strike.age<5.3,'Missing Virginia strike');
+      IG.Campaign.advance(demo,57.5);
       assert(demo.mode==='result' && !('score' in demo) && demo.lives===3,'Review did not end safely');
     } catch (err) {
       failures.push('Headless gameplay smoke test error: ' + err.stack);

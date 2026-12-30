@@ -24,7 +24,7 @@ window.IronGame.Stages = (function () {
     doraemonReaction: 'art/roster/doraemon-reaction.webp',
     rush:'art/roster/rush.webp',
     tricks:'art/roster/techniques.webp',
-    sorcery:'art/sorcery.webp', pilots:'art/pilots.webp', whiteout:'art/whiteout.webp', heavyFX:'art/heavy-effects.webp',
+    sorcery:'art/sorcery.webp', pilots:'art/pilots.webp', whiteout:'art/whiteout.webp', horizon:'art/usa_horizon.webp', heavyFX:'art/heavy-effects.webp',
     sheet_aces:'art/world/aces.webp',
     foam:'art/world/foam.webp',
     flags:'art/world/flags.webp',
@@ -180,7 +180,7 @@ window.IronGame.Stages = (function () {
       if (!us && branchNeedsGun(map,sector)) add(map.gunHull);
       const branch=map.sectors.indexOf(sector);
       if (us) {
-        if (branch===1) add('whiteout');
+        if (branch===1) {add('whiteout');add('horizon');}
         add('usa_cargo');
         if (branch===3) add((suit||'kizaru')+'Reaction');
         for (const key of usAssets[branch]) add(key);
