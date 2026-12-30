@@ -363,7 +363,8 @@ window.IronGame.Light=(function({Data:D,Stages,Abilities:Skills,USScenes:US}) {
       if (t<.64) {
         g.beginPath();g.rect(-280,-17,620,780);g.clip();
       }
-      g.drawImage(sheet,590,0,570,887,-255,-160,570,887);
+      const follow=t>.64 && !s.reduced;
+      g.drawImage(sheet,follow?1183:592,0,590,887,follow?-420:-295,follow?-257:-143,590,887);
     } else {
       const w=sheet.width/4, scale=hand.k, size=scale*w;
       g.drawImage(sheet,hand.frame*w+1,0,w-2,w,hand.x-hand.dx*scale-size/2,hand.y-hand.dy*scale-size/2,size,size);

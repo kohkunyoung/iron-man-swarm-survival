@@ -649,6 +649,30 @@ window.IronGame = window.IronGame || {};
     }
     const def=window.IronGame.Data.BOSSES[id],span=def?.intro;
     if (!span || offset>=span) return;
+    if (def.fusion) {
+      // Match the camera cuts and detents. All sources belong to the approach
+      // bus so that pause, seek and rate changes cancel pending cues together.
+      stopApproach();
+      const cue=(at,key,gain,pitch)=>{
+        const t=at-offset;
+        foley(key,gain,pitch*pace,Math.max(0,t/pace),Math.max(0,-t*pitch),'approach');
+      };
+      cue(0,'gust',.47,.59);
+      for (const [i,t] of [1.84,2.96,4.08].entries()) {
+        cue(t,'gust',.38,1.07+i*.16);
+        cue(t+.24,'skin',.19,.7+i*.21);
+      }
+      cue(4.98,'beam',.42,.61);
+      for (const [i,t] of [5.33,5.64,5.98,6.38,6.96,7.46,7.96,8.32,8.73].entries()) {
+        cue(t-.18,'skin',.145,1.45-(i%3)*.18);
+        cue(t,'plate',.32,.76+.18*(i%4));
+        cue(t+.047,'plate',.16,1.56);
+      }
+      cue(8.68,'depth',.47,.56);cue(8.89,'beam',.49,1.08);
+      cue(9.32,'gust',.51,.46);cue(9.74,'crush',.54,.68);
+      cue(9.83,'burst',.38,.69);cue(10.32,'beam',.22,.47);
+      return;
+    }
     if (def.orbital) {
       stopApproach();
       for (const [at,key,gain,pitch] of [[0,'beam',.34,.57],[.62,'gust',.27,.66],

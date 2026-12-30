@@ -138,7 +138,7 @@ async id => {
         if (['warning','approach','flyby'].includes(s.phase)) warnings.add(s.waveSeed);
         if (s.phase==='clear') {
           summaries.add(s.chapter);
-          check(s.midKills===12 && s.defeated.length===5 && s.splits.length===4,'캠페인 보스 및 구간 집계');
+          check(s.midKills===13 && s.defeated.length===5 && s.splits.length===4,'캠페인 보스 및 구간 집계');
           check(s.splits.reduce((a,b)=>a+b.hits,0)===s.misses,'전장별 피격 합계');
           check(s.summary.rate<=100 && s.summary.elapsed===s.elapsed && s.elapsed>=166,'정산');
         }
@@ -195,6 +195,9 @@ async id => {
       continues+=s.continues; criticals+=s.criticals;
       totalTime+=s.elapsed; uses+=s.uses; formations+=s.formations;
       const save=readSave();
+      const book=IronGame.Progression.history(save);
+      check(book.points.length===5 && book.points.every(Boolean) && book.complete && book.active===0,'작전 진행 저장');
+      check(book.points[4].secured.join()===s.story.secured.join() && book.points[4].traces.length===5,'대서양 자동 저장');
       check(save.records[id].total===kills && save.records[id].wins===1 && IronGame.Progression.best(save)===s.elapsed,'저장');
       click('#btn-result-lobby');
       // Return control between simulated missions so the browser can finish
@@ -206,8 +209,8 @@ async id => {
     Math.random=random;
   }
   check(rear,'Missing rear ambush');
-  check(mids.size===12 && mids.has('usa_apache') && mids.has('usa_sub'),'중간보스 누락');
-  check(visited.size===1 && summaries.size===1 && warnings.size===17 && warnings.has('usa_af1') &&
+  check(mids.size===13 && mids.has('trident') && mids.has('usa_apache') && mids.has('usa_sub'),'중간보스 누락');
+  check(visited.size===1 && summaries.size===1 && warnings.size===18 && warnings.has('usa_af1') &&
     D.CHAPTERS[1].sectors.flatMap(D.encounters).every(id=>warnings.has(id)),'캠페인 소개 누락');
   check(hazards===16,'기습 무기 누락 '+hazards);
   check(['turret','gunboat','heavy'].every(k=>ground.has(k)) && formations && parts && uses,'공격 및 보급 누락');

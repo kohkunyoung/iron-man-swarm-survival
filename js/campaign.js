@@ -364,6 +364,7 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
     if (f.id==='reentry') {
       Object.assign(s,f.next);
       s.space=null;s.phase='wave';s.clock=s.sector.midAt;
+      if(!s.review) s.boundary=5;
       s.waveSeed=s.sector.boss;s.scroll=0;s.fire=.1;s.player.safe=1.1;
       s.effects=[];s.notice=null;
     } else if (s.encounter===3) {
@@ -488,6 +489,7 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
     if (s.map.code==='USA') {
       Object.assign(s,usRoute(s.sortie,s.encounter,s.sector,s.rain));
       s.tempo=D.US_TEMPO[s.encounter];
+      if(!s.review) s.boundary=1+s.encounter;
     }
     window.IronGame.Stages?.prepare(s.map,s.sector,s.suit.id,s.chart);
     s.midDefeated=false;s.raidIndex=0;s.resumeWave=null;s.ray=null;s.estuary=0;
@@ -524,7 +526,7 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
     if (s.review) jump(s,s.reviewStart);
     else wave(s);
   }
-  function start(save,{review=false,encounter=0,part=0,pace=D.REVIEW_DEFAULT,stageOnly=false}={}) {
+  function start(save,{review=false,encounter=0,part=0,pace=D.REVIEW_DEFAULT,stageOnly=false,resume=0}={}) {
     const id=save.selectedSuit;
     const chapter=Number.isInteger(save.selectedStage) && D.CHAPTERS[save.selectedStage] ? save.selectedStage : D.DEFAULT_STAGE;
     const s={
@@ -552,6 +554,26 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
     }
     if (D.CHAPTERS[chapter].code==='USA') s.story=Crisis.begin();
     stage(s,chapter);
+    if (s.story && !review && resume) {
+      const P=window.IronGame.Progression;
+      const point=P.history(save).points[resume];
+      if (point) {
+        P.restore(s,point);
+        wave(s);
+        if(resume===4) {
+          // Post-reentry. Skip the pad, Starship and orbital schedule.
+          Object.assign(s,usRoute(s.sortie,3,s.sector,s.rain,true));
+          s.midDefeated=true;s.clock=s.sector.midAt;s.mission=0;
+          s.next=s.plan.filter(q=>q.at<=s.clock).length;
+          s.groups=s.plan.slice(0,s.next).filter(e=>e.kind==='formation').length;
+          s.groundIndex=s.plan.slice(0,s.next).filter(e=>e.kind==='ground').length;
+          s.supportIndex=s.plan.slice(0,s.next).filter(e=>e.kind==='heavy').length;
+          s.boundary=5;
+          window.IronGame.Stages?.prepare(s.map,s.sector,s.suit.id,s.chart);
+        }
+        s.player.safe=2;
+      }
+    }
     return s;
   }
 

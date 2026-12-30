@@ -109,7 +109,7 @@ function player(pilot, t, x, y) {
     rect(x + offset, thrustStart + 19 + beat * 2, 1, 3, '#dc6421');
   }
   ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(pilot, pilot.width>528 ? Math.floor(t*10)%4*264 : 0, 0, 264, 264, pos(x - 36), pos(y - 34), 72, 72);
+  ctx.drawImage(pilot, pilot.width===1584 ? [0,2,3,2][Math.floor(t*6)%4]*264 : pilot.width>528 ? Math.floor(t*10)%4*264 : 0, 0, 264, 264, pos(x - 36), pos(y - 34), 72, 72);
   ctx.restore();
 }
 
@@ -335,7 +335,7 @@ const contacts={
   usa_x37b:'ORBITAL TEST VEHICLE',usa_fury:'LAUNCH SITE DEFENSE',usa_f47:'FINAL BOSS',usa_af1:'REAL FINAL BOSS'
 };
 function contact(id) {
-  return ({link_maya:'JAPAN  /  MINE CORDON',link_j20:'CHINA  /  RECOVERY',
+  return ({trident:'JOINT RESCUE  /  OVERRIDE',link_maya:'JAPAN  /  MINE CORDON',link_j20:'CHINA  /  RECOVERY',
     link_foxhound:'RUSSIA  /  EARLY WARNING',link_hornet:'CANADA  /  HANDOFF',
     link_rafale:'FRANCE  /  CONVOY GUARD'})[id] || contacts[id] || 'RADAR CONTACT';
 }

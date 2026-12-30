@@ -132,6 +132,7 @@
   };
   // Cinematic attacks stay outside each boss's shuffled repertoire.
   D.rageProfile=def=>{
+    if (def.fusion) return 'trident';
     if (def.id==='link_foxhound') return 'fence';
     if (def.id==='link_hornet') return 'handoff';
     if (def.id==='link_rafale') return 'convoy';
@@ -153,6 +154,7 @@
     return 'break';
   };
   const fullFire={
+    trident:'Three-body lock',
     fence:'Radar barrier', handoff:'Intercept handoff', convoy:'Convoy screen',
     orbiter:'Solar eclipse',
     recon:'Mach three exposure', blackout:'Eclipse cascade',
@@ -179,6 +181,9 @@
     usa_af1:{countermeasures:'Flare curtain',motorcade:'Airborne motorcade'}
   };
   function attackName(def,key) {
+    if (def.fusion && key!=='rage') return {
+      pincers:'Wing clamp',refract:'Optical split',vector:'Vector chase',
+      ladder:'Staggered gates',eddy:'Double vortex',salute:'Relay burst'}[key];
     const description=D.FLIGHT_PLANS[def.id]?.[key];
     if (description) return description;
     if (key==='rage' && def.id==='usa_raptor_mid') return 'Rear ambush';
@@ -516,6 +521,15 @@
     ['hornet',.94,.286,.085,.12,-.194,.361],
     ['rafale',.869,.305,.107,.104,-.174,.385]
   ]) Object.assign(D.BOSSES['link_'+name],{ratio,ports:[[-rail,row],[rail,row],[-feed,fy],[0,nose]]});
+  // Independent rescue-system demonstrator. All three airframes are
+  // unmanned articles from a pre-war trial, not the pilots met at sea.
+  fleet.trident='jet';
+  D.BOSSES.trident={id:'trident',name:'TRIDENT',hull:'trident',kind:'jet',medium:'air',
+    pattern:'scissors',arms:arms.scissors,moves:['pincers','refract','vector','ladder','eddy','salute'],
+    index:serial++,country:'INT',world:true,mid:true,raid:true,joint:true,fusion:true,
+    hp:19200*D.BOSS_SCALE,intro:12.4,branch:3,ratio:1.4,
+    ports:[[-.163,-.013],[.163,-.013],[-.061,-.447],[0,-.078]]};
+  final.raids.push({at:32.1,id:'trident',part:12});
   stealth.add('link_j20');
   D.STEALTH.link_j20={color:'#fcd7a4',cut:'shard',period:2.46,n:19};
   for(const sec of us.sectors) {

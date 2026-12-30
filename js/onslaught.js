@@ -32,6 +32,17 @@ window.IronGame.Onslaught=(function({Data:D,Audio:A,Tactics:T}) {
       b.timer=3.75;
       A.overdrive(b.def,'charge');
       switch(role) {
+        case 'trident': {
+          // Interlocking beams, delayed gaps and a final optical strike.
+          for (const p of mounts) {
+            const d=p.index===0?-1:1;
+            mark('ion',p,.5+d*.34,1,1.03,13);
+            mark('ion',p,.5-d*.26,1,2.31,12);
+          }
+          for (const side of [-1,1]) mark('sonic',core,flip(.5+side*.205),.74,1.49+side*.17,44,{bend:side*49});
+          mark('ion',core,px,1,2.88,17);
+          b.timer=4.13;break;
+        }
         case 'eagle':
           // Red-white-blue reactor crown. The two outer lanes close first,
           // then the center. Retreat through the previously marked openings.

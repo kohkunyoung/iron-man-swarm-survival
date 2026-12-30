@@ -74,11 +74,11 @@ window.IronGame.Abilities = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, R
   }
   // Each rectangle contains only the floating pilot, including his trailing coat.
   // Use the same finger anchors and recoil transform for graphics and projectiles.
-  const crossed=[640,578,600,676,839,632,1026,625];
+  const crossed=[627,588,627,666,838,648,1019,647];
   const frames=[
-    [0,78,0,468,575], [.2,618,0,520,578],
-    [.39,16,578,478,676,246,639,453,648],
-    [.67,...crossed], [.85,...crossed], [1.04,768,0,768,1024,1030,34,1255,34]
+    [0,0,0,627,590], [.2,627,0,627,590],
+    [.39,0,590,627,664,453,640,453,640],
+    [.67,...crossed], [.85,...crossed], [1.04,768,0,768,1024,1060,10,1240,10]
   ];
   function cinema(s,t=3-s.ultimateTime) {
     let i=0;
@@ -218,7 +218,7 @@ window.IronGame.Abilities = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, R
     if (c.id==='strike') {
       const k=fingerScale(s,c), t=c.elapsed;
       const frame=t<.104?0:t<.27?1:t<.53?2:3;
-      const [dx,dy]=[[103,-108],[61,-143],[62,-145],[78,-90]][frame];
+      const [dx,dy]=[[119,-119],[78,-164],[79,-161],[94,-129]][frame];
       return {x:T.clamp(s.player.x+side*dx*k,5,D.WIDTH-5),y:Math.max(5,s.player.y+dy*k),frame,k,dx,dy};
     }
     return c.origin || {x:T.clamp(s.player.x+side*13,3,D.WIDTH-3),y:Math.max(4,s.player.y-29)};

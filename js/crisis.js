@@ -18,6 +18,7 @@ window.IronGame.Crisis=(function({Data:D,Tactics:T,Audio:A}) {
     usa_fury:['RANGE','No launches under emergency orders.','LANTERN','Clear the pad for the recovery ship.'],
     usa_x37b:['FLIGHT','Recorder in the optical bay. Free it.','YUN','Look at the glass. No missile trail.'],
     link_rafale:['ESCORT · FRANCE','Falling debris over our relief fleet!','LANTERN','Give me a line to the airborne command.'],
+    trident:['PARIS RELAY','Three unmanned jets. One rescue override.','LANTERN','That lens is jamming the recall. Disable it.'],
     usa_f47:['ESCORT','No approach to the command flight.','LANTERN','Carry the recall through the escort.'],
     usa_af1:['PARIS RELAY','The crewed flight turned west at dawn.','YUN','That is a drone replaying the order.']
   };
@@ -42,10 +43,10 @@ window.IronGame.Crisis=(function({Data:D,Tactics:T,Audio:A}) {
       [7.44,'FAR EAST','An orbital test craft. Track it east.'],[10.6,'ALASKA','Handing pursuit to Canadian control.'],
       [16.67,'YUKON','Our survey track leads to a US test plane.'],[20,'RECON','Track ends in Florida. Find the receiver.'],
       [25,'YUN','They are blacking out Jacksonville.'],[30.6,'LANTERN','Keep the site alive until liftoff.']],
-    [[0,'FLIGHT','Recovery ship fueled. Reach the launch pad.'],[6,'YUN','The broadcast starts after my call.'],
+    [[0,'FLIGHT','Recovery ship fueled. Reach the launch pad.'],[6,'YUN','Three test jets share our rescue channel.'],
       [12,'LANTERN','The original is still in orbit. I’ll bring it down.'],
       [18.5,'LANTERN','The second flash was our beacon reflected in glass.'],[23,'YUN','Tell them before the fleet fires again.'],
-      [27.44,'PARIS RELAY','We can patch you into the command flight.'],[33,'LANTERN','Send my correction. All stations.']]
+      [27.44,'PARIS RELAY','We can patch you into the command flight.'],[30,'YUN','Our old rescue drones are locking us out.'],[33,'LANTERN','Relay is clear. Send my correction.']]
   ];
   const flights={
     inlet:['YUN','Follow the marker buoys to my ship.'],pursuit:['LIN','Follow the jet trail north. I have the convoy.'],

@@ -822,3 +822,94 @@ button:disabled:has(.seal),#btn-review:disabled {cursor:default;filter:saturate(
 .convoy-net {display:flex;align-items:center;justify-content:space-between;padding:12px 7px 14px;border-bottom:1px solid #305571}
 .convoy-net span {display:grid;gap:4px;justify-items:center;color:#b7d6ee;font:700 11px var(--body)}
 .convoy-net .flag {width:24px;height:17px;box-shadow:0 0 0 1px #7996ae;align-self:center}
+
+/* Campaign dispatch book. A single mark and palette follow the convoy from
+   the chart to flight orders and debrief, including the small phone layout. */
+:root {--alloy:#d5bb82;--paper:#ffe9b4;--sonar:#77efdf;--ink:#061522}
+#loading {
+  background:radial-gradient(ellipse,#07193237,#010818e8),linear-gradient(#030c2361,#07132797),
+    var(--launch-art,none) 50% 43% / cover,#061221;
+}
+.launch-panel,.shade .box,#pause-modal .box,#result-modal .box {
+  background:
+    linear-gradient(112deg,#2b485769,transparent 36%),
+    linear-gradient(156deg,#132d41f9,#081827f9 55%,#040e1bf9);
+  border:1px solid #647987;
+  box-shadow:inset 0 2px var(--alloy),inset 0 -3px #192d39,0 12px 32px #010615a8;
+}
+.launch-panel:before {content:"L A N T E R N    /    C O N V O Y";font:800 10px var(--body);color:var(--sonar)}
+#load-title,#result-title,.shade .box h2,.case-file strong {color:var(--paper);letter-spacing:.024em}
+#lobby button:not(.primary,.card),.shade button:not(.primary) {
+  --hi:#365466;--mid:#1c3648;--shade:#102336;--glint:#778995;--rim:#60768a;
+}
+#lobby button.primary,.shade button.primary {
+  background:linear-gradient(110deg,transparent 15%,#fff3ac7d 34%,transparent 54%),
+    linear-gradient(#ffeab3,#e5b55d 51%,#c38840 52%,#edb451);
+  color:#0c1926;text-shadow:0 1px #fff4c780;border-color:#fff0af #dfb371 #764c27;
+  box-shadow:inset 0 2px #fff8dc,inset 0 -3px #986632;
+}
+#lobby .card[aria-pressed=true],.case-file,.outcome,#log-panel,#operation-orders {
+  background:linear-gradient(117deg,#192e3df5,#061221ee);
+  border-color:#787363;border-left:3px solid var(--alloy);
+}
+#operation-orders {margin:8px 0;padding:5px 13px 9px;text-align:left}
+#operation-orders h3 {padding:4px 0;margin:5px 0;color:var(--paper)}
+#operation-orders p {margin:0;font:600 14px/1.4 system-ui;color:#f4f6f7}
+#mission-step .menu {margin-top:6px}
+#mission-globe {height:clamp(95px,calc(var(--height) - 464px),min(51vh,89vw,464px))}
+#operation-track {
+  width:100%;display:grid;grid-template-columns:repeat(5,1fr);gap:3px;margin:8px 0 2px;
+}
+#lobby #operation-track button {
+  display:grid;justify-items:center;align-content:center;gap:3px;min-height:46px;
+  color:var(--sonar);padding:2px 0;font-size:clamp(10px,2.8vw,14px);letter-spacing:0;
+  background:linear-gradient(#1c3649,#0d1f30);box-shadow:inset 0 -1px #58cfcd;
+  border:1px solid #506373;
+}
+#operation-track small {font:900 11px/1 var(--body);letter-spacing:.05em}
+#lobby #operation-track [aria-pressed=true] {background:linear-gradient(#5a462c,#241e18);color:var(--paper);border-color:var(--alloy);box-shadow:inset 0 -2px #ffcf77}
+#lobby #operation-track [disabled] {background:#0a1927e8;box-shadow:none;opacity:1;color:#8b9cae;border-color:#384458}
+#operation-track [disabled] small {
+  color:transparent;border-radius:1px;width:9px;height:7px;margin:4px 0 0;position:relative;background:#7c92a3
+}
+#operation-track [disabled] small:before {content:"";position:absolute;left:1px;top:-5px;border:1.5px solid #7c92a3;width:5px;height:6px;border-radius:6px}
+#objective {
+  flex:none;background:linear-gradient(90deg,#101c29,#213544,#101c29);color:var(--paper);
+  border-top:1px solid #a48b59;text-align:center;line-height:18px;white-space:nowrap;
+  font:900 clamp(9.5px,2.68vw,12px)/19px var(--body);letter-spacing:.048em
+}
+.dispatch {background:linear-gradient(90deg,#071422,#102635,#071422);border-color:#526978}
+.dispatch strong,.case-file small {color:var(--sonar)}
+#flight-controls .action {background:linear-gradient(142deg,#325265,#112835 50%,#0a1828);border-color:#768591;box-shadow:inset 0 1px #a9bdca,inset 0 -2px #091322}
+#flight-controls .action:not([aria-disabled=true]):enabled {border-color:var(--alloy);color:var(--paper)}
+#flight-controls .action[data-pilot=kizaru] i {width:clamp(24px,7.5vw,33px);background-image:var(--kit-art);background-size:300% 200%;background-position:100% 0;filter:drop-shadow(0 1px 2px black)}
+#flight-controls .action[data-pilot=kizaru] svg,
+.card[data-pilot=kizaru] .loadout-icons svg {display:none}
+.card[data-pilot=kizaru] .loadout-icons>span:after {
+  order:1;display:block;content:"";width:1.74em;aspect-ratio:1;
+  background:var(--kit-art) 100% 0 / 300% 200%;filter:drop-shadow(0 2px 2px #020e1c);
+}
+.card[data-pilot=kizaru] .loadout-icons>span:nth-child(2):after {background-position:0 100%}
+.card[data-pilot=kizaru] .loadout-icons>span:nth-child(3):after {background-position:50% 100%}
+.card[data-pilot=kizaru] .loadout-icons>span:nth-child(4):after {background-position:100% 100%}
+.card[data-pilot=kizaru] .loadout-icons small {order:2}
+#country-options #operation-orders {background-size:cover;background-position:center 44%;border-block:1px solid #64727c}
+#country-options #operation-orders p {text-shadow:0 1px 3px #020710}
+#country-options #operation-orders h3 {margin-top:7px}
+#flight-controls #btn-skill-2 i {background-position:0 100%}
+#flight-controls #btn-skill-3 i {background-position:50% 100%}
+#flight-controls #btn-ultimate i {background-position:100% 100%}
+@media(max-height:690px){
+  #operation-track {margin:4px 0 1px}
+  #lobby #operation-track button {min-height:39px}
+  #mission-globe {height:clamp(76px,calc(var(--height) - 432px),70vw)}
+  #flight-controls .action[data-pilot=kizaru] i {width:21px}
+}
+@media(max-width:355px){
+  #flight-controls .action[data-pilot=kizaru] i {width:19px}
+  #flight-controls .action b {font-size:15px}
+  #operation-track button {font-size:10px}
+}
+@media(max-height:480px) and (min-width:540px) {
+  #mission-globe {height:calc(var(--height) - 68px)}
+}

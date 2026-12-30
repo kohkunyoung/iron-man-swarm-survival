@@ -14,7 +14,8 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
   function title(g,s) {
     const t=s.clock, inTime=s.encounter ? .12 : 0;
     const rise=smooth((t-inTime)/.26), fall=smooth((t-1)/.44);
-    const size=Math.min(80,D.WIDTH*.135);
+    const size=Math.min(65,D.WIDTH*.115);
+    const heading=s.story?s.sector.route.toUpperCase():s.sector.title;
     g.save();
     g.translate(D.WIDTH/2,D.HEIGHT/2);
     g.globalAlpha=rise*(1-fall);
@@ -29,12 +30,12 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
       for (let j=0;j<4;j++) g.fillRect(side*(90+10*j),-size*.86,side*6,5);
     }
     g.font='900 14px "Rajdhani",sans-serif';
-    g.fillText(s.map.code+'  /  0'+(s.encounter+1)+' OF 04',0,-size*.8);
+    g.fillText((s.story?'WWIII':s.map.code)+'  /  0'+(s.encounter+1)+' OF 04',0,-size*.8);
     g.font='400 '+size+'px "Russo One",sans-serif';
     const metal=g.createLinearGradient(0,-size*.4,0,size*.44);
     for (const [stop,c] of [[0,'#ffffff'],[.47,'#d3f3ff'],[.51,'#87afcf'],[1,'#ffffff']]) metal.addColorStop(stop,c);
-    g.lineWidth=6; g.strokeStyle='#061626'; g.strokeText(s.sector.title,0,2);
-    g.fillStyle=metal; g.fillText(s.sector.title,0,0);
+    g.lineWidth=6; g.strokeStyle='#061626'; g.strokeText(heading,0,2);
+    g.fillStyle=metal; g.fillText(heading,0,0);
     g.fillStyle='#8befff'; g.font='900 15px "Rajdhani",sans-serif';
     g.fillText((s.location?s.location+'  /  '+s.forecast:s.sector.name).toUpperCase(),0,size*.73);
     g.restore();

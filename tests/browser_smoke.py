@@ -175,7 +175,7 @@ def check_ui(page, url):
       }
       for (const id of Object.keys(Data.SUITS)) {
         const sheet=Stages.hull(id+'Flight');
-        if (sheet.width!==(Data.SUITS[id].tech?1056:528) || sheet.height!==264) throw Error('비행 시트 크기');
+        if (sheet.width!==(id==="kizaru"?1584:Data.SUITS[id].tech?1056:528) || sheet.height!==264) throw Error('비행 시트 크기');
         const canvas=document.createElement('canvas');
         canvas.width=264;canvas.height=264;
         const g=canvas.getContext('2d',{willReadFrequently:true});
@@ -334,8 +334,17 @@ def check_ui(page, url):
       const midFlight=async (raid=null) => {
         const id=raid?.id||s.sector.midboss;
         if(raid) await artReady(id,'usa_motion');
+        if(id==='trident') await artReady('felon','link_j20','usa_raptor');
         C.advance(s,(raid?.at??s.sector.midAt)-s.clock+1.58);tick();
         await hear('mid');
+        if(id==='trident') {
+          if(printed.has('TRIDENT') || s.boss || s.bullets.length) throw Error('Early docking');
+          for(const t of [2.19,3.32,4.4,5.24,6.07,7.38,8.69,9.82,11.12]) {
+            C.advance(s,t-s.clock);tick();
+            if(s.boss || s.bullets.length || s.phase!=='approach') throw Error('Unsafe assembly');
+          }
+          if(!['SU-57','F-22','J-20','TRIDENT','TRIDENT  /  HULL'].every(v=>printed.has(v))) throw Error('Assembly cuts');
+        }
         if (s.phase!=='approach' || s.waveSeed!==id || !printed.has(D.BOSSES[id].name)) throw Error('Midboss '+id);
         C.advance(s,s.arrival.duration-s.clock+2.35);tick();
         if (!s.boss?.mid || s.boss.def.id!==id || !s.boss.attack) throw Error('Midboss combat '+id);
@@ -586,6 +595,7 @@ def check_ui(page, url):
       tick();await hear('FINAL');
       if(s.space || s.chart!==next.chart || !s.aloft || s.waveSeed!=='usa_f47') throw Error('Reentry');
       await midFlight(s.sector.raids[0]);
+      await midFlight(s.sector.raids[1]);
       s.player.safe=60;
       C.advance(s,s.waveLength-s.clock+.05);tick();await hear('boss');
     }""")
@@ -597,7 +607,7 @@ def check_ui(page, url):
         assert run("rotors===1"),run("rotors")
         assert run("crisis>=8 && cues.filter(c=>c.d>100).some(c=>c.offset>0)"),run("cues")
         # The mid-ascent pause restarts the last bed from its saved offset.
-        assert run("music.length===17 && music.every((d,i)=>Math.abs(d-[74.64,74.64,79.65,79.65,79.65,79.65,79.54,79.54,79.54,79.54,79.54,79.54,87.955,87.955,87.955,87.955,87.955][i])<.095)"), run("music")
+        assert run("music.length===18 && music.every((d,i)=>Math.abs(d-[74.64,74.64,79.65,79.65,79.65,79.65,79.54,79.54,79.54,79.54,79.54,79.54,87.955,87.955,87.955,87.955,87.955,87.955][i])<.095)"), run("music")
         page.wait_for_function("() => { tick(); return jetStarts.length>0; }", timeout=5000)
     page.tap("#btn-pause")
     t = run("s.clock")
@@ -1136,9 +1146,9 @@ def check_review(browser, url):
         page.wait_for_function("IronGame.Game.getState().mode==='playing' && document.querySelector('#loading').hidden",timeout=19000)
         assert run("s=IronGame.Game.getState(); s.stageOnly && s.pace===2 && C.section(s)==="+str([0,5,12,21][n]))
         assert page.locator('#btn-review-prev').is_disabled()==(n==0)
-    for i in range(9):
+    for i in range(10):
         page.tap('#btn-review-next')
-    assert page.locator('#btn-review-next').is_disabled() and run("C.section(s)===30")
+    assert page.locator('#btn-review-next').is_disabled() and run("C.section(s)===31")
     run("C.advance(s,10.44);tick()")
     for i,attack in enumerate(['wingLock','thunderRun','lastDirective']):
         page.tap('#btn-pause')
@@ -1150,7 +1160,7 @@ def check_review(browser, url):
         run("C.advance(s,1.06);tick()")
         assert run("s.hazards.length+s.bullets.length>0")
     page.tap('#btn-review-prev')
-    assert run("C.section(s)===29 && s.waveSeed==='usa_f47'")
+    assert run("C.section(s)===30 && s.waveSeed==='usa_f47'")
     page.tap('#btn-pause')
     page.tap('#pause-branch button:nth-child(2)')
     page.wait_for_function("IronGame.Game.getState().mode==='playing' && document.querySelector('#loading').hidden",timeout=19000)
@@ -1245,7 +1255,7 @@ def check_review(browser, url):
         }
         if(!armed) throw Error('No wave attacks '+v.title);
       }
-      if(s.reviewed.length!==17 || !s.reviewed.every(row=>C.program(D.BOSSES[row.id]).join()===row.moves.join()))
+      if(s.reviewed.length!==18 || !s.reviewed.every(row=>C.program(D.BOSSES[row.id]).join()===row.moves.join()))
         throw Error('Incomplete attack sequence');
     }""")
     assert run("s.mode==='result' && s.victory && readSave().pace===1.5")
@@ -1400,7 +1410,7 @@ def check_roster(browser, url):
         card=page.locator(f'.card[data-pilot="{pilot}"][aria-pressed="true"]')
         assert card.locator('.seal').inner_text()=='SOON'
         assert card.locator('.origin').inner_text().lower()=='one piece'
-        assert card.locator('img').evaluate("async img=>{await img.decode();return img.naturalWidth===384 && img.naturalHeight===576}")
+        assert card.locator('img').evaluate("async img=>{await img.decode();return img.naturalWidth===512 && img.naturalHeight===768}")
         assert page.locator('#pilot-pages i').nth(index).get_attribute('class')=='selected'
         assert page.locator('#btn-pilot-confirm').is_disabled()
         card.focus()
@@ -1434,7 +1444,7 @@ def main():
     parser.add_argument("--engine", choices=["firefox", "webkit", "chromium"], default="chromium")
     parser.add_argument("--executable")
     parser.add_argument("--campaign", action="store_true")
-    parser.add_argument("--art", action="store_true",help="Render 20 campaign charts, 5 playable crossings and 17 bosses")
+    parser.add_argument("--art", action="store_true",help="Render 20 campaign charts, 5 playable crossings and 18 bosses")
     args = parser.parse_args()
     server = ThreadingHTTPServer(("127.0.0.1", 0), partial(Handler, directory=str(ROOT)))
     Thread(target=server.serve_forever, daemon=True).start()

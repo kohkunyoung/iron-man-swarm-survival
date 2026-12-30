@@ -321,7 +321,7 @@ window.IronGame.WorldArt=(function({Data:D, Arsenal, Stages, Campaign, Entrance,
     shadow(image,air?12:6,air?37:9,w,h,sea?.38:.52);
     if (sea) wake(g,w,h,time,true,reduced);
     else if (!air) tracks(g,w,h,time,reduced);
-    else if (motor && !open && !b.parts[2]?.dead) turbines(g,w,h,time,true,def.kind!=='drone',def.hull);
+    else if (motor && !def.fusion && !open && !b.parts[2]?.dead) turbines(g,w,h,time,true,def.kind!=='drone',def.hull);
     g.drawImage(image,-w/2,-h/2,w,h);
     if (def.kind==='rotor') blades(g,w,h,time,true);
     if (def.joint && !intro && b.rage) {

@@ -75,6 +75,10 @@ window.IronGame.Operations=(function ({Data:D,Tactics:T,Audio:A,Arsenal,Atlas}) 
   // Normalized mount locations are measured from the center of each hull.
   // Port pairs stay inside the drawing when a wide aircraft banks or dives.
   function geometry(def) {
+    if (def.fusion) {
+      const width=Math.min(D.WIDTH*.91, D.HEIGHT*.427*def.ratio);
+      return {width,height:width/def.ratio,top:width/def.ratio*.5+50};
+    }
     const info=Atlas[def.hull], kind=def.kind, air=def.medium==='air', sea=def.medium==='sea';
     const ratio=def.joint?def.ratio:info?info.rect[2]/info.rect[3]:def.hull==='usa_raptor'?592/800:.92;
     const small=def.joint?1:def.hull==='usa_raptor'?.995:def.mid?.82:1;
@@ -143,7 +147,10 @@ window.IronGame.Operations=(function ({Data:D,Tactics:T,Audio:A,Arsenal,Atlas}) 
     }
     if (b.def.joint) {
       const sweep=Math.sin(v*1.9),arc=Math.sin(v*.93);
-      if (b.def.id==='link_maya') {
+      if (b.def.fusion) {
+        b.bank=.068*sweep;
+        b.y+=13*arc;
+      } else if (b.def.id==='link_maya') {
         b.bank=.081*arc;
         b.x=D.WIDTH/2+amp*.6*arc;
       } else if (b.def.id==='link_foxhound') {
@@ -281,6 +288,43 @@ window.IronGame.Operations=(function ({Data:D,Tactics:T,Audio:A,Arsenal,Atlas}) 
         }});
       }
       b.timer=gap;
+      if (b.def.fusion) {
+        // Queue each shot on a live store. A broken rail cancels its own
+        // bursts. A surviving optical head can still return fire alone.
+        b.timer=hard?2.12:2.48;
+        const count=hard?7:6;
+        const ping=(p,a,n,v0,d)=>{flash(p);fan(s,p,n,v0,d,a,'cross');};
+        const pair=emit=>barrels.forEach(p=>emit(p,p.index===0?1:p.index===1?-1:side));
+        switch(lead) {
+          case 'pincers':
+            pair((p,d)=>repeat(count,.245,p,i=>ping(p,PI/2+d*(.44-i*.153),3,v,.137)));
+            break;
+          case 'vector':
+            pair((p,d)=>repeat(4,.324,p,i=>{
+              flash(p);missile(p,PI/2+d*(.97-.35*i),178,.8);
+            }));
+            repeat(5,.35,core,j=>ping(core,aim(s,core),j%2?3:1,v*1.2,.3));break;
+          case 'refract':
+            repeat(count,.221,core,j=>{
+              for (const d of [-1,1]) ping(core,PI/2+d*(.14+.116*j),3,v*.83,.123);
+            });
+            pair((p,d)=>repeat(3,.63,p,j=>ping(p,aim(s,p)-d*.07,1,v*1.26,0)));break;
+          case 'ladder':
+            pair((p,d)=>repeat(5,.293,p,j=>{
+              const gate=(j+(d<0?1:0))%3;
+              for(let i=0;i<5;i++) if(i!==gate+1) ping(p,PI/2+(i-2)*.192,1,v*.85,0);
+            }));break;
+          case 'eddy':
+            pair((p,d)=>repeat(12,.126,p,j=>ping(p,PI/2+d*Math.cos(.43*j)*.81,2,v*.85,.193)));
+            break;
+          case 'salute':
+            repeat(4,.399,core,j=>ping(core,aim(s,core),hard?7:5,v*1.09,.175));
+            pair((p,d)=>repeat(4,.361,p,j=>ping(p,PI/2+d*.254*(j-1),2,v*.71,.133)));
+            break;
+        }
+        A.signature(lead==='vector'?'intercept':lead==='refract'?'pulse':'barrage');
+        return;
+      }
       if (lead==='breach') { submerge(s,b);return; }
       if (b.def.hull==='usa_raptor') {
         const move=lead,end=move==='echoPass'?3.38:move==='afterburn'?3.04:move==='mirror'?2.93:2.69;

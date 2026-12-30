@@ -4,6 +4,7 @@ window.IronGame.Stages = (function () {
   'use strict';
 
   var paths = {
+    trident:'art/trident.webp', felon:'art/felon.webp', loadout:'art/loadout.webp',
     usa_rage:'art/usa_rage.webp', usa_towers:'art/usa_towers.webp',
     usa_wear:'art/usa_wear.webp',
     usa_transmission:'art/usa_transmission.webp',usa_hatch:'art/usa_hatch.webp',
@@ -15,6 +16,7 @@ window.IronGame.Stages = (function () {
     link_j20:'art/link_j20.webp',
     link_foxhound:'art/link_foxhound.webp',
     link_hornet:'art/link_hornet.webp',
+    link_sub:'art/link_sub.webp',link_corvette:'art/link_corvette.webp',link_lander:'art/link_lander.webp',
     link_rafale:'art/link_rafale.webp',
     link_haedal:'art/link_haedal.webp',
     link_boat:'art/link_boat.webp',
@@ -172,7 +174,7 @@ window.IronGame.Stages = (function () {
   ];
   const usAssets=[
     ['usa_course','usa_units','usa_stryker','usa_bradley','usa_af1','usa_raptor'],
-    ['usa_course','outlet','usa_ocean','n3','n5','n12','usa_burke','usa_hornet','usa_units','usa_deck'],
+    ['usa_course','outlet','usa_ocean','link_sub','link_corvette','link_lander','n3','n5','n12','usa_burke','usa_hornet','usa_units','usa_deck'],
     ['usa_units','usa_raptor','usa_valkyrie','usa_f117','usa_bomb','usa_impact','usa_blackbird','usa_nighthawk'],
     ['usa_units','usa_raptor','usa_valkyrie','usa_f47_escort','usa_af1','usa_clouds','usa_transmission','usa_hatch','usa_blue_angel']
   ];
@@ -204,6 +206,8 @@ window.IronGame.Stages = (function () {
         if (branch===0 && (chart==='usa_zone00' || chart==='usa_zone10')) add('usa_towers');
         if (branch===1) {add('whiteout');add('link_haedal');add('link_boat');}
         if (branch===2 || branch===3) add('link_lens');
+        if (branch===3) { add('felon');add('link_j20'); }
+        add('loadout');
         for (const r of sector.raids||[]) add(r.id);
         if (branch===2) add('link_hornet');
         add('fordGun'); add('usa_mounts');add('usa_liveries');add('usa_motion');
@@ -229,6 +233,9 @@ window.IronGame.Stages = (function () {
     // Send the map request first, ahead of the larger visual effects.
     load(us?chart||sector?.art||'usa':'chart_'+map.art);
     for (const key of retain) load(key);
+    if(retain.has('trident') && window.IronGame.Trident){
+      for(const id of ['felon','link_j20','usa_raptor','trident']) onArtReady(id,window.IronGame.Trident.sheet);
+    }
   }
   load('usa_reserve');
   // Only gate the first playable sector. Full enemy originals stream over
@@ -248,6 +255,9 @@ window.IronGame.Stages = (function () {
     if (index===2 && [3,4,5].includes(part)) keys.add('usa_estuary');
     if (index===1) ['usa_ocean','outlet','foam'].forEach(k=>keys.add(k));
     const first=part===1?sector.midboss:part===3?sector.boss:sector.raids?.find(r=>r.part===part)?.id;
+    if (first==='trident') for (const k of ['felon','link_j20','usa_raptor']) keys.add(k);
+    keys.add('loadout');
+    if(index===1) for(const k of ['link_sub','link_corvette','link_lander']) keys.add(k);
     if (first) {
       keys.add(fileFor(first));
       keys.add('elements');

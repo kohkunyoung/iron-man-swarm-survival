@@ -25,7 +25,7 @@ async () => {
       C.jump(s,C.reviewRoute(map).findIndex(t=>t.branch===branch));
       await artReady(s.chart,sector.art,'usa_mounts',...sector.escorts,...D.encounters(sector),'usa_motion','usa_rage','usa_wear','blast','foam','wreck','combat','elements','badges');
       if([sector.midboss,sector.boss].some(id=>D.BOSSES[id].kind==='carrier')) await artReady('flights');
-      if(map.code==='USA' && branch===3) await artReady('kizaruReaction','usa_af1','usa_blue_angel','usa_clouds');
+      if(map.code==='USA' && branch===3) await artReady('felon','link_j20','usa_raptor','kizaruReaction','usa_af1','usa_blue_angel','usa_clouds');
       if (sector.art==='usa_harbor') await artReady('usa_ocean','outlet');
       if (!branch) await artReady('usa_af1','usa_raptor');
       printed.clear();
@@ -84,7 +84,7 @@ async () => {
       if(branch===0) await artReady('usa_af1','usa_raptor');
       if(branch===1) await artReady('usa_ocean','outlet','flights');
       if(branch===2) await artReady('usa_estuary');
-      if(branch===3) await artReady('kizaruReaction','usa_af1','usa_blue_angel','usa_clouds','usa_dawn','usa_sky');
+      if(branch===3) await artReady('felon','link_j20','usa_raptor','kizaruReaction','usa_af1','usa_blue_angel','usa_clouds','usa_dawn','usa_sky');
       for(const id of D.encounters(sector)) {
         C.jump(s,C.reviewRoute(map).findIndex(t=>t.id===id));
         const def=D.BOSSES[id], intro=def.intro||D.FLYBY_DURATION;
@@ -326,6 +326,6 @@ async () => {
   }
   check(weaponOwners.size===18,'Missing weapon drawings');
   check(profiles.size===12,'Repeated US rage effects');
-  check(charts.size===20 && seen.size===17,'Missing encounters');
+  check(charts.size===20 && seen.size===18,'Missing encounters');
   return charts.size+' CHARTS / '+seen.size+' ENCOUNTERS OK';
 }

@@ -13,7 +13,7 @@ const {createHash} = require('node:crypto');
 const ROOT = path.resolve(__dirname, '../../../..');
 const SCRIPTS = [
   'js/data.js', 'js/missions.js', 'js/atlas.js', 'js/progression.js', 'js/samples.js', 'js/anthem.js', 'js/synthesis.js', 'js/audio.js', 'js/tactics.js',
-  'js/arsenal.js', 'js/roster.js', 'js/abilities.js', 'js/operations.js', 'js/onslaught.js', 'js/formations.js', 'js/passage.js', 'js/orbital.js', 'js/crisis.js', 'js/campaign.js', 'js/stages.js', 'js/entrance.js', 'js/us-scenes.js', 'js/light.js', 'js/world-art.js', 'js/roster-art.js', 'js/horizon.js', 'js/orbital-art.js', 'js/renderer.js', 'js/selection.js', 'js/globe.js', 'js/portable.js', 'js/game.js'
+  'js/arsenal.js', 'js/roster.js', 'js/abilities.js', 'js/operations.js', 'js/onslaught.js', 'js/formations.js', 'js/passage.js', 'js/orbital.js', 'js/crisis.js', 'js/campaign.js', 'js/stages.js', 'js/entrance.js', 'js/us-scenes.js', 'js/light.js', 'js/world-art.js', 'js/roster-art.js', 'js/horizon.js', 'js/orbital-art.js', 'js/trident.js', 'js/renderer.js', 'js/selection.js', 'js/globe.js', 'js/portable.js', 'js/game.js'
 ];
 const failures = [];
 
@@ -263,7 +263,7 @@ if (failures.length === 0) {
     const codes='KOR USA JPN CHN RUS EUR ISR IND GBR TUR AUS SWE BRA FRA DEU ITA ESP NLD NOR FIN POL UKR CZE SRB CHE AUT ROU SVK BEL DNK GRC PAK TWN IRN SGP IDN ARE PRK ZAF EGY CAN ARG CHL';
     assert(D.CHAPTERS.map(ch=>ch.code).join(' ')===codes,'Mission order changed, check saved indices');
     assert(D.CHAPTERS.every(ch=>IG.Globe.sites[ch.code]?.length===2),'Incomplete mission location data');
-    assert(D.CHAPTERS.length===43 && all.length===353 && new Set(all).size===353 && Object.keys(D.BOSSES).length===353,'Incomplete campaign');
+    assert(D.CHAPTERS.length===43 && all.length===354 && new Set(all).size===354 && Object.keys(D.BOSSES).length===354,'Incomplete campaign');
     assert(new Set(all.map(id=>D.BOSSES[id].hull)).size===all.length,'Each encounter requires dedicated hull art');
     assert(D.BOSS_SCALE>=10 && D.SPEEDS.includes(2) && D.REVIEW_SPEEDS.includes(4),'Missing pace or durability settings');
     const art=['usa_rage','usa_wear','tricks','rush','orbit',...Object.values(D.SUITS).filter(s=>s.tech).flatMap(s=>[s.id+'Action',s.id+'Reaction']),'runway','flags','blast','foam',...Object.keys(D.SUITS).flatMap(id=>[id+'Flight',id+'Portrait'])];
@@ -288,7 +288,7 @@ if (failures.length === 0) {
           const moves=IG.Campaign.patterns(b);
           const labels=IG.Campaign.program(b).map(key=>D.attackName(b,key));
           assert(labels.every(Boolean) && new Set(labels).size===labels.length,'Missing or repeated review label '+id);
-          assert(moves.length===(b.mid?3:6)+3*Number(b.country==='USA') && moves.every(key=>key && D.attackName(b,key)) && new Set(moves).size===moves.length,'Incomplete attack deck '+id);
+          assert(moves.length===(b.mid?3:6)+3*Number(b.country==='USA' || !!b.fusion) && moves.every(key=>key && D.attackName(b,key)) && new Set(moves).size===moves.length,'Incomplete attack deck '+id);
         }
       }
     }
@@ -336,7 +336,7 @@ if (failures.length === 0) {
       elements['suit-index'].children[0].click();
       elements['btn-pilot-confirm'].click();
       assert(!elements['stage-index'] && elements['btn-missions'] && !elements['mission-step'].hidden,'Continuous flight briefing');
-      assert(D.CHAPTERS[1].sectors.flatMap(D.encounters).length===17,'Incomplete international route');
+      assert(D.CHAPTERS[1].sectors.flatMap(D.encounters).length===18,'Incomplete international route');
       elements['btn-start-game'].click();
       const ready=async()=>{
         assert(IG.Game.getState().mode==='loading' && !elements.loading.hidden,'Expected loading gate');
@@ -358,7 +358,7 @@ if (failures.length === 0) {
       elements['btn-review-prev'].click();
       assert(IG.Campaign.section(demo)===0,'Cannot rewind review checkpoint');
       const route=IG.Campaign.reviewRoute(demo.map);
-      assert(route.length===31 && route.filter(t=>t.flight).length===5,'Missing playable crossings');
+      assert(route.length===32 && route.filter(t=>t.flight).length===5,'Missing playable crossings');
       for (const stop of route.filter(t=>t.flight)) {
         const pos=route.indexOf(stop);
         IG.Campaign.jump(demo,pos);

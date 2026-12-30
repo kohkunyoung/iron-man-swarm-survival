@@ -58,6 +58,7 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
       pilotNext: 'pilot-next',
       callSign:'call-sign',
       radioLine:'radio-line',
+      objective:'objective',operationTrack:'operation-track',operationOrders:'operation-orders',
       evidence:'evidence',
       logPanel:'log-panel',
       callLog:'call-log',
@@ -167,6 +168,7 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
     savedStage=s.settlements;
     if (s.review) return;
     P.bank(s,save);
+    P.record(s,save);
     write();
   }
   function bestTime() {
@@ -187,7 +189,7 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
     const map=D.CHAPTERS[country];
     if (country===usa) Stages.prepare(map,null,save.selectedSuit);
     if (mission) {
-      Globe.select('JPN',focus);
+      refreshStage();
       if (focus) dom.btnStartGame.focus({preventScroll:true});
     } else {
       pilotPicker.align(false);
@@ -209,7 +211,6 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
     dom.btnDifficulty.textContent=mode+' ›';
     dom.btnDifficulty.setAttribute('aria-label',mode+' · Change combat mode');
     refreshPilot();
-    refreshStage();
     showStep(keep===true,false);
     applyUpdate();
   }
@@ -228,8 +229,37 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
     dom.btnChangePilot.innerHTML='<span aria-hidden="true">❮</span><img alt="" src="'+Stages.paths[suit.id+'Portrait']+'"><strong>'+suit.call+'</strong><small>Change</small>';
   }
   let pendingLaunch=null;
-  function refreshStage() {
-    dom.missionName.innerHTML='<strong>LANTERN</strong><small>RESCUE CONVOY &nbsp; / &nbsp; LEAD</small>';
+  const orders=[
+    ['Kyushu','Mark the evacuation lane and reach the docks.','JPN','usa'],
+    ['Pacific','Find Haedal. Obtain independent radar and rescue footage.','JPN','usa_harbor'],
+    ['Nightfall','Verify the civil clock and trace the orbital downlink.','CAN','usa_estuary'],
+    ['Cape','Board Starship. Recover the original camera before disposal.','USA','usa_launch'],
+    ['Atlantic','Reach the relay and send your correction to both fleets.','USA','usa_dawn']
+  ];
+  let selectedPoint=0;
+  function refreshStage(choice=P.history(save).active) {
+    const row=P.history(save);
+    selectedPoint=row.points[choice]?choice:0;
+    const point=row.points[selectedPoint];
+    const [name,task,code,art]=orders[selectedPoint];
+    dom.operationOrders.style.backgroundImage='linear-gradient(98deg,#071627 5%,#071627cd 54%,#07162777),url("'+Stages.paths[art]+'")';
+    Globe.select(code,true);
+    dom.operationTrack.innerHTML=orders.map(([label],i)=>{
+      const lock=i!==0 && !row.points[i],done=row.complete || row.points[i+1];
+      return '<button data-point="'+i+'" aria-pressed="'+(i===selectedPoint)+'" '+
+        (lock?'disabled aria-label="'+label+' locked"':'')+'><small>'+
+        (lock?'&#x25C7;':done?'&#x2713;':'0'+(i+1))+'</small>'+label+'</button>';
+    }).join('');
+    const status=selectedPoint?'P'+point.power+' · '+point.sp+' SP · '+point.secured.length+'/3 LOGS':'RESCUE CONVOY LEAD';
+    dom.missionName.innerHTML='<strong>LANTERN</strong><small></small>';
+    dom.missionName.lastElementChild.textContent=status;
+    const text=document.querySelector('.case-file p');
+    if(text) text.textContent=task;
+    const header=document.querySelector('.case-file small');
+    if(header) header.textContent='0'+(selectedPoint+1)+'  /  '+name.toUpperCase()+'   ·   '+(row.complete?'CLEARED':selectedPoint?'CHECKPOINT':'DEPARTURE');
+    dom.btnStartGame.textContent=selectedPoint?'Resume':row.points[1]?'Restart':'Start';
+    dom.operationOrders.innerHTML='<h3>0'+(selectedPoint+1)+' &nbsp; / &nbsp; '+name.toUpperCase()+'</h3><p>'+task+
+      (selectedPoint?' Restoring '+point.lives+(point.lives===1?' reserve life at ':' reserve lives at ')+D.clock(point.elapsed)+'.':' Flight progress saves automatically at each crossing.')+'</p>';
   }
   function select(i) {
     if (s.mode!=='lobby') return;
@@ -240,6 +270,12 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
   function setupRoster() {
     // Large, self-contained HTML builds can exceed CSS variable token limits.
     Globe.init(dom.globe);
+    dom.operationTrack.addEventListener('click',e=>{
+      const b=e.target.closest('button[data-point]');
+      if(b && !b.disabled) { A.scroll();refreshStage(+b.dataset.point); }
+    });
+    document.body.style.setProperty('--kit-art','url("'+Stages.paths.loadout+'")');
+    document.body.style.setProperty('--launch-art','url("'+Stages.paths.title+'")');
     const net=document.createElement('div');
     net.className='convoy-net';
     net.innerHTML=['KOR','JPN','CHN','USA','RUS','CAN','FRA'].map(code=>
@@ -284,24 +320,28 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
     showLobby(true);
     dom.btnStartGame.focus();
   }
-  async function start(review=false,checkpoint=0,stageOnly=false) {
+  async function start(review=false,checkpoint=0,stageOnly=false,resume=review?0:selectedPoint) {
     if (dom.loading.dataset.failed || pendingLaunch || suspended || s.mode==='playing' || !deployable(pilot) || country!==usa ||
         save.selectedSuit!==pilot || save.selectedStage!==country) return;
+    const point=resume && P.history(save).points[resume];
+    if (resume && !point) return;
+    if (point) checkpoint=Campaign.reviewRoute(D.CHAPTERS[country]).findIndex(t=>t.branch===Math.min(resume,3) && t.part===(resume===4?2:0));
     const map=D.CHAPTERS[country], {branch:index,part}=Campaign.reviewRoute(map)[checkpoint], sector=map.sectors[index];
-    const route=Campaign.usRoute(save.sortie,index,sector,save.rain===true,index===3 && [2,3,6,11].includes(part));
+    const route=Campaign.usRoute(point?point.sortie:save.sortie,index,sector,point?point.rain:save.rain===true,index===3 && [2,3,6,11,12].includes(part));
     if (part===8 || part===9 || part===10) {route.chart='usa_terminator';route.location='Low Earth Orbit';route.forecast='Space';}
     if (index===2 && [3,4,5,7].includes(part)) {
       if (part!==4) route.location='Jacksonville';
       route.forecast=route.weather==='Rain'?'Rain at night':'Night';
     }
     const controller=new AbortController();
-    const job=pendingLaunch={controller,review,checkpoint,stageOnly};
+    const job=pendingLaunch={controller,review,checkpoint,stageOnly,resume};
     if (s.mode==='result') A.stopBgm();
     A.title(false); A.unlock(); A.playUiClick(); clearInput();
     s={mode:'loading'};
     dom.lobby.inert=true;
     dom.battle.hidden=dom.resultModal.hidden=dom.pauseModal.hidden=dom.reviewModal.hidden=true;
-    dom.loadTitle.textContent=review?sector.route:'THE SECOND FLASH';
+    dom.loading.style.setProperty('--launch-art','url("'+Stages.paths[route.chart]+'")');
+    dom.loadTitle.textContent=review?sector.route:resume?orders[resume][0]:'THE SECOND FLASH';
     dom.loadStatus.textContent=route.location+' · '+route.forecast;
     dom.loadBack.hidden=dom.loading.hidden=false;
     dom.loadRetry.hidden=true;
@@ -324,7 +364,7 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
         await new Promise(resolve=>document.addEventListener('visibilitychange',resolve,{once:true}));
         if (pendingLaunch!==job) return;
       }
-      deploy(review,checkpoint,stageOnly);
+      deploy(review,checkpoint,stageOnly,resume);
       dom.loading.hidden=true;
       pendingLaunch=null;
     } catch (err) {
@@ -338,7 +378,7 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
       dom.loadRetry.focus();
     } finally {clearTimeout(deadline);}
   }
-  function deploy(review,checkpoint,stageOnly) {
+  function deploy(review,checkpoint,stageOnly,resume) {
     interrupted=false;readyTime=0;
     dom.lobby.inert=false;
     dom.reviewModal.hidden=true;
@@ -353,8 +393,8 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
     dom.battle.hidden=false;
     Renderer.resize(dom.gameCanvas);
     const {branch:encounter,part}=Campaign.reviewRoute(D.CHAPTERS[country])[checkpoint];
-    s=Campaign.start(save,{review,encounter,part,pace:reviewSpeed,stageOnly});
-    dom.hudLives.innerHTML=review?'INVULN':heart.repeat(s.lives);
+    s=Campaign.start(save,{review,encounter,part,pace:reviewSpeed,stageOnly,resume});
+    dom.hudLives.innerHTML=review?'INVULN':heart.repeat(3);
     dom.hudLives.setAttribute('aria-label',review?'Invulnerable':'');
     delete dom.hudLives.dataset.lives;
     priorSP=0;
@@ -365,7 +405,11 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
     savedStage=0;
     A.startBgm();
     if (review) resumeCue();
-    if (!review) { save.sortie=(save.sortie+1)%12;write(); }
+    if (!review) {
+      if (!resume) save.sortie=(save.sortie+1)%12;
+      else P.selectPoint(save,resume);
+      P.record(s,save);write();
+    }
   }
   let priorSP=0;
   function hud() {
@@ -393,11 +437,19 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
     }
     const showBoss=['approach','warning','flyby','boss'].includes(s.phase) || s.wreck;
     const intercept=s.phase==='approach' && s.waveSeed==='usa_af1' && s.cutIns;
-    const classified=intercept && D.commandTime(s)<D.COMMAND_ENTRY.identify;
+    const classified=(s.phase==='approach' && s.waveSeed==='trident' && s.clock<10.12) || intercept && D.commandTime(s)<D.COMMAND_ENTRY.identify;
     const log=s.map.code==='USA' && s.phase==='wave'?window.IronGame.Passage.message(s):'';
     set(dom.hudBoss,showBoss && !classified?(s.boss?.def||D.BOSSES[s.waveSeed]).name:log);
     dom.hudBoss.classList.toggle('signal',!!log);
     const st=s.story;
+    const ix=s.encounter===3 && s.aloft && !s.space?4:s.encounter;
+    const target=s.boss?.def.id || (s.phase==='approach'?s.waveSeed:'');
+    const aim=s.passage?s.passage.name:s.space?'RECOVER THE CAMERA':
+      s.phase==='clear'?'RETURN TO HAEDAL':st?.link && !st.link.done?'HOLD THE TEAL LINK':
+      target==='trident'?'BREAK THE JAMMER':target==='usa_sub'?'STOP THE LAUNCH':
+      target==='usa_af1' && !classified?'SILENCE THE REPLAY':
+      ['OPEN THE EVACUATION LANE','ESCORT HAEDAL','TRACE THE SIGNAL','REACH STARSHIP','TRANSMIT THE RECALL'][ix];
+    set(dom.objective,'0'+(ix+1)+'  /  '+orders[ix][0].toUpperCase()+'     ·     '+aim.toUpperCase());
     set(dom.callSign,st?.call || 'LANTERN');
     set(dom.radioLine,st?.text || 'Rescue convoy on station.');
     set(dom.evidence,(st?.secured.length||0)+'/3');
@@ -627,7 +679,7 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
   function result() {
     clearInput(); bank(); A.stopBgm(s.victory && s.waveSeed==='usa_af1');
     dom.resultModal.classList.toggle('won',s.victory);
-    dom.btnRetry.textContent=s.review?'Watch again':'Retry';
+    dom.btnRetry.textContent=s.review?'Watch again':!s.victory && s.boundary>1?'Checkpoint':'Retry';
     if (s.review) {
       const moves=s.reviewed.reduce((sum,r)=>sum+r.moves.length,0);
       dom.resultTitle.textContent='REVIEW COMPLETE';
@@ -646,7 +698,9 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
     dom.resultLabel.textContent=s.personalBest?'NEW BEST TIME':s.victory?'CLEAR TIME':'FLIGHT TIME';
     dom.resultTime.textContent=D.clock(s.elapsed,true);
     const [headline,report,post]=window.IronGame.Crisis.ending(s.story);
-    const wrap=s.victory?'<section class="outcome"><b>'+headline+' &nbsp; / &nbsp; '+s.story.secured.length+' OF 3</b><p>'+report+' '+post+'</p></section>':'';
+    const wrap=s.victory?'<section class="outcome"><b>'+headline+' &nbsp; / &nbsp; '+s.story.secured.length+' OF 3</b><p>'+report+' '+post+'</p></section>':
+      '<section class="outcome"><b>'+orders[Math.max(0,(s.boundary||1)-1)][0].toUpperCase()+' / '+s.story.secured.length+' OF 3</b><p>'+
+      (lost?'The rescue fleet was lost.':'Your escort was cut off.')+' Rejoin from the last checkpoint in Campaign.</p></section>';
     dom.resultStats.innerHTML=wrap+'<div class="debrief">'+(s.victory?
       (s.continues?'MISSION COMPLETE':s.misses?'ONE CREDIT CLEAR':'NO MISS CLEAR')+' &nbsp; · &nbsp; '+s.summary.rate+'% INTERCEPTED':
       lost?'VIRGINIA LAUNCHED · FLEET LOST':'LANTERN &nbsp; / &nbsp; '+(s.location||s.sector?.title||s.map.zone))+'</div>'+sectorReport()+'<div class="flight-stats">'+[
@@ -713,12 +767,12 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
     dom.loadBack.addEventListener('click',cancelLaunch);
     dom.loadRetry.addEventListener('click',()=>{
       if (!pendingLaunch || dom.loadRetry.hidden) return;
-      const {review,checkpoint,stageOnly}=pendingLaunch;
+      const {review,checkpoint,stageOnly,resume}=pendingLaunch;
       pendingLaunch=null;
-      start(review,checkpoint,stageOnly);
+      start(review,checkpoint,stageOnly,resume);
     });
     dom.btnStartGame.addEventListener('click',()=>start());
-    dom.btnRetry.addEventListener('click',()=>start(s.review,s.reviewStart,s.stageOnly));
+    dom.btnRetry.addEventListener('click',()=>start(s.review,s.reviewStart,s.stageOnly,s.review || s.victory?0:Math.max(0,(s.boundary||1)-1)));
     dom.btnMissions.addEventListener('click',openBrief);
     dom.btnRain.addEventListener('click',()=>{
       save.rain=save.rain!==true;
@@ -897,6 +951,7 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
       hud();
       Renderer.renderGame(s);
       if (s.mode==='result') result();
+      else if (!s.review && s.boundary && s.boundary!==s.recordedBoundary) bank();
       else if (savedStage!==s.settlements || s.splits?.at(-1)?.recorded===false) bank();
     }
     requestAnimationFrame(mainLoop);
