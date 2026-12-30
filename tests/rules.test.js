@@ -317,7 +317,7 @@ test('43개 단독 임무, 172개 전장과 별 난이도, 최종 정산 후 다
         C.advance(s,s.arrival.duration-s.clock+.1);
         assert.equal(s.boss.def.id,s.sector.encore);
         const c=s.boss.parts[3]; T.hit(s,c,c.max);T.hit(s,c,c.max);
-        C.advance(s,3.75);
+        C.advance(s,D.COMMAND_FINISH.end+.5);
       }
       assert.equal(s.phase,index===map.bosses.length-1?'clear':'wave');
       assert.equal(s.chapter,chapter);
@@ -389,12 +389,15 @@ test('미국 보스 9기와 장비는 일반 출격에서만 Standard 대비 1�
     const save=P.load({selectedSuit:'kizaru',selectedStage:1,difficulty});
     const s=C.start(save),review=C.start(save,{review:true});
     assert.equal(C.spawn(s,'supply',110,20).hp,82*mob);
+    let previous=0;
     for (const id of ids) {
       const b=C.spawnBoss(s,id), hp=Math.round(b.def.hp*1.15)*scale;
       for (const [i,part] of b.parts.entries()) {
         assert.equal(part.max,hp*[.14,.14,.11,1][i],id+' '+difficulty);
         assert.equal(part.hp,part.max);
       }
+      assert.ok(b.parts[3].max>previous,id+' must outlast previous hull');
+      previous=b.parts[3].max;
       assert.equal(C.spawnBoss(review,id).parts[3].max,b.def.hp*mob);
     }
     const other=C.start(P.load({selectedStage:2,difficulty}));
@@ -425,7 +428,7 @@ test('미국 보스 내구도, 전장 4개와 보급·공격 모델',()=>{
     }
     assert.equal(s.hazardCount,1);
     const b=C.spawnBoss(s);
-    assert.equal(b.parts[3].hp,[92000,126500,138000,235750][i]);
+    assert.equal(b.parts[3].hp,[92000,126500,166750,235750][i]);
     if (b.def.pattern==='carrier') {
       b.age=1.15; C.locate(b);
       assert.equal(b.height/b.width,1008/1561);
@@ -2799,4 +2802,80 @@ test('에어포스 원 지령의 빔은 파괴한 엔진에서 끊기고 폭격 
   assert.ok(!s.hazards.some(h=>h.mount.dead));
   C.advance(s,1.52);
   assert.ok(s.hazards.some(h=>h.fired && h.mount===b.parts[3] && h.radius===34));
+});
+
+test('미국 최종전의 빔은 각각의 노즐을 따라가며 탄환은 발사 후 독립한다',()=>{
+  for (const attack of ['redline','rage','wingLock','lastDirective']) {
+    const s=usaEncounter(3),b=boss(s,'usa_af1');
+    assert.ok(b.width>D.HEIGHT*.48 && b.width<=D.WIDTH);
+    s.fire=s.player.safe=90;b.deck=[attack];C.salvo(s,b);
+    const seen=new Set();
+    for(let j=0;j<300;j++) {
+      C.advance(s,.0167);
+      for(const h of s.hazards) if(h.line && h.fired) {
+        const p=h.origin || h.mount;
+        assert.equal(p.x,h.x0);assert.equal(p.y,h.y0);
+        seen.add(h.mount.index);
+      }
+    }
+    assert.ok(seen.has(0) && seen.has(1));
+    if(attack==='lastDirective') assert.ok(seen.has(2) && seen.has(3));
+  }
+  const s=usaEncounter(3),b=boss(s,'usa_af1');
+  b.deck=['skyNet'];s.fire=s.player.safe=90;C.salvo(s,b);
+  C.advance(s,.69);
+  const missile=s.hazards.find(h=>h.launched);
+  assert.ok(missile);
+  const {x0,y0,source}=missile;
+  T.hit(s,source,1e8);C.advance(s,.24);
+  assert.ok(s.hazards.includes(missile));
+  assert.equal(missile.x0,x0);assert.equal(missile.y0,y0);
+  assert.ok(!s.hazards.some(h=>h.source===source && !h.launched));
+});
+
+test('에어포스 원의 6회 유폭과 주폭발까지 감속하고 결과창 전 한 번만 정산한다',()=>{
+  const s=usaEncounter(3),b=boss(s,'usa_af1'),f=D.COMMAND_FINISH;
+  T.hit(s,b.parts[3],1e8);T.hit(s,b.parts[3],1e8);
+  assert.equal(D.finishAt(b.def),f.burst);
+  C.advance(s,.14);assert.equal(s.wreck.rate,0);
+  for(const t of [...f.chain,f.burst,f.recover-.02]) {
+    C.advance(s,t-s.wreck.age);
+    assert.equal(s.wreck.rate,.09);assert.ok(!s.victory && !s.summary);
+  }
+  s.mode='paused';const age=s.wreck.age;
+  C.advance(s,6);assert.equal(s.wreck.age,age);
+  s.mode='playing';C.advance(s,.64);
+  assert.ok(s.wreck.rate>.09 && s.wreck.rate<1);
+  C.advance(s,.95);
+  assert.ok(!s.wreck && s.phase==='clear' && s.settlements===1);
+  C.advance(s,5);assert.ok(s.mode==='result' && s.victory && s.settlements===1);
+});
+
+test('미군 기체의 기울기와 좌우 무장 위치가 예고·실탄 발사구에 반영된다',()=>{
+  const s=usaEncounter(0);
+  for(const [model,d] of [['f35c',16],['a10',21],['frigate',24],['burke',25]]) {
+    const e=C.spawn(s,'fighter',110,160,{bank:.83,model});
+    const o=C.unitMuzzle(e),shot=C.fire(s,e,1.3,272);
+    assert.deepEqual(o,{x:110-d*Math.sin(e.bank),y:160+d*Math.cos(e.bank)});
+    assert.equal(shot.x,o.x);assert.equal(shot.y,o.y);
+    e.bank=-.5;
+    assert.notEqual(C.unitMuzzle(e).x,shot.x);
+  }
+  const tank={model:'stryker',x:112,y:110};
+  assert.deepEqual([-1,1].map(d=>C.unitMuzzle(tank,d)),[{x:106,y:123},{x:118,y:123}]);
+});
+
+test('미국 최종전은 MP3 디코더가 없어도 같은 악보를 끝까지 연주한다',()=>{
+  require('../js/synthesis.js');
+  IronGame.Music??={};
+  require('../js/anthem.js');
+  const track=IronGame.Synthesis.anthem({createBuffer(ch,n,sr){
+    const channels=Array.from({length:ch},()=>new Float32Array(n));
+    return {duration:n/sr,getChannelData:i=>channels[i]};
+  }});
+  assert.ok(track.duration>78 && track.duration<80);
+  for (const i of [0,1]) {
+    const samples=track.getChannelData(i);
+    for(const t of [0,25,50,75]) assert.ok(samples.subarray(24000*t,24000*(t+2)).some(n=>n>.1));
+  }
 });

@@ -317,6 +317,7 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A}) {
           return;
         }
         s.defeated.push(boss.def.id);
+        if (boss.def.id==='usa_af1') boss.lastRage=boss.rage;
         clear(s);
         if (cinematic) {
           s.wreck={boss,age:0,rate:0};

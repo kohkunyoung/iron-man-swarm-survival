@@ -15,7 +15,7 @@ class Handler(SimpleHTTPRequestHandler):
 
 
 INIT = """
-window.beamStarts=0;window.beamStops=0;
+window.anthems=0;window.anthemStops=0;window.beamStarts=0;window.beamStops=0;
 window.jetStarts=[];window.jetStops=0;
 window.rotors=0;window.crisis=0;window.cues=[];window.titleStarts=0;window.titleStops=0;window.crashes=[];window.collapses=[];
 window.printed=new Set();window.music=[];window.intros=[];
@@ -43,6 +43,9 @@ if (window.AudioBufferSourceNode) {
         if (name==='start') jetStarts.push(args[1]||0);
         else jetStops++;
       }
+      if (this.loop && Math.abs(this.buffer?.duration-79)<.12) {
+        if (name==='start') anthems++; else anthemStops++;
+      }
       if (name==='start' && this.loop && this.buffer?.duration>60) {
         cues.push({d:this.buffer.duration,offset:args[1]||0});
         if(this.buffer.duration>100)crisis++;
@@ -60,7 +63,7 @@ if (window.AudioBufferSourceNode) {
 }
 window.hear=async key=>{
   if (!window.AudioBufferSourceNode) return;
-  const wanted={ARMY:74.64,NAVY:79.65,'AIR FORCE':79.54,FINAL:87.955,mid:114.96,boss:107.49}[key];
+  const wanted={ARMY:74.64,NAVY:79.65,'AIR FORCE':79.54,FINAL:87.955,mid:114.96,boss:107.49,anthem:79}[key];
   for(let j=0;j<500;j++) {
     if (Math.abs(cues.at(-1)?.d-wanted)<.095) return;
     await new Promise(r=>setTimeout(r,12));
@@ -543,23 +546,31 @@ def check_ui(page, url):
         R.renderGame({...s,clock:1.95,cutIns:false,arrival:{...s.arrival,duration:2.2}});
         if(visible) throw Error('Portrait shown with cut-ins off');
       } finally {ctx.drawImage=draw;}
-      for(const key of ['MISSION CLEAR','PRESIDENT TRUMP ABOARD','REAL FINAL BOSS','Air Force One'])
+      for(const key of ['MISSION CLEAR','PRESIDENT TRUMP ABOARD','MAKE AMERICA','GREAT AGAIN!','REAL FINAL BOSS','Air Force One'])
         if(!printed.has(key)) throw Error('Missing reveal '+key);
       C.advance(s,.45);tick();
       if (s.boss.def.id!=='usa_af1') throw Error('No encore');
+      await hear('anthem');
       const core=s.boss.parts[3];
       T.hit(s,core,core.max);T.hit(s,core,core.max);
-      C.advance(s,2.7);tick();
+      C.advance(s,3.5);tick();
+      if (s.wreck?.rate!==.09 || s.summary) throw Error('Final blast cut short');
+      C.advance(s,2.41);tick();
     }''')
     assert run("s.phase==='clear' && !s.wreck && s.defeated.length===5 && s.settlements===1")
     run("IronGame.Campaign.advance(s,3.3);tick(45)")
     assert run("s.mode==='result' && s.victory && s.map.code==='USA' && readSave().records.kizaru.wins===1")
     assert page.locator('#result-title').inner_text()=='USA MISSION CLEAR'
+    if run('!!window.AudioBufferSourceNode'):
+        assert run('anthems===1 && anthemStops===0'),run('[anthems,anthemStops,cues]')
+
     assert page.locator('#btn-continue').is_hidden()
     assert page.locator('#btn-loop').count()==0
     page.tap('#btn-retry')
     page.wait_for_function("IronGame.Game.getState().mode==='playing' && document.querySelector('#loading').hidden",timeout=19000)
     assert run("IronGame.Game.getState().waveSeed==='usa_abrams'")
+    if run('!!window.AudioBufferSourceNode'):
+        assert run('anthemStops===1')
     page.tap("#btn-pause")
     page.tap("#btn-pause-lobby")
     page.tap('#btn-sound')

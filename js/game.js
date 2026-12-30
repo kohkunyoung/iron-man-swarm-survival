@@ -297,6 +297,7 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
     const route=Campaign.usRoute(save.sortie,index,sector);
     const controller=new AbortController();
     const job=pendingLaunch={controller,review,checkpoint,stageOnly};
+    if (s.mode==='result') A.stopBgm();
     A.title(false); A.unlock(); A.playUiClick(); clearInput();
     s={mode:'loading'};
     dom.lobby.inert=true;
@@ -519,7 +520,7 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
     hud();Renderer.renderGame(s);
   }
   function result() {
-    clearInput(); bank(); A.stopBgm();
+    clearInput(); bank(); A.stopBgm(s.victory && s.waveSeed==='usa_af1');
     dom.resultModal.classList.toggle('won',s.victory);
     dom.btnRetry.textContent=s.review?'Watch again':'Retry';
     if (s.review) {

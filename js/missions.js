@@ -219,9 +219,9 @@
     ['Geoje Trials','f11 r12 j11',['KSS-III Batch II','n0','surf'],['KDDX Destroyer','n4','barrage']]);
   mission('USA','United States','Americas',5,'Bradley · Stryker · F-35C · F/A-18E · F-16C · F-117 Nighthawk · XQ-58A',
     ['Nevada Base','a5 a7 w8',['AH-64D Apache Longbow','usa_apache','longbow','usa_apache'],['M1A2 Abrams SEPv3','usa_abrams','cannon','usa_abrams']],
-    ['Pacific Harbor','f6 j1 j3',['Virginia-class Submarine','usa_sub','virginia','usa_sub'],['USS Gerald R. Ford','usa_ford','carrier','usa_ford',11000]],
-    ['Above the Clouds','j0 r14 w0',['F-22A Raptor','usa_raptor','hunt','usa_raptor_mid'],['B-21 Raider','usa_raider','pincer','usa_raider',12000]],
-    ['Stratosphere','w0 r14 p0',['FQ-44 Fury','p0','escort','usa_fury'],['F-47','usa_f47','sentinel','usa_f47',20500]]);
+    ['Pacific Harbor','f6 j1 j3',['Virginia-class Submarine','usa_sub','virginia','usa_sub',9400],['USS Gerald R. Ford','usa_ford','carrier','usa_ford',11000]],
+    ['Above the Clouds','j0 r14 w0',['F-22A Raptor','usa_raptor','hunt','usa_raptor_mid',12500],['B-21 Raider','usa_raider','pincer','usa_raider',14500]],
+    ['Stratosphere','w0 r14 p0',['FQ-44 Fury','p0','escort','usa_fury',17000],['F-47','usa_f47','sentinel','usa_f47',20500]]);
   mission('JPN','Japan','Asia',4,'Type 16 · Mogami · F-2A · P-3C',
     ['Yoshino Gorge','a7 a5 r3',['Type 16 MCV','v2_5','rake'],['Type 10','a3','barrage']],
     ['Tokyo Bay','f4 f0 r2',['JS Maya','v11_14','aegis'],['JS Izumo','v6_7','escort','jpn_izumo']],

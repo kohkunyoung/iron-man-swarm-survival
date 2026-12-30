@@ -12,7 +12,7 @@ const {createHash} = require('node:crypto');
 
 const ROOT = path.resolve(__dirname, '../../../..');
 const SCRIPTS = [
-  'js/data.js', 'js/missions.js', 'js/atlas.js', 'js/progression.js', 'js/samples.js', 'js/synthesis.js', 'js/audio.js', 'js/tactics.js',
+  'js/data.js', 'js/missions.js', 'js/atlas.js', 'js/progression.js', 'js/samples.js', 'js/anthem.js', 'js/synthesis.js', 'js/audio.js', 'js/tactics.js',
   'js/arsenal.js', 'js/roster.js', 'js/abilities.js', 'js/operations.js', 'js/onslaught.js', 'js/formations.js', 'js/campaign.js', 'js/stages.js', 'js/entrance.js', 'js/us-scenes.js', 'js/light.js', 'js/world-art.js', 'js/roster-art.js', 'js/renderer.js', 'js/selection.js', 'js/globe.js', 'js/portable.js', 'js/game.js'
 ];
 const failures = [];
@@ -299,7 +299,7 @@ if (failures.length === 0) {
     assert(sub==='usa_sub' && D.BOSSES[sub]?.pattern==='virginia' && !route.includes(sub), 'Missing separate Navy midboss');
     art.push('whiteout','pilots','heavyFX','sheet_aces','sorcery');
     art.push('battery','infinity','flare','sunburst',mid,'techniques','usa_sub','usa_deck','usa_bomb','usa_impact');
-    assert(['ARMY','NAVY','AIR FORCE','FINAL','crisis','abyss','title'].every(key=>IG.Music?.[key]?.length>700000),'Missing long-form music');
+    assert(['ARMY','NAVY','AIR FORCE','FINAL','crisis','abyss','title','anthem'].every(key=>IG.Music?.[key]?.length>700000),'Missing long-form music');
     assert(IG.Samples.foley?.length>10000 && Object.keys(IG.Foley).length===18,'Missing impact samples');
     assert(!IG.Audio.speak && !['finger','blade','yasakani','red','violet','azure','domain'].some(k=>IG.Samples[k]),'Unexpected voice clip');
     art.push('wreck','badges','flights','elements','combat','interceptors','outlet','gojoReaction','kizaruReaction','yasakani','usa_ocean','usa_harbor','usa_air','usa_sky','usa_stryker','usa_bradley',

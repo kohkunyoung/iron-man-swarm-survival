@@ -156,7 +156,7 @@ window.IronGame.Stages = (function () {
   // browser HTTP cache still serves a fast replay. A chart holds four tiles.
   const common=['title','runway','blast','foam','flare'];
   const usAssets=[
-    ['usa_units','usa_stryker','usa_bradley'],
+    ['usa_units','usa_stryker','usa_bradley','usa_af1','usa_raptor'],
     ['outlet','usa_ocean','n3','n5','n12','usa_burke','usa_hornet','usa_units','usa_deck'],
     ['usa_units','usa_raptor','usa_valkyrie','usa_f117','usa_bomb','usa_impact'],
     ['usa_units','usa_raptor','usa_valkyrie','usa_f47_escort','usa_af1','usa_clouds','usa_transmission']
@@ -188,7 +188,8 @@ window.IronGame.Stages = (function () {
       const branch=map.sectors.indexOf(sector);
       if (us) {
         if (branch===0 && (chart==='usa_zone00' || chart==='usa_zone10')) add('usa_towers');
-        if (branch===1) {add('whiteout');add('fordGun');}
+        if (branch===1) add('whiteout');
+        add('fordGun');
         add('usa_cargo');add('usa_wear');add('usa_rage');
         if (branch===2 && suit==='kizaru') add('kizaruReaction');
         if (branch===3) add((suit||'kizaru')+'Reaction');

@@ -78,7 +78,7 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
   const pulse=t=>Math.max(0,...hits.map(at=>t<at?0:Math.exp(-(t-at)*12)*(at===1.54?1:.46)));
   function shake(g,s) {
     if (s.reduced) return;
-    const t=s.wreck.age, force=10*pulse(t);
+    const t=s.wreck.age, force=s.wreck.boss.def.id==='usa_af1'?15*commandPulse(t):10*pulse(t);
     g.translate(Math.sin(t*104)*force,Math.cos(t*77)*force*.6);
     g.translate(D.WIDTH/2,D.HEIGHT/2);
     g.scale(1+force*2/D.WIDTH,1+force*2/D.HEIGHT);
@@ -374,8 +374,162 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
     }
     g.restore();
   }
+  // All four pods, both wing roots and the core share the same falling
+  // coordinate system until separation. Use the clip along each actual
+  // wing joint, never a scaled duplicate of the plane as flying debris.
+  function commandPulse(t) {
+    const {chain,burst}=D.COMMAND_FINISH;
+    let p=t<burst?0:Math.exp(-(t-burst)*4.2);
+    for(const at of chain) if (t>=at) p=Math.max(p,.27*Math.exp(-9*(t-at)));
+    return p;
+  }
+  function commandWreck(g,s,b,t) {
+    // Let the live finish cool on the wreck. Preserve existing holes until
+    // the corresponding engine ruptures, including the twin inboard mounts.
+    const lit=b.lastRage?deployment({...b,dead:false,rage:b.lastRage},s.reduced)*(1-smooth(t/.74)):0;
+    const image=Stages.hull('usa_af1'),wear=Stages.hull('usa_wear');
+    const ship=image && ragePlating(b,image,lit);
+    const {chain,burst,end}=D.COMMAND_FINISH;
+    const w=b.width,k=w/420,side=b.roll||1,reduced=s.reduced;
+    const roll=smooth((t-.18)/burst),after=t-burst,drift=sat(after/(end-burst));
+    const x=b.x+side*w*(.058*roll+.022*drift),y=b.y+w*(.14*roll+.075*drift);
+    const [l,r,pair]=b.parts, [u,v]=pair.ports;
+    const order=side>0?[r,v,l,u]:[l,u,r,v];
+    const sites=order.map(o=>[o.x-b.x,o.y-b.y]);
+    sites.push([side*w*.126,-w*.018],[-side*w*.116,w*.072]);
+    const pulse=commandPulse(t);
+    g.save();g.imageSmoothingEnabled=true;
+    g.translate(x,y);g.rotate(side*(.112*roll+.14*drift));
+    g.scale(1-.091*roll,1-.032*roll);
+    const tear=smooth((t-2.65)/1.77);
+    // The two wing roots give way at slightly different times.
+    const moveWing=d=>{
+      const f=tear*(d===side?1:.77)+drift;
+      g.translate(w*d*(.1*f*f),w*(.076*f+.4*drift*drift));
+      g.rotate(d*(.12*f+.84*drift));
+    };
+    if (ship && drift<.8) {
+      g.save();g.globalAlpha=1-smooth((drift-.14)/.64);
+      for (const d of [-1,1,0]) {
+        g.save();
+        if(d) moveWing(d);
+        else {
+          g.translate(-side*w*.14*drift,w*.63*drift*drift);
+          g.rotate(-side*drift*.91);
+        }
+        g.beginPath();
+        if (d) {
+          g.moveTo(d*w*.097,-w*.182);g.lineTo(d*w*.51,-w*.182);
+          g.lineTo(d*w*.51,w*.32);g.lineTo(d*w*.097,w*.32);
+        } else {
+          g.rect(-w*.098,-w*.51,w*.196,w*1.02);
+          g.rect(-w*.36,-w*.51,w*.72,w*.328);
+        }
+        g.clip();g.drawImage(ship,-w/2,-w/2,w,w);
+        if (!d && t<burst && wear) {
+          // Keep the scars already visible on the hull through the hit stop.
+          for(const [i,[a,c,r]] of seams.usa_af1.entries()) {
+            if (i<b.wear) {
+              g.save();g.translate(w*a,w*c);breach(g,wear,i,r*.85,side*.17);g.restore();
+            }
+          }
+        }
+        g.restore();
+      }
+      g.restore();
+    }
+    for (const [i,[px,py]] of sites.entries()) {
+      const age=t-chain[i],d=Math.sign(px);
+      if (age<0 && i<4 && wear) {
+        const part=i%2?pair:order[i];
+        if (part.dead) {
+          g.save();moveWing(d);g.translate(px,py);
+          breach(g,wear,part.index*2+(d>0?1:0),Math.min(13,part.r*.8),d*.24);
+          g.restore();
+        }
+      }
+      if (age<0 || drift>.48) continue;
+      g.save();moveWing(d);g.translate(px,py);
+      const size=k*(i<4?51+i*5:89),fade=1-smooth(drift/.48);
+      if (wear) {
+        g.globalAlpha=fade;
+        breach(g,wear,i,size*.34,d*.35);
+        vent(g,wear,b,i,size*.62,t*.58,reduced,(.62+.4*smooth(age))*fade,.7*fade,d);
+      }
+      blast(g,age*.68,size,false,reduced);
+      g.restore();
+    }
+    g.translate(0,w*.073);
+    const charge=smooth((t-2.11)/1.37);
+    if (after<0 && charge>0) {
+      heat(g,0,0,w*.59,charge*.74);
+      if (!reduced) {
+        for(let i=0;i<19;i++) {
+          const a=i*2.4+t*.08,reach=w*charge*(.07+.38*seed(i)*charge);
+          ray(g,0,0,Math.cos(a)*reach,Math.sin(a)*reach,charge*(.7+2*seed(i+9)),'#ffef9daf');
+        }
+        ray(g,-w*.48*charge,0,w*.48*charge,0,2*charge,'#fff9cc');
+      }
+      circle(g,0,0,24*k*charge*charge,'#fffde1');
+    }
+    if (after>=0) {
+      const expand=1-(1-drift)**3;
+      heat(g,0,0,w*1.18,1-drift);
+      // Cool plumes trail the outward ring and peel up around the edges.
+      if (wear) for(let i=0;i<(reduced?4:14);i++) {
+        const a=i*2.4,len=w*(.19+.34*seed(i))*expand;
+        const [sx,sy,sw,sh]=plumes[i%3];
+        const r=w*(.16+.23*seed(i+27))*expand;
+        g.save();g.translate(Math.cos(a)*len,Math.sin(a)*len-w*.24*drift);
+        g.globalAlpha=.83*Math.sin(Math.PI*drift);g.rotate(a+drift);
+        g.drawImage(wear,sx,sy,sw,sh,-r,-r,2*r,2*r);g.restore();
+      }
+      for (let j=0;j<(reduced?2:6);j++) {
+        const a=j*2.4,d=w*(.13+.21*seed(j));
+        g.save();g.translate(d*Math.cos(a),d*Math.sin(a));
+        blast(g,(after-.09-j*.105)*.64,w*(.17+.083*seed(j+4)),false,true);
+        g.restore();
+      }
+      // Slow down the original 16 painted fireball frames. Cross-fade
+      // adjacent exposures so the shock front moves even at 60 Hz.
+      const atlas=Stages.hull('blast'),frame=drift*16;
+      if (atlas) {
+        const cell=atlas.width/4,R=w*(.25+.52*expand);
+        for (let j=0;j<2;j++) {
+          const i=Math.floor(frame)+j;
+          if(i>=16) continue;
+          g.save();g.globalAlpha=(1-smooth((drift-.63)/.37))*(j?frame%1:1);
+          g.drawImage(atlas,i%4*cell+2,Math.floor(i/4)*cell+2,cell-4,cell-4,-R,-R-w*.079*drift,R*2,R*2);
+          g.restore();
+        }
+      } else blast(g,after*.39,w*.61,false,reduced);
+      if (!reduced) {
+        g.save();g.globalAlpha=1-smooth(drift);
+        for (let j=0;j<86;j++) {
+          const a=j*2.4,len=w*(.33+seed(j)*.87),f=expand*len;
+          const dx=Math.cos(a),dy=Math.sin(a),gravity=drift*drift*w*.86;
+          const length=1+(1-drift)*w*(.011+.05*seed(j+29));
+          ray(g,dx*f,dy*f+gravity,dx*(f+length),dy*(f+length)+gravity,1+3*seed(4+j),j%4?'#ffd875':'#432e3c');
+        }
+        g.restore();
+      }
+      for (const lag of [0,.18]) {
+        const v=sat((after-lag)/1.1);
+        if (!v || v>=1) continue;
+        g.save();g.globalAlpha=(1-v)**2;g.scale(1,lag?.72:1);
+        circle(g,0,0,w*(.12+1.19*(1-(1-v)**2)),'#fff8ce',8*(1-v)+1);
+        g.restore();
+      }
+    }
+    g.restore();
+    if (!reduced && pulse>.002) {
+      g.save();g.globalAlpha=pulse*.48;g.fillStyle='#fff3bd';
+      g.fillRect(0,0,D.WIDTH,D.HEIGHT);g.restore();
+    }
+  }
   function explode(g,s) {
     const {boss:b,age:t}=s.wreck;
+    if (b.def.id==='usa_af1') return commandWreck(g,s,b,t);
     const water=b.def.medium==='sea';
     const u=sat((t-.1)/2.14);
     // Hold the broken hull in the blast, then accelerate the pieces away.
@@ -1231,31 +1385,132 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
       }
     }
   }
-  function commandEmitter(g,h,t,reduced) {
-    const {x0:x,y0:y}=h, spin=reduced?0:t*tau*.42;
-    if (h.sweep && !h.fired) {
-      // Indicate both the live edge and direction of the upcoming sweep.
-      const end=h.base+h.sweep, d=Math.sign(h.sweep);
-      g.setLineDash([6,5]);ray(g,x,y,end,h.y1,2,'#ff9487');g.setLineDash([]);
-      for(let j=1;j<5;j++) {
-        const v=.94, u=(j+spin/tau*2)/5;
-        const px=x+(h.base+h.sweep*u-x)*v, py=y+(h.y1-y)*v;
-        for(const side of [-1,1]) ray(g,px-5*d,py+side*5,px,py,2,'#ffcb8a');
+  // The ray and its muzzle share one world coordinate. The flash is
+  // composited over the gun, below incoming shots and warning markings.
+  function muzzle(g,x,y,angle,size,strength,reduced) {
+    if (strength<=0) return;
+    const k=sat(strength);
+    g.save();g.translate(x,y);g.rotate(angle);
+    g.globalAlpha*=Math.sqrt(k)*(reduced?.64:1);
+    heat(g,0,0,size*1.6,k*.69);
+    for(const i of [0,1,-1]) {
+      const len=size*(i?.53:1)*(.5+.5*k);
+      const z=i*len*.49;
+      ray(g,0,0,len,z,1+size*.19*k,'#ffac22');
+      ray(g,0,0,len*.81,z*.81,1+size*.09*k,'#ffffda');
+    }
+    g.restore();
+  }
+  // Layered collars sit inside the painted turbine intakes. The shutter
+  // retracts toward the rim as current builds, revealing the live aperture.
+  function iris(g,x,y,r,charge,spin,core) {
+    g.save();g.translate(x,y);g.scale(1,core?1:.74);
+    const metal=g.createLinearGradient(-r,-r,r,r);
+    ['#0e1d34','#b9ced9','#564328','#fce4a7','#10172a'].forEach((c,i)=>metal.addColorStop(i/4,c));
+    circle(g,0,0,r,'#080e1a');circle(g,0,0,r*.97,metal,r*.14);
+    g.rotate(spin);
+    for (let i=0;i<10;i++) {
+      g.rotate(tau/10);g.beginPath();
+      g.moveTo(-r*.23,-r*.85);g.lineTo(r*.21,-r*.86);
+      g.lineTo(r*.34,-r*(.21+.45*charge));g.lineTo(r*.05,-r*(.16+.45*charge));
+      g.closePath();g.fillStyle=metal;g.fill();
+    }
+    circle(g,0,0,r*(.23+charge*.37),charge>.8?'#ffffdb':'#ffe079');
+    if (charge>.01) {
+      g.globalAlpha*=charge;heat(g,0,0,r*3.4,.75);
+      circle(g,0,0,r*.83,'#fff4a9',1.5);
+    }
+    g.restore();
+  }
+  function armament(g,s,b) {
+    const final=b.def.id==='usa_af1', gun=Stages.hull('fordGun');
+    for(const p of b.parts) {
+      if (p.dead || (b.def.id==='usa_ford' && p.index<2)) continue;
+      for(const [i,o] of p.ports.entries()) {
+        const kick=o.shot?sat(1-(b.elapsed-o.shot.at)/.17):0;
+        const angle=kick?Math.atan2(o.shot.y,o.shot.x):Math.PI/2;
+        let charge=kick, bearing=angle, port=o;
+        for (const h of s.hazards) {
+          if (h.pending || h.link || h.bore || h.sonar || h.kind==='bomb') continue;
+          const from=h.origin||h.mount||h.source;
+          if (from!==o && !(from===p && (h.rail??0)===i)) continue;
+          const delay=h.warn-(h.full && !h.line?h.flight:0);
+          const power=h.line && h.fired?1:h.launched || h.fired?0:smooth(1-delay/.61);
+          if (power>charge) {
+            charge=power;
+            if (h.ordnance) port={x:h.x0,y:h.y0};
+            bearing=Math.atan2(h.y1-h.y0-4*(h.arc||0),h.x1-h.x0+4*(h.bend||0));
+          }
+        }
+        if (final && (charge || p.index!==3)) {
+          // The centre seal is a shutter. Do not cover it at idle.
+          const k=p.index===3?smooth(charge*4):1;
+          const spin=s.reduced?0:b.elapsed*(o.x<b.x?1:-1)*.49+charge*.41;
+          iris(g,o.x,o.y,b.width*(p.index===3?.043:.035)*k,charge,spin,p.index===3);
+        } else if (charge && gun && b.def.id!=='usa_abrams') {
+          // Aperture of the painted gun is at (192,329) in its 384 px tile.
+          const r=(p.index===3?17:13)*smooth(charge*5);
+          g.save();g.translate(port.x,port.y);g.rotate(bearing-Math.PI/2);
+          g.imageSmoothingEnabled=true;
+          g.drawImage(gun,-r,-1.72*r,2*r,2*r);
+          heat(g,0,0,r*1.8,.78*charge);
+          circle(g,0,0,2+2*charge,'#fff7da');g.restore();
+        }
+        if (kick) muzzle(g,o.x,o.y,angle,final?32:21,kick,s.reduced);
       }
     }
-    const r=h.fired?18+11*t:32-15*t;
-    g.save();g.translate(x,y);
-    g.rotate(spin);
-    for (let j=0;j<6;j++) {
-      g.rotate(tau/6);
-      g.beginPath();g.arc(0,0,r,0,.68);
-      g.strokeStyle='#59102e';g.lineWidth=5;g.stroke();
-      g.strokeStyle=h.fired?'#fff3cf':'#ff4764';g.lineWidth=2.4;g.stroke();
-      ray(g,r-4,0,r+5,0,1.8,'#fff9ca');
+  }
+  function commandBeam(g,h,t,s) {
+    const {x0:x,y0:y,x1:tx,y1:ty,radius:r}=h;
+    const length=Math.hypot(tx-x,ty-y),spin=s.reduced?0:s.time;
+    if (h.sweep && !h.fired) {
+      const end=h.base+h.sweep,d=Math.sign(h.sweep);
+      g.setLineDash([6,5]);ray(g,x,y,end,ty,2,'#ffdf78');g.setLineDash([]);
+      for (let j=1;j<5;j++) {
+        const v=.92,u=(j+(spin*2)%1)/5;
+        const px=x+(h.base+h.sweep*u-x)*v,py=y+(ty-y)*v;
+        for (const side of [-1,1]) ray(g,px-6*d,py+side*5,px,py,2,'#fff7c6');
+      }
     }
-    circle(g,0,0,13,'#ff143675');
-    circle(g,0,0,h.fired?11:3+7*t,'#ffffea');
-    g.restore();
+    g.translate(x,y);g.rotate(Math.atan2(ty-y,tx-x));
+    if (!h.fired) {
+      ray(g,0,0,length,0,2*r,'#ffb60026');
+      for(const side of [-1,1]) {
+        ray(g,0,r*side,length,r*side,3.2,'#401822b8');
+        ray(g,0,r*side,length,r*side,1.35,'#ffd646');
+      }
+      g.setLineDash([12,11]);g.lineDashOffset=spin*62;
+      ray(g,0,0,length,0,1.7,'#fff7bf');g.setLineDash([]);
+      const charge=smooth(1-h.warn/.61);
+      if (!s.reduced && charge) for(let i=0;i<14;i++) {
+        const v=(seed(i)+spin*1.54)%1,a=tau*seed(i+19),d=r+57*(1-v);
+        ray(g,Math.cos(a)*d,Math.sin(a)*d,Math.cos(a)*(d-9),Math.sin(a)*(d-9),1.7,'#ffea6c');
+      }
+      heat(g,0,0,r*3.7,.49*charge);
+      circle(g,0,0,2+charge*9,'#ffffdb');
+      return;
+    }
+    // The opaque golden band is exactly the diameter of the damage corridor.
+    const grad=g.createLinearGradient(0,-r,0,r);
+    for (const [at,c] of [[0,'#a45104'],[.07,'#ffb405'],[.24,'#ffed39'],[.47,'#fffdda'],[.57,'#fffffa'],[.78,'#ffe21a'],[.97,'#ffc505'],[1,'#823413']]) grad.addColorStop(at,c);
+    ray(g,0,0,length,0,r*3.14,'#ffc61b3d');
+    ray(g,0,0,length,0,r*2,grad);
+    g.lineJoin='round';
+    if (!s.reduced) for (const side of [-1,1]) {
+      g.beginPath();g.moveTo(0,0);
+      for (let j=1;j<=36;j++) {
+        const v=j/36,noise=seed(j+32*side+Math.floor(spin*24)*53);
+        g.lineTo(length*v,r*side*(.85+noise*.64+.12*Math.sin(54*v-spin*29)));
+      }
+      g.strokeStyle='#c9780a';g.lineWidth=3;g.stroke();
+      g.strokeStyle='#ffff89';g.lineWidth=1.7;g.stroke();
+    }
+    heat(g,0,0,r*4.3,.82);
+    circle(g,0,0,r*.92,'#ffffdc');
+    for (let j=0;j<(s.reduced?0:16);j++){
+      const d=((seed(j)+spin*1.93)%1)*length,a=(j%2?1:-1)*r*(.62+seed(j+41)*.82);
+      ray(g,d,a,d+22,a,1.6,'#ffffe4');
+    }
   }
   function signatures(g,s) {
     for (const h of s.hazards) {
@@ -1263,10 +1518,10 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
       const {x1:x,y1:y,radius:r}=h;
       const t=sat(h.fired?1-h.life/h.duration:1-h.warn/h.maxWarn);
       g.save();
-      if (h.kind==='ion' && s.boss?.def.id==='usa_ford') fordBeam(g,h,t,s.reduced);
+      if (s.boss?.def.id==='usa_af1' && h.line) commandBeam(g,h,t,s);
+      else if (h.kind==='ion' && s.boss?.def.id==='usa_ford') fordBeam(g,h,t,s.reduced);
       else if(h.full) {
         heavy(g,h,t,s.reduced);
-        if (h.command && (h.line || (!h.fired && h.warn>h.flight))) commandEmitter(g,h,t,s.reduced);
       }
       else if (h.sonar) {
         if (h.fired) {
@@ -1886,17 +2141,20 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
   }
   // Behind the hull, in its own banking frame. The contrast is local so
   // terrain elsewhere, hostile rounds and warning lanes retain their colours.
-  function rageWake(g,b,reduced,amount) {
+  function rageWake(g,b,reduced,amount,s={}) {
     if (!amount) return;
     const {width:w,height:h}=b, id=b.def.id, sheet=Stages.hull('usa_rage');
     const t=reduced?.92:b.elapsed-b.rage.at;
     g.save();g.translate(b.x,b.y);g.rotate(b.bank||0);
     g.imageSmoothingEnabled=true;g.globalAlpha*=amount;
-    g.save();g.scale(w*.92,Math.max(h*.91,w*.47));
+    // Air, water and dust take their ambient colour from the stage beneath.
+    const orbit=s.encounter===3 && s.chart!=='usa_sky',dark=s.weather==='Night';
+    g.save();g.globalAlpha*=dark?.38:orbit?.47:.66;g.scale(w*.92,Math.max(h*.91,w*.47));
     const shade=g.createRadialGradient(0,0,.16,0,0,1);
     shade.addColorStop(0,'#040616cc');shade.addColorStop(.61,'#0b071d87');shade.addColorStop(1,'#07081900');
     g.fillStyle=shade;g.fillRect(-1,-1,2,2);g.restore();
     g.globalCompositeOperation='screen';
+    g.globalAlpha*=dark?.72:s.weather==='Rain'?.81:1;
     switch(id) {
       case 'usa_apache':
         for(let i=0;i<2;i++) {
@@ -1945,8 +2203,21 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
         }
         break;
       case 'usa_af1':
-        for (const d of [-1,1]) {
-          stamp(g,sheet,'cloud',d*w*.31,h*.105,d*w*.87,h*.79,.36+.09*Math.sin(t*4+d),d*.35);
+        // Disturb the existing air or orbital light only behind live engines.
+        for (const p of b.parts.slice(0,3)) if (!p.dead) for (const o of p.ports) {
+          const x=o.x-b.x,y=o.y-b.y,side=Math.sign(x);
+          const wind=s.weather==='Rain' && !orbit?-.13:0;
+          const u=.89+.09*Math.sin(t*5+side);
+          if (!orbit) stamp(g,sheet,'steam',x,y,side*w*.25,h*.48*u,.47,side*.17+wind);
+          for (let j=0;j<3;j++) {
+            const v=(t*.71+j/3)%1;
+            g.save();g.globalAlpha*=Math.sin(v*Math.PI)*.7;
+            const dx=(side*(.057+.075*j)+wind)*w;
+            const color=orbit?(s.chart==='usa_zone03'?'#89ffe8':'#ffdc81'):'#ebc2ff';
+            const px=x+dx*v*v,py=y-v*h*.58;
+            ray(g,px,py,px+dx*v*.13,py-h*.043,1.5,color);
+            g.restore();
+          }
         }
         break;
     }
@@ -2160,5 +2431,5 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
     }
   }
 
-  return {runwayDamage,deployment,ragePlating,rageWake,rageDetail,battleWear,brokenMount,terrainScars,seaWake,lightSpill,pressure,blast,whiteout,payload,submarine,stealth,apache,rotorShade,tank,signatures,title,remains,explode,shake,depart,fade,approach,fireball};
+  return {armament,muzzle,runwayDamage,deployment,ragePlating,rageWake,rageDetail,battleWear,brokenMount,terrainScars,seaWake,lightSpill,pressure,blast,whiteout,payload,submarine,stealth,apache,rotorShade,tank,signatures,title,remains,explode,shake,depart,fade,approach,fireball};
 })(window.IronGame);

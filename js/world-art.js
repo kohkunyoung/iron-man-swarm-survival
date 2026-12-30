@@ -133,7 +133,7 @@ window.IronGame.WorldArt=(function({Data:D, Arsenal, Stages, Campaign, Entrance,
     else if (medium==='land') ellipse(g,4,6,w*.55,h*.46,'#0c061a7a');
     sprite(e,image,-w/2,-h/2,w,h);
     if (kind==='rotor') blades(g,w,h,s.time,false);
-    if (e.fire<.32 && e.fire>0 && !e.stun) sparkle(g,0,h*.35,7,'#ff4f31');
+    if (s.map.code!=='USA' && e.fire<.32 && e.fire>0 && !e.stun) sparkle(g,0,h*.35,7,'#ff4f31');
     g.restore();
   }
   function scorch(g,x,y,r,time,reduced) {

@@ -17,6 +17,10 @@ async () => {
       if([sector.midboss,sector.boss].some(id=>D.BOSSES[id].kind==='carrier')) await artReady('flights');
       if(map.code==='USA' && branch===3) await artReady('kizaruReaction','usa_af1','usa_clouds');
       if (sector.art==='usa_harbor') await artReady('usa_ocean','outlet');
+      if (!branch) await artReady('usa_af1','usa_raptor');
+      printed.clear();
+      R.renderGame({...s,clock:5.2});
+      check(printed.has('SAM   28000')===(branch===0) && !printed.has(D.BOSSES.usa_af1.name),'Opening convoy '+s.chart);
       const chart=Stages.hull(s.chart);
       check(chart.width>=300 && chart.height>=500,sector.art+' chart size '+chart.width+'×'+chart.height);
       // Check coverage at several wrap offsets, including fractional canvas ratios.
@@ -41,6 +45,14 @@ async () => {
         const def=D.BOSSES[id], intro=def.intro||D.FLYBY_DURATION;
         const ship=Stages.hull(id);
         check(!!ship && ship.width>=42 && ship.height>=45,'Missing ship '+id);
+        if (id==='usa_af1') {
+          await artReady('usa_transmission');
+          printed.clear();
+          R.renderGame({...s,clock:2.85,cutIns:true});
+          for(const line of ['PRIORITY  //  28000','MAKE AMERICA','GREAT AGAIN!']) check(printed.has(line),'Missing radio line '+line);
+          R.renderGame({...s,clock:4.84,cutIns:true});
+          check(g.globalAlpha===1 && g.globalCompositeOperation==='source-over','Backdrop '+s.chart);
+        }
         if (id==='usa_apache' && sortie) {
           await artReady('usa_towers');
           const sheet=Stages.hull('usa_towers');
@@ -128,7 +140,7 @@ async () => {
             ctx.clearRect(0,0,layer.width,layer.height);
             const state={...b,elapsed:time,rage:{at:0,end:3.54}};
             const strength=US.deployment(state,quiet);
-            US.rageWake(ctx,state,quiet,strength);
+            US.rageWake(ctx,state,quiet,strength,s);
             US.rageDetail(ctx,state,quiet,strength);
             check(ctx.globalAlpha===1 && ctx.globalCompositeOperation==='source-over' &&
               ctx.getTransform().isIdentity,'Rage canvas leak '+id);

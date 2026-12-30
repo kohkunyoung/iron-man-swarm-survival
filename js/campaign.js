@@ -241,12 +241,16 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
         if (!e.wing) fire(s,e,a,v+74);
         break;
       }
-      case 'm113':
-        for (const speed of [v*.84,v*1.07]) fire(s,{x:e.x,y:e.y+7},aim(s,e),speed);
+      case 'm113': {
+        const gun=unitMuzzle(e);
+        T.effect(s,'muzzle',gun.x,gun.y,'#ffcc46',15,.12,{angle:aim(s,e)});
+        for (const speed of [v*.84,v*1.07]) fire(s,gun,aim(s,e),speed);
         break;
+      }
       case 'a10': {
         const angle=Math.PI/2+e.bank;
-        const nose={x:e.x+21*Math.cos(angle),y:e.y+21*Math.sin(angle)};
+        const nose=unitMuzzle(e);
+        T.effect(s,'muzzle',nose.x,nose.y,'#ffcc46',18,.11,{angle});
         for (let i=0;i<3;i++) fire(s,nose,angle,v+46*i,'cross');
         break;
       }
@@ -258,7 +262,11 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
       }
       case 'f16': fan(s,e,2,v,.19,aim(s,e)); break;
       case 'stryker':
-        for (const dx of [-6,6]) fire(s,{x:e.x+dx,y:e.y+13},Math.PI/2,v+52);
+        for (const side of [-1,1]) {
+          const gun=unitMuzzle(e,side);
+          fire(s,gun,Math.PI/2,v+52);
+          T.effect(s,'muzzle',gun.x,gun.y,'#ffd55d',14,.12,{angle:Math.PI/2});
+        }
         break;
       case 'raptor': fire(s,e,Math.PI/2,v+145); break;
       case 'hornet':
@@ -267,17 +275,19 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
       case 'attackSub': {
         // Bracket the last sighting. Both boats have to survive the warning
         // to launch, and each torpedo is independent once clear of the bow.
-        const torpedo=payload(s,'torpedo',e,.59,e.side*17,31);
+        const torpedo=payload(s,'torpedo',e,.59,e.side*17,unitMuzzle(e).y-e.y);
         torpedo.radius=26;
         break;
       }
       case 'frigate': {
-        const bow={x:e.x-24*Math.sin(e.bank),y:e.y+24*Math.cos(e.bank)};
+        const bow=unitMuzzle(e);
+        T.effect(s,'muzzle',bow.x,bow.y,'#ffcc46',17,.14,{angle:aim(s,bow)});
         for (const speed of [v*.82,v]) fire(s,bow,aim(s,bow),speed);
         break;
       }
       case 'burke': {
-        const bow={x:e.x,y:e.y+(e.kind==='heavy'?39:25)};
+        const bow=unitMuzzle(e);
+        T.effect(s,'muzzle',bow.x,bow.y,'#ffcc46',21,.14,{angle:aim(s,bow)});
         fan(s,bow,3,v*.72,.28,aim(s,bow));
         break;
       }
@@ -460,7 +470,7 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
     // chase the pilot after the lock; the projectiles arc in from opposite sides.
     const side=hellfire?(source.index===0?-1:1):0;
     const targetX=T.clamp(s.player.x+dx*2+side*24,radius,D.WIDTH-radius);
-    dx=hellfire?-side*s.boss.width*.092:sub?Math.sign(dx)*Math.min(12,(s.boss?.width||80)*.07):0; // Inboard missile rack, not the rocket pod.
+    dx=hellfire?-side*s.boss.width*.092:sub?(source.part?Math.sign(dx)*Math.min(12,s.boss.width*.07):unitMuzzle(source).x-source.x):0; // Inboard missile rack, not the rocket pod.
     const h={kind,source,ordnance:true,color:D.THREAT,dx,dy,
       x0:source.x+dx,y0:source.y+dy,
       x1:targetX,bend:side*Math.min(58,D.WIDTH*.12,side<0?targetX-12:D.WIDTH-12-targetX),
@@ -480,6 +490,10 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
       if (h.warn>0 || (h.bearing!=null && Math.abs(s.boss.barrel-h.bearing)>.002)) return true;
       h.launched=true;
       if (h.bore) s.boss.kick=.32;
+      if (s.map.code==='USA' && h.kind!=='glide') {
+        T.effect(s,'muzzle',h.x0,h.y0,'#ffa415',h.bore?39:22,.17,
+          {angle:Math.atan2(h.y1-h.y0-4*h.arc,h.x1-h.x0+4*h.bend)});
+      }
       h.x=h.x0;h.y=h.y0;
       if (!h.bore && h.kind!=='glide') T.effect(s,'burst',h.x,h.y,h.kind==='torpedo'?'#98edff':'#ffca66',36,.27);
       A.signature(h.kind,h.bore);
@@ -605,6 +619,12 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
         return h.life>0;
       }
       if (h.mount?.dead) return false;
+      // Physical beams follow the live aperture for their whole sweep.
+      // Ballistic payloads, in contrast, detach at release.
+      if (h.line && s.boss?.def.id==='usa_af1') {
+        const port=h.origin || h.mount;
+        h.x0=port.x;h.y0=port.y;
+      }
       if (h.signature) {
         if (!s.boss || s.boss.dead) return false;
         if (h.pending && h.showAt && h.warn<=h.showAt) h.pending=false;
@@ -693,7 +713,36 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
       spawn(s,kind,W/2,-37,{hull,cargo:role,escort:true,side:flankSign(),ground:active(hull),fire:vary(1.58,.13)});
     }
   }
+  // The warning, round and brief flash all follow the same hardpoint.
+  function unitMuzzle(e,side=0) {
+    const {x,y,model}=e;
+    if (model==='m113') return {x,y:y+7};
+    if (model==='stryker') return {x:x+6*side,y:y+13};
+    if (model==='attackSub') return {x:x+Math.sign(e.side)*5.6,y:y+31};
+    if (model==='f117') return {x,y:y+8};
+    const d=model==='a10'?21:model==='frigate'?24:model==='burke'?(e.kind==='heavy'?39:25):
+      e.escort47?16:e.ground?10:e.kind==='heavy'?25:16;
+    return {x:x-d*Math.sin(e.bank||0),y:y+d*Math.cos(e.bank||0)};
+  }
   function fire(s,origin,angle,speed,kind='aim') {
+    if (s.map.code==='USA') {
+      if (origin.serial!=null) {
+        // The bore turns with the sprite. Keep speed, spread and target choice.
+        origin.muzzle={at:origin.age,angle};
+        origin=unitMuzzle(origin);
+      } else if (s.boss && !s.boss.dead) {
+        // A volley averages the launch vectors for its one recoil animation.
+        const b=s.boss;
+        for (const part of b.parts) {
+          const i=part===origin?0:part.ports.indexOf(origin);
+          if (i<0 || part.dead) continue;
+          const o=part.ports[i];
+          if (o.shot?.at!==b.elapsed) o.shot={at:b.elapsed,x:0,y:0};
+          o.shot.x+=Math.cos(angle);o.shot.y+=Math.sin(angle);
+          break;
+        }
+      }
+    }
     const v=speed*s.speed*(s.boss && !s.boss.dead ? D.BOSS_SHOT : 1);
     s.bullets.push({x:origin.x,y:origin.y,vx:Math.cos(angle)*v,vy:Math.sin(angle)*v,
       kind,r:kind==='mine'?8:kind==='aim'?4.5:4,grazed:false});
@@ -917,7 +966,8 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
   }
   function geometry(pattern) {
     const [maxW,aspect]=mounts[pattern];
-    const width=Math.min(maxW,D.WIDTH*.92,pattern==='executive'?D.HEIGHT*.48:Infinity), height=width*aspect;
+    const width=pattern==='executive'?Math.min(maxW,D.WIDTH*.98,D.HEIGHT*.55):Math.min(maxW,D.WIDTH*.92);
+    const height=width*aspect;
     // Keep the US arrival artwork and the first combat frame on the same axis.
     const lift=pattern==='carrier' || pattern==='sentinel'?16:0;
     const top=Math.max(pattern==='cannon'?163:119,height/2+36)-lift;
@@ -1029,6 +1079,7 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
       T.effect(s,'burst',origin.x,origin.y,'#ffb040',27,.21);
       A.signature('rocket');
     } else if (h.kind==='pincer') {
+      T.effect(s,'muzzle',origin.x,origin.y,'#ffac36',23,.16,{angle});
       A.signature('pincer');
       for (let i=0;i<9;i++) fire(s,origin,angle,157+i*29,'cross');
     }
@@ -1764,7 +1815,7 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
     const f=u*u*(3-2*u);
     s.player.x=D.WIDTH*(a.x+(.5-a.x)*f);
     s.player.y=D.HEIGHT*(a.y+(.84-a.y)*f);
-    if (cue(a.duration-1.1)) A.setBgmIntensity('intense');
+    if (cue(s.cutIns?3.46:.12)) A.setBgmIntensity('anthem');
   }
   function settle(s) {
     const stage=s.stage;
@@ -1775,13 +1826,16 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
     s.boss=null; s.enemies=[]; s.shots=[]; s.ray=null; s.hazards=[];
     s.player.safe=4; s.mission=0;
     s.skills=[];
-    A.setBgmIntensity('normal');
-    A.playEvolution();
+    if (s.waveSeed!=='usa_af1') {
+      A.setBgmIntensity('normal');
+      A.playEvolution();
+    }
   }
   function flow(s,dt) {
     // Keep the destruction cue and handoff on the same unscaled clock.
     if (s.phase!=='down' || s.falling?.def.country!=='USA') s.clock+=dt;
     if (s.phase==='wave') {
+      if (s.map.code==='USA' && !s.encounter && s.clock-dt<3.62 && s.clock>=3.62) A.signature('distant');
       // Pause the wave schedule for each duel and resume at its exact break.
       if (s.sector?.midAt && !s.midDefeated) s.clock=Math.min(s.clock,s.sector.midAt);
       while (s.next<s.plan.length && s.clock>=s.plan[s.next].at) {
@@ -1923,9 +1977,11 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
     if (s.wreck) {
       const w=s.wreck;
       w.age+=dt;
-      if (w.age<=.10) return;
-      const u=T.clamp((w.age-1.6)/.64,0,1);
-      w.rate=.25+.75*u*u*(3-2*u);
+      const finale=w.boss.def.id==='usa_af1'?D.COMMAND_FINISH:null;
+      if (w.age<=(finale?.hold??.10)) return;
+      const recover=finale?.recover??1.6,end=finale?.end??2.24,slow=finale?.slow??.25;
+      const u=T.clamp((w.age-recover)/(end-recover),0,1);
+      w.rate=slow+(1-slow)*u*u*(3-2*u);
       dt*=w.rate;
       if (u===1) s.wreck=null;
     }
@@ -2010,7 +2066,7 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
       }
       if (!s.review) {
         Skills.update(s,dt);
-        if (s.wreck || s.phase==='down') G.fly(s,dt); else G.update(s,dt);
+        if (s.wreck || s.phase==='down' || (s.phase==='salvage' && s.waveSeed==='usa_af1')) G.fly(s,dt); else G.update(s,dt);
       }
       if (!frozen && !s.stasis) incoming(s,step);
     }
@@ -2024,5 +2080,5 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
       update(s,stepTime,input);
     }
   }
-  return {geometry,fordMuzzle,longbowPose,usRoute,patterns,program,tankGun,stops,section,jump,seekAttack,start,continueRun,advance,spawnBoss,locate,spawn,fire,salvo,launchHazard};
+  return {geometry,unitMuzzle,fordMuzzle,longbowPose,usRoute,patterns,program,tankGun,stops,section,jump,seekAttack,start,continueRun,advance,spawnBoss,locate,spawn,fire,salvo,launchHazard};
 })(window.IronGame);

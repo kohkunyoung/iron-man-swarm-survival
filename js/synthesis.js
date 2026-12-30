@@ -43,6 +43,27 @@ window.IronGame.Synthesis=(function() {
     }
     return buffer;
   }
+  // Local fallback for browsers unable to decode the orchestral MP3.
+  // Generated in the same pass as the recording, including the rallentando.
+  function anthem(ctx) {
+    const [seconds,notes]=window.IronGame.AnthemNotes;
+    return render(ctx,seconds,true,(layer,air,tone)=>{
+      for (const [at,dur,n,velocity,bass] of notes) {
+        const hz=440*2**((n-69)/12), w=tau*hz;
+        const start=at/100, length=dur/100;
+        if (bass) {
+          tone(start,length,.17*velocity/105,-.11,hz,hz,1.1);
+          tone(start,length,.07,.13,hz*2,hz*2,1.6);
+        } else {
+          layer(start,length,.18*velocity/105,.08,(t,u)=>{
+            const f=w*t+.035*Math.sin(t*31);
+            return Math.min(1,t*46,(1-u)*9)*(Math.sin(f)+.36*Math.sin(2*f)+.19*Math.sin(3*f)+.5*Math.sin(f/2));
+          });
+          tone(start+.026,length,.06,-.22,hz*.997,hz*.997,1.3);
+        }
+      }
+    });
+  }
   function title(ctx) {
     // Original eight-bar 120 BPM score: pulse bass, stereo plucks and drums.
     return render(ctx,16,true,(layer,air,tone)=>{
@@ -316,5 +337,5 @@ window.IronGame.Synthesis=(function() {
       }
     });
   }
-  return {title,defeat,sector,approach,guidedBeam,rotor,brakeRotor,abrams};
+  return {title,anthem,defeat,sector,approach,guidedBeam,rotor,brakeRotor,abrams};
 })();
