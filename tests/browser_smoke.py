@@ -334,12 +334,12 @@ def check_ui(page, url):
       const midFlight=async (raid=null) => {
         const id=raid?.id||s.sector.midboss;
         if(raid) await artReady(id,'usa_motion');
-        if(id==='trident') await artReady('felon','link_j20','usa_raptor');
+        if(id==='trident') await artReady('tridentFrame','felon','link_j20','usa_raptor');
         C.advance(s,(raid?.at??s.sector.midAt)-s.clock+1.58);tick();
         await hear('mid');
         if(id==='trident') {
           if(printed.has('TRIDENT') || s.boss || s.bullets.length) throw Error('Early docking');
-          for(const t of [2.19,3.32,4.4,5.24,6.07,7.38,8.69,9.82,11.12]) {
+          for(const t of [2.19,3.32,4.4,5.24,6.07,7.38,8.45,9.32,9.82,10.56,11.12,11.79,12.92,14.12]) {
             C.advance(s,t-s.clock);tick();
             if(s.boss || s.bullets.length || s.phase!=='approach') throw Error('Unsafe assembly');
           }

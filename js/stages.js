@@ -4,7 +4,7 @@ window.IronGame.Stages = (function () {
   'use strict';
 
   var paths = {
-    trident:'art/trident.webp', felon:'art/felon.webp', loadout:'art/loadout.webp',
+    trident:'art/trident.webp', tridentFrame:'art/trident-frame.webp', felon:'art/felon.webp', loadout:'art/loadout.webp',
     usa_rage:'art/usa_rage.webp', usa_towers:'art/usa_towers.webp',
     usa_wear:'art/usa_wear.webp',
     usa_transmission:'art/usa_transmission.webp',usa_hatch:'art/usa_hatch.webp',
@@ -206,7 +206,7 @@ window.IronGame.Stages = (function () {
         if (branch===0 && (chart==='usa_zone00' || chart==='usa_zone10')) add('usa_towers');
         if (branch===1) {add('whiteout');add('link_haedal');add('link_boat');}
         if (branch===2 || branch===3) add('link_lens');
-        if (branch===3) { add('felon');add('link_j20'); }
+        if (branch===3) { add('tridentFrame'); add('felon');add('link_j20'); }
         add('loadout');
         for (const r of sector.raids||[]) add(r.id);
         if (branch===2) add('link_hornet');
@@ -234,7 +234,7 @@ window.IronGame.Stages = (function () {
     load(us?chart||sector?.art||'usa':'chart_'+map.art);
     for (const key of retain) load(key);
     if(retain.has('trident') && window.IronGame.Trident){
-      for(const id of ['felon','link_j20','usa_raptor','trident']) onArtReady(id,window.IronGame.Trident.sheet);
+      for(const id of ['tridentFrame','felon','link_j20','usa_raptor','trident']) onArtReady(id,window.IronGame.Trident.sheet);
     }
   }
   load('usa_reserve');
@@ -255,7 +255,7 @@ window.IronGame.Stages = (function () {
     if (index===2 && [3,4,5].includes(part)) keys.add('usa_estuary');
     if (index===1) ['usa_ocean','outlet','foam'].forEach(k=>keys.add(k));
     const first=part===1?sector.midboss:part===3?sector.boss:sector.raids?.find(r=>r.part===part)?.id;
-    if (first==='trident') for (const k of ['felon','link_j20','usa_raptor']) keys.add(k);
+    if (first==='trident') for (const k of ['tridentFrame','felon','link_j20','usa_raptor']) keys.add(k);
     keys.add('loadout');
     if(index===1) for(const k of ['link_sub','link_corvette','link_lander']) keys.add(k);
     if (first) {

@@ -662,15 +662,29 @@ window.IronGame = window.IronGame || {};
         cue(t,'gust',.38,1.07+i*.16);
         cue(t+.24,'skin',.19,.7+i*.21);
       }
-      cue(4.98,'beam',.42,.61);
-      for (const [i,t] of [5.33,5.64,5.98,6.38,6.96,7.46,7.96,8.32,8.73].entries()) {
-        cue(t-.18,'skin',.145,1.45-(i%3)*.18);
-        cue(t,'plate',.32,.76+.18*(i%4));
-        cue(t+.047,'plate',.16,1.56);
+      // The fold, sliding rack and two-stage locks use the same clock
+      // as the hinges. Short offsets keep the second pawl audible.
+      for (const t of [2.04,3.16,4.28]){
+        cue(t,'steel',.13,1.34);
+        cue(t+.38,'gust',.23,1.77);
+        cue(t+.92,'plate',.18,1.48);
       }
-      cue(8.68,'depth',.47,.56);cue(8.89,'beam',.49,1.08);
-      cue(9.32,'gust',.51,.46);cue(9.74,'crush',.54,.68);
-      cue(9.83,'burst',.38,.69);cue(10.32,'beam',.22,.47);
+      cue(5.2,'beam',.29,.63);
+      cue(6.53,'steel',.21,.74);
+      cue(7.19,'gust',.27,1.03);
+      cue(8.07,'turbine',.22,.84);
+      cue(9.04,'steel',.21,1.29);
+      cue(10.06,'gust',.37,.86);
+      for (const [i,t] of [6.44,6.66,7.69,8.3,9.46,9.86,10.94,11.36,11.75].entries()) {
+        const hard=i===2 || i===5 || i===8;
+        cue(t-.15,'skin',.14,1.35-(i%3)*.18);
+        cue(t,'plate',hard?.41:.22,hard?.68:1.16);
+        cue(t+.058,'steel',hard?.22:.11,1.49);
+        if(hard)cue(t,'depth',.27,.77);
+      }
+      cue(11.89,'beam',.49,1.08);cue(12.32,'gust',.51,.46);
+      cue(12.74,'crush',.54,.68);
+      cue(12.83,'burst',.38,.69);cue(13.32,'beam',.22,.47);
       return;
     }
     if (def.orbital) {

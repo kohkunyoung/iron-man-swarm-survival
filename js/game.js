@@ -437,7 +437,7 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
     }
     const showBoss=['approach','warning','flyby','boss'].includes(s.phase) || s.wreck;
     const intercept=s.phase==='approach' && s.waveSeed==='usa_af1' && s.cutIns;
-    const classified=(s.phase==='approach' && s.waveSeed==='trident' && s.clock<10.12) || intercept && D.commandTime(s)<D.COMMAND_ENTRY.identify;
+    const classified=(s.phase==='approach' && s.waveSeed==='trident' && s.clock<13.12) || intercept && D.commandTime(s)<D.COMMAND_ENTRY.identify;
     const log=s.map.code==='USA' && s.phase==='wave'?window.IronGame.Passage.message(s):'';
     set(dom.hudBoss,showBoss && !classified?(s.boss?.def||D.BOSSES[s.waveSeed]).name:log);
     dom.hudBoss.classList.toggle('signal',!!log);

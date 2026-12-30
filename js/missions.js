@@ -527,7 +527,7 @@
   D.BOSSES.trident={id:'trident',name:'TRIDENT',hull:'trident',kind:'jet',medium:'air',
     pattern:'scissors',arms:arms.scissors,moves:['pincers','refract','vector','ladder','eddy','salute'],
     index:serial++,country:'INT',world:true,mid:true,raid:true,joint:true,fusion:true,
-    hp:19200*D.BOSS_SCALE,intro:12.4,branch:3,ratio:1.4,
+    hp:19200*D.BOSS_SCALE,intro:15.4,branch:3,ratio:1.4,
     ports:[[-.163,-.013],[.163,-.013],[-.061,-.447],[0,-.078]]};
   final.raids.push({at:32.1,id:'trident',part:12});
   stealth.add('link_j20');

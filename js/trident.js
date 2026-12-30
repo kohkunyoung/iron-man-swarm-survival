@@ -8,21 +8,6 @@ window.IronGame.Trident=(function({Data:D,Stages,Operations:Ops}){
   const jets=['felon','link_j20','usa_raptor'];
   const names=['SU-57','J-20','F-22'];
   const accents=['#ff9764','#5ef9e0','#92c8ff'];
-  // Inboard-to-outboard cut lines in half-width per 1000 units.
-  // Non-intersecting polygons share the entire seam, including the kink
-  // at the front of the wing box. Wing roots fold about counteracting axes.
-  const high=[[308,0],[277,135],[268,331],[210,600],[196,651],[170,825],[190,1000]];
-  const low=[[178,0],[172,125],[112,262],[102,566],[172,656],[162,829],[163,1000]];
-  // Source panels are disjoint within a donor. Target panels are disjoint
-  // across all three donors. Turn the blades edge-on to show their reverse.
-  const line=(x,y=0,z=1000)=>[[x,y],[x,z]];
-  const halves=[
-    [line(0),[[418,0],[387,170],[343,350],[267,650],[183,734],[170,1000]],line(1000)],
-    [line(0),[[352,0],[331,303],[266,535],[239,624],[179,799],[175,1000]],line(1000)],
-    [line(0),[[300,0],[349,225],[337,551],[303,670],[185,853],[128,1000]],line(1000)]
-  ];
-  const locks=[[6.96,7.46],[7.96,6.38],[8.32,8.73]];
-  const cache=new WeakMap();
   // A single decoded copy per airframe serves the approach, all of
   // its moving panels and the shadow. Keep high detail for close-ups.
   const backings=new WeakMap();
@@ -30,48 +15,14 @@ window.IronGame.Trident=(function({Data:D,Stages,Operations:Ops}){
     if(!img)return null;
     if(!backings.has(img)){
       const tile=document.createElement('canvas');
-      tile.width=Math.min(672,img.width);
-      tile.height=Math.round(img.height*tile.width/img.width);
+      tile.width=img.width;
+      tile.height=img.height;
       const m=tile.getContext('2d');
       m.imageSmoothingQuality='high';
       m.drawImage(img,0,0,tile.width,tile.height);
       backings.set(img,tile);
     }
     return backings.get(img);
-  }
-  function cut(img,lo,hi,dir,top=0,bottom=1000){
-    const edge=b=>b.map(([x,y])=>[img.width*(.5+dir*x/2000),img.height*y/1000]);
-    const poly=edge(lo).concat(edge(hi).reverse());
-    const x=Math.max(0,Math.floor(Math.min(...poly.map(p=>p[0])))-1);
-    const y=Math.floor(top*img.height/1000);
-    const w=Math.min(img.width-x,Math.ceil(Math.max(...poly.map(p=>p[0])))-x+1);
-    const h=Math.min(img.height-y,Math.ceil((bottom-top)*img.height/1000)+1);
-    const scale=Math.min(1,576/img.width);
-    const tile=document.createElement('canvas');
-    tile.width=Math.ceil(w*scale);tile.height=Math.ceil(h*scale);
-    const m=tile.getContext('2d');m.scale(tile.width/w,tile.height/h);m.translate(-x,-y);m.beginPath();
-    for(const p of poly)m.lineTo(...p);
-    m.closePath();m.clip();m.drawImage(img,x,y,w,h,x,y,w,h);
-    return {tile,x:(x+w/2)/img.width-.5,y:(y+h/2)/img.height-.5,w:w/img.width,h:h/img.height};
-  }
-  // Prepare one hinge at a time during formation. A direct seek still
-  // renders a whole aircraft, and a decoded hull supersedes any preview.
-  function parts(hull,frames,warming=false){
-    const prev=cache.get(hull);
-    const items=prev && prev.frames.every((f,i)=>f===frames[i])?prev.items:[];
-    if(items.length===12) return items;
-    const total=warming?items.length+1:12;
-    for(let i=items.length;i<total;i++){
-      const d=i<6?-1:1, k=Math.floor((i%6)/2), side=i%2;
-      const a=halves[k],img=frames[k],out=side===1;
-      const src=cut(img,a[side],a[side+1],d);
-      let dest;
-      if(k===0) dest=cut(hull,low,high,d,out?0:245,out?245:1000);
-      if(k===1) dest=cut(hull,line(0),low,d,out?0:610,out?610:1000);
-      if(k===2) dest=cut(hull,high,line(1000),d,out?0:645,out?645:1000);
-      items.push({k,d,src,dest,out,lock:locks[k][side]+(d>0?.044:0)});
-    }
-    cache.set(hull,{items,frames});return items;
   }
   function light(g,x,y,r,col,a=1,sy=1){
     if(a<=0 || r<=0)return;
@@ -107,7 +58,7 @@ window.IronGame.Trident=(function({Data:D,Stages,Operations:Ops}){
       light(g,x,-h*.47,a.w*.041,accents[k],1,3.7);
     }
     g.restore();
-    g.drawImage(img,-a.w/2,-h/2,a.w,h);
+    if(t<foldAt[k])g.drawImage(img,-a.w/2,-h/2,a.w,h);
     g.restore();
   }
   function pose(t,k){
@@ -118,48 +69,314 @@ window.IronGame.Trident=(function({Data:D,Stages,Operations:Ops}){
       r:mix([-.83,.2,2.46][k],(k-1)*.078,u)+.027*sin(t*3+k),
       w:mix(73,[126,124,102][k],u)};
   }
-  function docking(g,t,img,frames,arr,w,reduced){
-    for(const item of parts(img,frames)){
-      const {src,dest,d,k,out,lock}=item,jet=arr[k];
-      const from=5.21+k*.165+(out?.04:0),u=ease((t-from)/(lock-from));
-      const z=ease((u-.09)/.64),bump=sin(PI*u),lead=sin(PI*clamp(u*1.26));
-      const proj=jet.w,xx=src.x*proj,yy=src.y*proj*frames[k].height/frames[k].width;
-      const sx=jet.x+cos(jet.r)*xx-sin(jet.r)*yy,sy=jet.y+sin(jet.r)*xx+cos(jet.r)*yy;
-      const tx=dest.x*w,ty=dest.y*w/1.4;
-      const y=mix(sy,ty,u)+lead*([out?-68:-9,out?2:88,out?-26:68][k]);
-      const x=mix(sx,tx,u)+(out?49:15)*lead*d-(k-1)*14*bump;
-      const r=(1-u)*jet.r+d*bump*(out?.97:-.41);
-      const tilt=PI*z,c=cos(tilt);
-      const target=c<0, face=target?dest:src;
-      const sw=mix(src.w*proj,dest.w*w,z),sh=mix(src.h*proj*frames[k].height/frames[k].width,dest.h*w/1.4,z);
-      const point=1.3+5*bump;
-      if(u>0 && u<1){
-        const bx=mix(jet.x,tx,u),by=mix(jet.y,ty,u);
-        strip(g,bx,by,x,y,'#11162b',point);
-        strip(g,bx,by,mix(bx,x,.78),mix(by,y,.78),'#acb9cb',point*.42);
-        strip(g,bx,by,mix(bx,x,.46),mix(by,y,.46),'#e7a94c',point*.56);
+  // Local units are pixels on the 1050 × 750 master drawing. The split
+  // lines below are the two wing bearings and the transverse socket.
+  const WING=180, AXLE=-10, SEAT=-112;
+  const step=(t,a,b)=>ease((t-a)/(b-a));
+  const foldAt=[2.04,3.16,4.28];
+  function mechanism(t){
+    const spread=step(t,8.04,9.36), latch=step(t,9.38,9.86);
+    const seat=step(t,7.07,7.69), reach=step(t,6.59,7.13);
+    const slide=76*(1-latch), deploy=step(t,7.32,8.3);
+    return {
+      fold:foldAt.map(a=>step(t,a,a+.93)),
+      gap:106*(1-seat), reach, seat, spread, latch,
+      slide,deploy,axisX:(WING+slide)*step(t,7.18,8.26),axisY:AXLE-461*(1-deploy),
+      pin:step(t,8.96,9.47),
+      sweep:.81*(1-spread)-.032*sin(PI*step(t,9.36,9.64)),
+      cover:step(t,10.02,10.94),seal:step(t,10.75,11.75)
+    };
+  }
+  function scope(g,fn){g.save();fn();g.restore();}
+  function box(g,x,y,w,h){
+    g.beginPath();g.rect(x,y,w,h);g.clip();
+  }
+  function half(g,d,fn){scope(g,()=>{g.scale(d,1);fn();});}
+  // Steel cylinders, chrome rams and shouldered sockets. Both ends of
+  // a ram are specified in mount coordinates, even as the wing rotates.
+  function metal(g,x,y,w,h,gold=false){
+    const shade=g.createLinearGradient(0,y,0,y+h);
+    const ink=gold?['#351823','#be691b','#fff3a5','#f2a335','#83331d','#241927']:
+      ['#070d1e','#63738c','#f6fcff','#94a4b7','#384155','#0c1020'];
+    ink.forEach((v,i)=>shade.addColorStop([0,.19,.31,.48,.78,1][i],v));
+    g.fillStyle=shade;g.fillRect(x,y,w,h);
+  }
+  function ram(g,x,y,a,b,r){
+    const len=Math.hypot(a-x,b-y);
+    scope(g,()=>{
+      g.translate(x,y);g.rotate(Math.atan2(b-y,a-x));
+      metal(g,0,-r*.52,len,r*1.04);
+      const sleeve=Math.min(r*4,len*.76);
+      metal(g,0,-r,sleeve,2*r,true);
+      for(const j of [0,.2,.82,1])metal(g,sleeve*j,-r*1.1,r*.34,r*2.2);
+    });
+  }
+  // Bearing teeth rotate together. Rasterize once per lamp state so
+  // each close-up uses two sprites rather than hundreds of gradients.
+  const bearings=[];
+  function lock(g,x,y,r,angle,lit){
+    if(r<.001)return;
+    const index=Number(lit);
+    if(!bearings[index]){
+      const tile=document.createElement('canvas');
+      tile.width=tile.height=144;
+      paintBearing(tile.getContext('2d'),72,72,60,lit);
+      bearings[index]=tile;
+    }
+    scope(g,()=>{
+      g.translate(x,y);g.rotate(angle);
+      g.drawImage(bearings[index],-1.2*r,-1.2*r,2.4*r,2.4*r);
+    });
+  }
+  function paintBearing(g,x,y,r,lit){
+    scope(g,()=>{
+      g.translate(x,y);
+      const disk=(q,c)=>{g.fillStyle=c;g.beginPath();g.arc(0,0,r*q,0,TAU);g.fill();};
+      disk(1,'#090e1d');
+      for(let i=0;i<12;i++){
+        g.rotate(PI/6);
+        metal(g,.68*r,-r*.13,.41*r,.26*r,true);
       }
-      g.save();g.translate(x,y);g.rotate(r);
-      const edge=Math.abs(c);
-      if(bump>.04){
-        strip(g,0,-sh*.36,0,sh*.36,'#111726',4.5);
-        strip(g,0,-sh*.36,0,sh*.36,'#c19559',2.4);
+      disk(.83,'#ecaf5e');disk(.73,'#533932');disk(.64,'#aabdd0');disk(.52,'#182037');
+      for(const d of [-1,1])metal(g,d*r*.53-r*.24,-r*.1,.48*r,.2*r,true);
+      for(let i=0;i<8;i++){
+        g.rotate(PI/4);
+        g.fillStyle='#141628';g.fillRect(.638*r,-2,7,5);
+        g.fillStyle='#ffe6ae';g.fillRect(.638*r,-2,6,2);
       }
-      // A half-roll about the local long axis seats each docking surface.
-      g.transform(edge,0,.104*sin(tilt)*d,1,0,0);
-      // The hinge itself covers a side-on panel. Avoid sampling a
-      // full texture across a fraction of a pixel while it turns over.
-      if(edge*sw>1)g.drawImage(face.tile,-sw/2,-sh/2,sw,sh);
-      g.restore();
-      const age=t-lock;
-      if(age>0 && age<.42){
-        const ax=k===2?d*w*.147:d*w*.074,ay=ty*(out?.56:.82);
-        light(g,ax,ay,23,'#ffad54',(1-age/.42)*.94,.57);
-        if(!reduced) for(let j=0;j<8;j++){
-          const a=j*2.402+k,l=age*(85+j*15);
-          strip(g,ax+cos(a)*l,ay+sin(a)*l+32*age*age,ax+cos(a)*l*.7,ay+sin(a)*l*.7+32*age*age,'#ffda8ccc',1.25);
+      disk(.31,lit?'#76ffff':'#ffad42');
+      if(lit)light(g,0,0,r*.92,'#23e9ff',.86);
+    });
+  }
+  function burst(g,x,y,age,reduced){
+    if(age<0 || age>.37)return;
+    light(g,x,y,64,'#ff9522',(1-age/.37)*.88,.65);
+    if(reduced)return;
+    for(let i=0;i<15;i++){
+      const a=i*2.4,l=age*(125+19*i);
+      strip(g,x+cos(a)*l,y+sin(a)*l+84*age*age,x+cos(a)*l*.65,y+sin(a)*l*.65+54*age*age,'#ffe08ac9',2);
+    }
+  }
+  // Folding is about a fixed root, never about the wing's centre.
+  // Project the sweep and dihedral separately so the leading edge
+  // travels back while the wing tip rises towards the camera.
+  function donor(g,k,img,frame,fold,open,stow){
+    const h=img.height/img.width,root=[.162,.144,.17][k],row=[-.16,-.18,-.106][k]*h;
+    const span=.5-root;
+    if(!fold){g.drawImage(img,-.5,-h/2,1,h);return;}
+    // The F-22 carries two wing bearings inside its central bay.
+    if(open>0 && k===2)scope(g,()=>{
+      const port=root*open;
+      box(g,-port,-h*.5,2*port,h);
+      for(const d of [-1,1])half(g,d,()=>{
+        g.drawImage(frame,647,87,314,450,0,-h*.5,root,h);
+      });
+    });
+    for(const d of [-1,1])half(g,d,()=>{
+      // The two dorsal doors travel on short tracks, exposing the rack.
+      scope(g,()=>{
+        g.translate(root*open*.78,-.048*open);
+        g.scale(1-.74*open,1);
+        box(g,0,-h*.5,root+.001,h);
+        g.drawImage(img,-.5,-h/2,1,h);
+      });
+      g.translate(root,row);
+      const theta=fold*1.34,depth=sin(theta),sweep=fold*[.34,.15,.41][k];
+      const pivot=cos(theta)*(1-stow*.87);
+      g.rotate(-sweep);
+      scope(g,()=>{
+        g.transform(pivot,-depth*.28,0,1-.22*fold,0,0);
+        box(g,0,-.5*h-row,span,h);
+        g.drawImage(img,-.5-root,-.5*h-row,1,h);
+      });
+      if(fold>.01){
+        g.scale(.001,.001);
+        ram(g,-47,102,pivot*174,-depth*53,9*depth);
+        lock(g,0,0,31*depth,theta*1.7,false);
+      }
+    });
+  }
+  function rack(g,t,rig,reduced){
+    const {gap,reach,seat}=rig;
+    const engage=step(t,6.35,6.65)*(1-step(t,7.8,8.11));
+    if(!engage)return;
+    scope(g,()=>{
+      g.globalAlpha*=engage;
+      g.translate(0,SEAT);
+      for(const d of [-1,1])half(g,d,()=>{
+        // A male tongue slides down between two receiving fingers.
+        for(const x of [35,104,154]){
+          const lead=x===104?0:x===35?.03:.062;
+          const stroke=step(t,6.53+lead,7.08+lead);
+          const outer=x===154;
+          if(outer){
+            ram(g,x,-gap/2-38,x,-gap/2+14+stroke*27,12);
+            lock(g,x,gap/2+6,19,seat*PI,seat>.95);
+            continue;
+          }
+          scope(g,()=>{
+            g.translate(x,-gap/2-29);g.rotate(PI/2);
+            metal(g,0,-14,48+60*stroke,28);
+            metal(g,-21,-20,51,40);
+            metal(g,23,-22,12,44,true);
+            metal(g,42+60*stroke,-10,13,20,true);
+            for(let j=0;j<5;j++)metal(g,37+stroke*(12*j+8),-16,5,32,true);
+          });
+          for(const sign of [-1,1])scope(g,()=>{
+            g.translate(x+sign*(20+6*(1-seat)),gap/2+65);g.rotate(-PI/2);
+            metal(g,0,-6,72+reach*15,12,true);
+            metal(g,0,-9,45,18);
+            metal(g,68+reach*15,-8,12,16);
+          });
+          lock(g,x,46+gap/2,14,seat*PI*1.5,seat>.96);
+          burst(g,x,0,t-7.69,reduced);
+        }
+      });
+    });
+  }
+  function leaf(g,img,d,x,y,width,height){
+    const sx=d>0?525+x:525-x-width;
+    g.drawImage(img,sx,375+y,width,height,sx-525,y,width,height);
+  }
+  // The mechanism under each door is the same module that docks.
+  // Carry the donor pose through the hinge motion; the rails extend
+  // out of it, with no extra ship behind the original fuselage.
+  function carriage(t,k,p){
+    const approach=step(t,[5.04,5.35,5.19][k],[6.31,6.57,7.17][k]);
+    const pull=k===2?step(t,7.18,8.26):0;
+    const targetY=[-87,55,-66+pull*62][k];
+    const dy=k===2?-103*sin(PI*approach)-94*approach*(1-pull):0;
+    return {x:mix(p.x,0,approach),y:mix(p.y,targetY,approach)+dy,r:p.r*(1-approach)};
+  }
+  function chassis(g,frame,frames,jet,rig,t,w){
+    for(const k of [0,1]){
+      const open=step(t,foldAt[k]+.36,foldAt[k]+1.19);
+      if(open<=0)continue;
+      const side=k===0?-1:1;
+      const u=step(t,k?5.42:5.13,k?6.66:6.44);
+      const p=jet[k],src=carriage(t,k,p),unit=1050/w;
+      const top=k?SEAT:-375,h=k?375-SEAT:375+SEAT,mid=top+h/2;
+      const target=mid+side*rig.gap*.5;
+      scope(g,()=>{
+        g.translate(src.x*unit*(1-u),mix(src.y*unit,target,u));
+        g.rotate(src.r*(1-u));
+        g.scale(mix(p.w*unit*[.324,.288][k]/360,1,u),
+          mix(p.w*unit*frames[k].height/frames[k].width/h,1,u));
+        g.translate(0,-mid);
+        if(open<1)box(g,-180*open,top,360*open,h);
+        g.drawImage(frame,345,375+top,360,h,-180,top,360,h);
+        if(rig.seat<1 && u>0){
+          g.globalAlpha*=u*(1-rig.seat);
+          metal(g,-174,SEAT+(side<0?-14:0),348,14);
+          for(const d of [-1,1])half(g,d,()=>{
+            for(const x of [30,103,152])metal(g,x-19,SEAT+(side<0?-26:-5),38,31,true);
+          });
+        }
+      });
+    }
+  }
+  function wings(g,frame,t,rig,reduced){
+    const deploy=rig.deploy;
+    if(!deploy)return;
+    for(const d of [-1,1]){
+      const {sweep,pin,latch,spread,axisX:x,axisY:y}=rig;
+      const lift=1-.64*(1-spread);
+      scope(g,()=>{
+        g.translate(x*d,y);
+        g.rotate(-d*sweep);
+        g.scale(lift*deploy,deploy);
+        g.translate(-WING*d,-AXLE);
+        leaf(g,frame,d,WING,-375,345,750);
+      });
+      half(g,d,()=>{
+        const u=step(t,7.81,8.29)*(1-step(t,10.35,10.88));
+        if(u<=0)return;
+        g.globalAlpha*=u;
+        // One rigid cheek holds all three pins, including when extended.
+        scope(g,()=>{
+          g.translate(x,y);g.rotate(PI/2);
+          metal(g,-72,-13,144,26);
+          for(const r of [-56,0,56]) metal(g,r-11,-18,22,36,true);
+        });
+        // Actuator endpoints move with the crank at the wing bearing.
+        for(const sign of [-1,1]){
+          const a=105*lift*deploy,b=sign*60*deploy;
+          const tip=x+a*cos(sweep)+b*sin(sweep),ty=y-a*sin(sweep)+b*cos(sweep);
+          ram(g,x,y,tip,ty,10);
+          lock(g,tip,ty,9,3*spread,false);
+        }
+        for(const row of [-56,0,56]){
+          const yr=y+row;
+          metal(g,x-42-pin*89,yr-9,48+pin*89,18);
+          for(let j=0;j<4;j++)metal(g,x-34-pin*(j*18+19),yr-11,6,22,true);
+          for(const sign of [-1,1])metal(g,115,yr+sign*(15-5*latch)-4,61,8,true);
+        }
+        lock(g,x,y,38,-sweep*2.8+latch*PI*.75,latch>.97);
+        lock(g,x-47,y,14,(sweep*2.8-latch*PI*.75)*3,latch>.97);
+        burst(g,WING,y,t-9.86,reduced);
+      });
+    }
+  }
+  function plating(g,img,rig,t){
+    // Outboard skins hinge down first. The engine shutters and the
+    // two inner covers slide into their guides after the pins engage.
+    for(const d of [-1,1]){
+      const {cover,seal}=rig;
+      if(cover>0)scope(g,()=>{
+        g.translate(d*WING,AXLE);
+        g.transform(sin(cover*PI/2),-d*.34*(1-cover),0,1,0,0);
+        g.translate(-d*WING,-AXLE);
+        leaf(g,img,d,WING,-375,345,750);
+      });
+      const u=step(t,10.49,11.36);
+      if(u>0)scope(g,()=>{
+        g.translate(d*WING,0);g.scale(u,1);g.translate(-d*WING,0);
+        leaf(g,img,d,53,-375,WING-53,750);
+      });
+      if(seal>0)scope(g,()=>{
+        g.translate(d*53,0);g.scale(seal,1);g.translate(-d*53,0);
+        leaf(g,img,d,0,-375,53,750);
+      });
+    }
+    // Retract the last pair of split doors along the rim of the reactor.
+    const door=step(t,10.34,10.95)*(1-step(t,11.08,11.71));
+    if(door>0)for(const d of [-1,1])scope(g,()=>{
+      g.translate(d*53*(1-door),0);g.globalAlpha*=step(t,10.34,10.71)*(1-step(t,11.07,11.7));
+      leaf(g,img,d,53,-180,48,216);
+    });
+  }
+  function assembly(g,t,img,frame,frames,jet,w,reduced){
+    const rig=mechanism(t);
+    scope(g,()=>{
+      g.scale(w/1050,w/1050);
+      chassis(g,frame,frames,jet,rig,t,w);
+      rack(g,t,rig,reduced);
+      // The F-22 carries a telescoping yoke. Keep the folded wings
+      // captured on both rails until each locking pin bottoms out.
+      const yoke=step(t,7.18,8.26)*(1-step(t,9.91,10.31));
+      if(yoke>0)for(const d of [-1,1]){
+        const root=AXLE-461*(1-step(t,7.18,8.26));
+        for(const s of [-1,1]){
+          const start=step(t,7.8,8.25)*88;
+          ram(g,start*d,root+s*28,rig.axisX*d,rig.axisY+s*28,12*yoke);
         }
       }
+      wings(g,frame,t,rig,reduced);
+      plating(g,img,rig,t);
+    });
+    for(const k of [0,1,2]){
+      if(t<foldAt[k])continue;
+      const p=jet[k],src=carriage(t,k,p);
+      const retract=step(t,[5.26,5.51,7.29][k],[6.46,6.68,8.41][k]);
+      if(retract>=1)continue;
+      const fold=rig.fold[k];
+      scope(g,()=>{
+        g.translate(src.x,src.y);
+        g.rotate(src.r);g.scale(p.w,p.w);
+        // The casings telescope lengthwise onto the exposed modules.
+        g.scale(1+.35*retract,1-retract);
+        donor(g,k,frames[k],frame,fold,step(t,foldAt[k]+.36,foldAt[k]+1.19),retract);
+      });
     }
   }
   function label(g,x,y,str,accent,u,sub){
@@ -197,15 +414,16 @@ window.IronGame.Trident=(function({Data:D,Stages,Operations:Ops}){
   }
   function draw(g,s,player,shadow){
     const W=D.WIDTH,H=D.HEIGHT,t=s.clock,mid=H*.413;
+    const frame=sheet(Stages.hull('tridentFrame'));
     const frames=jets.map(k=>sheet(Stages.hull(k))),img=sheet(Stages.hull('trident'));
     const {width:w,top}=Ops.geometry(D.BOSSES.trident);
-    const jet=frames.map((_,i)=>pose(Math.min(t,5.21),i));
+    const jet=frames.map((_,i)=>pose(Math.min(t,5.04),i));
     Stages.draw(g,s);
     player(s);
     if(!img || frames.some(f=>!f))return;
-    if(t>.22 && t<5.21)parts(img,frames,true);
-    const zoomOut=ease((t-9.74)/1.42);
-    const shudder=s.reduced?0:Math.exp(-6*Math.abs(t-9.82))*6;
+
+    const zoomOut=ease((t-12.74)/1.42);
+    const shudder=s.reduced?0:Math.exp(-6*Math.abs(t-12.82))*6;
     g.save();
     g.globalAlpha*=(.33*ease(t/.7))*(1-zoomOut);
     g.fillStyle='#00112b';g.fillRect(0,0,W,H);g.restore();
@@ -219,25 +437,31 @@ window.IronGame.Trident=(function({Data:D,Stages,Operations:Ops}){
       roll+=u*[-.135,.11,.124][i]*factor;
       titles.push([u,names[i],['TWIN DRIVES','CANARD SPINE','WING ARMOR'][i],accents[i]]);
     }
-    const grip=ease((t-5.7)/.9)*(1-ease((t-7.08)/1.12));
-    view*=1+(s.reduced?.055:.24)*grip;
+    // Track the transfer across both joints in one continuous move.
+    const travel=step(t,7.79,9.18);
+    const close=step(t,5.55,6.94)*(1-travel);
+    const pin=travel*(1-step(t,9.94,11.36));
+    const pan=s.reduced?0:1;
+    view+=pan*(2.16*close+1.82*pin-.58*sin(PI*travel));
+    cy-=pan*close*33;
+    cx+=pan*pin*57;
+    roll+=pan*(close*.105-pin*.08);
     const width=mix(312,w,zoomOut),base=mix(mid,top,zoomOut);
     g.save();g.translate(W/2+shudder*sin(t*147),base+shudder*cos(t*126));
     g.rotate(roll);g.scale(view,view);g.translate(-cx,-cy);
-    if(t<5.21){
-      for(let k=0;k<3;k++){
-        if(!s.reduced)for(let j=3;j>0;j--)plane(g,pose(t-.026*j,k),frames[k],t,k,.069);
+    if(t<11.79){
+      if(t<5.04)for(let k=0;k<3;k++){
+        if(!s.reduced && t<1.74)for(let j=3;j>0;j--)plane(g,pose(t-.026*j,k),frames[k],t,k,.069);
         plane(g,jet[k],frames[k],t,k);
         wave(g,jet[k].x,jet[k].y,82,(t-1.28-k*.155)/.98,.62);
       }
-    } else if(t<8.79) {
-      docking(g,t,img,frames,jet,width,s.reduced);
+      assembly(g,t,img,frame||img,frames,jet,width,s.reduced);
     } else {
       const height=width/1.4;
-      shadow(img,12,37,width,height,.52*ease((t-8.79)/1.62));
+      shadow(img,12,37,width,height,.52*ease((t-11.79)/1.62));
       g.drawImage(img,-width/2,-height/2,width,height);
-      exhaust(g,0,-height*.456,width,.94*ease((t-8.79)/.52),s.time);
-      const a=ease((t-8.96)/.77),r=ease((t-9.74)/.97);
+      exhaust(g,0,-height*.456,width,.94*ease((t-11.79)/.52),s.time);
+      const a=ease((t-11.96)/.77),r=ease((t-12.74)/.97);
       wave(g,0,-height*.078,380,r);
       light(g,0,-height*.078,13+4*sin(s.time*6)+98*(a-r),'#55ffed',a*(1-.23*r));
       if(!s.reduced){
@@ -249,11 +473,11 @@ window.IronGame.Trident=(function({Data:D,Stages,Operations:Ops}){
       }
     }
     g.restore();
-    const alpha=ease(t/.5)*ease((11.97-t)/1.11);
+    const alpha=ease(t/.5)*ease((14.97-t)/1.11);
     g.fillStyle='#071021';g.fillRect(0,0,W,12*alpha);g.fillRect(0,H-12*alpha,W,12*alpha);
     for(const [u,n,sub,col] of titles)label(g,W/2,H*.76,n,col,u,sub);
-    label(g,W/2,H*.765,'TRIDENT','#ffcc74',ease((t-10.09)/.41)*ease((12.37-t)/.68),'JOINT TEST FLIGHT   /   OVERRIDE');
-    if(t>10.38)hp(g,null,ease((t-10.38)/.58));
+    label(g,W/2,H*.765,'TRIDENT','#ffcc74',ease((t-13.09)/.41)*ease((15.37-t)/.68),'JOINT TEST FLIGHT   /   OVERRIDE');
+    if(t>13.38)hp(g,null,ease((t-13.38)/.58));
   }
-  return {draw,hp,detail,pose,sheet};
+  return {draw,hp,detail,pose,sheet,mechanism};
 })(window.IronGame);

@@ -4086,16 +4086,36 @@ test('교신을 놓치면 강행 돌파해야 하며 부분 기록과 검수 장
   assert.deepEqual(demo.story.secured,[]);
 });
 
-test('트라이던트의 세 비행체는 12.4초 조립 후 같은 위치에서 교전을 시작한다',()=>{
+test('합체는 접힘, 동체 체결, 좌우 축 고정, 외장 폐쇄 순이며 시계만으로 복구된다',()=>{
+  require('../js/trident.js');
+  const rig=IronGame.Trident.mechanism;
+  assert.deepEqual(rig(1).fold,[0,0,0]);
+  assert.deepEqual(rig(5.3).fold,[1,1,1]);
+  const frozen=rig(9.65);
+  for(let i=0;i<=1540;i++){
+    const a=rig(i/100), b=rig((i+1)/100);
+    assert.ok(a.gap>=0 && a.gap>=b.gap);
+    if(a.spread>0) assert.equal(a.gap,0);
+    if(a.latch>0) assert.equal(a.spread,1);
+    if(a.cover>0) assert.equal(a.latch,1);
+    if(a.seal>0) assert.equal(a.slide,0);
+    assert.ok(Math.hypot(a.axisX-b.axisX,a.axisY-b.axisY)<9);
+  }
+  assert.deepEqual(rig(9.65),frozen);
+  assert.equal(rig(11.79).seal,1);
+  assert.equal(rig(11.79).axisX,180);
+});
+
+test('트라이던트의 세 비행체는 15.4초 조립 후 같은 위치에서 교전을 시작한다',()=>{
   const save=P.load({selectedSuit:'kizaru',selectedStage:1});
   const s=C.start(save,{review:true,pace:1,encounter:3,part:12});
   assert.equal(s.phase,'approach');
   assert.equal(s.waveSeed,'trident');
-  assert.equal(s.arrival.duration,12.4);
+  assert.equal(s.arrival.duration,15.4);
   const index=C.section(s);
   assert.equal(C.reviewRoute(s.map)[index-1].id,'link_rafale');
   assert.equal(C.reviewRoute(s.map)[index+1].id,'usa_f47');
-  for(let n=0;n<371;n++) {
+  for(let n=0;n<461;n++) {
     C.advance(s,1/30);
     assert.ok(!s.boss && !s.shots.length && !s.bullets.length && !s.hazards.length);
   }

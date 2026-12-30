@@ -1,8 +1,8 @@
 # ROSTER RIFT · 로스터 리프트
 
-**v10.1.1 · 제3차 세계대전 〈두 번째 섬광〉**　구조등을 켠 뒤 두 번째 발사를 보고한 사람은 당신입니다. 참전을 결정한 나라들이 이 보고를 믿었습니다. 규슈 앞바다에서 저궤도까지 사라진 한 프레임을 쫓아, 두 번째 보복을 막으세요.
+**v10.1.2 · 제3차 세계대전 〈두 번째 섬광〉**　구조등을 켠 뒤 두 번째 발사를 보고한 사람은 당신입니다. 참전을 결정한 나라들이 이 보고를 믿었습니다. 규슈 앞바다에서 저궤도까지 사라진 한 프레임을 쫓아, 두 번째 보복을 막으세요.
 
-[바로 플레이](https://roster-rift.geonyeonggo6.chatgpt.site/?v=10.1.1) · [한국어 원화 서사집](https://roster-rift.geonyeonggo6.chatgpt.site/SecondFlash-KR.html) · [합체부터 첫 교전까지 16.8초](https://roster-rift.geonyeonggo6.chatgpt.site/Trident.mp4) · [이전 버전 플레이 영상](https://roster-rift.geonyeonggo6.chatgpt.site/SecondFlash.mp4) · [스포일러 포함 5막 원안](docs/SECOND-FLASH.md)
+[바로 플레이](https://roster-rift.geonyeonggo6.chatgpt.site/?v=10.1.2) · [한국어 원화 서사집](https://roster-rift.geonyeonggo6.chatgpt.site/SecondFlash-KR.html) · [합체부터 첫 교전까지 19.8초](https://roster-rift.geonyeonggo6.chatgpt.site/Trident.mp4) · [이전 버전 플레이 영상](https://roster-rift.geonyeonggo6.chatgpt.site/SecondFlash.mp4) · [스포일러 포함 5막 원안](docs/SECOND-FLASH.md)
 
 **랜턴은 구조선단 호송대장의 호출부호입니다.** 출격할 때 선택한 캐릭터가 끝까지 그 역할을 맡습니다. 현재 공개한 캐릭터는 키자루이며 다른 여섯 명의 잠금은 유지합니다. 무전과 메뉴는 영어로 표시합니다.
 
@@ -10,7 +10,7 @@
 
 대기권에서 미국 보스의 장갑이 찢어지면 연기가 피어오릅니다. 본체 세 곳에 불이 붙으면 남은 내구도가 20% 이하입니다.
 
-**합체 장면을 보려면** 캐릭터를 고르고 **Dev mode → Cape → TRIDENT**로 들어가세요. 시연 기본 속도는 2×입니다. 모드 상단의 속도 버튼으로 1×를 고르면 12.4초 동안 세 기체가 분리되고 재결합하는 과정을 볼 수 있습니다. 이 보스의 체력바는 본체 내구도를, 오른쪽의 세 표시는 좌우 무장과 엔진 상태를 보여 줍니다.
+**합체 장면을 보려면** 캐릭터를 고르고 **Dev mode → Cape → TRIDENT**로 들어가세요. 시연 기본 속도는 2×입니다. 모드 상단의 속도 버튼으로 1×를 고르면 15.4초 동안 날개를 접고 장갑을 열어 동체와 양쪽 날개축을 고정하는 과정을 볼 수 있습니다. 이 보스의 체력바는 본체 내구도를, 오른쪽의 세 표시는 좌우 무장과 엔진 상태를 보여 줍니다.
 
 **이어하기**는 브라우저와 기기별로 저장합니다. 작전 지도에서 규슈, 태평양, 황혼, 발사장, 대서양의 다섯 지점 중 열린 곳을 누르세요. **Resume**은 해당 지점에 들어섰을 때의 전투력과 증언, 경과 시간을 불러옵니다. 경로 중간에서 종료하면 직전 지점부터 다시 시작합니다. 난이도와 파일럿마다 구분하며 Dev mode는 기록을 남기지 않습니다.
 
