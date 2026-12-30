@@ -509,7 +509,7 @@ window.IronGame = window.IronGame || {};
   }
 
   function setBgmIntensity(mode,mid=false) {
-    if (mode!=='normal' && mode!=='intense') return intensity;
+    if (mode!=='normal' && mode!=='intense' && mode!=='intercept') return intensity;
     intensity=mode;
     bossCue=mid?'crisis':'abyss';
     syncBgm();
@@ -705,7 +705,10 @@ window.IronGame = window.IronGame || {};
       layer(last+.095,water?'depth':air?'dive':'gravel',.32,.81);
     }
     layer(.016,contact[kind]?.[0]||'plate',.47,.86);
-    if (id==='usa_apache') {
+    if (id==='usa_af1') {
+      for (let i=0;i<4;i++) layer(.14+i*.22,'turbine',.29,1.2-i*.18);
+      layer(1.22,'thunder',.54,.75);
+    } else if (id==='usa_apache') {
       banks.brakeRotor ||= window.IronGame.Synthesis.brakeRotor(ctx);
       layer(0,'brakeRotor',.92,1/shape);
       layer(0,'brake',.59,1.36);
@@ -743,7 +746,7 @@ window.IronGame = window.IronGame || {};
   function syncBgm() {
     if (!ctx || !unlocked) return;
     const active=!muted && !document.hidden && musicLevel>0;
-    const key=menuActive?'title':bgmActive && sectorKey?(intensity==='intense'?bossCue:sectorKey):null;
+    const key=menuActive?'title':bgmActive && intensity!=='intercept' && sectorKey?(intensity==='intense'?bossCue:sectorKey):null;
     syncSector(active?key:null);
     mix(bgmGain,active && key?cfg.music*musicLevel*(flying?.18:1):0,active?.05:.008);
   }
@@ -889,6 +892,22 @@ window.IronGame = window.IronGame || {};
       case 'vanish':
         playNoise(.52,.19,'bandpass',5200,130,0);
         playTone('sine',1500,68,.46,.135,0);
+        break;
+      case 'radio':
+        playNoise(.73,.115,'bandpass',2020,890,0);
+        for(const t of [0,.16,.66]) playTone('sine',1040,1030,.077,.115,t);
+        break;
+      case 'jumbo':
+        foley('turbine',.56,.68);
+        foley('gust',.47,.82,.24);
+        playNoise(1.35,.24,'lowpass',135,1170,0);
+        playTone('sine',51,78,1.23,.245,0);
+        break;
+      case 'command':
+        foley('thunder',.65,.83);
+        foley('plate',.48,.72);
+        playTone('sine',138,33,1.11,.31,.02);
+        playNoise(.64,.19,'bandpass',3520,162,.03);
         break;
       case 'glitch':
         for (let i=0;i<7;i++) {

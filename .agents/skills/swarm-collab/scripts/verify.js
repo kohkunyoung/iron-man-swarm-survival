@@ -255,12 +255,12 @@ if (failures.length === 0) {
     }
     assert(D.actions(D.SUITS.gojo).map(k=>k.key+k.cost).join('/')==='Q10/W20/E30/R40', 'Expected four Gojo techniques');
     const route = D.CHAPTERS.flatMap(ch=>ch.bosses);
-    const all = D.CHAPTERS.flatMap(ch=>ch.sectors.flatMap(sec=>[sec.midboss,sec.boss]));
+    const all = D.CHAPTERS.flatMap(ch=>ch.sectors.flatMap(sec=>[sec.midboss,sec.boss,sec.encore].filter(Boolean)));
     const assets=IG.Stages.paths;
     const codes='KOR USA JPN CHN RUS EUR ISR IND GBR TUR AUS SWE BRA FRA DEU ITA ESP NLD NOR FIN POL UKR CZE SRB CHE AUT ROU SVK BEL DNK GRC PAK TWN IRN SGP IDN ARE PRK ZAF EGY CAN ARG CHL';
     assert(D.CHAPTERS.map(ch=>ch.code).join(' ')===codes,'Mission order changed, check saved indices');
     assert(D.CHAPTERS.every(ch=>IG.Globe.sites[ch.code]?.length===2),'Incomplete mission location data');
-    assert(D.CHAPTERS.length===43 && all.length===344 && new Set(all).size===344 && Object.keys(D.BOSSES).length===344,'Incomplete campaign');
+    assert(D.CHAPTERS.length===43 && all.length===345 && new Set(all).size===345 && Object.keys(D.BOSSES).length===345,'Incomplete campaign');
     assert(new Set(all.map(id=>D.BOSSES[id].hull)).size===all.length,'Each encounter requires dedicated hull art');
     assert(D.BOSS_SCALE>=10 && D.SPEEDS.includes(2) && D.REVIEW_SPEEDS.includes(4),'Missing pace or durability settings');
     const art=['tricks','rush','orbit',...Object.values(D.SUITS).filter(s=>s.tech).flatMap(s=>[s.id+'Action',s.id+'Reaction']),'runway','flags','blast','foam',...Object.keys(D.SUITS).flatMap(id=>[id+'Flight',id+'Portrait'])];
@@ -276,7 +276,8 @@ if (failures.length === 0) {
         assert([sec.before,sec.after].every(arr=>arr.some(k=>D.medium(D.HULLS[k])==='air')),'Missing flight formation '+sec.art);
         assert(!charts.has(sec.art) && (assets[sec.art] || sec.art===ch.art+'_'+i),'Missing or repeated stage '+sec.art);
         charts.add(sec.art);
-        for (const id of [sec.midboss,sec.boss]) {
+        assert(sec.encore===(ch.code==='USA' && i===3?'usa_af1':undefined),'Unexpected encore');
+        for (const id of [sec.midboss,sec.boss,sec.encore].filter(Boolean)) {
           const b=D.BOSSES[id];
           assert(b?.name && b.hp>=58000 && b.country===ch.code && b.branch===i && b.mid===(id===sec.midboss),'Invalid boss '+id);
           assert(b.arms && D.HULLS[b.hull] && (IG.Atlas[b.hull] || assets[b.hull]),'Missing hull or profile '+id);
@@ -353,7 +354,8 @@ if (failures.length === 0) {
       assert(demo.boss?.attack==='launch' && demo.boss.launch>0 && demo.boss.launch<=10 && !demo.strike,'Missing Virginia countdown');
       IG.Campaign.advance(demo,2);
       assert(demo.strike?.age>0 && demo.strike.age<5.3,'Missing Virginia strike');
-      IG.Campaign.advance(demo,57.5);
+      IG.Campaign.advance(demo,72);
+      assert(demo.reviewed.at(-1).id==='usa_af1' && demo.victory && demo.settlements===1,'Missing hidden finale');
       assert(demo.mode==='result' && !('score' in demo) && demo.lives===3,'Review did not end safely');
     } catch (err) {
       failures.push('Headless gameplay smoke test error: ' + err.stack);

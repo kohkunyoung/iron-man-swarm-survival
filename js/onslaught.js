@@ -32,6 +32,18 @@ window.IronGame.Onslaught=(function({Data:D,Audio:A,Tactics:T}) {
       b.timer=3.75;
       A.overdrive(b.def,'charge');
       switch(role) {
+        case 'eagle':
+          // Red-white-blue reactor crown. The two outer lanes close first,
+          // then the center. Retreat through the previously marked openings.
+          for (const p of mounts) {
+            const side=p.index===0?-1:1;
+            mark('ion',p,.5+side*.31,1,1.07,16);
+            mark('ion',p,.5-side*.23,1,2.45,13);
+          }
+          for (const i of [-1,0,1])
+            mark('sonic',core,flip(.5+.22*i),.76+.065*i,1.46+.24*i,54,{bend:i*77});
+          mark('ion',core,.5,1,2.48,15);
+          break;
         case 'howitzer': {
           // A single gun round detonates at its lock, sending staggered
           // explosions sideways down the line. Never shoot from empty air.

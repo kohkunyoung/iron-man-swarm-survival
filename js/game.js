@@ -291,7 +291,8 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
     const speed=s.pace!==1 && !s.review?' · '+s.pace+'×':'';
     set(dom.hudStage,s.map.code+' '+(s.encounter+1)+'/'+s.map.bosses.length+speed);
     const showBoss=['approach','warning','flyby','boss'].includes(s.phase) || s.wreck;
-    set(dom.hudBoss,showBoss?(s.boss?.def||D.BOSSES[s.waveSeed]).name:'');
+    const classified=s.phase==='approach' && s.waveSeed==='usa_af1' && s.cutIns && s.clock<4.65;
+    set(dom.hudBoss,showBoss && !classified?(s.boss?.def||D.BOSSES[s.waveSeed]).name:'');
     if (s.review) {
       const part=Campaign.section(s), b=s.boss;
       const name=b?.attack && D.attackName(b.def,b.attack);
@@ -304,10 +305,10 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
       set(dom.hudBest,String(s.reviewed.reduce((sum,r)=>sum+r.moves.length,0)));
       set(dom.hudLives,'INVULN');
       set(dom.hudGraze,b?b.round+'/'+b.program.length:'');
-      set(dom.reviewIndex,s.sector.title+' · '+String(part+1).padStart(2,'0')+'/16');
+      set(dom.reviewIndex,s.sector.title+' · '+String(part+1).padStart(2,'0')+'/'+Campaign.stops(s));
       set(dom.reviewAction,action);
       set(dom.btnReviewSpeed,s.pace+'×');
-      dom.btnReviewNext.disabled=part>=15;
+      dom.btnReviewNext.disabled=part>=Campaign.stops(s)-1;
       return;
     }
     set(dom.hudTime,D.clock(s.elapsed));
@@ -369,7 +370,7 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
   }
   function resumeCue() {
     if (s.boss?.def.id==='usa_apache' && !s.boss.dead) A.rotor(true);
-    if (s.phase==='approach') A.approach(s.waveSeed,s.clock,s.pace);
+    if (s.phase==='approach' && s.waveSeed!=='usa_af1') A.approach(s.waveSeed,s.clock,s.pace);
     if (s.phase==='flyby') A.flyby(s.clock,s.pace);
     if (s.wreck) A.defeat(s.wreck.boss.def.id,s.wreck.age,s.pace);
     if (s.falling) A.defeat(s.falling.def.id,s.clock,s.pace);
@@ -425,7 +426,7 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
   function seek(delta) {
     if (s.mode!=='playing' || !s.review) return;
     const index=Campaign.section(s)+delta;
-    if(index<0 || index>=s.map.sectors.length*4) return;
+    if(index<0 || index>=Campaign.stops(s)) return;
     A.stopBgm();clearInput();
     Campaign.jump(s,index);
     A.startBgm();resumeCue();
@@ -455,7 +456,7 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
     dom.resultStats.innerHTML='<div class="debrief">'+(s.victory?
       (s.continues?'MISSION COMPLETE':s.misses?'ONE CREDIT CLEAR':'NO MISS CLEAR')+' &nbsp; · &nbsp; '+s.summary.rate+'% DESTROYED':
       lost?'VIRGINIA LAUNCHED · FLEET LOST':s.map.code+' &nbsp; / &nbsp; '+(s.sector?.title||s.map.zone))+'</div>'+[
-      ['Pilot',s.suit.call],['Mission',s.map.country],['Bosses',s.defeated.length+' / '+s.map.bosses.length],['Kills',s.kills],['Parts destroyed',s.parts],
+      ['Pilot',s.suit.call],['Mission',s.map.country],['Bosses',s.defeated.length+' / '+(s.map.bosses.length+Number(s.waveSeed==='usa_af1'))],['Kills',s.kills],['Parts destroyed',s.parts],
       ['Critical hits',s.criticals],['Grazes',s.grazes],['Skills used',s.uses],['Continues',s.continues],['Best time',bestTime()]
     ].map(([label,n])=>'<div class="stat"><span>'+label+'</span><strong>'+n+'</strong></div>').join('');
     dom.resultModal.hidden=false;

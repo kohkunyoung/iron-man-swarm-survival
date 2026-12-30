@@ -4,6 +4,7 @@ window.IronGame.Stages = (function () {
   'use strict';
 
   var paths = {
+    usa_clouds:'art/usa_clouds.webp', usa_af1:'art/usa_af1.webp',
     usa_fury:'art/usa_fury.webp',
     usa_zone00:'art/usa_zone00.webp', usa_zone01:'art/usa_zone01.webp',
     usa_zone02:'art/usa_zone02.webp', usa_zone03:'art/usa_zone03.webp',
@@ -153,7 +154,7 @@ window.IronGame.Stages = (function () {
     ['usa_units','usa_stryker','usa_bradley'],
     ['outlet','usa_ocean','usa_burke','usa_hornet','usa_units','usa_deck'],
     ['usa_units','usa_raptor','usa_valkyrie','usa_f117','usa_bomb','usa_impact'],
-    ['usa_units','usa_raptor','usa_valkyrie','usa_f47_escort']
+    ['usa_units','usa_raptor','usa_valkyrie','usa_f47_escort','usa_af1','usa_clouds']
   ];
   function fileFor(id) {
     const key=id==='usa_fury'?id:D.BOSSES[id]?.hull || id;
@@ -300,7 +301,7 @@ window.IronGame.Stages = (function () {
     usa_f117:[360,352],usa_valkyrie:[360,350],usa_raptor:[592,800],usa_f47_escort:[448,303],
     flights:[864,576],battery:[1536,1024],fordGun:[384,384],
     usa_apache:[512,768],usa_abrams:[254,393],usa_sub:[300,630],usa_ford:[1561,1008],
-    usa_raider:[895,240],usa_fury:[398,507],usa_f47:[1180,590]
+    usa_raider:[895,240],usa_fury:[398,507],usa_f47:[1180,590],usa_af1:[820,820]
   };
   const reserveKeys=Object.keys(reserveSizes);
   function reserve(key) {

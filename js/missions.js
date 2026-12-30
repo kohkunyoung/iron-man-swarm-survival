@@ -9,7 +9,7 @@
     kor_aegis:'destroyer', jpn_izumo:'carrier', jpn_asev:'destroyer', chn_sichuan:'carrier',
     chn_fujian:'carrier', rus_nakhimov:'destroyer', eur_pang:'carrier', isr_saar:'destroyer',
     usa_apache:'rotor', usa_sub:'sub', usa_abrams:'tank', usa_ford:'carrier', usa_raider:'bomber',
-    usa_f47:'jet', usa_raptor:'jet', usa_valkyrie:'drone'
+    usa_af1:'command', usa_f47:'jet', usa_raptor:'jet', usa_valkyrie:'drone'
   };
   function sheet(prefix,kinds) {
     kinds.split(' ').forEach((kind,i)=>{fleet[prefix+i]=kind;});
@@ -49,7 +49,7 @@
     helix:'Twin spiral', siege:'Mortar barrage', hunt:'Intercept', escort:'Strike flight', squall:'Drifting mines',
     surf:'Torpedo spread', veil:'Stealth run', relay:'Ripple fire', carpet:'Bombing run', aegis:'Interceptor screen',
     salvo:'Cluster rockets', emals:'Three launch rails', cannon:'Main gun', carrier:'Reactor beam', sentinel:'Wing pulse',
-    virginia:'Torpedoes', longbow:'Hellfire missiles', pincer:'Bunker busters'
+    executive:'Command fortress', virginia:'Torpedoes', longbow:'Hellfire missiles', pincer:'Bunker busters'
   };
   const sea=['sub','patrol','frigate','destroyer','carrier','landing'];
   const air=['jet','prop','rotor','command','transport','bomber','drone'];
@@ -112,6 +112,8 @@
     D.STEALTH[h]={color,cut,period,n};
   });
   const moveNames={
+    honorGuard:'Honor guard',engineWash:'Turbine vortex',redline:'Crossing beams',
+    starfall:'Flare curtain',skyNet:'Interceptor net',salute:'Twenty-one gun salute',
     blindside:'Blindside',mirror:'Ghost pincer',afterburn:'Silent pass',
     flanks:'Coaxial sweep',salvoArc:'Ranging shells',canister:'Airburst canister',
     deckVLS:'Rolling launch',ciws:'Phalanx fire',overwatch:'Combat air patrol',
@@ -123,6 +125,7 @@
   };
   // Cinematic attacks are separate from the base 3 / 6 move bags.
   D.rageProfile=def=>{
+    if (def.id==='usa_af1') return 'eagle';
     if (def.id==='usa_f47') return 'prism';
     if (def.id==='usa_ford') return 'reactor';
     if (def.pattern==='emals') return 'rails';
@@ -138,7 +141,7 @@
     return 'break';
   };
   const fullFire={
-    prism:'Prism lattice', reactor:'Twin reactor sweep', rails:'Triple catapult', trench:'Deep-water rupture',
+    eagle:'Eagle storm', prism:'Prism lattice', reactor:'Twin reactor sweep', rails:'Triple catapult', trench:'Deep-water rupture',
     flight:'All decks launch', broadside:'Rolling broadside', howitzer:'Siege cannon',flak:'Skyburst',
     battery:'Saturation volley',rotor:'Cyclone strike',carpet:'Fire corridor',phantom:'Phantom cross',break:'Sonic break'
   };
@@ -424,4 +427,11 @@
     ['Magellan Strait','f0 f2 r2',['Piloto Pardo','v9_11','rake'],['Almirante Cochrane','v11_0','hounds']],
     ['Andes Crossing','r11 w7 j0',['F-5E Tiger III','w7','hunt'],['F-16 Block 50M','v15_4','helix']],
     ['Pacific Construction','r11 f0 f15',['Pillán II','v14_3','rake'],['Escotillón IV','v6_13','escort']]);
+  // Append the hidden encounter without renumbering any existing hulls,
+  // changing the four public sectors or spoiling the reveal in the lobby.
+  const final=D.CHAPTERS.find(ch=>ch.code==='USA').sectors[3];
+  final.encore='usa_af1';
+  D.BOSSES[final.encore]={id:final.encore,name:'Air Force One',hull:final.encore,
+    pattern:'executive',arms:arms.executive,kind:'command',medium:'air',branch:3,
+    index:serial++,country:'USA',world:false,mid:false,hp:24500*D.BOSS_SCALE,intro:7.2};
 })(window.IronGame.Data);

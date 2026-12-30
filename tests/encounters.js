@@ -15,7 +15,7 @@ async () => {
       C.jump(s,branch*4);
       await artReady(s.chart,sector.art,...sector.escorts,sector.midboss,sector.boss,'blast','foam','wreck','combat','elements','badges');
       if([sector.midboss,sector.boss].some(id=>D.BOSSES[id].kind==='carrier')) await artReady('flights');
-      if(map.code==='USA' && branch===3) await artReady('kizaruReaction');
+      if(map.code==='USA' && branch===3) await artReady('kizaruReaction','usa_af1','usa_clouds');
       if (sector.art==='usa_harbor') await artReady('usa_ocean','outlet');
       const chart=Stages.hull(s.chart);
       check(chart.width>=300 && chart.height>=500,sector.art+' chart size '+chart.width+'×'+chart.height);
@@ -36,8 +36,8 @@ async () => {
       const hash=t.getImageData(0,0,16,24).data.reduce((v,n)=>Math.imul(v,31)+n|0,0);
       check(!charts.has(hash),'Repeated map '+sector.art);
       charts.add(hash);
-      for(const [k,id] of [sector.midboss,sector.boss].entries()) {
-        C.jump(s,branch*4+1+k*2);
+      for(const [k,id] of [sector.midboss,sector.boss,sector.encore].filter(Boolean).entries()) {
+        C.jump(s,k===2?16:branch*4+1+k*2);
         const def=D.BOSSES[id], intro=def.intro||D.FLYBY_DURATION;
         const ship=Stages.hull(id);
         check(!!ship && ship.width>=42 && ship.height>=45,'Missing ship '+id);
@@ -83,6 +83,6 @@ async () => {
       }
     }
   }
-  check(charts.size===12 && seen.size===8,'Missing encounters');
+  check(charts.size===12 && seen.size===9,'Missing encounters');
   return charts.size+' CHARTS / '+seen.size+' ENCOUNTERS OK';
 }

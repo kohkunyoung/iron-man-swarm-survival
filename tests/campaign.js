@@ -148,7 +148,7 @@ async id => {
         check(p.x>=12 && p.x<=D.WIDTH-12 && p.y>=24 && p.y<=D.HEIGHT-23 && Number.isFinite(s.elapsed) && !('score' in s),'좌표·비행시간');
       }
       for (const code of held) key(code,false);
-      check(s.mode==='result' && s.victory && s.settlements===1 && s.defeated.join()===map.bosses.join(),
+      check(s.mode==='result' && s.victory && s.settlements===1 && s.defeated.join()===map.bosses.concat('usa_af1').join(),
         map.code+' 단독 임무 실패, 파괴 '+s.defeated+' 잔기 '+s.lives);
       check(document.querySelector('#result-title').textContent===map.code+' MISSION CLEAR','임무 종료');
       kills+=s.kills; parts+=s.parts; misses+=s.misses; hazards+=s.hazardCount;
@@ -167,7 +167,7 @@ async id => {
   }
   check(rear,'Missing rear ambush');
   check(mids.size===4 && mids.has('usa_apache') && mids.has('usa_sub'),'중간보스 누락');
-  check(visited.size===1 && summaries.size===1 && warnings.size===8 &&
+  check(visited.size===1 && summaries.size===1 && warnings.size===9 && warnings.has('usa_af1') &&
     D.CHAPTERS[1].sectors.every(v=>warnings.has(v.midboss) && warnings.has(v.boss)),'미국 보스 소개 누락');
   check(hazards===16,'기습 무기 누락 '+hazards);
   check(['turret','gunboat','heavy'].every(k=>ground.has(k)) && formations && parts && uses,'공격 및 보급 누락');

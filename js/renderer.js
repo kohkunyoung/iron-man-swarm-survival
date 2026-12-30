@@ -567,7 +567,15 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
     } else if (b.mid) US.apache(g,b,ship,time,reduced);
     else if (b.def.pattern==='cannon') US.tank(g,b,ship,false,open,reduced);
     else {
-      g.drawImage(ship,round(x-w/2),round(y-h/2),round(w),round(h));
+      if (b.def.id==='usa_af1') {
+        g.save();g.imageSmoothingEnabled=true;
+        g.drawImage(ship,x-w/2,y-h/2,w,h);
+        for (const d of [-1,1]) {
+          const pulse=reduced?.6:Math.max(0,sin(time*8))**6;
+          if (pulse>.1) star(x+d*w*.486,y-h*.15,3+pulse*8,'#ff3657');
+        }
+        g.restore();
+      } else g.drawImage(ship,round(x-w/2),round(y-h/2),round(w),round(h));
       if (open) {
         g.save();g.translate(x,y);US.unfold(g,b,reduced,open);g.restore();
       }
@@ -582,6 +590,17 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
         disc(o.x,o.y,10,'#150f22');
         rect(o.x-5,o.y,10,3,'#ff662a');
         disc(o.x+sin(time*12)*4,o.y-8-time*35%28,6,'#241f3ccc');
+        continue;
+      }
+      if (b.def.id==='usa_af1' && t.index!==3) {
+        const r=w*(t.index===2?.034:.032);
+        const glow=g.createRadialGradient(o.x,o.y,0,o.x,o.y,r*1.9);
+        const hot=b.exposed || b.rage;
+        glow.addColorStop(0,hot?'#ffe3a2':'#cdffff');
+        glow.addColorStop(.45,hot?'#ff4d246e':'#46deff61');
+        glow.addColorStop(1,'#479bff00');
+        disc(o.x,o.y,r*1.9,glow);ring(o.x,o.y,r,hot?'#ffa352':'#91e8ff',1.1);
+        impact(t,o);
         continue;
       }
       const core=t.index===3, color=core ? (b.exposed?'#ff346c':'#ffcd65') : t.index===2?'#94eaff':'#ffb246';
@@ -1264,6 +1283,124 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
       if (s.ultimateTime>0) Light.domain(g,s);
     }
   }
+  // The false plate deliberately shares the real debrief typography. Do not
+  // call settle(), expose the hidden HUD name, or consume any random draws.
+  function commandEntry(s) {
+    const W=D.WIDTH,H=D.HEIGHT,cx=W/2,t=s.clock,short=!s.cutIns;
+    const sat=x=>T.clamp(x,0,1), smooth=x=>sat(x)**2*(3-2*sat(x));
+    const ship=Stages.hull('usa_af1'),wing=Stages.hull('usa_raptor'),cloud=Stages.hull('usa_clouds');
+    const {width:w,top}=window.IronGame.Campaign.geometry('executive');
+    const u=smooth(short?t/2.2:(t-3.04)/3.97), exit=smooth((t-s.arrival.duration+.81)/.81);
+    const open=short?1:smooth((t-1.1)/.49);
+    g.save();
+    Stages.draw(g,s);
+    g.imageSmoothingEnabled=true;
+    if (open) {
+      g.globalAlpha=open*(1-exit)*.67;
+      rect(0,0,W,H,'#020b22');
+      g.globalAlpha=1;
+    }
+    if (!short && t<1.55) {
+      player(s);
+      const {stage}=s;
+      const summary={elapsed:s.arrival.elapsed,misses:stage.misses,rate:round(100*stage.kills/Math.max(1,stage.spawned))};
+      missionClear({...s,summary},cx,H*.44);
+      if (t>1.11) {
+        const tear=sat((t-1.11)/.44);
+        if (!s.reduced) for(let i=0;i<22;i++){
+          const y=round(H*.44-149+i*12),dx=round(tear*sin(18*i+74*t)*91);
+          g.drawImage(g.canvas,0,y,W,13,dx,y,W,13);
+          rect(0,y,W,i%3?1:3,i%2?'#50dfff91':'#ff254c7d');
+        }
+        g.globalAlpha=tear;
+        rect(0,0,W,H,'#03091b');g.globalAlpha=1;
+      }
+      g.restore();return;
+    }
+    if (!short && t<2.06) {
+      g.globalAlpha=1-smooth((t-1.55)/.51);
+      rect(0,0,W,H,'#03091b');g.globalAlpha=1;
+    }
+    // A carrier-sized shadow crosses the pilot before the nose breaks cover.
+    if (ship && !short && t>1.6 && t<4.6) {
+      const flight=smooth((t-1.6)/3);
+      g.globalAlpha=.76*sin(flight*Math.PI);
+      const span=w*(s.reduced?1.16:1.82);
+      g.drawImage(silhouette(ship),cx-span/2,(H+span)*flight-span,span,span);
+      g.globalAlpha=1;
+    }
+    if (ship && u>0) {
+      const span=w*(1+(s.reduced?0:.36*sin(u*Math.PI)));
+      const y=-w*.53+(top+8*sin(1.15*1.6)+w*.53)*u;
+      shadow(ship,cx+9,y+25,span,span,.53);
+      g.drawImage(ship,cx-span/2,y-span/2,span,span);
+      for(const d of [-1,1]) {
+        const x=cx+d*span*.486;
+        const pulse=s.reduced?.65:Math.max(0,sin(t*8))**5;
+        if(pulse>0) star(x,y-span*.15,3+pulse*9,'#ff2c48');
+      }
+    }
+    if (cloud && !short && t>2.48 && t<6.49) {
+      const part=smooth((t-3.75)/2.18);
+      g.globalAlpha=smooth((t-2.48)/1.37)*(1-part);
+      for (let i=0;i<2;i++) for (const d of [-1,1]) {
+        const span=Math.min(W,720)*(1.25+i*.26);
+        g.save();g.translate(cx+d*W*(.27+part*.64),H*(.14+i*.15+part*.24));
+        g.scale(d,1);g.rotate(-.13+.21*i+.055*d);
+        g.drawImage(cloud,-span*.5,-span*.16,span,span*.32);
+        g.restore();
+      }
+      g.globalAlpha=1;
+    }
+    if (wing && !short && t>2.51 && t<5.21) {
+      const v=sat((t-2.51)/2.7);
+      for (const d of [-1,1]) {
+        const bank=smooth((v-.41)/.57);
+        const x=cx+d*W*(.225+.4*bank),y=H*(-.1+.91*v);
+        const width=(58+37*v)*(s.reduced?.87:1);
+        g.save();g.translate(x,y);g.rotate(-d*.81*bank);
+        g.globalAlpha=smooth((t-2.51)/.52)*(1-smooth((t-4.8)/.41));
+        for(const k of [-1,1]){
+          line(k*width*.36,-10,k*width*.47,-167,1.5,'#9fe4ffa1');
+          line(k*6,-21,k*6,-91,5,'#4794ff73');
+          line(k*6,-21,k*6,-65,2,'#d0f6ff');
+        }
+        g.drawImage(wing,-width/2,-width*.675,width,width*1.35);
+        g.restore();
+      }
+    }
+    player(s);
+    if (!short && t<4.64) {
+      const y=H*.55, len=Math.min(W-34,416);
+      g.save();g.globalAlpha=smooth((t-1.55)/.19)*(1-smooth((t-4.12)/.52));
+      rect(cx-len/2,y-47,len,94,'#041025ed');
+      line(cx-len/2,y-47,cx+len/2,y-47,2,'#ff495f');
+      line(cx-len/2,y+47,cx+len/2,y+47,1,'#649ab9');
+      text('PRIORITY TRANSMISSION',cx,y-26,15,'#ff6f75');
+      if(t>1.83) text('PRESIDENT TRUMP ABOARD',cx,y+4,22,'#ffffff');
+      for(let i=-42;i<=42;i++){
+        const a=s.reduced?4:2+Math.abs(sin(i*24)*cos(.36*i+13*t))*8;
+        line(cx+i*3,y+28-a,cx+i*3,y+28+a,1,'#76dfff');
+      }
+      g.restore();
+    }
+    if (short || t>=4.65) {
+      const y=Math.max(H*.61,top+w*.5+59);
+      const stage=short?t:t-4.65;
+      g.save();
+      if(!s.reduced && stage<.29) {
+        g.globalAlpha=(1-stage/.29)**2*.68;
+        rect(0,0,W,H,'#d3f3ff');g.globalAlpha=1;
+      }
+      Entrance.nameplate(g,s,W,y,smooth(stage/.23));
+      if(short) {
+        g.globalAlpha=1-exit;
+        text('PRESIDENT TRUMP ABOARD',cx,y+64,15,'#c8eeff');
+      }
+      g.restore();
+    }
+    g.restore();
+  }
   function missionClear(s,x,y) {
     const t=s.clock, {rate,elapsed,misses}=s.summary;
     const sat=v=>Math.min(1,Math.max(0,v)), enter=s.reduced?1:sat(t/.31);
@@ -1448,6 +1585,7 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
     const W=D.WIDTH, H=D.HEIGHT;
     if (s.phase==='flyby') { Entrance.draw(g,s); return; }
     if (s.phase==='approach') {
+      if (s.waveSeed==='usa_af1') return commandEntry(s);
       const def=D.BOSSES[s.waveSeed];
       if (def.world || ['virginia','emals'].includes(def.pattern)) WorldArt.approach(g,s,shadow);
       else US.approach(g,s,shadow);

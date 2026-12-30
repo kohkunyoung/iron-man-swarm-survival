@@ -1540,6 +1540,7 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
     usa_raptor_mid:[[-.29,-.123,17],[.115,.013,21],[-.07,-.315,15]],
     usa_raider:[[-.312,-.17,15],[.148,-.06,20],[-.089,.017,15]],
     usa_fury:[[.209,-.051,15],[-.107,.064,15],[.025,-.166,14]],
+    usa_af1:[[-.29,.02,17],[.143,.071,19],[-.031,-.175,25]],
     usa_f47:[[-.205,-.017,17],[.13,.055,22],[-.063,-.17,18]]
   };
   function heat(g,x,y,r,alpha) {
@@ -1615,6 +1616,7 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
     usa_raptor_mid:[230,310,'#12c8ff','#c8ffff'],
     usa_raider:    [386,104,'#ff7d16','#ffefd2'],
     usa_fury:      [223,256,'#ff4921','#ffcd5a'],
+    usa_af1:       [386,386,'#3584eb','#ffde7b'],
     usa_f47:       [386,193,'#ae6bff','#e7faff']
   };
   function deployment(b,reduced) {
@@ -1853,6 +1855,19 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
           if(live) add('bay',66,-17+21*amount,-.44,.73);
           trace(12,9,18,49,2);trace(17,54,6,76);
           break;
+        case 'usa_af1':
+          trace(15,-15,38,16);
+          trace(38,16,144,-13);
+          if (live) {
+            add('bay',141,7+16*amount,-.14,.82);
+            rim(142,49,14);
+          }
+          if (!b.parts[2].dead) {
+            add('talon',66+26*amount,-21,.2-.7*amount,.83);
+            rim(92,87,15);
+          }
+          add('prism',29+18*lock,-95,.42-.92*lock,.81);
+          break;
         case 'usa_f47':
           // Two independent wing hinges on each side form the prism crown.
           add('prism',38+18*amount,-12,.7-.96*amount,1.15);
@@ -1864,9 +1879,9 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
       }
       g.restore();
     }
-    if(id==='usa_f47' || id==='usa_ford' || id==='usa_fury') {
-      const y=id==='usa_ford'?35:id==='usa_f47'?10:-45;
-      const r=id==='usa_f47'?32:id==='usa_ford'?18:16;
+    if(id==='usa_af1' || id==='usa_f47' || id==='usa_ford' || id==='usa_fury') {
+      const y=id==='usa_af1'?28:id==='usa_ford'?35:id==='usa_f47'?10:-45;
+      const r=id==='usa_af1'?23:id==='usa_f47'?32:id==='usa_ford'?18:16;
       g.save();g.translate(0,y);
       rim(0,0,r);
       g.rotate(reduced?0:age*1.8);

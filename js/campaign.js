@@ -321,20 +321,29 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
 
   // Each sector has four useful review stops. Seeking sets the same wave
   // cursors as live play, so later deployments, titles and cues still fire.
+  function stops(s) {
+    return s.map.sectors.length*4+Number(!!s.map.sectors.at(-1).encore);
+  }
   function section(s) {
+    if (s.sector.encore && s.waveSeed===s.sector.encore) return stops(s)-1;
     const mid=s.boss?.mid || s.falling || (s.phase==='approach' && s.waveSeed===s.sector.midboss);
     const offset=s.phase==='wave' ? (s.midDefeated?2:0) : mid?1:3;
     return s.encounter*4+offset;
   }
   function jump(s,index) {
-    if (!s.review || s.mode!=='playing' || !Number.isInteger(index) || index<0 || index>=s.map.sectors.length*4) return false;
-    s.encounter=Math.floor(index/4);
+    if (!s.review || s.mode!=='playing' || !Number.isInteger(index) || index<0 || index>=stops(s)) return false;
+    s.encounter=Math.min(s.map.sectors.length-1,Math.floor(index/4));
     const part=index%4;
     s.wreck=s.falling=s.notice=null;
     s.scroll=0;s.lag=0;s.victory=false;
     s.effects=[];s.items=[];s.shots=[];s.bullets=[];
     s.player.x=D.WIDTH/2;s.player.y=D.HEIGHT-118;s.player.safe=1;s.player.entry=0;
     wave(s);
+    if (index===s.map.sectors.length*4) {
+      s.midDefeated=true;
+      reveal(s);
+      return true;
+    }
     if (part===0) return true;
     s.midDefeated=part>1;
     s.mission=0;
@@ -545,6 +554,7 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
       if (h.mount?.dead) return false;
       if (h.signature) {
         if (!s.boss || s.boss.dead) return false;
+        if (h.pending && h.showAt && h.warn<=h.showAt) h.pending=false;
         if (h.full && !h.fired) heavy.track(s.boss,h);
         if (!h.fired) {
           h.warn-=dt;
@@ -814,6 +824,7 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
     // Bow-on Ford: side turrets, launch strips and central emitter.
     carrier:   [508,1008/1561,.362,-.013,.183,-.045,.092],
     pincer:    [492,.268,.38,-.044,.18,-.021,.065],
+    executive:[488,1,.367,.127,.237,.225,.073],
     sentinel: [570,.50,.33,.005,.10,-.16,.027]
   };
   // The two towers are scenery, never hazards. Compute the first pass of a
@@ -841,7 +852,7 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
   }
   function geometry(pattern) {
     const [maxW,aspect]=mounts[pattern];
-    const width=Math.min(maxW,D.WIDTH*.92), height=width*aspect;
+    const width=Math.min(maxW,D.WIDTH*.92,pattern==='executive'?D.HEIGHT*.48:Infinity), height=width*aspect;
     const top=Math.max(pattern==='cannon'?163:119,height/2+36);
     return {width,height,top};
   }
@@ -1008,6 +1019,7 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
     emals:['relay','scissors','scramble','lattice','stagger','gunline'],
     carrier:['reactor','catapult','broadside','deckVLS','ciws','overwatch'],
     pincer:['ghost','pincer','curtain','pods','carpetRun','scatter'],
+    executive:['honorGuard','redline','salute','skyNet','engineWash','starfall'],
     sentinel:['split','pulse','meteor','escort','barrage','twist']
   };
   function patterns(def) {return def.world ? Ops.deck(def) : repertoires[def.pattern].slice();}
@@ -1177,10 +1189,71 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
     }
     return true;
   }
+  function commandSalvo(s,b,move,sign) {
+    const [left,right,inner,core]=b.parts, W=D.WIDTH, H=D.HEIGHT;
+    const guns=[left,right].filter(p=>!p.dead);
+    const ports=guns.length?guns:[core];
+    const delay=(part,time,emit)=>b.queue.push({part,delay:time,emit});
+    const hot=b.exposed, speed=hot?238:202;
+    const down=Math.PI/2;
+    b.timer=hot?2.48:2.87;
+    if (move==='honorGuard') {
+      // Fighters dive in from the edge of the formation, not the fuselage.
+      for (const side of [-1,1]) sortie(s,{x:W*(.5+side*.397),y:-40},side,'raptor');
+      fan(s,core,5,speed,.16,aim(s,core));
+      A.signature('escort');
+    } else if (move==='redline') {
+      for (const p of ports) for (const j of [0,1]) {
+        const flank=p===core?sign:p===left?-1:1;
+        signal(s,'split',p,W*(.5+flank*(j?.31:-.29)),H,1.35+j*1.11,
+          {signature:true,mount:p,line:true,life:.41,duration:.41,radius:11,pending:!!j,showAt:1.35*D.BOSS_WARNING});
+      }
+      A.playEnemyLockOn();
+      b.timer=3.15;
+    } else if (move==='salute') {
+      // Three groups of seven, with a fresh lock between salvos.
+      for (let j=0;j<3;j++) {
+        const p=ports[j%ports.length];
+        delay(p,.18+j*.48,()=>{
+          fan(s,p,7,speed+25*j,.137,aim(s,p),'cross');
+          T.effect(s,'spark',p.x,p.y,'#ffd881',30,.16);
+          A.signature('barrage');
+        });
+      }
+    } else if (move==='skyNet') {
+      for (let j=0;j<4;j++) {
+        const p=ports[j%ports.length];
+        const h=payload(s,'intercept',p,.84+.43*j);
+        h.x1=W*(.5+sign*[-.32,.32,-.105,.105][j]);
+        h.y1=T.clamp(s.player.y+(j<2?-45:44),H*.55,H-44);
+        h.bend=(j%2?1:-1)*sign*72;
+      }
+      b.timer=3.48;
+    } else if (move==='engineWash') {
+      const motor=inner.dead?core:inner;
+      for (let j=0;j<9;j++) delay(motor,.09+j*.157,()=>{
+        motor.ports.forEach((p,i)=>{
+          const a=down+(i?1:-1)*sign*(j-4)*.162;
+          fan(s,p,hot?3:2,speed,.49,a,'cross');
+        });
+        if (!(j%3)) A.signature('pulse');
+      });
+    } else {
+      for (let j=0;j<3;j++) delay(core,.12+j*.44,()=>{
+        const gap=down+sign*(j-1)*.32;
+        for(let i=-9;i<=9;i++) {
+          const a=down+i*.16;
+          if (Math.abs(a-gap)>.19) fire(s,core,a,158+j*20,'cross');
+        }
+        A.signature('curtain');
+      });
+    }
+  }
   function salvoUSA(s,b) {
     const [left,right,engine,core]=b.parts, n=b.round++, hard=b.exposed;
     const v=254+s.threat*12, H=D.HEIGHT, W=D.WIDTH;
     const sign=n%2?1:-1, move=nextAttack(b);
+    if (b.def.pattern==='executive') return commandSalvo(s,b,move,sign);
     if (extraAttack(s,b,move,v,sign)) return;
     if (b.def.pattern==='virginia') submarine(s,b,move);
     else if (b.mid) apache(s,b,move);
@@ -1563,6 +1636,38 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
       if (s.boss && !s.boss.dead && !s.boss.cloak && s.boss.parts.some(t=>!t.dead && t.ports.some(o=>T.distance(o,p)<t.r+D.CORE))) T.damagePlayer(s);
     }
   }
+  // A false debrief is presentation only. The save, timer and equipment
+  // belong to this same sortie and only the command aircraft can settle it.
+  function reveal(s) {
+    s.waveSeed=s.sector.encore;
+    const def=D.BOSSES[s.waveSeed];
+    s.index=def.index;
+    s.phase='approach';s.clock=s.mission=0;
+    T.clear(s);s.shots=[];s.enemies=[];s.effects=[];s.skills=[];
+    s.notice=s.ray=s.mirror=null;
+    s.player.motion=null;s.player.entry=0;
+    s.arrival={duration:s.cutIns?def.intro:2.2,elapsed:s.elapsed,x:s.player.x/D.WIDTH,y:s.player.y/D.HEIGHT};
+    s.player.safe=Math.max(s.player.safe,s.arrival.duration+1.25);
+    A.setBgmIntensity('intercept');
+    if (s.cutIns) A.playEvolution();
+    else A.signature('command');
+  }
+  function commandEntry(s,dt) {
+    const a=s.arrival, t=s.clock;
+    const cue=at=>t-dt<at && t>=at;
+    if (s.cutIns) {
+      if (cue(1.13)) A.signature('glitch');
+      if (cue(1.58)) A.signature('radio');
+      if (cue(2.86)) A.signature('overtake');
+      if (cue(3.37)) A.signature('jumbo');
+      if (cue(4.65)) A.signature('command');
+    }
+    const u=T.clamp((t-(s.cutIns?1.26:0))/(s.cutIns?2.2:1.5),0,1);
+    const f=u*u*(3-2*u);
+    s.player.x=D.WIDTH*(a.x+(.5-a.x)*f);
+    s.player.y=D.HEIGHT*(a.y+(.84-a.y)*f);
+    if (cue(a.duration-1.1)) A.setBgmIntensity('intense');
+  }
   function settle(s) {
     const stage=s.stage;
     const rate=Math.round(100*stage.kills/Math.max(1,stage.spawned));
@@ -1645,7 +1750,8 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
       s.phase='salvage';s.clock=0;s.boss=null;
       s.enemies=[];T.clear(s);
     } else if (s.phase==='salvage' && s.clock>=1.08 && s.ultimateTime<=0 && !s.wreck) {
-      if (s.encounter===s.map.bosses.length-1) settle(s);
+      if (s.sector.encore && s.waveSeed===s.sector.boss) reveal(s);
+      else if (s.encounter===s.map.bosses.length-1) settle(s);
       else {
         s.phase='depart';s.clock=0;
         s.shots=[];s.effects=[];s.notice=s.ray=null;
@@ -1761,6 +1867,7 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
       s.clock+=dt;
       s.scroll+=s.map.speed*dt*.45;
       const a=s.arrival;
+      if (s.waveSeed==='usa_af1') commandEntry(s,dt);
       if (a.towers) for (const tower of a.towers)
         if (s.clock-dt<tower.at && s.clock>=tower.at) A.lightSound('mast');
       if (s.waveSeed==='usa_raider' && s.clock>=2 && a.sheltered===null) {
@@ -1818,5 +1925,5 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
       update(s,stepTime,input);
     }
   }
-  return {geometry,fordMuzzle,longbowPose,usRoute,patterns,program,tankGun,section,jump,seekAttack,start,continueRun,advance,spawnBoss,locate,spawn,fire,salvo,launchHazard};
+  return {geometry,fordMuzzle,longbowPose,usRoute,patterns,program,tankGun,stops,section,jump,seekAttack,start,continueRun,advance,spawnBoss,locate,spawn,fire,salvo,launchHazard};
 })(window.IronGame);

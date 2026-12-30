@@ -306,7 +306,7 @@ function breach(g,kind,x,u,entry) {
 function nameplate(g,s,width,y,open) {
   if (open<=0) return;
   const kind=D.branch(s.waveSeed),name=D.BOSSES[s.waveSeed].name;
-  const label=s.waveSeed===s.sector?.midboss?'MIDBOSS  //  '+s.sector.title:s.encounter===s.map.bosses.length-1?'FINAL BOSS':'BOSS  0'+(s.encounter+1);
+  const label=s.waveSeed==='usa_af1'?'REAL FINAL BOSS':s.waveSeed===s.sector?.midboss?'MIDBOSS  //  '+s.sector.title:s.encounter===s.map.bosses.length-1?'FINAL BOSS':'BOSS  0'+(s.encounter+1);
   const u=clamp((s.clock-D.plateStart(s))/D.BREAK_TIME);
   if (u===1) return;
   const entry=!u && open<1;
@@ -327,7 +327,7 @@ function nameplate(g,s,width,y,open) {
     g.lineTo(opposite,52);g.clip();
   }
   // Keep the text run present for assistive capture throughout the reveal.
-  plate(g,edge,name,label,tones[kind],open);
+  plate(g,edge,name,label,s.waveSeed==='usa_af1'?'#ffcf65':tones[kind],open);
   g.restore();
   if ((u>0 || entry) && !s.reduced) breach(g,kind,x,v,entry);
   g.restore();

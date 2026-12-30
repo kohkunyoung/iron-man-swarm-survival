@@ -5,5 +5,5 @@ set -eu
 cd "$(dirname "$0")/../art"
 montage usa_units.webp usa_stryker.webp usa_bradley.webp usa_burke.webp usa_deck.webp usa_hornet.webp usa_cargo.webp \
   usa_f117.webp usa_valkyrie.webp usa_raptor.webp usa_f47_escort.webp naval-flights.webp battery.webp ford_gun.webp \
-  usa_apache.webp usa_abrams.webp usa_sub.webp usa_ford.webp usa_raider.webp usa_fury.webp usa_f47.webp \
-  -tile 7x3 -geometry '128x128!+0+0' -background none -quality 84 usa_reserve.webp
+  usa_apache.webp usa_abrams.webp usa_sub.webp usa_ford.webp usa_raider.webp usa_fury.webp usa_f47.webp usa_af1.webp \
+  -tile 7x4 -geometry '128x128!+0+0' -background none -quality 84 usa_reserve.webp

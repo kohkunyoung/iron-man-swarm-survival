@@ -482,7 +482,24 @@ def check_ui(page, url):
     assert run('s.wreck.age')==age
     page.tap('#btn-resume')
     run('IronGame.Campaign.advance(s,1.95);tick()')
-    assert run("s.phase==='clear' && !s.wreck && s.defeated.length===4")
+    assert run("s.phase==='approach' && !s.wreck && !s.victory && s.defeated.length===4 && !s.settlements")
+    assert not page.locator('#hud-boss').inner_text()
+    run('''async () => {
+      await artReady('usa_af1','usa_clouds','usa_raptor');
+      const {Campaign:C,Renderer:R,Tactics:T}=IronGame;
+      for (const t of [.85,1.32,2.48,3.9,5.23,6.92]) {
+        C.advance(s,t-s.clock);R.renderGame(s);
+        if (s.boss || s.summary || s.victory || s.shots.length) throw Error('Early settlement');
+      }
+      for(const key of ['MISSION CLEAR','PRESIDENT TRUMP ABOARD','REAL FINAL BOSS','Air Force One'])
+        if(!printed.has(key)) throw Error('Missing reveal '+key);
+      C.advance(s,.45);tick();
+      if (s.boss.def.id!=='usa_af1') throw Error('No encore');
+      const core=s.boss.parts[3];
+      T.hit(s,core,core.max);T.hit(s,core,core.max);
+      C.advance(s,2.7);tick();
+    }''')
+    assert run("s.phase==='clear' && !s.wreck && s.defeated.length===5 && s.settlements===1")
     run("IronGame.Campaign.advance(s,3.3);tick(45)")
     assert run("s.mode==='result' && s.victory && s.map.code==='USA' && readSave().records.kizaru.wins===1")
     assert page.locator('#result-title').inner_text()=='USA MISSION CLEAR'
@@ -881,7 +898,7 @@ def check_review(browser, url):
         if(s.sector!==v) throw Error('Sector skipped');
         await artReady(v.art,v.midboss,v.boss);
         let armed=false, steps=0;
-        while(s.mode==='playing' && s.sector===v && steps++<490) {
+        while(s.mode==='playing' && s.sector===v && steps++<650) {
           if (s.phase!=='clear') C.advance(s,.25);
           tick(s.phase==='clear'?16:1);
           if(s.shots.length || s.items.length || s.uses || 'score' in s || s.lives!==3 || s.grazes)
@@ -890,7 +907,7 @@ def check_review(browser, url):
         }
         if(!armed) throw Error('No wave attacks '+v.title);
       }
-      if(s.reviewed.length!==8 || !s.reviewed.every(row=>C.program(D.BOSSES[row.id]).join()===row.moves.join()))
+      if(s.reviewed.length!==9 || !s.reviewed.every(row=>C.program(D.BOSSES[row.id]).join()===row.moves.join()))
         throw Error('Incomplete attack sequence');
     }""")
     assert run("s.mode==='result' && s.victory && readSave().pace===1.5")
@@ -1037,7 +1054,7 @@ def main():
     parser.add_argument("--engine", choices=["firefox", "webkit", "chromium"], default="chromium")
     parser.add_argument("--executable")
     parser.add_argument("--campaign", action="store_true")
-    parser.add_argument("--art", action="store_true",help="Render 12 US maps and 8 bosses")
+    parser.add_argument("--art", action="store_true",help="Render 12 US maps and 9 bosses")
     args = parser.parse_args()
     server = ThreadingHTTPServer(("127.0.0.1", 0), partial(Handler, directory=str(ROOT)))
     Thread(target=server.serve_forever, daemon=True).start()

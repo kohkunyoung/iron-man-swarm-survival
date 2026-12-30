@@ -25,7 +25,7 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A}) {
   }
   function move(s, dx, dy) {
     const p = s.player;
-    if (s.mode !== 'playing' || s.boss?.turnCut || s.falling?.rear || returning(s) || charging(s) || s.strike || s.hitStop?.terminal || s.phase==='flyby' || s.phase==='depart' || s.wreck?.age<.10) return;
+    if (s.mode !== 'playing' || s.boss?.turnCut || s.falling?.rear || returning(s) || charging(s) || s.strike || s.hitStop?.terminal || s.phase==='flyby' || (s.phase==='approach' && s.waveSeed==='usa_af1') || s.phase==='depart' || s.wreck?.age<.10) return;
     const x=clamp(p.x+dx,12,D.WIDTH-12);
     const y=clamp(p.y+(D.reversed(s)?-dy:dy),24,D.HEIGHT-23);
     turnTrail(s,p,x-p.x,y-p.y);
