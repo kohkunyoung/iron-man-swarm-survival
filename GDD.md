@@ -1,4 +1,8 @@
-# ROSTER RIFT · 게임 규칙 v9.5.0
+# ROSTER RIFT · 게임 규칙 v9.5.1
+
+## 소스 다운로드와 로컬 수정
+
+PILOT SELECT의 DOWNLOAD SOURCE ZIP은 사용자 입력 시 GitHub main의 최신 전체 소스 ZIP을 요청한다. 게임 진행에는 연결이 필요 없다. 소스에 포함된 edit.html은 index.html?edit=1로 진입한다. 이 실행 경로에서만 다운로드판·웹판 모두 갱신 검사를 건너뛰며 로컬 기록은 별도 키에 저장한다. 로컬 수정은 일반 출격 잠금과 전투 규칙을 바꾸지 않는다.
 
 ## 현재 공개 범위
 

@@ -36,6 +36,7 @@ def verify(browser,html):
         route.fulfill(body=body,content_type='text/plain',headers={'Access-Control-Allow-Origin':'*'})
     page.route(origin+'**',respond)
     page.goto(html.resolve().as_uri(),timeout=65000)
+    assert page.locator('a.source-zip').is_visible()
     print(browser.browser_type.name,html.name,page.evaluate('[location.protocol,window.IronGame?.Data?.META.version,!!window.indexedDB,document.querySelector("#save-notice")?.hidden]'), flush=True)
     page.wait_for_timeout(700)
     assert 'js/data.js' in requests and not page.frames[1:],(requests,errors)
@@ -55,6 +56,7 @@ def verify(browser,html):
           return f?.style.visibility==='visible' && f.contentWindow.IronGame?.Data.META.version===v}""",arg=v)
         new=page.frames[-1]
         new.wait_for_function("document.querySelector('.sky img.visible')?.naturalWidth>0")
+        assert new.locator('a.source-zip').is_visible()
         assert new.evaluate("IronGame.Game.getState().mode==='lobby' && !!IronGame.Stages.hull('title') && IronGame.Stages.hull('title').src.startsWith('blob:')")
         assert new.evaluate("JSON.parse(localStorage.getItem('ironman_swarm_save_v1')).selectedStage===1")
         return new

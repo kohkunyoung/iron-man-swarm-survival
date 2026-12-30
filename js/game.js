@@ -3,6 +3,9 @@
 window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Globe, Renderer, Campaign, Abilities, Tactics:T, Audio:A}) {
   const dom={}, keys=new Set(), pilots=Object.keys(D.SUITS);
   let s={mode:'lobby'}, save, blocked=false, last=null, drag=null;
+  // An editable checkout keeps local changes visible even after a new release.
+  const editing=window.location?.search==='?edit=1';
+  const saveKey=D.CONFIG.saveKey+(editing?'_edit':'');
   const usa=D.CHAPTERS.findIndex(ch=>ch.code==='USA');
   const titles=['titleA','titleB','titleC','title'];
   const seal='<span class="seal"><i aria-hidden="true"></i>SOON</span>';
@@ -111,7 +114,7 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
   }
   function write() {
     if (!blocked) {
-      try { window.localStorage.setItem(D.CONFIG.saveKey,JSON.stringify(save)); }
+      try { window.localStorage.setItem(saveKey,JSON.stringify(save)); }
       catch { blocked=true; }
     }
     dom.saveNotice.hidden=!blocked;
@@ -119,7 +122,7 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
   function load() {
     let raw={};
     try {
-      raw=JSON.parse(window.localStorage.getItem(D.CONFIG.saveKey) || '{}');
+      raw=JSON.parse(window.localStorage.getItem(saveKey) || '{}');
       if (!raw || typeof raw!=='object' || Array.isArray(raw)) blocked=true;
     } catch { blocked=true; }
     save=P.load(raw);
@@ -492,6 +495,14 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
     }
   }
   function menu() {
+    const note=document.querySelector('.source-note');
+    function sourceHint() {
+      note.textContent=window.navigator?.onLine===false?'Connect to the internet to download the source.':
+        editing?'Local edit · Auto-update off · Separate save':'Unzip and open edit.html to test changes.';
+    }
+    sourceHint();
+    window.addEventListener('online',sourceHint);
+    window.addEventListener('offline',sourceHint);
     // Capture activation even on empty lobby space and on keyboard navigation.
     // Do not decode the soundtrack on touch-down. Firefox can discard the
     // following click if synthesis delays the touch-end event.
@@ -502,12 +513,12 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
     dom.titleVolume.addEventListener('input',prime);
     document.addEventListener('keydown',e=>{ if (!e.repeat) prime(); },true);
     document.addEventListener('pointerover',e=>{
-      const b=e.target.closest('button:enabled');
+      const b=e.target.closest('button:enabled, .source-zip');
       if (b && e.pointerType==='mouse' && !b.contains(e.relatedTarget)) A.hover();
     });
     document.addEventListener('click',e=>{
       if (!dom.btnStartGame.contains(e.target)) prime();
-      if (e.target.closest('button:enabled')) A.playUiClick();
+      if (e.target.closest('button:enabled, .source-zip')) A.playUiClick();
     },true);
     dom.btnPilotConfirm.addEventListener('click',()=>showStep(true));
     dom.btnChangePilot.addEventListener('click',()=>showStep(false));
@@ -710,7 +721,9 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
   Renderer.init(dom.gameCanvas);
   setupRoster(); settings(); menu(); controls();
   showLobby();
-  if (window.location?.protocol==='file:' && !blocked) {
+  if (editing) {
+    document.title=D.META.title+' · Local edit';
+  } else if (window.location?.protocol==='file:' && !blocked) {
     document.title=D.META.title+' · v'+D.META.version;
     const base=JSON.parse(document.querySelector('[data-rr-base]').textContent);
     install=window.IronGame.Portable.start(D.META.version,base,safeLobby,()=>{

@@ -99,6 +99,9 @@ def check_ui(page, url):
     assert run("!/[가-힣ㄱ-ㅎㅏ-ㅣ]/.test(document.body.innerText)")
     assert run("document.querySelector('.sky img').naturalWidth>500 && document.querySelector('h1 svg').clientWidth>240")
     assert page.locator('#btn-pilot-confirm').is_visible() and page.locator('#btn-start-game').is_hidden()
+    source=page.locator('a.source-zip')
+    assert source.is_visible() and source.get_attribute('target')=='_blank'
+    assert source.get_attribute('href')=='https://codeload.github.com/kohkunyoung/iron-man-swarm-survival/zip/refs/heads/main'
     page.tap('#btn-pilot-confirm')
     page.tap('[data-stage="1"]')
     assert run("readSave().selectedStage===1")
@@ -142,6 +145,7 @@ def check_ui(page, url):
         page.set_viewport_size({"width": w, "height": h})
         assert run("document.body.scrollWidth<=innerWidth+1")
         assert run("document.querySelector('#btn-pilot-confirm').getBoundingClientRect().bottom<=innerHeight")
+        assert source.evaluate("el=>el.getBoundingClientRect().bottom<=innerHeight+1 && el.clientHeight>=44")
         page.tap('#btn-pilot-confirm')
         assert run("document.querySelector('#btn-review').getBoundingClientRect().bottom<=innerHeight")
         page.tap('#btn-change-pilot')
@@ -816,6 +820,25 @@ def check_mobile_update(browser, url):
     page.close()
 
 
+def check_source(browser,url):
+    page=browser.new_page(viewport={"width":320,"height":568},has_touch=True)
+    page.add_init_script(INIT)
+    requests=[]
+    page.on('request',lambda req:requests.append(req.url) if 'rr-check=' in req.url else None)
+    page.goto(url+'edit.html')
+    page.wait_for_url(url+'index.html?edit=1')
+    page.wait_for_function("window.IronGame?.Game?.getState().mode==='lobby'")
+    assert 'Auto-update off' in page.locator('.source-note').inner_text()
+    assert page.evaluate("!readSave() && !!localStorage.getItem('ironman_swarm_save_v1_edit')")
+    page.evaluate("window.dispatchEvent(new Event('online'))")
+    page.tap('#btn-pilot-confirm')
+    page.tap('#btn-start-game')
+    page.evaluate('tick(20)')
+    assert page.evaluate("IronGame.Game.getState().shots.length>0")
+    assert not requests,requests
+    page.close()
+
+
 def check_roster(browser, url):
     page=browser.new_page(viewport={"width":390,"height":844},has_touch=True)
     page.add_init_script(INIT)
@@ -853,6 +876,7 @@ def main():
         with sync_playwright() as playwright:
             browser = getattr(playwright, args.engine).launch(executable_path=args.executable)
             page = browser.new_page(viewport={"width": 360, "height": 640}, has_touch=True)
+            check_source(browser,url)
             check_roster(browser,url)
             errors=check_ui(page, url)
             print(args.engine, "UI·미국 4구간·F-47 연출·스테이지선택·전체폭·저장·기습무기·BGM·P·SP·기술·잔기·부위 통과", flush=True)

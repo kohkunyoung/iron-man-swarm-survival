@@ -1,10 +1,24 @@
 # ROSTER RIFT · 로스터 리프트
 
-**v9.5.0** · 현재 **키자루 × 미국**으로 출격할 수 있습니다. ARMY → NAVY → AIR FORCE → FINAL 네 전장을 마치면 미국 임무 결과가 나옵니다. 다른 파일럿 4명과 임무 42개는 자물쇠와 SOON 표식으로 잠겨 있습니다.
+**v9.5.1** · 현재 **키자루 × 미국**으로 출격할 수 있습니다. ARMY → NAVY → AIR FORCE → FINAL 네 전장을 마치면 미국 임무 결과가 나옵니다. 다른 파일럿 4명과 임무 42개는 자물쇠와 SOON 표식으로 잠겨 있습니다.
 
 ## 바로 실행
 
 실행 ZIP은 압축을 풀고 `Roster-Rift.html` 하나를 브라우저에서 여세요. 소스 ZIP을 받았다면 폴더 구조를 유지하고 `index.html`을 여세요. 두 버전 모두 첫 실행부터 오프라인에서 플레이할 수 있습니다. 로컬 HTML 실행을 차단하는 앱에서는 브라우저로 웹판을 여세요.
+
+### 친구와 소스 수정하기
+
+1. 캐릭터 선택 화면에서 **SELECT PILOT** 아래 **DOWNLOAD SOURCE ZIP**을 누르세요. 인터넷에 연결되어 있으면 [GitHub main의 최신 소스](https://codeload.github.com/kohkunyoung/iron-man-swarm-survival/zip/refs/heads/main)를 로그인 없이 받습니다. 이전 버전에서 눌러도 최신 소스를 받습니다.
+2. ZIP 전체를 새 폴더에 풀고 **edit.html**을 브라우저로 여세요. 로비에 **Local edit**가 표시되면 자동 업데이트가 꺼지고 일반판과 별도 공간에 기록이 저장됩니다. 빌드나 설치는 필요 없습니다.
+3. 코드 편집기에서 파일을 수정하고 저장한 뒤 브라우저를 새로고침하세요. 예를 들어 `js/data.js`에서 키자루의 `damage: 60`을 `damage: 65`로 바꾸면 1단계 POWER 표기가 78에서 85로 달라집니다.
+4. 수정본을 주고받을 때는 폴더 전체를 압축해서 공유하고 **edit.html**로 실행하세요. 일반 플레이는 **index.html**로 돌아가면 됩니다. 로컬에서 바꾼 내용과 개인 기록은 GitHub에 전송되지 않습니다.
+
+| 수정할 내용 | 파일 |
+|---|---|
+| 레이아웃과 버튼 | `index.html`, `style.css` |
+| 공격력과 기술 | `js/data.js`, `js/arsenal.js`, `js/abilities.js` |
+| 보스와 전장 | `js/campaign.js`, `js/stages.js`, `js/us-scenes.js`, `art/` |
+| 사운드 | `js/audio.js` |
 
 ### 다운로드판 업데이트
 

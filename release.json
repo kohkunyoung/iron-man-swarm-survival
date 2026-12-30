@@ -1,9 +1,9 @@
 {
-  "version": "9.5.0",
+  "version": "9.5.1",
   "files": {
     "fonts/arcade.css": "a2f95275b922ab0e926e1f3543ab4b4b031fe19e59dff72f7ec41f0a0f9b765a",
-    "style.css": "b8543b28fb30a76c284b20941005ecb4c6cf500aa3a830f0e4016524918c7a8e",
-    "js/data.js": "108f745cabef6090015100747f363b65b8e216ced8ccb39040e0bccd80d76c58",
+    "style.css": "f6d897599c198213315c6fa86a6457a8cb623017010d04699896e30b0d6bbbe4",
+    "js/data.js": "6ef2e681e4a7a00b72ef34434a07fec776e1776e338b2bf2273485d52f41e925",
     "js/missions.js": "6f39a2979d74c6b72bde812ae12454c4b53367a0f7ad73c39a0dcea0522e6668",
     "js/atlas.js": "bc6a175fd84dd7e1433bac1f37a59f6bcdb45a17033b817cdd9d80add18d3253",
     "js/progression.js": "12740f22b17d45e3da8255aa05d9fa265fe25b2dfcfd298d2a79595335bbc58d",
@@ -28,7 +28,7 @@
     "js/selection.js": "81a5113ef97b6bc207956531dae41871965a787a0d7f657a786780fd7458e025",
     "js/globe.js": "dc1e88dcea058e67fad4e00dee8dc0576e93de713a162b5dc4cdbe7fe37ab86e",
     "js/portable.js": "0b09de965a9ceb7017a634bbe9bfd917ae24baacb375ab68c9ccd4df768c4a4e",
-    "js/game.js": "7e2f17651dcee2da253de40e0b80d39d3bbe7be44ba47e56840b8b161d325ca6",
+    "js/game.js": "febd29b112c46ebffbf52ae3ca70a83a1a99ce68c97139538b85870f5735fb48",
     "art/usa_fury.webp": "ed00c9dc409a07e45080a213367cac02320a53a245195a2568ae45db2ae432d5",
     "art/usa_zone00.webp": "f7457b430f5afc0866f8253b60eda856179c7f86b5dfacbca16c5835e31f4cbf",
     "art/usa_zone01.webp": "153791ec1d3e95fdb8fcc3b651b457e796a58c33957c428b006b50264a21054b",
@@ -192,6 +192,6 @@
     "art/kizaru-flight.webp": "ca9d5a3963884bbac6be08b39c97a822b3e54f398858836d7342dd973c144452",
     "art/gojo-portrait.webp": "98e7a1778541003c5203d1fada1bcab0048b90503d6154531cc77e608f5ee31a",
     "art/gojo-flight.webp": "3e16be9b00c403a59b450c92965bc0bbe6386a130b76d186ad677b32185bf8b5",
-    "index.html": "648ac51e1a1fc63cbcc788390ca2ce29eccf2450d3f69d02ea750dca9eaef664"
+    "index.html": "d17b32bd48d39dc040447b31d73925c70a3a05117d67d8d25200341472419978"
   }
 }
