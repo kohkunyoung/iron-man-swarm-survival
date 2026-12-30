@@ -905,6 +905,7 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
     const plane=spawn(s,'fighter',port.x,port.y+15,{model,launched:true,side,
       speed:vary(184,22),sweep:vary(112,48),turn:vary(2.21,.52),
       fire:vary(navy?.61:.78,.12),hp:78*s.difficulty.hp});
+    if (model==='valkyrie' && s.boss?.def.id==='usa_f47') plane.escort47=true;
     if (navy && s.boss?.def.id==='usa_ford') {
       plane.rail={t:0,u:0,port};
       plane.y=port.y;

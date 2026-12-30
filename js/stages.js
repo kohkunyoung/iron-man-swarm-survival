@@ -113,6 +113,7 @@ window.IronGame.Stages = (function () {
     usa_units:'art/usa_units.webp',
     usa_stryker: 'art/usa_stryker.webp', usa_bradley: 'art/usa_bradley.webp',
     usa_burke: 'art/usa_burke.webp', usa_hornet: 'art/usa_hornet.webp',
+    usa_f47_escort: 'art/usa_f47_escort.webp',
     usa_raptor: 'art/usa_raptor.webp', usa_valkyrie: 'art/usa_valkyrie.webp',
     usa_cargo: 'art/usa_cargo.webp', kizaruReaction: 'art/kizaru-reaction.webp', gojoReaction:'art/gojo-reaction.webp',
     usa_raider: 'art/usa_raider.webp', usa_ford: 'art/usa_ford.webp', fordGun:'art/ford_gun.webp',
@@ -152,7 +153,7 @@ window.IronGame.Stages = (function () {
     ['usa_units','usa_stryker','usa_bradley'],
     ['outlet','usa_ocean','usa_burke','usa_hornet','usa_units','usa_deck'],
     ['usa_units','usa_raptor','usa_valkyrie','usa_bomb','usa_impact'],
-    ['usa_units','usa_raptor','usa_valkyrie']
+    ['usa_units','usa_raptor','usa_valkyrie','usa_f47_escort']
   ];
   function fileFor(id) {
     const key=id==='usa_fury'?id:D.BOSSES[id]?.hull || id;

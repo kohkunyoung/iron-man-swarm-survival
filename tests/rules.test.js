@@ -449,6 +449,19 @@ test('F-47 그림자 연출에서 전투·입력·보급 시간 정지 및 전�
   }
 });
 
+test('F-47 전용 호위기는 살아 있는 양 날개에서 기존 발키리 판정으로 출격한다',()=>{
+  const s=usaEncounter(3), b=boss(s,'usa_f47');
+  b.deck=['escort','escort'];
+  C.salvo(s,b);
+  const pair=s.enemies.filter(e=>e.escort47);
+  assert.deepEqual(pair.map(e=>e.side),[-1,1]);
+  assert.ok(pair.every(e=>e.model==='valkyrie' && e.launched && e.r===14 && e.hp===78*s.difficulty.hp));
+  b.parts[0].dead=true;
+  s.enemies=[];
+  C.salvo(s,b);
+  assert.deepEqual(s.enemies.filter(e=>e.escort47).map(e=>e.side),[1]);
+});
+
 test('F-47은 상단에서 사격하고 편대를 호출한다',()=>{
   const s=usaEncounter(3),b=boss(s,s.waveSeed);
   s.player.safe=80;

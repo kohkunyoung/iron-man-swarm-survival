@@ -241,6 +241,33 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
     star(x,y,Math.max(2,r*(1-u)),'#fffef0');
     g.restore();
   }
+  function drawEscort47(e,art,sprite,reduced) {
+    // Cache a 2x reduction so the swept wings stay crisp during banking.
+    if (!unitTiles.escort47) {
+      const tile=document.createElement('canvas');
+      tile.width=128; tile.height=86;
+      const c=tile.getContext('2d');
+      c.imageSmoothingQuality='high';
+      c.drawImage(art,0,0,tile.width,tile.height);
+      unitTiles.escort47=tile;
+    }
+    const boost=reduced?0:Math.max(0,1-e.age/.45);
+    const plume=14+boost*22+(reduced?0:sin(e.age*32)*1.5);
+    g.save();
+    g.translate(round(e.x),round(e.y));
+    g.rotate(e.bank||0);
+    for (const side of [-1,1]) {
+      const x=side*5;
+      line(30*side,-5,32*side,-18-boost*14,1,'#dedcff85');
+      g.beginPath();
+      g.moveTo(x-3,-12);g.lineTo(x,-12-plume);g.lineTo(x+3,-12);
+      g.fillStyle='#9251ffe0';g.fill();
+      line(x,-13,x,-13-plume*.55,2,'#eeeaff');
+    }
+    sprite(e,unitTiles.escort47,-32,-21.5,64,43);
+    if (e.fire>0 && e.fire<.28) star(0,16,4+(.28-e.fire)*13,'#ffc339');
+    g.restore();
+  }
   function drawUnit(e,art,sprite) {
     const w=unitWidth[e.model]*(e.kind==='heavy'?1.56:1), h=w*art.height/art.width;
     g.save();
@@ -384,6 +411,8 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
       }
       return;
     }
+    const escort=e.escort47 && Stages.hull('usa_f47_escort');
+    if (escort) return drawEscort47(e,escort,sprite,s.reduced);
     const model=e.model && unitArt(e.model);
     const hull=e.hull && Stages.hull(e.hull);
     if (hull) WorldArt.unit(g,e,hull,s,sprite);

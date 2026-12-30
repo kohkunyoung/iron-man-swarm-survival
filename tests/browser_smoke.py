@@ -408,7 +408,7 @@ def check_ui(page, url):
         C.advance(s,.02);draw();
         if(s.phase!=='wave' || !dark()) throw Error('Map swap');
       }
-      await artReady('usa_sky','usa_f47','usa_fury','elements','kizaruReaction');await hear('FINAL');
+      await artReady('usa_sky','usa_f47','usa_f47_escort','usa_fury','elements','kizaruReaction');await hear('FINAL');
       s.player.safe=120;IronGame.Campaign.advance(s,.6);tick();
       if (!['ARMY','NAVY','AIR FORCE','FINAL'].every(t=>printed.has(t))) throw Error('Missing titles');
       await midFlight();
@@ -444,11 +444,14 @@ def check_ui(page, url):
       s.player.safe=30;s.fire=15;
       s.boss.deck=['split','pulse','meteor','escort','barrage'];
       const seen=new Set();
+      let escorts=false;
       for (let j=0;j<44;j++) {
+        if (s.enemies.filter(e=>e.escort47).length===2) escorts=true;
         IronGame.Campaign.advance(s,.25);
         for (const h of s.hazards) if (h.signature) seen.add(h.kind);
         IronGame.Renderer.renderGame(s);
       }
+      if (!escorts) throw Error('F-47 escorts');
       if (!['split','pulse','meteor'].every(t=>seen.has(t))) throw Error('F-47 signatures');
       if (['FAULT LINE','DEEP STRIKE','REACTOR LASER','SPLIT SKY','EVENT HORIZON','NIGHTFALL'].some(t=>printed.has(t)))
         throw Error('Attack slogan found');
