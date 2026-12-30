@@ -1368,6 +1368,24 @@ test('미국 키자루 P10 일반기는 일반 난이도에서 비치명 3회 �
   }
 });
 
+test('버지니아 착탄 뒤 물살과 전장 시계는 0.16배로 감속하고 부드럽게 복귀한다',()=>{
+  const at=t=>D.seaTime(t+D.VIRGINIA.impact);
+  assert.equal(at(0),0);
+  for (let i=1;i<=600;i++) {
+    const rate=(at(i/100)-at((i-1)/100))*100;
+    assert.ok(rate>=.1599 && rate<=1.0001);
+    if (i>10 && i<=260) assert.ok(Math.abs(rate-.16)<1e-9);
+    if (i>400) assert.ok(Math.abs(rate-1)<1e-9);
+  }
+  const s=usaEncounter(1),b=boss(s,'usa_sub');
+  b.launch=.01;C.advance(s,2.52);
+  const {time,scroll}=s;
+  C.advance(s,2);
+  assert.ok(Math.abs(s.time-time-.32)<1e-7);
+  assert.ok(Math.abs(s.scroll-scroll-.32*.18*s.map.speed)<1e-7);
+  assert.equal(s.lives,3);
+});
+
 test('버지니아 탄두는 화면 안으로 재진입하고 보호막·추락·부활 없이 핵 결말로만 이어진다',()=>{
   for(const [x,y] of [[12,24],[D.WIDTH-12,D.HEIGHT-24],[210,514]]) {
     const s=usaEncounter(1),b=boss(s,'usa_sub');
@@ -1379,7 +1397,7 @@ test('버지니아 탄두는 화면 안으로 재진입하고 보호막·추락�
     C.advance(s,3.72);
     assert.ok(!s.hitStop && !s.player.descent && s.lives===3);
     assert.deepEqual([s.player.x,s.player.y],[x,y]);
-    C.advance(s,1.6);
+    C.advance(s,4.43);
     assert.ok(s.defeat==='nuclear' && !C.continueRun(s));
   }
 });
@@ -1973,8 +1991,8 @@ test('버지니아 발사 10초 전 경보는 1·2·4 Hz로 가속하며 정지�
   C.advance(s,.05);
   assert.ok(s.strike);
   assert.deepEqual(cues,[...Array(5).fill('warn'),...Array(6).fill('alarm'),...Array(8).fill('critical'),'launch']);
-  C.advance(s,3.4);
-  assert.deepEqual(cues.slice(-4),['dive','fall','blast','echo']);
+  C.advance(s,5.5);
+  assert.deepEqual(cues.slice(-5),['dive','fall','blast','surf','echo']);
   const run=usaEncounter(1), sub=boss(run,'usa_sub');
   sub.launch=4.1;run.fire=100;
   C.advance(run,.15);
@@ -2010,7 +2028,7 @@ test('미국 버지니아 제한 시간과 최종 패배는 다른 잠수함과 
     C.advance(s,5);
     assert.equal(s.strike.age,age);
     s.mode='playing';
-    C.advance(s,5.2);
+    C.advance(s,D.VIRGINIA.end-.1);
     assert.ok(s.mode==='playing' && s.strike && s.lives===3);
     C.advance(s,.2);
     assert.ok(s.mode==='result' && !s.victory && !C.continueRun(s) && s.defeat==='nuclear');
@@ -2035,7 +2053,7 @@ test('미국 버지니아 제한 시간과 최종 패배는 다른 잠수함과 
   rev.mode='paused';assert.ok(C.seekAttack(rev,4));rev.mode='playing';
   C.advance(rev,1);assert.ok(!rev.strike && rev.boss.launch>9 && rev.boss.launch<10);
   C.advance(rev,10);assert.ok(rev.strike);
-  C.advance(rev,5);assert.ok(rev.midDefeated && !rev.strike && rev.phase==='wave' && !rev.defeat);
+  C.advance(rev,D.VIRGINIA.end);assert.ok(rev.midDefeated && !rev.strike && rev.phase==='wave' && !rev.defeat);
 });
 
 test('무라사키 2초 집중은 이동과 주포를 멈추며 피격 시 취소된다',ctx=>{

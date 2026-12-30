@@ -373,7 +373,7 @@ if (failures.length === 0) {
       IG.Campaign.advance(demo,6);
       assert(demo.boss?.attack==='launch' && demo.boss.launch>0 && demo.boss.launch<=10 && !demo.strike,'Missing Virginia countdown');
       IG.Campaign.advance(demo,4);
-      assert(demo.strike?.age>0 && demo.strike.age<5.3,'Missing Virginia strike');
+      assert(demo.strike?.age>0 && demo.strike.age<D.VIRGINIA.end,'Missing Virginia strike');
       IG.Campaign.advance(demo,144);
       assert(demo.reviewed.at(-1).id==='usa_af1' && demo.victory && demo.settlements===1,'Missing hidden finale');
       assert(demo.mode==='result' && !('score' in demo) && demo.lives===3,'Review did not end safely');

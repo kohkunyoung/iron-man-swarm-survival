@@ -869,13 +869,16 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
     }
     const tank=boss.pattern==='cannon', sea=boss.pattern==='carrier';
     const impact=tank ? (1-smooth((t-2.52)/.65))*(.4+.6*Math.cos(t*8)**2)*4 :
-      sea ? 7*Math.exp(-Math.abs(t-1.52)*3) : (t<2?0:10*Math.exp(-Math.abs(t-2.14)*4));
+      sea ? 7*Math.exp(-Math.abs(t-1.52)*3) : (t<2?0:(2.6+2.8*Math.cos(25*(t-2))**2)*smooth((t-2)/.05)*(1-smooth((t-2.52)/.62)));
     g.save();
     if (!s.reduced) {
       g.translate(impact*Math.cos(93*t),impact*Math.sin(119*t));
       g.translate(x,H/2); g.scale(1+2*impact/W,1+2*impact/H); g.translate(-x,-H/2);
     }
     Stages.draw(g,s);
+    // Only the terrain shakes under the raid. Keep the pilot and the
+    // cover marker in the same screen coordinates.
+    if (!tank && !sea) { g.restore();g.save(); }
     if (ship && tank) {
       const u=smooth(t/3.03);
       const cy=-h*.56+(y+h*.56)*u+Math.sin(33*t)*(1-u)*2;
@@ -919,7 +922,7 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
       g.restore();
       spray(g,t,surface-7,x,w,s.reduced,1);
     } else if (!sea && !tank) {
-      if (t<3.26) bunker(g,s);
+      if (t<4.45) bunker(g,s,ship,shadow);
       if (ship && t>=2.72) {
         const u=smooth((t-2.72)/2.78), cy=-h*.6+(y+h*.6)*u;
         const phase=sat((t-3.41)/1.18);
@@ -1012,7 +1015,7 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
       c.drawImage(ship,0,5);
     }
     const beat=Math.floor(u*24), noise=(1-u)*Math.min(1,u*9);
-    g.globalAlpha=.11+.75*u;
+    g.globalAlpha=smooth(u/.15)*(.11+.89*u);
     g.drawImage(ship,left,top,w,h);
     g.globalAlpha=Math.min(1,noise*2);
     g.drawImage(outline,left-3,top+1,w,h);
@@ -1741,7 +1744,7 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
     const W=D.WIDTH,H=D.HEIGHT,t=s.strike.age,red=s.reduced;
     const {x,y}=s.player;
     const cx=s.strike.impactX*W,cy=s.strike.impactY*H;
-    const u=t-2.13;
+    const u=D.seaTime(t);
     if (u<0) {
       player(s);
       if (t<1.43) return;
@@ -1759,23 +1762,15 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
     const speed=Math.hypot(W,H)*.84;
     const lag=Math.hypot(cx-x,cy-y)/speed;
     g.save();
-    if (!red) {
-      const k=1-smooth(u/.83);
-      g.translate(cx+Math.sin(u*75)*4*k,cy+Math.sin(u*49)*6*k);
-      g.scale(1+.03*k,1+.03*k);g.translate(-cx,-cy);
-    }
+    g.translate(0,D.seaFollow(s.strike));
     seaBlast(g,W,H,cx,cy,u,red);
-    for(let i=0;i<3;i++) {
-      const q=u-i*.18;
-      if (q<0 || q>1.15) continue;
-      const r=speed*q;
-      g.globalAlpha=(1-q/1.15)*(.84-i*.18);
-      circle(g,cx,cy,r,'#ff862892',red?5:22);
-      circle(g,cx,cy,r,'#fffee4',3);
-      if (!red) for(let j=0;j<60;j++) {
-        const a=j*tau/60, d=r+22*seed(j+17);
-        ray(g,cx+r*Math.cos(a),cy+r*Math.sin(a),cx+d*Math.cos(a),cy+d*Math.sin(a),2,'#fff4da');
-      }
+    // The leading condensation band also determines when the pilot is hit.
+    const r=speed*u;
+    if (u>0 && u<1.16) {
+      const band=g.createRadialGradient(cx,cy,0,cx,cy,r*1.09);
+      for (const [p,c] of [[0,'#ffecc900'],[.79,'#ffad4c00'],[.89,'#ffbb668a'],[.918,'#fffbe1'],[.93,'#fff7d75e'],[1,'#fffeee00']]) band.addColorStop(p,c);
+      g.globalAlpha=(red?.27:.82)*(1-smooth((u-.38)/.78));
+      circle(g,cx,cy,r*1.09,band);
     }
     g.globalAlpha=1;
     if (u<lag) player(s);
@@ -1813,52 +1808,126 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
     g.restore();
   }
 
-  function seaBlast(g,W,H,cx,cy,u,red) {
-    const sheet=Stages.hull('whiteout');
-    const heat=1-smooth((u-1.16)/1.93),rise=smooth(u/.29);
-    const r=Math.hypot(W,H);
-    const size=Math.min(W*1.24,H*.77)*(.37+.38*smooth(u/.58)+.25*smooth((u-.58)/1.85));
-    g.save();
-    g.globalAlpha=heat;
-    const fire=g.createRadialGradient(cx,cy,0,cx,cy,1+r*(.15+rise*.62));
-    for (const [k,c] of [[0,'#fffee3'],[.19,'#ffbb3c'],[.42,'#ee4c17af'],[.82,'#94110847'],[1,'#47082100']]) fire.addColorStop(k,c);
-    g.fillStyle=fire;g.fillRect(0,0,W,H);
-    // Glints on the water below the explosion.
-    for(let i=0;i<(red?36:144);i++) {
-      const q=(seed(i)+u*.21)%1,y=cy+q*q*(H-cy);
-      const x=cx+(seed(i+121)-.5)*W*(.28+q*.63);
-      g.globalAlpha=heat*(.8-.6*q);
-      ray(g,x,y,x+(8+q*38)*Math.sin(8*u+17*i),y,1+3*q,i%3?'#fff7af':'#ff8a32');
+  // Fade the painted horizon into the actual scrolling sea. Keep a single
+  // working tile for the blended exposure and its rippled reflection.
+  let column;
+  function plume(sheet,u) {
+    if (!column) {
+      column=document.createElement('canvas');
+      column.width=column.height=448;
     }
-    if (sheet) {
-      const cell=sheet.width/4;
-      const stops=[0,.13,.32,.58,.96,1.42,1.98,2.54,3.3];
-      let i=0;
-      while (i<7 && u>=stops[i+1]) i++;
-      const k=smooth((u-stops[i])/(stops[i+1]-stops[i]));
-      for(let j=i;j<=Math.min(7,i+1);j++) {
-        g.globalAlpha=i===7?1:j===i?1-k*k:k;
-        g.drawImage(sheet,j%4*cell+5,(j>>2)*cell+2,cell-10,cell-4,
-          cx-size/2,cy-size*(j<4?.79:.82),size,size);
+    const c=column.getContext('2d'), cell=sheet.width/4;
+    const stops=[0,.115,.285,.52,.88,1.37,1.97,2.62];
+    let i=0;
+    while(i<7 && u>=stops[i+1]) i++;
+    const mix=i===7?0:smooth((u-stops[i])/(stops[i+1]-stops[i]));
+    c.save();c.clearRect(0,0,448,448);
+    c.globalCompositeOperation='lighter';
+    for (let j=i;j<=Math.min(7,i+1);j++) {
+      c.globalAlpha=j===i?1-mix:mix;
+      // Both rows meet at y=360. The original art has different waterlines.
+      c.drawImage(sheet,j%4*cell+5,(j>>2)*cell+2,cell-10,cell-4,0,j<4?3:-20,448,448);
+    }
+    c.globalCompositeOperation='destination-in';c.globalAlpha=1;
+    const fall=c.createLinearGradient(0,310,0,363);
+    fall.addColorStop(0,'#fff');fall.addColorStop(.62,'#ffffffc0');fall.addColorStop(1,'#fff0');
+    c.fillStyle=fall;c.fillRect(0,0,448,448);c.restore();
+    return column;
+  }
+
+  // Water moves outward more slowly than the air shock. Draw the far and
+  // near halves separately so the spray curls around the foot of the column.
+  function breaker(g,x,y,r,u,front,red) {
+    const life=smooth(u/.08)*(1-smooth((u-.8)/1.67));
+    if (!life) return;
+    g.save();g.translate(x,y);g.scale(1,.52);
+    g.beginPath();g.rect(-r*1.5,front?0:-1.6*r,3*r,1.6*r);g.clip();
+    const fill=g.createRadialGradient(0,0,0,0,0,r*1.25);
+    for(const [k,c] of [[0,'#f5782500'],[.46,'#e8934420'],[.67,'#04243b8a'],[.76,'#52d7ffc9'],[.8,'#fffddd'],[.85,'#8fd9ff77'],[1,'#acffff00']]) fill.addColorStop(k,c);
+    g.globalAlpha=life*.48;circle(g,0,0,r*1.25,fill);
+    if (!red) {
+      for (let i=0;i<44;i++) {
+        const a=(i+.5)*Math.PI/44+(front?0:Math.PI);
+        const d=r*(.83+.19*seed(i+34)),w=r*(.14+.18*seed(i+43));
+        g.save();g.translate(Math.cos(a)*d,Math.sin(a)*d);g.rotate(a+Math.PI/2);
+        g.globalAlpha=life*.49;
+        Stages.strip(g,1,.44+.24*Math.sin(seed(i)*tau+u*3.8),0,0,w,w*.76,0,'heavyFX');
+        g.restore();
       }
     }
-    // Ballistic ejecta arc out from the flash, separate from the water front.
-    for(let j=0;j<(red?12:106);j++) {
-      const a=seed(j+53)*Math.PI, q=u-seed(j)*.94;
-      if(q<0 || q>2) continue;
-      const v=H*(.46+.78*seed(j+28)),vx=v*Math.cos(a)*.62,vy=-v*Math.sin(a);
-      const x=cx+vx*q,y=cy+vy*q+H*.43*q*q;
-      if(y>H || x<0 || x>W) continue;
-      g.globalAlpha=1-q/2;
-      ray(g,x,y,x-vx*.027,y-(vy+H*.86*q)*.027,1+j%3,j%4?'#ffcc64':'#43101a');
+    if (!red) for(let i=0;i<96;i++) {
+      const a=(i+seed(i))*Math.PI/96+(front?0:Math.PI);
+      const q=(u*1.64+seed(i+87))%1, d=r*(.86+.13*q+.14*seed(i+12));
+      const px=Math.cos(a)*d,py=Math.sin(a)*d;
+      const lift=Math.sin(q*Math.PI)*Math.min(82,r*.29)*seed(i+91);
+      g.globalAlpha=life*Math.sin(Math.PI*q);
+      ray(g,px,py-lift,px-6*Math.cos(a),py-lift+7,1+seed(i)*4,i%4?'#fff8e5':'#a4e9ff');
     }
-    g.globalAlpha=(red?.10:.64)*(1-smooth(u/.25));
-    g.fillStyle='#fffbed';g.fillRect(0,0,W,H);
-    g.globalAlpha=1;
-    fade(g,smooth((u-2.04)/1.06)*.91);
+    g.restore();
+  }
+  function seaBlast(g,W,H,cx,cy,u,red) {
+    const sheet=Stages.hull('whiteout'), crest=sheet && plume(sheet,u);
+    const heatLife=1-smooth((u-1.24)/1.6), rise=1-Math.exp(-u*9);
+    const size=Math.min(W*1.92,H*1.09)*(.145+.57*(1-Math.exp(-u*4))+.285*smooth((u-.33)/1.35));
+    const radius=Math.hypot(W,H)*(.065+.67*rise);
+    const r=15+W*(.42*(1-Math.exp(-u*5))+.42*u);
+    g.save();
+    const fire=g.createRadialGradient(cx,cy,0,cx,cy,radius);
+    for (const [k,c] of [[0,'#fff9d8'],[.12,'#ffb546d9'],[.32,'#ff703878'],[.67,'#e0521e39'],[1,'#82271a00']]) fire.addColorStop(k,c);
+    g.globalAlpha=heatLife;g.fillStyle=fire;g.fillRect(0,0,W,H);
+    if (crest) {
+      // Ripple the reflected fire in horizontal bands. Never replace the
+      // underlying wave texture with a second water surface.
+      g.save();g.globalCompositeOperation='lighter';
+      const span=size*.58,step=red?7:2;
+      for (let y=0;y<span && y<H-cy;y+=step) {
+        const q=y/span,n=seed(y+423), a=y*.27+u*7;
+        const w=size*(.63+.33*q)*(.66+.58*n);
+        g.globalAlpha=heatLife*(.09+.34*n)*(1-q);
+        g.drawImage(crest,0,342-q*300,448,4,
+          cx-w/2+(Math.sin(a)*22+62*(n-.5))*(q+.48),cy+y,w,step*(.52+.48*n));
+      }
+      g.restore();
+    }
+    breaker(g,cx,cy,r,u,false,red);
+    if (crest) {
+      g.globalAlpha=1;
+      g.drawImage(crest,cx-size/2,cy-size*360/448,size,size);
+    }
+    // Stagger sprays around the base, feather out their dark waterlines.
+    for (let i=0;i<(red?4:13);i++) {
+      const q=(u-.16*seed(i+12))/(.77+.61*seed(i+35));
+      if (q<=0 || q>=1) continue;
+      const side=i%2?-1:1, h=size*(.14+.22*seed(i+5));
+      const dx=side*size*(.08+.21*seed(i+2))*(.62+q);
+      g.save();g.globalCompositeOperation='lighter';
+      g.globalAlpha=(red?.17:.21)*Math.sin(Math.PI*q)**.8;
+      Stages.strip(g,1,q,cx+dx,cy-h*.29+size*.064*seed(i+29),h*.87,h,side*(.1+seed(i+54)*.68),'heavyFX');
+      g.restore();
+    }
+    breaker(g,cx,cy,r,u,true,red);
+    if (!red) for(let j=0;j<83;j++) {
+      const a=seed(j+53)*Math.PI, q=u-seed(j)*.52;
+      if(q<0 || q>1.7) continue;
+      const v=H*(.31+.63*seed(j+28)),vx=v*Math.cos(a)*.62,vy=-v*Math.sin(a);
+      const x=cx+vx*q,y=cy+vy*q+H*.48*q*q;
+      if(y>cy+24 || x<0 || x>W) continue;
+      g.globalAlpha=1-q/1.7;
+      ray(g,x,y,x-vx*.018,y-(vy+H*.96*q)*.018,1+j%3,j%4?'#ffce74':'#fffde9');
+    }
+    g.globalAlpha=(red?.07:.49)*(1-smooth(u/.126));
+    g.fillStyle='#fffbed';g.fillRect(0,0,W,H);g.globalAlpha=1;
+    fade(g,smooth((u-1.99)/1.13)*.91);
     g.restore();
   }
 
+  function strikeCamera(g,s) {
+    const u=D.seaTime(s.strike.age);
+    if (s.reduced || u<=0 || u>=.57) return;
+    const k=smooth(u/.037)*(1-smooth(u/.57)),w=D.WIDTH,h=D.HEIGHT;
+    g.translate(w/2+Math.sin(u*75)*3*k,h/2+Math.sin(u*49)*5*k);
+    g.scale(1+8*k/w,1+12*k/h);g.translate(-w/2,-h/2);
+  }
   function whiteout(g,s,player) {
     const W=D.WIDTH,H=D.HEIGHT,t=s.strike.age,red=s.reduced;
     const x=s.strike.x*W,y=s.strike.y*H,b=s.boss;
@@ -1879,11 +1948,11 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
         g.save();g.scale(z,z);g.translate(-b.x,-b.y);
         armament(g,s,b);g.restore();
       }
-      for(let j=0;j<6;j++) {
-        const p=sat((t-j*.22)/1.37);
-        g.globalAlpha=(1-p)*Math.sin(Math.PI*p);
-        g.beginPath();g.ellipse(0,3,30+p*153,105+p*128,.02,tau*p*.35,tau*(1+p*.35));
-        g.strokeStyle=j%2?'#78d5ff':'#effdff';g.lineWidth=1+5*(1-p);g.stroke();
+      const froth=Stages.hull('foam');
+      if (froth) {
+        const w=b.width*(.92+1.31*dive),h=b.height*(1.31+.42*dive);
+        g.globalAlpha=.55*smooth(t/.31)*(1-smooth((t-.79)/.68));
+        g.drawImage(froth,-w/2,-h/2,w,h);
       }
       for(let j=0;j<(red?23:118);j++) {
         const p=sat((t-.56-seed(j)*.92)/.87);
@@ -1920,42 +1989,142 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
     g.restore();
   }
 
-  function bunker(g,s) {
-    const t=s.clock,W=D.WIDTH,H=D.HEIGHT;
-    const {x:cx,y:cy,r}=D.cover(s.arrival);
-    g.save();
-    g.beginPath();g.rect(0,0,W,H);
-    g.moveTo(cx+r,cy);g.arc(cx,cy,r,0,tau);
-    g.clip('evenodd');
-    g.fillStyle='#9b003f';g.globalAlpha=t<2?.32+.11*Math.sin(12*t):.32*(1-smooth(t-2));
-    g.fillRect(0,0,W,H);
-    if (t<2) {
-      g.strokeStyle=D.THREAT;g.lineWidth=8;g.globalAlpha=.43;
-      g.beginPath();
-      for (let x=-H;x<W;x+=42) {g.moveTo(x,0);g.lineTo(x+H,H);}
-      g.stroke();
+  // Run the same pass on every redraw, even after a pause. Each bomb
+  // separates from the moving bay and travels to its own ground mark.
+  function raidPass(run,t,W,H) {
+    const side=run%2?1:-1;
+    return {x:W*(.5+side*(t-.86)*.21), y:H*(.34+(t-.86)*1.19)};
+  }
+  function raidTargets(s,c) {
+    const run=s.arrival.run||0,W=D.WIDTH,H=D.HEIGHT;
+    const cols=Math.max(3,Math.ceil(W/152)),rows=Math.max(4,Math.ceil(H/162));
+    const drops=[];
+    for (let j=0;j<rows;j++) for (let i=0;i<cols;i++) {
+      const id=i+cols*j+run*79;
+      const x=W*(i+.5+(seed(id+13)-.5)*.64)/cols;
+      const y=H*(j+.48+(seed(id+38)-.5)*.56)/rows;
+      if (Math.hypot(c.x-x,c.y-y)<c.r+19) continue;
+      const a=x/W,b=y/H;
+      const order=[b,.72*a+.28*b,.72*(1-a)+.28*b,Math.abs(a-.5)+.5*b,
+        (a+b)/2,.34*(i%2)+.66*b][run]+.15*seed(id+49);
+      drops.push({id,x,y,order});
     }
-    g.globalAlpha=1;
-    const cols=Math.ceil(W/115), rows=Math.ceil(H/135);
-    for (let i=0;i<cols*rows;i++) {
-      const run=s.arrival.run||0, row=Math.floor(i/cols),col=i%cols;
-      const x=(col+.5+.42*(seed(i+run*73)-.5))*W/cols;
-      const y=(row+.5+.32*(seed(i+run*151)-.5))*H/rows;
-      const delay=[row/rows,col/cols,1-col/cols,Math.abs(.5-x/W)*2,
-        (col+row)/(cols+rows-2),.5*(i%2)+.5*row/rows][run];
-      const age=t-2-delay*.43;
-      if (age<0) {
-        circle(g,x,y,16+sat(-age)*26,D.THREAT,2);
-        if (age<-.84) continue;
-        const v=y-(y+90)*(1-((age+.84)/.84)**2);
-        bomb(g,x,v,Math.min(104,1.02*W/cols));
-      } else if (age<.82) {
-        const radius=32+Math.min(92,W/cols)*smooth(age/.4);
-        detonate(g,x,y,radius,age/.82,s.reduced);
+    drops.sort((a,b)=>a.order-b.order);
+    for (const [i,d] of drops.entries()) {
+      const f=i/Math.max(1,drops.length-1);
+      d.hit=2+.76*f;
+      d.release=.59+.31*f+.09*seed(d.id+21);
+    }
+    return drops;
+  }
+  function fallingBomb(g,d,run,t,W,H,reduced) {
+    const age=t-d.hit;
+    if (age>=0) return;
+    const {x,y}=d;
+    const p=sat((t-d.release)/(d.hit-d.release));
+    g.save();
+    const lock=smooth((t-d.release+.17)/.32);
+    g.globalAlpha=lock*(.48+.51*p);
+    const r=10+(1-p)*12;
+    circle(g,x,y,r,'#300e22b5',3.8);
+    circle(g,x,y,r,D.THREAT,2);
+    for(const k of [-1,1]) {
+      ray(g,x+k*(r+4),y,x+k*(r-3),y,2,'#ffe2ad');
+      ray(g,x,y+k*(r+4),x,y+k*(r-3),2,'#ffe2ad');
+    }
+    if(p>0) {
+      const origin=raidPass(run,d.release,W,H);
+      const dx=x-origin.x,dy=y-origin.y;
+      const arc=H*.08+Math.abs(dy)*.08;
+      const pos=q=>[x-dx*(1-q),y-dy*(1-q)-arc*q*(1-q)];
+      const [px,py]=pos(p), angle=Math.atan2(-dx,dy+arc*(2*p-1));
+      const h=(13+56*p**1.9)*(.8+.25*seed(d.id+62));
+      g.globalAlpha=smooth(p/.13);
+      if (!reduced) for (let k=0;k<5;k++) {
+        const q=p-k*.025;
+        if(q<.04) break;
+        ray(g,...pos(q),...pos(q-.025),1+p*2,'rgba(248,239,211,'+(.28-k*.05)+')');
+      }
+      g.translate(px,py);g.rotate(angle);
+      const art=Stages.hull('usa_bomb');
+      if (art) g.drawImage(art,-h*.19,-h,h*.38,h);
+      heat(g,0,0,h*.29,.57*p);
+      circle(g,0,0,1.1+p*1.7,'#fff0b9');
+    }
+    g.restore();
+  }
+  function airburst(g,d,t,red) {
+    const age=t-d.hit;
+    if (age<0 || age>=1.68) return;
+    const {x,y,id}=d, scale=.79+seed(id+71)*.41;
+    const spread=1-Math.exp(-age*10);
+    const radius=(18+96*spread)*scale;
+    const drift=(seed(id+85)-.34)*42*age, lift=47*age;
+    g.save();g.translate(x+drift,y-lift);
+    const late=smooth((age-.24)/.83), smoke=Stages.hull('blast');
+    if (!red && age<.41) {
+      heat(g,0,0,radius*1.56,.87*(1-smooth(age/.41)));
+      circle(g,0,0,radius*(.48+age*2),'rgba(255,235,184,'+(.6*(1-age/.41))+')',2);
+    }
+    const art=Stages.hull('usa_impact');
+    if (art && age<.56) {
+      g.save();g.globalAlpha=(1-smooth((age-.1)/.46))*.89;
+      g.scale(id%2?-1:1,1);
+      const w=radius*(.69+.29*seed(id+8));
+      g.drawImage(art,-w,-w*1.36,w*2,w*1.72);g.restore();
+    }
+    if (smoke) {
+      // Roll the fire into drifting, painted smoke. Blend adjacent frames.
+      const f=2+13*smooth(age/1.56)**.59,cell=smoke.width/4;
+      for(let i=Math.floor(f);i<=Math.min(15,Math.ceil(f));i++) {
+        const z=radius*(1.12+late*.56);
+        g.globalAlpha=(1-Math.abs(f-i))*(1-smooth((age-1.15)/.53));
+        g.drawImage(smoke,i%4*cell+2,(i>>2)*cell+2,cell-4,cell-4,-z,-z*1.14,z*2,z*2);
+      }
+    }
+    if(!red && age<.58) {
+      g.globalAlpha=1-smooth(age/.58);
+      for(let i=0;i<9;i++) {
+        const a=seed(i+id*9)*tau,v=radius*(.65+.77*seed(i+34));
+        const px=Math.cos(a)*v,py=Math.sin(a)*v+100*age*age;
+        ray(g,px,py,px*.89,py*.89,1.7,'#ffcd72');
       }
     }
     g.restore();
-    g.globalAlpha=1-smooth((t-2.38)/.65);
+  }
+  function bunker(g,s,ship,shadow) {
+    const t=s.clock,W=D.WIDTH,H=D.HEIGHT,run=s.arrival.run||0;
+    const c=D.cover(s.arrival),{x:cx,y:cy,r}=c;
+    const drops=raidTargets(s,c);
+    g.save();
+    if (ship && t<1.64) {
+      const {x,y}=raidPass(run,t,W,H), w=W*(.79+.22*t),h=w*ship.height/ship.width;
+      const alpha=.78*smooth(t/.38)*(1-smooth((t-1.16)/.48));
+      g.save();g.translate(x,y);g.rotate(run%2?-.11:.11);
+      shadow(ship,0,0,w,h,alpha);
+      g.globalAlpha=alpha*.42;g.drawImage(ship,-w/2,-h/2,w,h);
+      g.restore();
+    }
+    const opening=r*(1-smooth((t-2.47)/.56));
+    if (opening>0) {
+      g.beginPath();g.rect(0,0,W,H);g.moveTo(cx+opening,cy);g.arc(cx,cy,opening,0,tau);
+      g.clip('evenodd');
+    }
+    const warn=smooth(t/.26)*(1-smooth((t-1.74)/.51));
+    g.fillStyle='#99052f';g.globalAlpha=warn*(.24+.06*Math.sin(12*t));g.fillRect(0,0,W,H);
+    if (warn) {
+      g.strokeStyle=D.THREAT;g.lineWidth=5;g.globalAlpha=.25*warn;
+      g.beginPath();
+      for (let x=-H;x<W;x+=52) {g.moveTo(x,0);g.lineTo(x+H,H);}
+      g.stroke();
+    }
+    g.globalAlpha=1;
+    for(const d of drops) airburst(g,d,t,s.reduced);
+    g.restore();
+    // Let airborne objects pass the perimeter without clipping the nose.
+    for(const d of drops) fallingBomb(g,d,run,t,W,H,s.reduced);
+    g.save();
+    g.globalAlpha=smooth(t/.19)*(1-smooth((t-2.38)/.36));
     circle(g,cx,cy,r,'#072b3abe');
     circle(g,cx,cy,r,'#00182b',7);
     circle(g,cx,cy,r,'#71ffdf',3);
@@ -1964,7 +2133,7 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
       g.strokeStyle='white';g.lineWidth=3;
       g.beginPath();g.arc(cx,cy,r+6,-Math.PI/2,tau*(1-t/2)-Math.PI/2);g.stroke();
     }
-    g.globalAlpha=1;
+    g.restore();
   }
   // Three armor seams per hull. Coordinates are in the local image frame,
   // so banking the aircraft carries the torn skin and its ignition points.
@@ -2547,5 +2716,5 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
     }
   }
 
-  return {installed,armament,muzzle,runwayDamage,deployment,ragePlating,rageWake,rageDetail,battleWear,brokenMount,terrainScars,seaWake,lightSpill,pressure,blast,whiteout,payload,submarine,stealth,apache,rotorShade,tank,signatures,title,remains,explode,shake,depart,fade,approach,fireball};
+  return {strikeCamera,installed,armament,muzzle,runwayDamage,deployment,ragePlating,rageWake,rageDetail,battleWear,brokenMount,terrainScars,seaWake,lightSpill,pressure,blast,whiteout,payload,submarine,stealth,apache,rotorShade,tank,signatures,title,remains,explode,shake,depart,fade,approach,fireball};
 })(window.IronGame);

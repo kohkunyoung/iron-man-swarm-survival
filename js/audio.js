@@ -1168,7 +1168,12 @@ window.IronGame = window.IronGame || {};
       foley('burst',.82,.73*pace);
       foley('depth',.72,.62*pace,.11*k);
       playNoise(1.65*k,.43,'lowpass',2970,40,.05*k);
-      playTone('sine',110,28,1.8*k,.59,0);
+      playTone('sine',110,28,2.35*k,.59,0);
+    } else if (cue==='surf') {
+      foley('spray',.42,.67*pace);
+      foley('depth',.46,.53*pace,.28*k);
+      playNoise(2.64*k,.29,'lowpass',1450,82,.04*k);
+      playTone('sine',52,29,2.62*k,.29,0);
     } else {
       foley('gust',.39,.65*pace);
       playNoise(1.62*k,.28,'bandpass',460,47,0);

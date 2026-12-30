@@ -1018,12 +1018,12 @@ def check_review(browser, url):
         C.advance(s,.81);tick();
         if(!draws.includes('whiteout') || !draws.includes('kizaruFlight')) throw Error('No thermal silhouette');
         draws.length=0;
-        C.advance(s,1.42);tick();
+        C.advance(s,3.86);tick();
         if(draws.includes('kizaruFlight') || s.hitStop) throw Error('Pilot still visible after blast');
-        C.advance(s,.74);tick();
+        C.advance(s,1.03);tick();
       } finally { stages.hull=hull; }
     }''')
-    assert run("s.strike.age>4.39 && printed.has('REVIEW  /  NAVY')")
+    assert run("s.strike.age>7.05 && printed.has('REVIEW  /  NAVY')")
     page.tap('#btn-review-next')
     assert run("C.section(s)===6 && !s.boss && !s.strike && !s.hazards.length && !s.bullets.length")
     page.tap('#btn-review-prev')

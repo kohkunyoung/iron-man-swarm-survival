@@ -89,9 +89,22 @@ window.IronGame.Data = (function () {
       const y=Math.max(r+40,Math.min(this.HEIGHT-r-12,a.v*this.HEIGHT));
       return {x,y,r};
     },
-    META: {title: 'ROSTER RIFT', version: '9.6.28'}, CONFIG: {saveKey:'ironman_swarm_save_v1'},
+    META: {title: 'ROSTER RIFT', version: '9.6.29'}, CONFIG: {saveKey:'ironman_swarm_save_v1'},
     AUDIO: {master: .80, music: .84, sfx: .82},
     BASE_WIDTH: 420, BASE_HEIGHT: 740, WIDTH: 420, HEIGHT: 740, CORE: 5.5, GRAZE: 24, TRACKING: 1.15,
+    // Integrate the time ramp analytically so pause, speed changes and replay
+    // all advance the sea, pressure front and pilot by exactly the same amount.
+    VIRGINIA:{impact:2.13,end:8.1,caption:7.05},
+    seaTime(age) {
+      const t=age-this.VIRGINIA.impact;
+      if(t<=0) return t;
+      const start=Math.min(t,.1), release=Math.max(0,t-2.6), ramp=Math.min(1.4,release);
+      return .16*t+.84*(start-5*start*start+ramp*ramp/2.8+release-ramp);
+    },
+    seaFollow(k) {
+      const t=Math.min(1,Math.max(0,this.seaTime(k.age)/1.36));
+      return Math.max(0,.70-k.impactY)*this.HEIGHT*t*t*(3-2*t);
+    },
     // Final detonation on the unscaled cutscene timeline.
     COMMAND_FINISH:{hold:.18,slow:.09,chain:[.22,.78,1.37,1.95,2.44,2.91],burst:3.48,recover:4.12,end:5.45},
     finishAt(def) { return def.id==='usa_af1'?this.COMMAND_FINISH.burst:!def.mid?1.54:def.id==='usa_apache'?.70:def.id==='usa_sub'?.648:.91; },

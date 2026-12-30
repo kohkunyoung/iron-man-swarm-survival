@@ -45,6 +45,29 @@ async () => {
         const def=D.BOSSES[id], intro=def.intro||D.FLYBY_DURATION;
         const ship=Stages.hull(id);
         check(!!ship && ship.width>=42 && ship.height>=45,'Missing ship '+id);
+        if (id==='usa_raider' && !sortie) {
+          await artReady('usa_bomb','usa_impact','blast');
+          const bomb=Stages.hull('usa_bomb'), impact=Stages.hull('usa_impact'),smoke=Stages.hull('blast');
+          const draw=g.drawImage;
+          const marks=[];
+          g.drawImage=function(src,...args) {
+            if (src===bomb || src===impact || src===smoke || src===ship) marks.push(src);
+            return draw.call(this,src,...args);
+          };
+          try {
+            for(const run of D.BOMB_PLANS.keys()) {
+              const paint=clock=>{
+                marks.length=0;
+                R.renderGame({...s,clock,reduced:run===5,arrival:{...s.arrival,run}});
+              };
+              paint(.88);check(marks.includes(ship),'Missing release pass');
+              paint(1.78);check(marks.includes(bomb) && !marks.includes(impact),'Early blast');
+              paint(2.32);check(marks.includes(bomb) && marks.includes(impact),'No stagger');
+              paint(3.49);check(!marks.includes(bomb) && marks.includes(smoke),'Aftermath');
+              paint(5.38);check(marks.includes(ship) && !marks.includes(smoke),'Missing return');
+            }
+          } finally { g.drawImage=draw; }
+        }
         if (id==='usa_f47') {
           const face=Stages.hull('kizaruReaction'),draw=g.drawImage;
           const spans=[];

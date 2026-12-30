@@ -486,7 +486,9 @@ window.IronGame.Stages = (function () {
     const ocean=surface('usa_ocean'), exit=hull('outlet');
     if (!ocean || !exit) { tileMap(g,harbor,w,h,state.scroll);return; }
     const elapsed=(state.scroll-state.harborStart)/state.map.speed;
-    const y=Math.round(h*(-1.65+elapsed*.165));
+    // Follow the rising column without moving the water under its base.
+    const follow=state.strike?window.IronGame.Data.seaFollow(state.strike):0;
+    const y=Math.round(h*(-1.65+elapsed*.165))+follow;
     tileMap(g,ocean,w,h,y);
     if (y<h*.62) g.drawImage(channel(harbor,exit,w,h),0,y);
     else route=null;

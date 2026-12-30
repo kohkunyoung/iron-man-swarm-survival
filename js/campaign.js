@@ -1755,12 +1755,13 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
   }
   function strike(s,dt) {
     const k=s.strike, old=k.age;
-    s.time+=dt;s.scroll+=dt*s.map.speed*.18;
     k.age+=dt;
-    for (const [t,sound] of [[.56,'dive'],[1.43,'fall'],[2.13,'blast'],[3.32,'echo']]) {
+    const step=D.seaTime(k.age)-D.seaTime(old);
+    s.time+=step;s.scroll+=step*s.map.speed*.18;
+    for (const [t,sound] of [[.56,'dive'],[1.43,'fall'],[D.VIRGINIA.impact,'blast'],[3.32,'surf'],[5.36,'echo']]) {
       if (old<t && k.age>=t) A.strike(sound,s.pace);
     }
-    if (k.age<5.3) return;
+    if (k.age<D.VIRGINIA.end) return;
     if (!s.review) {
       s.victory=false;s.defeat='nuclear';s.mode='result';
       return;

@@ -259,14 +259,16 @@ window.IronGame.Synthesis=(function() {
         tone(1.4,1.47,.55,0,132,33,4);
         air(3.13,.86,.45,0,4800,670);
       } else {
-        for (const p of [-.55,0,.55]) {
-          const at=.28+p*.31;
-          tone(at,2-at,.098,p,2280+p*410,276,1.1);
-          air(at,2-at,.23,p,3900,310,.22);
-          const hit=2+Math.abs(p)*.47;
-          tone(hit,1.38,.58,p,164,29,4.2);
-          air(hit,1.5,.91,p,5100,122);
-          air(hit,2.18,1.55,p,350,53);
+        // A low pass, a descending whistle and a rolling series of impacts.
+        motor(.02,1.46,64,.36,0,8);
+        air(.36,1.05,.61,0,1400,164);
+        for (const [i,p] of [0,-.55,.23,.61,-.26].entries()) {
+          const at=.59+.085*i, hit=2+.19*i;
+          tone(at,hit-at,.076,p,2280+p*410,276,1.1);
+          air(at,hit-at,.17,p,3900,310,.22);
+          tone(hit,1.38,.51,p,164-i*8,29,4.2);
+          air(hit,1.5,.74,p,5100,122);
+          air(hit,2.18,1.21,p,350,53);
         }
         motor(2.59,2.91,57,.32,0,12);
         motor(2.88,2.62,88,.19,-.22,7);
