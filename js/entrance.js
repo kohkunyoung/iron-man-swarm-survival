@@ -334,7 +334,11 @@ const contacts={
   usa_nighthawk:'NIGHT RAID',usa_raider:'STRATEGIC BOMBER',
   usa_x37b:'ORBITAL TEST VEHICLE',usa_fury:'LAUNCH SITE DEFENSE',usa_f47:'FINAL BOSS',usa_af1:'REAL FINAL BOSS'
 };
-function contact(id) {return contacts[id] || 'RADAR CONTACT';}
+function contact(id) {
+  return ({link_maya:'JAPAN  /  MINE CORDON',link_j20:'CHINA  /  RECOVERY',
+    link_foxhound:'RUSSIA  /  EARLY WARNING',link_hornet:'CANADA  /  HANDOFF',
+    link_rafale:'FRANCE  /  CONVOY GUARD'})[id] || contacts[id] || 'RADAR CONTACT';
+}
 function nameplate(g,s,width,y,open) {
   if (open<=0) return;
   const kind=D.branch(s.waveSeed),name=D.BOSSES[s.waveSeed].name;

@@ -11,6 +11,14 @@ window.IronGame.Stages = (function () {
     usa_blackbird:'art/usa_blackbird.webp',usa_nighthawk:'art/usa_nighthawk.webp',
     usa_clouds:'art/usa_clouds.webp', usa_af1:'art/usa_af1.webp',
     usa_blue_angel:'art/usa_blue_angel.webp', usa_mounts:'art/usa_mounts.webp',
+    link_maya:'art/link_maya.webp',
+    link_j20:'art/link_j20.webp',
+    link_foxhound:'art/link_foxhound.webp',
+    link_hornet:'art/link_hornet.webp',
+    link_rafale:'art/link_rafale.webp',
+    link_haedal:'art/link_haedal.webp',
+    link_boat:'art/link_boat.webp',
+    link_lens:'art/link_lens.webp',
     usa_fury:'art/usa_fury.webp',
     usa_zone00:'art/usa_zone00.webp', usa_zone01:'art/usa_zone01.webp',
     usa_zone02:'art/usa_zone02.webp', usa_zone03:'art/usa_zone03.webp',
@@ -178,8 +186,7 @@ window.IronGame.Stages = (function () {
   }
   function prepare(map,sector,suit,chart) {
     if (!map) return;
-    // Request the selected pilot while choosing a country. Swiping through
-    // flags retains this flight sheet without loading weapons or cut-ins.
+    // Keep the pilot sheet resident from briefing to liftoff.
     const retain=new Set(common);
     if (D.SUITS[suit]) retain.add(suit+'Flight');
     const us=map.code==='USA';
@@ -195,11 +202,14 @@ window.IronGame.Stages = (function () {
       const branch=map.sectors.indexOf(sector);
       if (us) {
         if (branch===0 && (chart==='usa_zone00' || chart==='usa_zone10')) add('usa_towers');
-        if (branch===1) add('whiteout');
+        if (branch===1) {add('whiteout');add('link_haedal');add('link_boat');}
+        if (branch===2 || branch===3) add('link_lens');
+        for (const r of sector.raids||[]) add(r.id);
+        if (branch===2) add('link_hornet');
         add('fordGun'); add('usa_mounts');add('usa_liveries');add('usa_motion');
         add('usa_cargo');add('usa_wear');add('usa_rage');
         if (branch===2 && suit==='kizaru') add('kizaruReaction');
-        if (branch===3) add((suit||'kizaru')+'Reaction');
+        if (branch===3 && paths[(suit||D.DEFAULT_SUIT)+'Reaction']) add((suit||D.DEFAULT_SUIT)+'Reaction');
         for (const key of usAssets[branch]) add(key);
         for (const key of crossings[branch]) add(key);
         if (branch===3) for (const key of ['usa_orbit','usa_zone03','usa_dawn']) add(key);
@@ -225,7 +235,11 @@ window.IronGame.Stages = (function () {
   // the reserve sheet, even on a cold launch or in an offline update frame.
   async function preload(map,index,chart,suit,part,signal,progress) {
     const sector=map.sectors[index];
-    const keys=new Set([chart,suit+'Flight','combat','blast','flare','badges','techniques','sunburst','yasakani']);
+    const keys=new Set([chart,suit+'Flight','combat','blast','flare','badges']);
+    const kit=D.SUITS[suit]?.tech?[suit+'Action','tricks','rush']:suit==='gojo'?['infinity','sorcery']:['techniques','sunburst','yasakani'];
+    for(const key of kit) keys.add(key);
+    if (index===1) {keys.add('link_haedal');keys.add('link_boat');}
+    if (index>=2) keys.add('link_lens');
     if ([7,8,9,10].includes(part)) {
       if (part===10) keys.add('wreck');
       for (const k of crossings[index]) keys.add(k);
@@ -233,11 +247,11 @@ window.IronGame.Stages = (function () {
     }
     if (index===2 && [3,4,5].includes(part)) keys.add('usa_estuary');
     if (index===1) ['usa_ocean','outlet','foam'].forEach(k=>keys.add(k));
-    const first=part===1?sector.midboss:part===3?sector.boss:sector.raids?.[part-4]?.id;
+    const first=part===1?sector.midboss:part===3?sector.boss:sector.raids?.find(r=>r.part===part)?.id;
     if (first) {
       keys.add(fileFor(first));
       keys.add('elements');
-      if (index===3 && part===3) keys.add(suit+'Reaction');
+      if (index===3 && part===3 && paths[suit+'Reaction']) keys.add(suit+'Reaction');
     }
     const total=keys.size+1;
     let done=0;
@@ -310,34 +324,6 @@ window.IronGame.Stages = (function () {
     return tile;
   }
 
-  // Paint once per branch. Keep the exact original alpha, panel seams, and
-  // registration of the radar cap. No pixel readback, including on file://.
-  function usFinish(key,image,cacheKey=key) {
-    const tile=document.createElement('canvas');
-    const w=tile.width=image.width,h=tile.height=image.height;
-    const c=tile.getContext('2d');
-    c.drawImage(image,0,0);
-    c.globalCompositeOperation='saturation';
-    c.globalAlpha=.91;
-    c.fillStyle='#808080';c.fillRect(0,0,w,h);
-    c.globalCompositeOperation='screen';
-    c.globalAlpha=.23;
-    c.drawImage(tile,0,0);
-    c.globalCompositeOperation='soft-light';
-    c.globalAlpha=.76;
-    c.fillStyle='#8196b8';c.fillRect(0,0,w,h);
-    // Leave the canopy, apertures and navigation lamps in their original colors.
-    c.globalCompositeOperation='source-over';c.globalAlpha=1;
-    c.save();c.beginPath();
-    c.rect(223,472,68,141);
-    for (const x of [0,w-39]) c.rect(x,426,39,56);
-    for (const x of [120,369]) c.rect(x,88,24,40);
-    c.clip();c.drawImage(image,0,0);c.restore();
-    c.globalCompositeOperation='destination-in';c.drawImage(image,0,0);
-    sprites.set(cacheKey,tile);
-    return tile;
-  }
-
   // Match the helicopter's grey finish and the pale flying wing without
   // applying a canvas filter to every live draw. Both plates share one crop.
   function mountFinish(image,key) {
@@ -387,7 +373,6 @@ window.IronGame.Stages = (function () {
     [tile.width,tile.height]=reserveSizes[key];
     tile.getContext('2d').drawImage(sheet,i%7*size,Math.floor(i/7)*size,size,size,0,0,tile.width,tile.height);
     if (key==='usa_mounts') return mountFinish(tile,id);
-    if (key==='usa_apache') return usFinish(key,tile,id);
     sprites.set(id,tile);
     return tile;
   }
@@ -410,7 +395,7 @@ window.IronGame.Stages = (function () {
     if (!sprite?.complete || !sprite.naturalWidth) return reserve(key);
     if (reserveSizes[key]) sprites.delete('preview_'+key);
     if (key==='usa_mounts') return mountFinish(sprite,key);
-    return key==='usa_apache'?usFinish(key,sprite):sprite;
+    return sprite;
   }
 
   function onArtReady(id,useImage) {

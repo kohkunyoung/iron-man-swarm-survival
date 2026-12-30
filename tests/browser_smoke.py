@@ -154,13 +154,13 @@ def check_ui(page, url):
     assert source.is_visible() and source.get_attribute('target')=='_blank'
     assert source.get_attribute('href')=='https://codeload.github.com/kohkunyoung/iron-man-swarm-survival/zip/refs/heads/main'
     page.tap('#btn-pilot-confirm')
-    page.tap('[data-stage="1"]')
+    assert page.locator('.case-file').is_visible()
     assert run("readSave().selectedStage===1")
     if run('!!window.AudioBufferSourceNode'):
         page.wait_for_function('titleStarts===1')
     page.wait_for_function("document.getElementById('mission-globe').dataset.ready==='true'")
     run("tick(70)")
-    assert run("IronGame.Globe.position().code==='USA' && IronGame.Globe.position().done")
+    assert run("IronGame.Globe.position().code==='JPN' && IronGame.Globe.position().done")
     assert run("Object.keys(IronGame.Samples).every(k=>!['finger','blade','yasakani','red','violet','azure','domain'].includes(k))")
     run(LEGACY)
     page.reload()
@@ -190,7 +190,7 @@ def check_ui(page, url):
     assert run("readSave().records.gojo.total===430 && readSave().bestScore===12700")
     assert run("readSave().credits===1000 && readSave().upgrades.damage===2 && readSave().muted")
     assert page.locator('#suit-index button').count() == run('Object.keys(IronGame.Data.PILOTS).length') == 7
-    assert page.locator('#stage-index button').count() == 43
+    assert not page.locator('[data-stage]').count()
     assert page.locator('#suit-index button[aria-pressed=true]').inner_text().find("KIZARU") >= 0
     for w, h in [(320, 568), (390, 844), (1280, 720), (360, 640)]:
         page.set_viewport_size({"width": w, "height": h})
@@ -200,22 +200,14 @@ def check_ui(page, url):
         page.tap('#btn-pilot-confirm')
         assert run("document.querySelector('#btn-review').getBoundingClientRect().bottom<=innerHeight")
         page.tap('#btn-change-pilot')
-    assert run('''() => [...document.querySelectorAll('#stage-index button')].every((card,i)=>{
-      const stars=IronGame.Data.CHAPTERS[i].stars;
-      return card.querySelector('.flag') && card.querySelectorAll('.rating g').length===5 &&
-        card.querySelectorAll('.rating g[fill="#ffdb55"]').length===Math.floor(stars) &&
-        card.querySelectorAll('.rating g svg[width="10"][overflow="hidden"]').length===2*(stars%1) &&
-        stars>=1 && stars<=5 && card.getAttribute('aria-label').includes(stars+' out of 5');
-    })''')
-    assert page.locator('.card .seal').count()==6 and page.locator('.stage-btn .seal').count()==42
+    assert page.locator('.card .seal').count()==6
     page.tap('#pilot-next')
     assert page.locator('#btn-pilot-confirm').is_disabled()
     page.locator('#suit-index [aria-pressed=true]').focus()
     page.keyboard.press('Enter')
     assert page.locator('#mission-step').is_hidden()
     page.tap('#pilot-prev')
-    for row in ['#suit-index', '#stage-index']:
-        if row=='#stage-index': page.tap('#btn-pilot-confirm');page.tap('#stage-prev')
+    for row in ['#suit-index']:
         assert run("id=>{const el=document.querySelector(id);return el.scrollWidth>el.clientWidth}",row)
         box=page.locator(row).bounding_box()
         x, y = box['x']+box['width']*.68, box['y']+box['height']*.5
@@ -230,9 +222,7 @@ def check_ui(page, url):
     # A real touch transfers implicit pointer capture from the pressed card to its row.
     if page.context.browser.browser_type.name == 'chromium':
         cdp=page.context.new_cdp_session(page)
-        page.tap('#btn-change-pilot')
-        for row,back in [('#suit-index','#pilot-prev'),('#stage-index','#stage-prev')]:
-            if row=='#stage-index': page.tap('#btn-pilot-confirm')
+        for row,back in [('#suit-index','#pilot-prev')]:
             box=page.locator(row).bounding_box()
             x,y=box['x']+box['width']*.72,box['y']+box['height']*.5
             for i in range(9):
@@ -246,26 +236,15 @@ def check_ui(page, url):
             page.tap(back)
             assert run("id=>document.querySelector(id).children[0].getAttribute('aria-pressed')==='true'",row)
         cdp.detach()
-    page.tap('#stage-next')
+    page.tap('#btn-pilot-confirm')
     assert run('readSave().selectedStage===1')
-    page.tap('#stage-prev')
-    assert page.get_by_text("Field Guide",exact=True).count()==0
     page.tap("#btn-missions")
-    directory=page.locator('.mission-entry')
-    assert directory.count()==43 and directory.locator('.flag.extra').count()==36
-    for query, code in [('European Union','EUR'),('Israel','ISR'),('Japan','JPN'),('United States','USA')]:
-        page.fill('#mission-search',query)
-        assert directory.count()==1 and code in directory.first.inner_text()
-    page.fill('#mission-search','Not a country')
-    assert not directory.count()
+    assert 'LANTERN' in page.locator('#country-modal').inner_text()
+    assert page.locator('[data-mission]').count()==0
     page.tap('#btn-close-country')
     assert page.locator('#country-modal').is_hidden()
-    # 미국 첫 출격에서 실제 네 구간을 순회해 컷인과 사운드의 일시정지/재개를 확인한다.
-    page.tap('#stage-index button[data-stage="1"]')
-    assert 'United States' in page.locator('#stage-index [aria-pressed=true]').get_attribute('aria-label')
     lobby=page.locator('#lobby').inner_text().upper()
     assert all(text not in lobby for text in ['SHOT','ULTIMATE','BOSSES','FINAL','F-47'])
-    assert run("new Set([...document.querySelectorAll('.stage-btn strong')].map(e=>getComputedStyle(e).color)).size===6")
     colors=set()
     for hp in [235750,353625,471500]:
         assert run('''() => {
@@ -354,7 +333,7 @@ def check_ui(page, url):
       };
       const midFlight=async (raid=null) => {
         const id=raid?.id||s.sector.midboss;
-        if(raid) await artReady(id,'usa_bomb','usa_motion','usa_impact','usa_estuary');
+        if(raid) await artReady(id,'usa_motion');
         C.advance(s,(raid?.at??s.sector.midAt)-s.clock+1.58);tick();
         await hear('mid');
         if (s.phase!=='approach' || s.waveSeed!==id || !printed.has(D.BOSSES[id].name)) throw Error('Midboss '+id);
@@ -389,7 +368,7 @@ def check_ui(page, url):
         C.advance(s,.48);draw();
         C.advance(s,1.16);tick();
         if(id==='usa_fury') await fly('orbit');
-        if(s.phase!=='wave' || !s.midDefeated || D.reversed(s)) throw Error('Midboss exit '+id);
+        if(s.phase!=='wave' || s.midDefeated!==(raid?raid.at>s.sector.midAt:true) || D.reversed(s)) throw Error('Midboss exit '+id);
         if(raid && (s.clock<raid.at || s.clock>raid.at+.3 || s.enemies.some(e=>e.interceptor))) throw Error('Resume after '+id);
         s.player.safe=60;
         await hear(s.sector.title);
@@ -408,6 +387,7 @@ def check_ui(page, url):
           if(!s.enemies.some(e=>e.model==='attackSub')) throw Error('Underwater patrol');
           C.advance(s,3.2);draw();
           C.advance(s,2.22);draw();
+          await midFlight(s.sector.raids[0]);
           C.advance(s,s.sector.midAt-s.clock+1.15);draw();
           tick();
           await hear('mid');
@@ -423,6 +403,7 @@ def check_ui(page, url):
           C.advance(s,.64);draw();
           if (s.phase!=='down' || s.falling?.def.id!=='usa_sub') throw Error('Sub sinking');
           C.advance(s,1);draw();s.player.safe=60;await hear(s.sector.title);
+          await midFlight(s.sector.raids[1]);
           C.advance(s,s.plan.find(e=>e.kind==='airWing').at+.65-s.clock);draw();
           if(!s.enemies.some(e=>e.model==='deck')) throw Error('Flight missing');
         }
@@ -472,10 +453,12 @@ def check_ui(page, url):
           if (s.phase!=='wave' || !s.enemies.length) throw Error('Army reinforcements');
         }
         if (id==='usa_raider') {
-          await midFlight();
           await midFlight(s.sector.raids[0]);
-          if (s.night!==1) throw Error('Nighthawk before dark');
+          await midFlight();
           await midFlight(s.sector.raids[1]);
+          await midFlight(s.sector.raids[2]);
+          if (s.night!==1) throw Error('Nighthawk before dark');
+          await midFlight(s.sector.raids[3]);
         }
         s.player.safe=30;
         C.advance(s,s.waveLength-s.clock+.06);
@@ -602,6 +585,7 @@ def check_ui(page, url):
       if(s.traces.at(-1).score!==4) throw Error('Reentry path');
       tick();await hear('FINAL');
       if(s.space || s.chart!==next.chart || !s.aloft || s.waveSeed!=='usa_f47') throw Error('Reentry');
+      await midFlight(s.sector.raids[0]);
       s.player.safe=60;
       C.advance(s,s.waveLength-s.clock+.05);tick();await hear('boss');
     }""")
@@ -613,7 +597,7 @@ def check_ui(page, url):
         assert run("rotors===1"),run("rotors")
         assert run("crisis>=8 && cues.filter(c=>c.d>100).some(c=>c.offset>0)"),run("cues")
         # The mid-ascent pause restarts the last bed from its saved offset.
-        assert run("music.length===12 && music.every((d,i)=>Math.abs(d-[74.64,74.64,79.65,79.65,79.54,79.54,79.54,79.54,87.955,87.955,87.955,87.955][i])<.095)"), run("music")
+        assert run("music.length===17 && music.every((d,i)=>Math.abs(d-[74.64,74.64,79.65,79.65,79.65,79.65,79.54,79.54,79.54,79.54,79.54,79.54,87.955,87.955,87.955,87.955,87.955][i])<.095)"), run("music")
         page.wait_for_function("() => { tick(); return jetStarts.length>0; }", timeout=5000)
     page.tap("#btn-pause")
     t = run("s.clock")
@@ -628,7 +612,8 @@ def check_ui(page, url):
     page.set_viewport_size({"width": 1280, "height": 720})
     run("tick()")
     page.set_viewport_size({"width": 360, "height": 640})
-    page.wait_for_function("IronGame.Data.WIDTH < 550")
+    page.wait_for_function("""() => { const D=IronGame.Data, r=document.querySelector("#game-canvas").getBoundingClientRect();
+        return D.WIDTH===Math.max(D.BASE_WIDTH,Math.round(D.BASE_HEIGHT*r.width/r.height)) && D.WIDTH<620; }""")
     run("IronGame.Campaign.advance(s,1.6);tick()")
     assert page.locator('#hud-boss').inner_text()=='F-47' and run("printed.has('F-47')")
     assert run("s.boss.def.id==='usa_f47' && s.boss.width>IronGame.Data.WIDTH*.89 && s.phase==='boss'")
@@ -686,7 +671,7 @@ def check_ui(page, url):
         R.renderGame({...s,clock:1.95,cutIns:false,arrival:{...s.arrival,duration:2.2}});
         if(visible) throw Error('Portrait shown with cut-ins off');
       } finally {ctx.drawImage=draw;}
-      for(const key of ['MISSION CLEAR','PRESIDENT TRUMP ABOARD','MAKE AMERICA','GREAT AGAIN!','REAL FINAL BOSS','Air Force One'])
+      for(const key of ['MISSION CLEAR','ARCHIVE  /  REPLAY','MAKE AMERICA','GREAT AGAIN!','REAL FINAL BOSS','Air Force One'])
         if(!printed.has(key)) throw Error('Missing reveal '+key);
       C.advance(s,.45);tick();
       if (s.boss.def.id!=='usa_af1') throw Error('No encore');
@@ -704,7 +689,7 @@ def check_ui(page, url):
     assert run("s.phase==='clear' && !s.wreck && s.defeated.length===5 && s.settlements===1")
     run("IronGame.Campaign.advance(s,3.3);tick(45)")
     assert run("s.mode==='result' && s.victory && s.map.code==='USA' && readSave().records.kizaru.wins===1")
-    assert page.locator('#result-title').inner_text()=='USA MISSION CLEAR'
+    assert page.locator('#result-title').inner_text()=='MISSION CLEAR'
     assert page.locator('.sector-report .leg').count()==4
     assert run("s.splits.every(l=>l.recorded) && s.splits.at(-1).end===Math.floor(s.elapsed*100+1e-6)")
     assert run("Object.values(readSave().sectorBests).some(r=>Object.keys(r).length===4)")
@@ -721,14 +706,9 @@ def check_ui(page, url):
     page.tap("#btn-pause")
     page.tap("#btn-pause-lobby")
     page.tap('#btn-sound')
-    # Browsing a locked mission must not arm the launch or review buttons.
     page.tap('#btn-pilot-confirm')
-    page.tap('#stage-index button[data-stage="4"]')
-    assert "Russia" in page.locator('#stage-index [aria-pressed=true]').get_attribute('aria-label')
-    assert page.locator('#btn-start-game').is_disabled() and page.locator('#btn-review').is_disabled()
-    page.keyboard.press('Enter')
+    assert not page.locator('[data-stage]').count()
     assert run("IronGame.Game.getState().mode==='lobby' && readSave().selectedStage===1")
-    run("document.querySelectorAll('.stage-btn')[1].click()")
     page.tap('#btn-start-game')
     page.wait_for_function("IronGame.Game.getState().mode==='playing' && document.querySelector('#loading').hidden",timeout=19000)
     run("window.s=IronGame.Game.getState(); tick(3)")
@@ -979,7 +959,7 @@ def check_review(browser, url):
     run=page.evaluate
     run("artReady('runway','kizaruFlight')")
     page.tap('#btn-pilot-confirm')
-    page.tap('[data-stage="1"]')
+    assert page.locator('.case-file').is_visible()
     page.tap('#btn-speed')
     page.tap('#btn-start-game')
     page.wait_for_function("document.querySelector('#load-bar').value>0")
@@ -1030,8 +1010,8 @@ def check_review(browser, url):
       stages.onArtReady('usa_abrams',()=>window.abramsReady=true);
       if(abramsReady) throw Error('Preview treated as original');
     }""")
-    # Block only the first sortie. Selecting another country evicts USA art
-    # and the return flight may make a fresh request even in the same session.
+    # Block only the first sortie. Releasing delayed assets upgrades the in-flight hulls
+    # without restarting the mission.
     block_map=False
     for request in delayed:
         request.continue_()
@@ -1082,9 +1062,8 @@ def check_review(browser, url):
     # during the Abrams duel, well before the first Navy frame.
     assert url+'art/usa_harbor.webp' in requested
     page.tap('#btn-missions')
-    assert page.locator('.mission-entry:disabled .seal').count()==42
-    page.fill('#mission-search','USA')
-    page.tap('.mission-entry:enabled')
+    assert 'LINK' in page.locator('#country-modal').inner_text()
+    page.tap('#btn-close-country')
     saved=run('readSave()')
     page.tap('#btn-review')
     assert page.locator('#btn-review-pace').inner_text()=='2×'
@@ -1093,7 +1072,7 @@ def check_review(browser, url):
     assert page.locator('#review-parts strong').all_text_contents()[3:5]==['Low Earth Orbit','X-37B']
     page.locator('#review-parts .flight').first.tap()
     page.wait_for_function("IronGame.Game.getState().mode==='playing' && document.querySelector('#loading').hidden",timeout=19000)
-    assert run("s=IronGame.Game.getState(); C.section(s)===19 && s.passage.id==='orbit' && !s.passage.manual")
+    assert run("s=IronGame.Game.getState(); C.section(s)===23 && s.passage.id==='orbit' && !s.passage.manual")
     run("C.advance(s,3.44);tick()")
     box=page.locator('#game-canvas').bounding_box()
     page.mouse.move(box['x']+box['width']*.5,box['y']+box['height']*.62)
@@ -1102,27 +1081,27 @@ def check_review(browser, url):
     page.mouse.up()
     assert run("s.passage.manual && !s.sp && !s.traces.length")
     page.tap('#btn-review-replay')
-    assert run("C.section(s)===19 && s.passage.age===0 && !s.passage.manual")
+    assert run("C.section(s)===23 && s.passage.age===0 && !s.passage.manual")
     page.tap('#btn-review-next')
     run("C.advance(s,1.46);tick()")
-    assert run("C.section(s)===20 && s.space && s.hazards.some(h=>h.orbital)")
+    assert run("C.section(s)===24 && s.space && s.hazards.some(h=>h.orbital)")
     page.tap('#btn-review-next')
     run("C.advance(s,2.62);tick()")
-    assert run("C.section(s)===21 && s.boss.def.orbital && s.bullets.length>0")
+    assert run("C.section(s)===25 && s.boss.def.orbital && s.bullets.length>0")
     page.tap('#btn-review-next')
-    assert run("C.section(s)===22 && s.passage.id==='reentry'")
+    assert run("C.section(s)===26 && s.passage.id==='reentry'")
     run("C.advance(s,2.2);tick()")
     page.tap('#btn-review-replay')
-    assert run("C.section(s)===22 && s.passage.age===0 && !s.passage.manual")
+    assert run("C.section(s)===26 && s.passage.age===0 && !s.passage.manual")
     page.tap('#btn-review-prev')
     page.tap('#btn-review-prev')
-    assert run("C.section(s)===20 && !s.boss && !s.hazards.length && !s.bullets.length")
+    assert run("C.section(s)===24 && !s.boss && !s.hazards.length && !s.bullets.length")
     page.tap('#btn-pause');page.tap('#btn-pause-lobby');page.tap('#btn-pilot-confirm')
     page.tap('#btn-review')
     page.tap('#review-branch button:nth-child(3)')
     assert page.locator('#btn-review-stage').inner_text()=='WATCH NIGHTFALL ONLY'
-    assert page.locator('#review-parts button:visible').count()==7
-    assert page.locator('#review-parts .intercept strong').all_text_contents()==['SR-71 Blackbird','F-117 Nighthawk']
+    assert page.locator('#review-parts button:visible').count()==9
+    assert page.locator('#review-parts .intercept strong').all_text_contents()==['MiG-31 Foxhound','CF-18 Hornet','SR-71 Blackbird','F-117 Nighthawk']
     assert run('''async () => {
        const cards=[...document.querySelectorAll('#review-parts button:not([hidden])')];
        await Promise.all(cards.map(el=>el.querySelector('img').decode()));
@@ -1132,7 +1111,7 @@ def check_review(browser, url):
             el.querySelector('img').naturalWidth && el.scrollWidth<=el.clientWidth+1;
        });
     }''')
-    for pos,expected in [(4,'usa_blackbird'),(5,'usa_nighthawk')]:
+    for pos,expected in [(2,'link_foxhound'),(5,'link_hornet'),(6,'usa_blackbird'),(7,'usa_nighthawk')]:
         page.tap(f'#review-parts button:nth-child({pos})')
         page.wait_for_function("IronGame.Game.getState().mode==='playing' && document.querySelector('#loading').hidden",timeout=19000)
         assert run("s=IronGame.Game.getState();s.waveSeed")==expected
@@ -1142,24 +1121,24 @@ def check_review(browser, url):
     page.tap('#btn-review-stage')
     page.wait_for_function("IronGame.Game.getState().mode==='playing' && document.querySelector('#loading').hidden",timeout=19000)
     assert page.locator('#hud-lives').inner_text()=='INVULN'
-    assert run("s=IronGame.Game.getState(); s.stageOnly && s.pace===2 && C.section(s)===10")
+    assert run("s=IronGame.Game.getState(); s.stageOnly && s.pace===2 && C.section(s)===12")
     page.tap('#btn-review-prev')
-    assert run("C.section(s)===9 && s.passage.id==='pursuit'")
+    assert run("C.section(s)===11 && s.passage.id==='pursuit'")
     page.tap('#btn-review-prev')
-    assert run("C.section(s)===8 && s.waveSeed==='usa_ford' && s.phase==='approach'")
+    assert run("C.section(s)===10 && s.waveSeed==='usa_ford' && s.phase==='approach'")
     page.tap('#btn-review-next')
-    assert run("C.section(s)===9 && s.passage.id==='pursuit'")
+    assert run("C.section(s)===11 && s.passage.id==='pursuit'")
     page.tap('#btn-review-next')
-    assert run("C.section(s)===10 && s.phase==='wave' && !s.arrival && s.pace===2")
+    assert run("C.section(s)===12 && s.phase==='wave' && !s.arrival && s.pace===2")
     for n in [0,1,3]:
         page.tap('#btn-pause')
         page.tap('#pause-branch button:nth-child('+str(n+1)+')')
         page.wait_for_function("IronGame.Game.getState().mode==='playing' && document.querySelector('#loading').hidden",timeout=19000)
-        assert run("s=IronGame.Game.getState(); s.stageOnly && s.pace===2 && C.section(s)==="+str([0,5,10,17][n]))
+        assert run("s=IronGame.Game.getState(); s.stageOnly && s.pace===2 && C.section(s)==="+str([0,5,12,21][n]))
         assert page.locator('#btn-review-prev').is_disabled()==(n==0)
-    for i in range(8):
+    for i in range(9):
         page.tap('#btn-review-next')
-    assert page.locator('#btn-review-next').is_disabled() and run("C.section(s)===25")
+    assert page.locator('#btn-review-next').is_disabled() and run("C.section(s)===30")
     run("C.advance(s,10.44);tick()")
     for i,attack in enumerate(['wingLock','thunderRun','lastDirective']):
         page.tap('#btn-pause')
@@ -1171,12 +1150,12 @@ def check_review(browser, url):
         run("C.advance(s,1.06);tick()")
         assert run("s.hazards.length+s.bullets.length>0")
     page.tap('#btn-review-prev')
-    assert run("C.section(s)===24 && s.waveSeed==='usa_f47'")
+    assert run("C.section(s)===29 && s.waveSeed==='usa_f47'")
     page.tap('#btn-pause')
     page.tap('#pause-branch button:nth-child(2)')
     page.wait_for_function("IronGame.Game.getState().mode==='playing' && document.querySelector('#loading').hidden",timeout=19000)
     run("s=IronGame.Game.getState();for(let i=0;i<600 && s.phase!=='clear';i++) C.advance(s,.25);tick(120)")
-    assert page.locator('#result-time').inner_text()=='Pacific' and run("s.reviewed.length===2")
+    assert page.locator('#result-time').inner_text()=='Pacific' and run("s.reviewed.length===4")
     page.tap('#btn-retry')
     page.wait_for_function("IronGame.Game.getState().mode==='playing' && document.querySelector('#loading').hidden",timeout=19000)
     assert run("s=IronGame.Game.getState();s.stageOnly && s.pace===2 && C.section(s)===5")
@@ -1187,9 +1166,9 @@ def check_review(browser, url):
         page.tap('#btn-review-pace')
         assert page.locator('#btn-review-pace').inner_text()==str(rate)+'×' and run("readSave().pace===1.5")
     page.tap('#review-branch button:nth-child(2)')
-    assert page.locator('#review-parts button:visible').count()==5
+    assert page.locator('#review-parts button:visible').count()==7
     assert "Virginia" in page.locator('#review-parts').inner_text()
-    page.tap('#review-parts button:nth-child(2)')
+    page.tap('#review-parts button:nth-child(3)')
     page.wait_for_function("IronGame.Game.getState().mode==='playing' && document.querySelector('#loading').hidden",timeout=19000)
     run("""async () => {
       window.s=IronGame.Game.getState();
@@ -1204,7 +1183,7 @@ def check_review(browser, url):
     page.tap('#btn-review-speed')
     assert run("s.pace===1 && readSave().pace===1.5")
     page.tap('#btn-review-replay')
-    assert run("C.section(s)===6 && s.clock===0 && !s.hazards.length")
+    assert run("C.section(s)===7 && s.clock===0 && !s.hazards.length")
     run("C.advance(s,4.97);tick()")
     assert run("s.hazards.some(h=>h.kind==='torpedo' && h.launched) && !s.shots.length && !s.ray")
     assert 'torpedo' in page.locator('#review-action').inner_text().lower()
@@ -1243,9 +1222,9 @@ def check_review(browser, url):
     }''')
     assert run("s.strike.age>7.05 && printed.has('REVIEW  /  FLEET')")
     page.tap('#btn-review-next')
-    assert run("C.section(s)===7 && !s.boss && !s.strike && !s.hazards.length && !s.bullets.length")
+    assert run("C.section(s)===8 && !s.boss && !s.strike && !s.hazards.length && !s.bullets.length")
     page.tap('#btn-review-prev')
-    assert run("C.section(s)===6 && s.waveSeed==='usa_sub' && !s.strike && !s.hazards.length")
+    assert run("C.section(s)===7 && s.waveSeed==='usa_sub' && !s.strike && !s.hazards.length")
     page.tap('#btn-pause');page.tap('#btn-pause-lobby');page.tap('#btn-pilot-confirm')
     page.tap('#btn-review');page.tap('#btn-review-all')
     page.wait_for_function("IronGame.Game.getState().mode==='playing' && document.querySelector('#loading').hidden",timeout=19000)
@@ -1266,7 +1245,7 @@ def check_review(browser, url):
         }
         if(!armed) throw Error('No wave attacks '+v.title);
       }
-      if(s.reviewed.length!==12 || !s.reviewed.every(row=>C.program(D.BOSSES[row.id]).join()===row.moves.join()))
+      if(s.reviewed.length!==17 || !s.reviewed.every(row=>C.program(D.BOSSES[row.id]).join()===row.moves.join()))
         throw Error('Incomplete attack sequence');
     }""")
     assert run("s.mode==='result' && s.victory && readSave().pace===1.5")
@@ -1455,7 +1434,7 @@ def main():
     parser.add_argument("--engine", choices=["firefox", "webkit", "chromium"], default="chromium")
     parser.add_argument("--executable")
     parser.add_argument("--campaign", action="store_true")
-    parser.add_argument("--art", action="store_true",help="Render 20 US locations, 5 playable crossings and 12 bosses")
+    parser.add_argument("--art", action="store_true",help="Render 20 campaign charts, 5 playable crossings and 17 bosses")
     args = parser.parse_args()
     server = ThreadingHTTPServer(("127.0.0.1", 0), partial(Handler, directory=str(ROOT)))
     Thread(target=server.serve_forever, daemon=True).start()
@@ -1468,9 +1447,9 @@ def main():
             check_source(browser,url)
             check_roster(browser,url)
             errors=check_ui(page, url)
-            print(args.engine, "UI·연속 캠페인·스타쉽·F-47 연출·위치 선택·전체폭·저장·기습무기·BGM·P·SP·기술·잔기·부위 통과", flush=True)
+            print(args.engine, "UI·연속 캠페인·스타쉽·F-47 연출·단일 브리핑·전체폭·저장·기습무기·BGM·P·SP·기술·잔기·부위 통과", flush=True)
             check_review(browser,url)
-            print(args.engine, '키자루 미국 지연 로딩·배속·Dev mode 적 공격·전체 시연·기록 격리 통과',flush=True)
+            print(args.engine, '세계대전 지연 로딩·배속·Dev mode 적 공격·전체 시연·기록 격리 통과',flush=True)
             check_mobile_update(browser,url)
             print(args.engine, '왼쪽 스킬·모바일 배치·자동 업데이트와 저장 보존 통과',flush=True)
             if args.art or args.campaign:

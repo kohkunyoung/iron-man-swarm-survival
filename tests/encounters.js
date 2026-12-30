@@ -171,7 +171,11 @@ async () => {
         for(let j=0;j<45 && s.boss.cloak;j++) C.advance(s,.1);
         const b=s.boss;
         check(!b.cloak,'Cloaked '+id);
-        if (!sortie && def.orbital) {
+        if (def.joint) {
+          check(!!b.width && b.parts.every(part=>part.ports.every(pt=>Number.isFinite(pt.x+pt.y))),'No contact points '+id);
+          check(s.story.log.length && IronGame.Crisis.beats[id],'Missing orders '+id);
+          R.renderGame(s);
+        } else if (!sortie && def.orbital) {
           const render=()=>{
             g.clearRect(0,0,canvas.width,canvas.height);
             IronGame.OrbitalArt.boss(g,s,b);
@@ -322,6 +326,6 @@ async () => {
   }
   check(weaponOwners.size===18,'Missing weapon drawings');
   check(profiles.size===12,'Repeated US rage effects');
-  check(charts.size===20 && seen.size===12,'Missing encounters');
+  check(charts.size===20 && seen.size===17,'Missing encounters');
   return charts.size+' CHARTS / '+seen.size+' ENCOUNTERS OK';
 }

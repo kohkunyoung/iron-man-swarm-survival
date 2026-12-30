@@ -40,12 +40,10 @@ window.IronGame.Passage=(function({Data:D,Tactics:T,Audio:A}) {
     const t=s.clock;
     if (s.space && t>=3.4) return t<8?'Break the relay links':t<16?'Evade the orbital tugs':'Intercept the CubeSats';
     if (t<3.4) return s.location;
-    if (s.encounter===0) return s.midDefeated?'Reach the coast':'Trace the signal';
-    if (s.encounter===1) return s.midDefeated?'Follow the fleet':'Cross the harbor';
-    if (s.encounter===2) return s.raidIndex>1?'Find the launch site':
-      s.estuary===1?'Jacksonville  ·  Signal lost':s.raidIndex?'Turn east toward Florida':
-      s.midDefeated?'Track the relay':'Close on the Raptor';
-    return s.aloft?'Intercept over the Atlantic':'Reach Starship';
+    if (s.encounter===0) return s.midDefeated?'Mark the evacuation lane':'Breach the cordon';
+    if (s.encounter===1) return s.midDefeated?'Protect the handoff':'Find Haedal';
+    if (s.encounter===2) return s.estuary===1?'Defend the receiver':s.location;
+    return s.aloft?'Reach the command link':'Board Starship';
   }
   const lanes=[
     [.26,.72,.47],[.59,.78,.28],[.77,.32,.63],[.43,.21,.67],[.69,.25,.54],[.3,.67,.21]

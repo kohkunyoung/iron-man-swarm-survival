@@ -77,6 +77,7 @@ def verify(browser,html):
     new=check('98.0.1')
     new.tap('#btn-pilot-confirm')
     new.tap('#btn-missions')
+    assert 'LANTERN' in new.locator('#country-options').inner_text()
     files=release('98.0.2')
     requests.clear()
     page.evaluate(online)
@@ -100,7 +101,7 @@ def verify(browser,html):
     check('98.0.2')
     assert not requests,requests
     assert not errors,errors
-    print('Corrupt file rejected, battle and search deferred, two upgrades, image, USA, save, offline cache OK',flush=True)
+    print('Corrupt file rejected, battle and briefing deferred, two upgrades, image, USA, save, offline cache OK',flush=True)
     page.close()
 
 if __name__=='__main__':

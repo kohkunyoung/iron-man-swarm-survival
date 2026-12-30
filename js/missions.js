@@ -132,7 +132,10 @@
   };
   // Cinematic attacks stay outside each boss's shuffled repertoire.
   D.rageProfile=def=>{
-    if (def.raid) return def.pattern;
+    if (def.id==='link_foxhound') return 'fence';
+    if (def.id==='link_hornet') return 'handoff';
+    if (def.id==='link_rafale') return 'convoy';
+    if (def.raid && !def.joint) return def.pattern;
     if (def.id==='usa_fury') return 'swarm';
     if (def.id==='usa_af1') return 'eagle';
     if (def.id==='usa_f47') return 'prism';
@@ -150,6 +153,7 @@
     return 'break';
   };
   const fullFire={
+    fence:'Radar barrier', handoff:'Intercept handoff', convoy:'Convoy screen',
     orbiter:'Solar eclipse',
     recon:'Mach three exposure', blackout:'Eclipse cascade',
     swarm:'Drone relay', eagle:'Eagle storm', prism:'Prism lattice', reactor:'Twin reactor sweep', rails:'Triple catapult', trench:'Deep-water rupture',
@@ -249,9 +253,9 @@
     ['Southern Islands','j14 j0 j11',['FA-50 Fighting Eagle','j14','hunt'],['KF-21 Boramae','j11','helix']],
     ['Geoje Trials','f11 r12 j11',['KSS-III Batch II','n0','surf'],['KDDX Destroyer','n4','barrage']]);
   mission('USA','United States','Americas',5,'Bradley · Stryker · F-35C · F/A-18E · F-16C · F-117 Nighthawk · XQ-58A',
-    ['Nevada Base','a5 a7 w8',['AH-64D Apache Longbow','usa_apache','longbow','usa_apache'],['M1A2 Abrams SEPv3','usa_abrams','cannon','usa_abrams',11000]],
-    ['Pacific Harbor','f6 j1 j3',['Virginia-class Submarine','usa_sub','virginia','usa_sub',8000],['USS Gerald R. Ford','usa_ford','carrier','usa_ford',14500]],
-    ['Above the Clouds','j0 r14 w0',['F-22A Raptor','usa_raptor','hunt','usa_raptor_mid',12500],['B-21 Raider','usa_raider','pincer','usa_raider',17000]],
+    ['Kyushu Range','a5 a7 w8',['AH-64D Apache Longbow','usa_apache','longbow','usa_apache'],['M1A2 Abrams SEPv3','usa_abrams','cannon','usa_abrams',11000]],
+    ['Sasebo Roads','f6 j1 j3',['Virginia-class Submarine','usa_sub','virginia','usa_sub',8000],['USS Gerald R. Ford','usa_ford','carrier','usa_ford',14500]],
+    ['Kuril Approach','j0 r14 w0',['F-22A Raptor','usa_raptor','hunt','usa_raptor_mid',12500],['B-21 Raider','usa_raider','pincer','usa_raider',17000]],
     ['Stratosphere','w0 r14 p0',['FQ-44 Fury','p0','escort','usa_fury',9400],['F-47','usa_f47','sentinel','usa_f47',20500]]);
   mission('JPN','Japan','Asia',4,'Type 16 · Mogami · F-2A · P-3C',
     ['Yoshino Gorge','a7 a5 r3',['Type 16 MCV','v2_5','rake'],['Type 10','a3','barrage']],
@@ -486,6 +490,40 @@
   D.BOSSES[final.orbital]={id:final.orbital,name:'X-37B',hull:final.orbital,
     pattern:'orbiter',arms:arms.orbiter,kind:'spaceplane',medium:'air',branch:3,
     index:serial++,country:'USA',world:false,mid:true,raid:true,orbital:true,hp:18700*D.BOSS_SCALE,intro:3.6};
-  D.encounters=sector=>[sector.midboss,...(sector.raids||[]).map(r=>r.id),
-    sector.orbital,sector.boss,sector.encore].filter(Boolean);
+  // The historic USA save slot is the continuous flight. Do not mutate the
+  // reserve rosters to stage an encounter, or change their saved indices.
+  const crossingsInFlight=[
+    // branch, time, stable seek id, hull, operator, name, attack deck, HP
+    [1,17.12,11,'maya','JPN','JS Maya',['aegis','vls','salvo'],6800],
+    [1,29.75,12,'j20','CHN','J-20 Mighty Dragon',['veil','hounds','bank'],8650],
+    [2,7.44,11,'foxhound','RUS','MiG-31 Foxhound',['hunt','rake','relay'],9350],
+    [2,16.67,12,'hornet','CAN','CF-18 Hornet',['scissors','hunt','helix'],9800],
+    [3,27.44,11,'rafale','FRA','Rafale M',['bank','rake','hounds'],13300]
+  ];
+  for(const [branch,at,part,call,country,name,moves,hp] of crossingsInFlight) {
+    const id='link_'+call, kind=call==='maya'?'destroyer':'jet',pattern=moves[0];
+    fleet[id]=kind;
+    D.BOSSES[id]={id,name,hull:id,pattern,moves,arms:arms[pattern],kind,medium:D.medium(kind),branch,
+      index:serial++,country,world:true,joint:true,mid:true,raid:true,hp:hp*D.BOSS_SCALE,intro:kind==='jet'?3.35:3.95};
+    (us.sectors[branch].raids??=[]).push({at,part,id});
+  }
+  // Local coordinates. Wingtip missile rails, recessed feed mechanisms and
+  // the bow gun are measured in the alpha-trimmed sprite, before banking.
+  for(const [name,ratio,rail,row,feed,fy,nose] of [
+    ['maya',.354,.116,.15,.25,-.174,.371],
+    ['j20',.908,.264,-.062,.108,-.289,.32],
+    ['foxhound',.945,.233,.075,.092,-.237,.331],
+    ['hornet',.94,.286,.085,.12,-.194,.361],
+    ['rafale',.869,.305,.107,.104,-.174,.385]
+  ]) Object.assign(D.BOSSES['link_'+name],{ratio,ports:[[-rail,row],[rail,row],[-feed,fy],[0,nose]]});
+  stealth.add('link_j20');
+  D.STEALTH.link_j20={color:'#fcd7a4',cut:'shard',period:2.46,n:19};
+  for(const sec of us.sectors) {
+    sec.raids?.forEach((r,i)=>{r.part??=4+i;});
+    sec.raids?.sort((a,b)=>a.at-b.at);
+  }
+  D.encounters=sec=>[
+    {at:sec.midAt,id:sec.midboss},...(sec.raids||[]),{at:sec.midAt,id:sec.orbital},
+    {at:sec.duration,id:sec.boss},{at:sec.duration,id:sec.encore}
+  ].filter(r=>r.id).sort((a,b)=>a.at-b.at).map(r=>r.id);
 })(window.IronGame.Data);

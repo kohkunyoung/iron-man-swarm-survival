@@ -64,18 +64,7 @@ window.IronGame.Selection=(function () {
     }
     return '<svg class="flag" viewBox="0 0 150 100" aria-hidden="true" fill="white"><rect width="150" height="100"/>'+art+'</svg>';
   }
-  function rating(count) {
-    return '<svg class="rating" viewBox="0 0 100 20" aria-hidden="true">'+
-      repeat(5,i=>{
-        const full=i+1<=count;
-        // Clip a second star to the left half without IDs shared by multiple cards.
-        const half=count===i+.5 ? '<svg x="'+i*20+'" width="10" height="20" overflow="hidden" fill="#ffdb55">'+
-          star(10,10.5,9.7)+'</svg>' : '';
-        return '<g fill="'+(full?'#ffdb55':'#49607a')+'">'+star(10+i*20,10.5,9.7)+half+'</g>';
-      })+'</svg>';
-  }
-
-  // Both rows use the actual card measurements, so pilots can be appended freely.
+  // The roster uses the actual card widths as pilots are added.
   function picker(track,prev,next,onChange) {
     let index=0, gesture=null, skipClick=false, wheelTime=-Infinity;
     const cards=track.children;
@@ -230,5 +219,5 @@ window.IronGame.Selection=(function () {
         '<span style="--key:'+skill.color+'" title="'+suit.skills[i]+'"><b>'+skill.label+'</b>'+icon(skill.id,suit.id)+'<small>'+skill.cost+'</small></span>'
       ).join('')+'</span><span class="cost-hint">SP COST</span></span>';
   }
-  return {flag,rating,picker,icon,card};
+  return {flag,picker,icon,card};
 })();

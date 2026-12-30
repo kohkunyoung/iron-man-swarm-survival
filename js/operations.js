@@ -76,8 +76,8 @@ window.IronGame.Operations=(function ({Data:D,Tactics:T,Audio:A,Arsenal,Atlas}) 
   // Port pairs stay inside the drawing when a wide aircraft banks or dives.
   function geometry(def) {
     const info=Atlas[def.hull], kind=def.kind, air=def.medium==='air', sea=def.medium==='sea';
-    const ratio=info?info.rect[2]/info.rect[3]:def.hull==='usa_raptor'?592/800:.92;
-    const small=def.hull==='usa_raptor'?.995:def.mid?.82:1;
+    const ratio=def.joint?def.ratio:info?info.rect[2]/info.rect[3]:def.hull==='usa_raptor'?592/800:.92;
+    const small=def.joint?1:def.hull==='usa_raptor'?.995:def.mid?.82:1;
     let width,height;
     if (air && kind!=='rotor') {
       width=Math.min(D.WIDTH*(kind==='bomber'?.89:.72)*small,440*small,312*small*ratio);
@@ -86,7 +86,7 @@ window.IronGame.Operations=(function ({Data:D,Tactics:T,Audio:A,Arsenal,Atlas}) 
       height=(sea?337:kind==='rotor'?257:284)*small;
       // Narrow decks still need separate firing lanes for both mounts.
       const minimum=sea?(kind==='sub'?.34:.43):0;
-      width=Math.min(D.WIDTH*.69,height*Math.max(minimum,ratio));
+      width=Math.min(D.WIDTH*.69,height*(def.joint?ratio:Math.max(minimum,ratio)));
     }
     const top=Math.max(131,height*.5+28);
     return {width,height,top};
@@ -96,10 +96,11 @@ window.IronGame.Operations=(function ({Data:D,Tactics:T,Audio:A,Arsenal,Atlas}) 
   // Keep the emitter, hit area, flash and damage decal on the same point.
   const mountCache=new Map();
   function layout(def) {
+    if (def.ports) return def.ports;
     if (mountCache.has(def.hull)) return mountCache.get(def.hull);
     const {kind,medium}=def, air=medium==='air', sea=medium==='sea', sub=kind==='sub';
     if (def.hull==='usa_raptor') return [[-.244,-.025],[.244,-.025],[-.058,-.366],[0,.425]];
-    if (def.id==='usa_fury') return [[-.30,.019],[.30,.019],[-.108,.115],[0,.402]];
+    if (def.id==='usa_fury') return [[-.252,.012],[.252,.012],[-.108,.115],[0,.402]];
     const mask=Arsenal.hullMask(def.id==='usa_fury'?def.id:def.hull);
     const paint=(x,y)=>!!(mask[y] & (1<<x));
     function pair(u,v,min,max) {
@@ -139,6 +140,18 @@ window.IronGame.Operations=(function ({Data:D,Tactics:T,Audio:A,Arsenal,Atlas}) 
       const u=b.turn.time/1.65, arc=Math.sin(PI*u)**2;
       b.bank+=b.turn.dir*.46*arc*(b.turn.cross?Math.cos(PI*u):1);
       b.y+=D.HEIGHT*.12*arc;
+    }
+    if (b.def.joint) {
+      const sweep=Math.sin(v*1.9),arc=Math.sin(v*.93);
+      if (b.def.id==='link_maya') {
+        b.bank=.081*arc;
+        b.x=D.WIDTH/2+amp*.6*arc;
+      } else if (b.def.id==='link_foxhound') {
+        b.bank+=.09*sweep;b.y+=17*arc;
+      } else if (b.def.id==='link_hornet') b.bank+=.17*sweep;
+      else if (b.def.id==='link_rafale') {
+        b.x+=.12*amp*sweep;b.bank-=.22*arc;
+      }
     }
     specialPose(b);
     const mounts=layout(b.def);

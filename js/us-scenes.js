@@ -543,7 +543,13 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
     g.translate(0,(1-open)*scale*.98);
     g.rotate(lean);
     const height=scale*(cel<2?.95:.99);
+    // Projected archival feed on the uncrewed relay.
+    g.globalAlpha*=.85;
     g.drawImage(sheet,...hatchCels[cel],-scale*.5,-height,scale,height);
+    g.fillStyle='#5ae4ff6a';
+    for(let k=0;k<height;k+=3) g.fillRect(-scale*.5,-height+k,scale,1);
+    g.fillStyle='#11384e';g.fillRect(-scale*.52,-5,scale*1.04,12);
+    g.fillStyle='#b3fcff';g.font='bold 9px sans-serif';g.textAlign='center';g.fillText('REPLAY',0,4);
     g.restore();
     if (open<1) {
       g.save();g.globalAlpha*=Math.sin(Math.PI*open);
@@ -997,7 +1003,7 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
       g.save();g.translate(sx,sy);g.rotate(angle);
       shadow(ship,0,0,w*size,h*size,(.50+.21*bank)*smooth((t-.20)/.62));
       g.restore();
-      rotorShade(g,sx,sy,w*size,s.time+angle/13,dark*(.22+.64*(1-settle)),bank);
+      rotorShade(g,sx+Math.sin(bank)*h*.151*size,sy-Math.cos(bank)*h*.151*size,w*size,s.time+angle/13,dark*(.22+.64*(1-settle)),bank);
       if (!reduced) {
         g.save();g.translate(sx,sy);
         const strength=smooth((t-.45)/.98)*(1-settle);
@@ -1513,8 +1519,8 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
     } else g.drawImage(ship,-w/2,-h/2,w,h);
     if (fall) wreckFittings(g,b);
     const open=fall?0:deployment(b,reduced);
-    // The radar dome sits above the spinning rotor, at the sprite's center.
-    g.save();
+    // Register the rotor on the Longbow radar cap, 34.9% down the new hull.
+    g.save();g.translate(0,-h*.151);
     // Integrate the slowing rotor until the gearbox seizes at 0.63 s.
     const spin=Math.min(fall,.63);
     const phase=13*((b.rotorEpoch??(t-fall))+spin-spin*spin/1.26);
@@ -1539,7 +1545,7 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
       }
     }
     g.restore();
-    g.drawImage(ship,208,346,96,70,-w*.094,-h*.05,w*.188,h*.091);
+    g.drawImage(ship,189,226,136,84,-w*.133,-h*.206,w*.266,h*.11);
     g.restore();
     if (fall) {
       g.save();g.translate(x+25*u*tilt,y+90*u*u);
@@ -1563,7 +1569,7 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
     g.moveTo(-18,-4);g.lineTo(18,-4);g.lineTo(12,58);g.lineTo(12,186);
     g.lineTo(-12,186);g.lineTo(-12,58);g.closePath();g.clip();
     const kick=b.kick||0;
-    g.drawImage(ship,108,203,36,190,-18,-4,36,190-recoil);
+    g.drawImage(ship,109,203,36,190,-18,-4,36,190-recoil);
     g.restore();
     if (kick && !shadow) {
       const age=1-kick/.32;
@@ -3700,7 +3706,7 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
     for (const c of s.skills) if (c.id==='strike' && c.blast)
       heat(g,c.impact.x,c.impact.y,c.radius*1.56,scale*.77*sat(1-(c.elapsed-.34)/.42));
     const b=s.falling||s.wreck?.boss;
-    if (b) {
+    if (b && !b.def.joint) {
       const t=s.wreck?.age??s.clock;
       const pulse=Math.max(0,1-Math.abs(t-D.finishAt(b.def))/.56);
       const source=b.def.raid && !b.def.orbital?lossCenter(b,t,s.reduced):b;

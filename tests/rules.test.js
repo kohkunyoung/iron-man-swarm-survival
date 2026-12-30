@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 global.window=global;
 global.document={addEventListener() {}};
-for (const file of ['data','missions','atlas','progression','audio','tactics','arsenal','roster','abilities','operations','onslaught','formations','passage','orbital','campaign']) {
+for (const file of ['data','missions','atlas','progression','audio','tactics','arsenal','roster','abilities','operations','onslaught','formations','passage','orbital','crisis','campaign']) {
   require('../js/'+file+'.js');
 }
 const {Data:D,Progression:P,Tactics:T,Campaign:C,Arsenal:G,Abilities:A}=IronGame;
@@ -393,7 +393,7 @@ function usaEncounter(index,cutIns=true) {
 }
 
 test('미국 보스 12기와 장비는 일반 출격에서만 Standard 대비 1배, 1.5배, 2배다',()=>{
-  const ids=D.CHAPTERS[1].sectors.flatMap(encounters);
+  const ids=D.CHAPTERS[1].sectors.flatMap(encounters).filter(id=>!D.BOSSES[id].joint);
   assert.equal(ids.length,12);
   for (const [difficulty,scale,mob] of [['standard',1,1.15],['overload',1.5,1.5],['apocalypse',2,2]]) {
     const save=P.load({selectedSuit:'kizaru',selectedStage:1,difficulty});
@@ -430,7 +430,7 @@ test('미국 보스 내구도, 전장 4개와 보급·공격 모델',()=>{
     assert.equal(s.sector.art,['usa','usa_harbor','usa_air','usa_sky'][i]);
     assert.ok(s.speed>fresh().speed);
     s.player.safe=25;
-    for (let j=0;j<75;j++) {
+    for (let j=0;j<73;j++) {
       C.advance(s,.1);
       for(const e of s.enemies) {
         models.add(e.model);
@@ -793,7 +793,7 @@ test('피격은 적과 실제 명중한 포트에서 점멸하고 광탄의 확�
   }
 });
 
-test('미국 중간보스와 보스 11기의 명판 퇴장과 효과음은 일시정지 후에도 한 번만 발동한다',()=>{
+test('중간보스와 보스 16기의 명판 퇴장과 효과음은 일시정지 후에도 한 번만 발동한다',()=>{
   const old=IronGame.Audio.breach,calls=[];
   IronGame.Audio.breach=kind=>calls.push(kind);
   try {
@@ -813,7 +813,7 @@ test('미국 중간보스와 보스 11기의 명판 퇴장과 효과음은 일�
       const c=s.boss.parts[3];T.hit(s,c,1e8);T.hit(s,c,1e8);
       C.advance(s,3.75);finishFlight(s);
     }
-    assert.deepEqual(calls,[0,0,1,1,2,2,2,2,3,3,3]);
+    assert.deepEqual(calls,stops.map(t=>t.branch));
   } finally { IronGame.Audio.breach=old; }
 });
 
@@ -884,7 +884,7 @@ test('일반 편대와 함재기는 출격마다 경로와 점사 시각을 바�
       const sea=usaEncounter(1);
       sea.fire=sea.player.safe=60;
       enterMid(sea);
-      finishMid(sea);sea.player.safe=60;
+      finishMid(sea);passRaid(sea,1);sea.player.safe=60;
       C.advance(sea,sea.plan.find(p=>p.kind==='airWing').at+.5-sea.clock);
       const wing=sea.enemies.filter(e=>e.wing);
       assert.equal(wing.length,5);
@@ -907,7 +907,8 @@ test('미국 군항과 외해의 수상함·잠수함은 41척, 함재기는 두
   for(const part of [stop(s,1),stop(s,1,2)]) {
     C.jump(s,part);
     const ships=new Set(),planes=new Set(),flights=new Set(),weapons=new Set();
-    while(s.phase==='wave') {
+    while(s.phase==='wave' || s.phase==='approach' && D.BOSSES[s.waveSeed].joint ||
+        s.boss?.def.joint || s.falling?.def.joint) {
       C.advance(s,.05);
       for (const e of s.enemies) {
         if (ships.has(e) || planes.has(e)) continue;
@@ -957,6 +958,7 @@ test('잠수함은 시차를 두고 양쪽을 조준하고 발사 전 격침한 
 test('외해 진입, 버지니아급 잠수함 중간 보스 격침, 함재기 지원 한 차례, 포드 순으로 교전한다',()=>{
   const s=usaEncounter(1);
   s.fire=60;s.player.safe=60;
+  passRaid(s,0);
   C.advance(s,s.sector.midAt-.2-s.clock);
   assert.ok(!s.boss && s.enemies.every(e=>e.model!=='deck'));
   C.advance(s,1.5);
@@ -979,8 +981,9 @@ test('외해 진입, 버지니아급 잠수함 중간 보스 격침, 함재기 �
   assert.ok(s.midDefeated && !s.boss && s.items.some(i=>i.id==='SP'));
   assert.equal(s.phase,'wave');assert.equal(s.defeated.length,1);
   s.fire=s.player.safe=50;
+  passRaid(s,1);
   const waves=new Set(),airframes=new Set();
-  for(let i=0;i<91;i++) {
+  for(let n=0;n<100 && s.clock<s.waveLength-.43;n++) {
     C.advance(s,.25);
     for (const e of s.enemies) if(e.wing) {
       waves.add(e.formation); airframes.add(e.model);
@@ -989,8 +992,8 @@ test('외해 진입, 버지니아급 잠수함 중간 보스 격침, 함재기 �
   }
   assert.ok([...waves].every(w=>[0,1,2].includes(w.route)));
   assert.deepEqual([...airframes].sort(),['deck','f35c']);
-  assert.equal(waves.size,1); assert.equal(s.stage.spawned-count,27);
-  C.advance(s,.4);
+  assert.equal(waves.size,1); assert.equal(s.stage.spawned-count,28);
+  C.advance(s,.5);
   assert.equal(s.phase,'approach'); assert.equal(s.waveSeed,'usa_ford');
   assert.equal(s.enemies.length,0);
 });
@@ -1059,6 +1062,7 @@ function passRaid(s,n) {
   assert.ok(s.phase==='wave' && Math.abs(s.clock-next.at)<.13 && s.raidIndex===n+1);
 }
 function enterMid(s) {
+  while(s.sector.raids?.[s.raidIndex]?.at<s.sector.midAt) passRaid(s,s.raidIndex);
   C.advance(s,s.sector.midAt-s.clock+.04);
   if (s.cutIns) {
     assert.equal(s.phase,'approach');
@@ -1069,8 +1073,9 @@ function enterMid(s) {
 }
 function enterMain(s,advance=.04) {
   enterMid(s);
-  finishMid(s);passRaid(s,0);passRaid(s,1);s.player.safe=30;
+  finishMid(s);s.player.safe=30;
   if (s.space) clearOrbit(s);
+  while(s.sector.raids?.[s.raidIndex]) passRaid(s,s.raidIndex);
   s.player.safe=30;
   C.advance(s,s.waveLength-s.clock+advance);
   assert.equal(s.waveSeed,s.sector.boss);
@@ -1199,11 +1204,11 @@ test('헬파이어는 양쪽에서 시차 발사하고 발사 전 파괴된 장�
   assert.ok(left.fired && left.x===lock && left.y===left.y1);
 });
 
-test('미국 보스 12기 모두 공격 순서를 섞고 한 묶음과 다음 묶음 사이에도 같은 공격을 피한다',()=>{
+test('보스 17기 모두 공격 순서를 섞고 한 묶음과 다음 묶음 사이에도 같은 공격을 피한다',()=>{
   const original=Math.random;
   try {
     for (const id of D.CHAPTERS[1].sectors.flatMap(encounters)) {
-      const size=D.BOSSES[id].mid?6:9;
+      const size=D.BOSSES[id].joint?3:D.BOSSES[id].mid?6:9;
       const orders=[0,.99].map(random=>{
         Math.random=()=>random;
         const s=usaEncounter(0),b=C.spawnBoss(s,id);
@@ -1474,7 +1479,7 @@ test('P6 강화 시 병종별 내구도와 남은 비율을 보존하고 재획�
   assert.equal(C.spawn(s,'supply',205,215).hp,82*s.difficulty.hp);
 });
 
-test('보스 348종의 포트 밖 본체도 명중하며 그림의 투명 모서리에는 피격되지 않는다',()=>{
+test('보스 353종의 포트 밖 본체도 명중하며 그림의 투명 모서리에는 피격되지 않는다',()=>{
   for (const id of Object.keys(D.BOSSES)) {
     const s=fresh(), b=boss(s,id), core=b.parts[3];
     const w=b.width||296,h=b.height||210;
@@ -1536,9 +1541,9 @@ test('고죠 W는 창, E는 허식 무라사키이며 흡인과 관통 채널이
   assert.equal(D.actions(s.suit)[2].id,'lance');
 });
 
-test('작전 43개에 전장 172개, 중간보스 175기, 보스 173기의 독립 그림과 무장이 있다',()=>{
+test('작전 43개에 전장 172개, 중간보스 180기, 보스 173기의 독립 그림과 무장이 있다',()=>{
   const all=Object.values(D.BOSSES),art=new Set(),frames=new Set();
-  assert.equal(all.length,348);
+  assert.equal(all.length,353);
   const base={usa_apache:5800,usa_abrams:8000,usa_sub:7100,usa_ford:11000,usa_raider:12000,
     usa_f47:20500,kor_aegis:6200,jpn_izumo:6200,jpn_asev:13800,chn_sichuan:6200,
     chn_fujian:15700,rus_nakhimov:6200,isr_saar:6200};
@@ -1553,7 +1558,7 @@ test('작전 43개에 전장 172개, 중간보스 175기, 보스 173기의 독�
     }
     for (const id of encounters(v)) {
       const d=D.BOSSES[id];
-      assert.equal(d.country,m.code);
+      if (d.joint) assert.equal(m.code,"USA"); else assert.equal(d.country,m.code);
       assert.equal(d.mid,id===v.midboss || !!d.raid);
       assert.equal(d.branch,i);
       assert.ok(d.hp>=58000 && d.name && d.arms);
@@ -1563,7 +1568,7 @@ test('작전 43개에 전장 172개, 중간보스 175기, 보스 173기의 독�
       frames.add(crop?crop.sheet+':'+crop.rect.join():d.hull);
     }
   }
-  assert.equal(art.size,172);assert.equal(frames.size,348);
+  assert.equal(art.size,172);assert.equal(frames.size,353);
   assert.match(D.BOSSES[D.CHAPTERS[3].sectors[2].boss].name,/J-20/);
 });
 
@@ -1617,7 +1622,7 @@ test('Dev mode는 각 지점으로 즉시 이동하고 아군 무기와 피해·
   const s=C.start(save,{review:true,encounter:1,part:1,pace:1});
   assert.equal(s.waveSeed,'usa_sub');assert.equal(C.section(s),stop(s,1,1));
   assert.equal(s.phase,'approach');assert.equal(s.cutIns,true);
-  assert.equal(C.stops(s),26);
+  assert.equal(C.stops(s),31);
   for (const [i,t] of C.reviewRoute(s.map).entries()) {
     assert.ok(C.jump(s,i));
     assert.equal(C.section(s),i);assert.equal(s.encounter,t.branch);
@@ -1626,8 +1631,8 @@ test('Dev mode는 각 지점으로 즉시 이동하고 아군 무기와 피해·
     else if (t.flight) assert.equal(s.passage.id,t.flight.id);
     else assert.equal(s.phase,'wave');
   }
-  assert.ok(C.jump(s,25) && s.waveSeed==='usa_af1' && C.section(s)===25);
-  for (const n of [-1,.5,26,Infinity]) assert.equal(C.jump(s,n),false);
+  assert.ok(C.jump(s,30) && s.waveSeed==='usa_af1' && C.section(s)===30);
+  for (const n of [-1,.5,31,Infinity]) assert.equal(C.jump(s,n),false);
   assert.ok(!C.jump(fresh(),4));
   C.jump(s,stop(s,1,1));
   const x=s.player.x;
@@ -1682,7 +1687,7 @@ test('시연은 마지막부터 첫 구간까지 역순으로 이동하며 직�
     assert.equal(s.pace,2);
     assert.ok(!s.strike && !s.wreck && !s.falling && !s.hazards.length && !s.bullets.length);
     assert.ok(!s.victory && !s.settlements && !s.summary);
-    if(i===25) {
+    if(i===30) {
       for(let t=0;t<500 && s.phase!=='clear';t++) C.advance(s,.1);
       assert.equal(s.phase,'clear');
     } else C.advance(s,3);
@@ -2192,7 +2197,7 @@ test('국가별 편대와 스텔스 연출이 구분되고 모든 보스에 별�
   assert.ok(signatures.length>=28 && new Set(signatures.map(p=>JSON.stringify(p))).size===signatures.length);
   assert.notEqual(D.STEALTH.p1.cut,D.STEALTH.v16_10.cut);
   const all=Object.values(D.BOSSES);
-  assert.equal(new Set(all.map(d=>D.rageProfile(d))).size,18);
+  assert.equal(new Set(all.map(d=>D.rageProfile(d))).size,21);
   assert.equal(D.rageProfile(D.BOSSES.usa_fury),'swarm');
   for(const d of all) {
     const base=C.patterns(d), moves=C.program(d);
@@ -2727,7 +2732,7 @@ test('미국 야간의 두 추격전에서만 나이트호크 2기와 호위기 
 test('나이트호크 폭격은 투하 전 격추로 취소되며 투하 후에는 원래 표적에서 폭발한다',()=>{
   const s=usaEncounter(2);
   s.fire=s.player.safe=30;
-  enterMid(s);finishMid(s);passRaid(s,0);
+  enterMid(s);finishMid(s);passRaid(s,1);passRaid(s,2);
   s.fire=s.player.safe=30;
   const at=s.plan.find(event=>event.role==='nighthawk').at;
   C.advance(s,at-s.clock+1.6);
@@ -2781,7 +2786,7 @@ test('빔 합성은 루프 경계에서 튀거나 끊기지 않고 일정한 음
 test('미국 12기 광분 연출은 교전 시계에 맞춰 강화되고 은신·격추·취소 시 사라진다',()=>{
   require('../js/us-scenes.js');
   const {deployment}=IronGame.USScenes;
-  const group=D.CHAPTERS[1].sectors.flatMap(encounters);
+  const group=D.CHAPTERS[1].sectors.flatMap(encounters).filter(id=>!D.BOSSES[id].joint);
   assert.equal(group.length,12);
   for(const id of group) {
     const b={def:D.BOSSES[id],elapsed:1.1};
@@ -3300,7 +3305,7 @@ test('미국 탄속은 전장 순서대로 오르고 광폭 시 이미 발사한
 test('미국 신규 공격 9종은 각기 다른 무장·기동과 명중 규칙을 사용한다',()=>{
   const ids=D.CHAPTERS[1].sectors.flatMap(encounters);
   const moves=['hammerhead','flechette','mineRun','deckTrap','echoPass','forkBomb','orbit','relayBeam','diamondBreak'];
-  assert.equal(ids.reduce((n,id)=>n+C.program(D.BOSSES[id]).length,0),103);
+  assert.equal(ids.reduce((n,id)=>n+C.program(D.BOSSES[id]).length,0),123);
   for (const [i,id] of ids.filter(id=>!D.BOSSES[id].raid).entries()) {
     const s=fresh('kizaru',1), b=boss(s,id),move=moves[i];
     s.fire=s.player.safe=30;b.deck=[move];
@@ -3399,6 +3404,7 @@ test('미국 광폭은 원래 공격과 보조 공격이 같은 시간대에 이
       assert.equal(s.hazards.length,1);
       continue;
     }
+    if (b.def.joint) {assert.ok(b.rage && s.hazards.length,id);continue;}
     if (b.def.raid) {
       assert.ok(b.rage && b.run && b.run.move==='rage');
       C.advance(s,b.run.recon?1.31:2.22);
@@ -3626,15 +3632,15 @@ function crossing(branch,sortie=0,review=false,pace=1,rain=false) {
   return s;
 }
 
-test('미국은 병과별 퇴장 없이 12기와 비행 다섯 구간, 마지막 정산 한 번으로 구성된다',()=>{
+test('연속 캠페인은 병과별 퇴장 없이 17기와 비행 다섯 구간, 마지막 정산 한 번으로 구성된다',()=>{
   const s=crossing(0,0,true);
   const route=C.reviewRoute(s.map);
-  assert.equal(C.stops(s),26);
+  assert.equal(C.stops(s),31);
   assert.deepEqual(route.map(t=>t.flight?.id||t.id).filter(Boolean),[
-    'usa_apache','usa_abrams','inlet','usa_sub','usa_ford','pursuit','usa_raptor_mid',
-    'usa_blackbird','usa_nighthawk','usa_raider','lights','usa_fury','orbit','usa_x37b','reentry','usa_f47','usa_af1'
+    'usa_apache','usa_abrams','inlet','link_maya','usa_sub','link_j20','usa_ford','pursuit','link_foxhound','usa_raptor_mid','link_hornet',
+    'usa_blackbird','usa_nighthawk','usa_raider','lights','usa_fury','orbit','usa_x37b','reentry','link_rafale','usa_f47','usa_af1'
   ]);
-  for (const k of [4,9,16,19]) {
+  for (const k of [4,11,20,23]) {
     for(const at of [k,k+1,k-1,k]) {
       assert.ok(C.jump(s,at));
       assert.equal(C.section(s),at);
@@ -3859,7 +3865,7 @@ test('미국 연속 비행의 기록은 이전 코스와 분리하고 예전 저
   P.bank(s,save);
   assert.equal(P.best(save),512);
   assert.equal(save.clearTimes[key],407);assert.equal(save.clearTimes[key+'/orbit'],514);
-  assert.equal(save.clearTimes[key+'/orbit2'],541);assert.equal(save.clearTimes[key+'/orbit3'],512);
+  assert.equal(save.clearTimes[key+'/orbit2'],541);assert.equal(save.clearTimes[key+'/flash1'],512);
   assert.equal(save.sectorBests[key][0],8840);
   assert.equal(s.splits[0].delta,null);
   assert.equal(save.records.kizaru.wins,8);
@@ -3986,17 +3992,17 @@ test('재진입은 여섯 경로에서 잔해 네 무리를 피해 귀환하고 
     D.WIDTH=w;D.HEIGHT=h;
     for(let i=0;i<6;i++) {
       const s=crossing(3,i,true);
-      C.jump(s,22);
+      C.jump(s,stop(s,3,10));
       const f=s.passage;
       routes.add(f.bands.map(b=>b.gap).join());
-      assert.equal(f.id,'reentry');assert.equal(C.section(s),22);
+      assert.equal(f.id,'reentry');assert.equal(C.section(s),stop(s,3,10));
       C.advance(s,2);
       s.mode='paused';const before=f.age;C.advance(s,4);assert.equal(f.age,before);
       s.mode='playing';finishFlight(s);
       assert.equal(f.count,4);
-      assert.equal(C.section(s),23);assert.ok(s.aloft && !s.space);
+      assert.equal(C.section(s),stop(s,3,2));assert.ok(s.aloft && !s.space);
       assert.ok(!s.sp && !s.traces.length);
-      C.jump(s,22);assert.deepEqual(s.passage.bands.map(b=>b.gap),f.bands.map(b=>b.gap));
+      C.jump(s,stop(s,3,10));assert.deepEqual(s.passage.bands.map(b=>b.gap),f.bands.map(b=>b.gap));
     }
   }
   assert.equal(routes.size,6);
@@ -4005,7 +4011,7 @@ test('재진입은 여섯 경로에서 잔해 네 무리를 피해 귀환하고 
 test('재진입 고속 드래그 교차와 장식 불꽃을 구분하고 충돌은 무리당 한 번만 정산한다',()=>{
   for (const [hits,sp] of [[0,0],[1,0],[4,53],[0,148]]) {
     const s=crossing(3,2,true);
-    C.jump(s,22);s.review=false;s.sp=sp;
+    C.jump(s,stop(s,3,10));s.review=false;s.sp=sp;
     const f=s.passage,start=s.lives;
     for(const [i,b] of f.bands.entries()) {
       T.move(s,D.WIDTH*b.gap-s.player.x,120);
@@ -4023,4 +4029,59 @@ test('재진입 고속 드래그 교차와 장식 불꽃을 구분하고 충돌�
     assert.equal(s.sp,sp+reward);
     assert.deepEqual(s.traces,[{id:'reentry',score:4-hits,goal:4,reward}]);
   }
+});
+
+test('랜턴은 교체 가능한 직책이다. 다섯 전투 프로필로 같은 구조 기록과 무장 유지 이탈을 재현한다',()=>{
+  const {Crisis}=IronGame;
+  assert.deepEqual(D.CAMPAIGN_PILOTS,['kizaru']);
+  for(const id of Object.keys(D.SUITS)) {
+    const s=fresh(id,1);
+    assert.equal(s.suit.id,id);
+    s.player.safe=30;s.fire=30;
+    C.advance(s,.25);
+    assert.equal(s.story.call,'LANTERN');
+    assert.ok(s.story.text.includes('second one'));
+    for(const [name,record] of Object.entries(Crisis.witnesses)) {
+      const b=boss(s,name);
+      const hp=b.parts.map(p=>p.hp);
+      for(let n=0;n<400 && !b.dead;n++) {
+        const l=s.story.link;
+        if(l) {s.player.x=l.x;s.player.y=l.y;}
+        C.advance(s,1/120);
+      }
+      assert.ok(b.disengaged,id+name);
+      assert.deepEqual(b.parts.map(p=>p.hp),hp);
+      assert.equal(s.kills,0);
+      assert.ok(s.story.secured.includes(record.key));
+      C.advance(s,.05);
+      assert.equal(s.phase,'down');
+      C.advance(s,1.55);
+      const guard=boss(s,record.target);guard.elapsed=2.21;
+      Crisis.tick(s,.51);
+      const c=s.story.cover;
+      assert.equal(c.who.key,record.key);
+      const shot={x:c.x,y:c.y},far={x:c.x,y:c.y+90};
+      s.bullets=[shot,far];Crisis.screen(s);
+      assert.ok(shot.spent && !far.spent);
+      s.bullets=[];s.boss=null;s.phase='wave';Crisis.tick(s,.01);
+      assert.equal(s.story.cover,null);
+    }
+    assert.equal(s.story.screened,3);
+    assert.equal(Crisis.ending(s.story)[0],'JOINT CEASEFIRE');
+    assert.equal(Crisis.ending(fresh(id,1).story)[0],'STRIKE ON HOLD');
+  }
+});
+
+test('교신을 놓치면 강행 돌파해야 하며 부분 기록과 검수 장면 이동도 분리된다',()=>{
+  const {Crisis}=IronGame,s=fresh('gojo',1),b=boss(s,'link_maya');
+  s.player.x=D.WIDTH-15;s.player.y=30;
+  for(let n=0;n<140;n++) {b.elapsed+=.1;Crisis.tick(s,.1);}
+  assert.ok(s.story.link.done && !b.dead && !s.story.secured.length);
+  boss(s,'usa_sub').elapsed=4;Crisis.tick(s,.1);
+  assert.equal(s.story.cover,null);
+  s.story.secured.push('lin');
+  assert.equal(Crisis.ending(s.story)[0],'RESCUE CORRIDOR');
+  const demo=C.start(P.load({selectedStage:1}),{review:true});
+  demo.story.secured.push('ito');C.jump(demo,2);
+  assert.deepEqual(demo.story.secured,[]);
 });

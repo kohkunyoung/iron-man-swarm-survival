@@ -655,7 +655,7 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
     // the immutable original, which has the exact same silhouette.
     if (open && open<1) silhouettes.set(skin,silhouette(image));
     if (open) US.rageWake(g,b,reduced,open,s);
-    if (b.def.raid) US.interceptHull(g,s,b,skin,shadow,open);
+    if (b.def.raid && !b.def.joint) US.interceptHull(g,s,b,skin,shadow,open);
     else if (b.def.pattern==='emals') fujian(b,image,time,reduced);
     else if (b.def.world) WorldArt.hull(g,b,skin,time,reduced,shadow,false,open);
     else drawUSABoss(b,skin,time,reduced,open);
@@ -1536,7 +1536,7 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
       rect(x-width/2,bar-10,width,20,'#751e32');
       disc(x-width/2+10,bar,3,'#ff9c8c');
       text('PRIORITY  //  28000',x,bar,Math.min(14,width*.068),'#fff0e9');
-      if(t>1.73) text('PRESIDENT TRUMP ABOARD',x,bar+25,Math.min(16,width*.066),'#badeff');
+      if(t>1.73) text('ARCHIVE  /  REPLAY',x,bar+25,Math.min(16,width*.066),'#badeff');
       for(const [i,line] of ['MAKE AMERICA','GREAT AGAIN!'].entries()){
         const z=smooth((t-1.91-.42*i)/.18);
         if (!z) continue;
@@ -1562,7 +1562,7 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
       Entrance.nameplate(g,s,W,y,smooth(stage/.23));
       if(short) {
         g.globalAlpha=1-exit;
-        text('PRESIDENT TRUMP ABOARD',cx,y+64,15,'#c8eeff');
+        text('ARCHIVE  /  REPLAY',cx,y+64,15,'#c8eeff');
       }
       g.restore();
     }
@@ -1597,14 +1597,14 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
       g.lineTo(sin(a)*r,-122-cos(a)*r);
     }
     g.closePath();g.fillStyle=gold;g.fill();g.strokeStyle='#fff4c5';g.lineWidth=1;g.stroke();
-    text(s.map.code+'   /   '+s.suit.call,0,-79,15,ice);
+    text((s.story?'LANTERN':s.map.code)+'   /   '+s.suit.call,0,-79,15,ice);
     g.font='400 44px "Russo One",sans-serif';
     g.textAlign='center';g.textBaseline='middle';g.lineWidth=6;g.strokeStyle='#020917';
     g.strokeText('MISSION CLEAR',0,-39,351);
     const shine=g.createLinearGradient(0,-60,0,-21);
     for (const [v,c] of [[0,'white'],[.47,'#ffeb9b'],[.5,'#f28e28'],[1,'#fff491']]) shine.addColorStop(v,c);
     g.fillStyle=shine;g.fillText('MISSION CLEAR',0,-40,351);
-    for(const [i,[label,value]] of [['KILL RATE',rate+'%'],['HITS TAKEN',misses || 'NO HIT']].entries()) {
+    for(const [i,[label,value]] of [['INTERCEPTS',rate+'%'],['HITS TAKEN',misses || 'NO HIT']].entries()) {
       const yy=i*27+1;
       text(label,-149,yy,16,'#c8ddf0','left');
       text(value,149,yy,17,'white','right');
@@ -1621,7 +1621,7 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
       if (s.review) {
         panel(H*.43,86,'#63deff');
         text('REVIEW COMPLETE',cx,H*.43+29,25,'#9bfbff');
-        text(s.map.country.toUpperCase()+'  /  '+s.reviewed.length+' ENCOUNTERS',cx,H*.43+57,13,'#fff');
+        text((s.story?'WWIII':s.map.country.toUpperCase())+'  /  '+s.reviewed.length+' ENCOUNTERS',cx,H*.43+57,13,'#fff');
       } else missionClear(s,cx,H*.44);
     } else if (s.phase==='warning') {
       const hue=Math.floor(s.time*6)%2?'#ff365a':'#ff9c40';
@@ -1960,6 +1960,7 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
       return;
     }
     if (s.phase==='depart') { US.depart(g,s,pilot); return; }
+    if (s.story) window.IronGame.Crisis.draw(g,s,Stages);
     const reversed=D.reversed(s);
     if (reversed) {g.save();g.translate(0,H);g.scale(1,-1);}
     const domain=s.ultimateTime>0 && s.suit.id==='gojo';
@@ -1972,9 +1973,10 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
     if (fallen) {
       const b=fallen,hull=Stages.hull(b.def.id),age=s.falling?s.clock:0;
       if (b.def.orbital) Orbit.fall(g,s,b,age);
+      else if (b.def.joint) WorldArt.withdraw(g,b,hull,age,s.reduced);
       else if (b.def.world || b.def.raid) US.remains(g,b,age/1.48,s.reduced);
       else if (hull) (b.def.pattern==='virginia'?US.submarine:US.apache)(g,b,hull,s.time,s.reduced,age);
-      if (!b.def.orbital) US.pressure(g,b,age,s.reduced);
+      if (!b.def.orbital && !b.def.joint) US.pressure(g,b,age,s.reduced);
     }
     boss(s.boss,s.time,s.reduced,s);
     // Flight-deck launches must pass over the hull, including the dive telegraph.

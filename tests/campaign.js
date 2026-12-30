@@ -125,7 +125,6 @@ async id => {
     for (const [chapter,map] of D.CHAPTERS.entries()) {
       if (map.code!=='USA') continue;
       click('#btn-pilot-confirm');
-      click('#stage-index button[data-stage="'+chapter+'"]');
       click('#btn-start-game');
       while (Game.getState().mode==='loading' && document.querySelector('#btn-load-retry').hidden)
         await new Promise(resolve=>requestAnimationFrame(resolve));
@@ -139,7 +138,7 @@ async id => {
         if (['warning','approach','flyby'].includes(s.phase)) warnings.add(s.waveSeed);
         if (s.phase==='clear') {
           summaries.add(s.chapter);
-          check(s.midKills===7 && s.defeated.length===5 && s.splits.length===4,'미국 보스 및 구간 집계');
+          check(s.midKills===12 && s.defeated.length===5 && s.splits.length===4,'캠페인 보스 및 구간 집계');
           check(s.splits.reduce((a,b)=>a+b.hits,0)===s.misses,'전장별 피격 합계');
           check(s.summary.rate<=100 && s.summary.elapsed===s.elapsed && s.elapsed>=166,'정산');
         }
@@ -150,13 +149,15 @@ async id => {
           .sort((a,b)=>T.distance(a,p)-T.distance(b,p))[0];
         const mark=s.enemies.find(e=>e.cargo==='P' && e.y>0 && e.y<p.y) ||
           s.enemies.find(e=>e.cargo && e.y>0 && e.y<p.y);
-        const x=loot?.x??s.boss?.x??mark?.x??(D.WIDTH/2+115*Math.sin(s.time*1.3));
-        const y=loot?.y??(D.HEIGHT-165);
+        const link=s.story?.link;
+        const track=link && !link.done && s.boss && link.age>1;
+        const x=track?link.x:loot?.x??s.boss?.x??mark?.x??(D.WIDTH/2+115*Math.sin(s.time*1.3));
+        const y=track?link.y:loot?.y??(D.HEIGHT-165);
         if (D.reversed(s)) {
           check((s.boss||s.falling).def.id==='usa_raptor_mid','Unexpected reverse');
           rear=true;
         }
-        if(s.boss?.age>1.1 && !s.boss.cloak) {
+        if(s.boss?.age>1.1 && !s.boss.cloak && !(link && !link.done)) {
           if(id==='gojo' && s.stasis>2.25 && Math.abs(s.boss.x-s.player.x)<48 && s.sp>=30) tap(2);
           if(s.sp>=40 && !s.ultimateTime) tap(D.actions(s.suit).length-1);
           else if(s.sp>=20 && !s.skills.length) tap(1);
@@ -186,7 +187,10 @@ async id => {
         map.code+' 단독 임무 실패, 파괴 '+s.defeated+' 잔기 '+s.lives);
       check(flights.size===5 && s.traces.map(t=>t.id).join()==='inlet,pursuit,lights,orbit,reentry' &&
           s.traces.every(t=>t.score>0 && t.score<=t.goal),'미니게임 '+JSON.stringify(s.traces));
-      check(document.querySelector('#result-title').textContent===map.code+' MISSION CLEAR','임무 종료');
+      check(document.querySelector('#result-title').textContent==='MISSION CLEAR','임무 종료');
+      check(s.story.attempted.join('/')==='ito/lin/tower' && s.story.secured.length>=1,'구조 교신 누락');
+      check(s.story.log.length<140 && s.story.log.some(([name])=>name==='YUN · TAPE'),'교신 기록 오류');
+      check(document.querySelector('.outcome b')?.textContent.includes(IronGame.Crisis.ending(s.story)[0]),'증언별 결말');
       kills+=s.kills; parts+=s.parts; misses+=s.misses; hazards+=s.hazardCount;
       continues+=s.continues; criticals+=s.criticals;
       totalTime+=s.elapsed; uses+=s.uses; formations+=s.formations;
@@ -202,12 +206,12 @@ async id => {
     Math.random=random;
   }
   check(rear,'Missing rear ambush');
-  check(mids.size===7 && mids.has('usa_apache') && mids.has('usa_sub'),'중간보스 누락');
-  check(visited.size===1 && summaries.size===1 && warnings.size===12 && warnings.has('usa_af1') &&
-    D.CHAPTERS[1].sectors.flatMap(D.encounters).every(id=>warnings.has(id)),'미국 보스 소개 누락');
+  check(mids.size===12 && mids.has('usa_apache') && mids.has('usa_sub'),'중간보스 누락');
+  check(visited.size===1 && summaries.size===1 && warnings.size===17 && warnings.has('usa_af1') &&
+    D.CHAPTERS[1].sectors.flatMap(D.encounters).every(id=>warnings.has(id)),'캠페인 소개 누락');
   check(hazards===16,'기습 무기 누락 '+hazards);
   check(['turret','gunboat','heavy'].every(k=>ground.has(k)) && formations && parts && uses,'공격 및 보급 누락');
   check(criticals>100,'크리티컬 미발동');
   check(ammo.size===2 && Object.keys(D.ITEMS).every(k=>ammo.has(k)),'캡슐 누락 '+Array.from(ammo));
-  return [id,Math.round(totalTime)+'s',kills+' kills',parts+' parts',hazards+' hazards',misses+' misses',continues+' continues',criticals+' crits',s.traces.map(t=>t.score+'/'+t.goal).join(' ')+' objectives','USA OK'].join(' ');
+  return [id,Math.round(totalTime)+'s',kills+' kills',parts+' parts',hazards+' hazards',misses+' misses',continues+' continues',criticals+' crits',s.traces.map(t=>t.score+'/'+t.goal).join(' ')+' objectives',s.story.secured.join('/')+' witnesses','WWIII OK'].join(' ');
 }

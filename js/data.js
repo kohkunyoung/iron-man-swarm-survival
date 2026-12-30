@@ -98,7 +98,7 @@ window.IronGame.Data = (function () {
       const y=Math.max(r+40,Math.min(this.HEIGHT-r-12,a.v*this.HEIGHT));
       return {x,y,r};
     },
-    META: {title: 'ROSTER RIFT', version: '9.7.2'}, CONFIG: {saveKey:'ironman_swarm_save_v1'},
+    META: {title: 'ROSTER RIFT', version: '10.0.0'}, CONFIG: {saveKey:'ironman_swarm_save_v1'},
     AUDIO: {master: .80, music: .84, sfx: .82},
     BASE_WIDTH: 420, BASE_HEIGHT: 740, WIDTH: 420, HEIGHT: 740, CORE: 5.5, GRAZE: 24, TRACKING: 1.15,
     // Integrate the time ramp analytically so pause, speed changes and replay
@@ -135,7 +135,7 @@ window.IronGame.Data = (function () {
     },
     flightContact:h=>!!h.ordnance && h.kind!=='shell',
     PWR:[1.3,2.45,3.85,5.4,6.5,7.5,8.5,9.5,10.5], ARMOR_POWER, actions, INFINITY_RADIUS:116, INFINITY_SLOW:.4, REVIVE_SP:80, PURPLE_CHARGE:2, PURPLE_DAMAGE:22000, VOID_STUN:3, PILOTS, SUITS, ITEMS, SKILLS, THREAT:'#ff1460', CHAPTERS, BOSSES,
-    DEFAULT_SUIT: 'kizaru', DEFAULT_STAGE: 0, DEFAULT_DIFFICULTY: 'standard',
+    CAMPAIGN_PILOTS:['kizaru'], DEFAULT_SUIT: 'kizaru', DEFAULT_STAGE: 0, DEFAULT_DIFFICULTY: 'standard',
     DIFFICULTIES: {
       standard: {name: 'STANDARD', speed: 1, hp: 1.15, usaBossScale:1, launch:VIRGINIA_LAUNCH_SECONDS, supply:.64},
       overload: {name: 'OVERLOAD', speed: 1.16, hp: 1.5, usaBossScale:1.5, launch:VIRGINIA_LAUNCH_SECONDS, supply:.41},

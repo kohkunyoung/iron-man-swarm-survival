@@ -800,6 +800,18 @@ window.IronGame.Horizon=(function({Data:D,Stages,Passage:F}) {
       }
       g.restore();
     }
+    // The sealed camera follows on a tether, outside the collision model.
+    const recorder=s.story && Stages.hull('link_lens');
+    if (recorder) {
+      const x=p.x-tilt*76+4*sin(t*3),y=p.y-size*.78;
+      g.save();
+      line(g,p.x,p.y-5,x,y,'#ffe1a5',1.75);
+      light(g,x,y,17,'#1cecca',.42,1.12);
+      g.translate(x,y);g.rotate(-tilt*.55);
+      const w=22*recorder.width/recorder.height;
+      g.drawImage(recorder,-w/2,-11,w,22);
+      g.restore();
+    }
     pilot(s,p.x,p.y,size,false,g,-tilt);
     if (!s.reduced) for(const at of [5.62,8.94]) {
       const v=.65+(at-t)*1.34;

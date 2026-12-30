@@ -284,6 +284,29 @@ window.IronGame.WorldArt=(function({Data:D, Arsenal, Stages, Campaign, Entrance,
     }
     g.restore();
   }
+  // Expose the ribbed launch cells and underwing stores already painted
+  // into these hulls. The highlight follows the actual rotating emitter.
+  function station(g,b,p,x,y,time,reduced) {
+    const sea=b.def.medium==='sea', engine=p.index===2;
+    const hot=b.rage?sat((b.elapsed-b.rage.at)*4)*sat((b.rage.end-b.elapsed)*2):0;
+    const t=engine?0:sat((.46-b.timer)/.46);
+    const glow=Math.max(hot*(engine?.95:.42),t);
+    if (!glow) return;
+    g.save();g.translate(x,y);g.rotate(b.bank||0);
+    g.globalAlpha*=glow*(reduced?.52:.8);
+    const width=sea?9:6;
+    const gradient=g.createRadialGradient(0,0,0,0,0,width*2.2);
+    gradient.addColorStop(0,'#ffffca');gradient.addColorStop(.21,'#ff9239');gradient.addColorStop(1,'#f7432200');
+    ellipse(g,0,0,width*2.2,width*2.2,gradient);
+    if (sea && !engine && p.index<2) {
+      for (let k=-1;k<=1;k++)
+        line(g,-3,k*4,3,k*4,1.65,'#ffedb2');
+    } else if (engine) {
+      const length=10+(reduced?0:6*Math.sin(14*time));
+      line(g,0,1,0,-length,2.1,'#fff6d6');
+    } else sparkle(g,0,0,width*(1+t),'#ffc665');
+    g.restore();
+  }
   function hull(g,b,image,time,reduced,shadow,intro=false,open=0) {
     const {x,y,width:w,height:h,def}=b;
     const air=def.medium==='air', sea=def.medium==='sea';
@@ -301,6 +324,11 @@ window.IronGame.WorldArt=(function({Data:D, Arsenal, Stages, Campaign, Entrance,
     else if (motor && !open && !b.parts[2]?.dead) turbines(g,w,h,time,true,def.kind!=='drone',def.hull);
     g.drawImage(image,-w/2,-h/2,w,h);
     if (def.kind==='rotor') blades(g,w,h,time,true);
+    if (def.joint && !intro && b.rage) {
+      const t=sat((b.elapsed-b.rage.at)*3)*sat((b.rage.end-b.elapsed)*2);
+      g.save();g.globalAlpha*=t*(reduced?.14:.32);
+      g.globalCompositeOperation='screen';g.drawImage(image,-w/2,-h/2,w,h);g.restore();
+    }
     if (!reduced && b.shed>0) {
       const u=1-b.shed/.62;
       g.globalAlpha=1-u;
@@ -321,6 +349,7 @@ window.IronGame.WorldArt=(function({Data:D, Arsenal, Stages, Campaign, Entrance,
         continue;
       }
       if (def.country==='USA') continue;
+      if (def.joint) {station(g,b,p,x,y,time,reduced);continue;}
       if(core) {
         const r=13+2*sin(5*time),c=b.exposed?'#ff7646':'#ffdc69';
         for (const d of [-1,1]) for(const z of [-1,1]) {
@@ -528,5 +557,21 @@ window.IronGame.WorldArt=(function({Data:D, Arsenal, Stages, Campaign, Entrance,
     }
     g.restore();
   }
-  return {weather,wake,unit,hull,interference,approach,detonation,dive,raptor};
+  // A handoff ends with a breakaway. The hull keeps its last bank and
+  // damaged stations, then leaves the relief corridor under its own power.
+  function withdraw(g,b,ship,age,reduced) {
+    if (!ship) return;
+    const t=sat(age/1.48),u=t*t,dir=b.x>D.WIDTH/2?1:-1,sea=b.def.medium==='sea';
+    const w=b.width,h=b.height,x=b.x+dir*u*(sea?52:D.WIDTH),y=b.y+u*D.HEIGHT;
+    g.save();g.translate(x,y);g.rotate((b.bank||0)-dir*ease(t)*(sea?.17:.68));
+    if (sea) wake(g,w,h,b.elapsed+age,true,reduced);
+    else if (!b.parts[2].dead) turbines(g,w,h,b.elapsed+age,true,true,b.def.hull);
+    g.drawImage(ship,-w/2,-h/2,w,h);
+    for(const p of b.parts.slice(0,3)) if(p.dead) for(const [j,o] of p.ports.entries()){
+      const [a,c]=b.def.ports[p.index];
+      scorch(g,(j?-a:a)*w,c*h,Math.min(15,p.r),b.elapsed+age,reduced);
+    }
+    g.restore();
+  }
+  return {withdraw,weather,wake,unit,hull,interference,approach,detonation,dive,raptor};
 })(window.IronGame);

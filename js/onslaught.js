@@ -123,6 +123,30 @@ window.IronGame.Onslaught=(function({Data:D,Audio:A,Tactics:T}) {
               {flight:.76,origin:bay?core.ports[j%2]:undefined,fragments:bay && (j===1 || j===6)?9:0});
           }
           break;
+        case 'fence':
+          // Long-range pairs bracket the incoming contact at two depths.
+          for(let j=0;j<3;j++) for (const side of [-1,1]) {
+            const p=port(side>0?1:0);
+            mark('sonic',p,.5+side*(.37-j*.119),j%2?.8:.57,
+              1.14+.56*j+.12*(side>0),48,{bend:side*82});
+          }
+          break;
+        case 'handoff':
+          // The first wing marks an interception. Its partner trails the sighting.
+          for(let j=0;j<3;j++) {
+            const u=T.clamp(px+(j-1)*dir*.24,.1,.9);
+            mark('sonic',port(0),u,py,1.22+j*.64,44,{bend:-62});
+            mark('sonic',port(1),1-u,.49,1.54+j*.64,41,{bend:76});
+          }
+          break;
+        case 'convoy':
+          // Protect a moving convoy lane. Its gap travels with the formation.
+          for(let j=0;j<3;j++) for(const side of [-1,1]) {
+            const lane=flip(.29+.21*j);
+            mark('deck',port(side>0?1:0),lane+side*.22,.49+.16*j,
+              1.18+.58*j,52,{bend:-side*57,fragments:j===2?4:0});
+          }
+          break;
         case 'broadside':
           for(let j=0;j<6;j++) {
             const lane=(j%2?.78:.22)+(j%2?-1:1)*Math.floor(j/2)*.078;

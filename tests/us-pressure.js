@@ -10,7 +10,7 @@ global.window=global;
 global.document={addEventListener(){}};
 const root=process.argv[2]||resolve(__dirname,'..');
 for (const f of ['data','missions','atlas','progression','audio','tactics','arsenal','roster',
-                 'abilities','operations','onslaught','formations','passage','orbital','campaign'])
+                 'abilities','operations','onslaught','formations','passage','orbital','crisis','campaign'])
   require(resolve(root,'js',f+'.js'));
 const {Data:D,Campaign:C,Tactics:T,Progression:P,Arsenal:G}=IronGame;
 const sectors=D.CHAPTERS.find(c=>c.code==='USA').sectors;
@@ -28,6 +28,9 @@ function simulate(id,branch,trial,difficulty) {
   s.waveSeed=id;s.clock=s.mission=0;s.pace=1;
   s.player.safe=s.fire=seconds+2;
   const b=C.spawnBoss(s,id),p=s.player;
+  // Exercise the full combat branch even when a test lane coincides with a LINK ring.
+  const contact=IronGame.Crisis.witnesses[id];
+  if (contact) s.story.attempted.push(contact.key);
   b.age=1.3;b.timer=.48;b.exposed=trial%2===0;
   C.locate(b);
   const lanes=Array.from({length:12},(_,i)=>({x:(.07+.08*i)*D.WIDTH,y:D.HEIGHT*(.71+.07*(trial%3))}));

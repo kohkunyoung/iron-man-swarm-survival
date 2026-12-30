@@ -256,31 +256,9 @@ h1 svg {position:relative;width:100%;height:auto;filter:drop-shadow(0 4px 3px #0
 .mission-name strong {font:400 clamp(16px,2.45vh,24px)/1.2 var(--display);color:#ffe783}
 .mission-name small {font:900 clamp(11px,1.5vh,14px)/1.2 var(--body);color:#d6e9ff}
 .theater-label {margin:clamp(10px,2.3vh,24px) 0 .65%; font-size:clamp(13px,1.9vh,18px)}
-#stage-index {gap:7px}
-.stage-btn {
-  flex-basis:calc((100% - 28px) / 5); padding:7px 4px 5px;
-  display:flex; flex-direction:column; gap:4px; align-items:center;
-  font-size:clamp(11px,1.5vh,14px); letter-spacing:.12em;
-  color:#cddbeb; --hi:#31465e; --mid:#172941; --shade:#0d1729; --rim:#637d96;
-  background:linear-gradient(155deg,var(--hi),var(--mid) 55%,var(--shade));
-}
-.flag {
-  display:block; width:clamp(46px,8vh,73px); max-width:88%; aspect-ratio:1.5;
-  box-shadow:0 0 0 1px #ffffff7d,0 2px 5px #0009;
-}
-.rating {display:block; width:min(76%,72px); min-width:48px; aspect-ratio:5}
-.stage-btn[aria-pressed=true] {
-  --hi:#285777; --mid:#12375a; --shade:#081934; --rim:#ffe36e; --edge:#de7e1a;
-  transform:translateY(-2px); box-shadow:inset 0 0 0 2px #ffd13a,0 3px 0 #140d30;
-}
-/* Keep the rating itself legible for players who do not distinguish the hues. */
-:is(.stage-btn,.badge)[data-stars="1"], #btn-difficulty[data-mode="standard"] {color:#86ffc2}
-:is(.stage-btn,.badge)[data-stars="2"] {color:#72eaff}
-:is(.stage-btn,.badge)[data-stars="3"], #btn-difficulty[data-mode="overload"] {color:#ffe071}
-:is(.stage-btn,.badge)[data-stars="3.5"] {color:#ffcb52}
-:is(.stage-btn,.badge)[data-stars="4.5"] {color:#ff8762}
-:is(.stage-btn,.badge)[data-stars="4"] {color:#ffa357}
-:is(.stage-btn,.badge)[data-stars="5"], #btn-difficulty[data-mode="apocalypse"] {color:#ff8091}
+#btn-difficulty[data-mode="standard"] {color:#86ffc2}
+#btn-difficulty[data-mode="overload"] {color:#ffe071}
+#btn-difficulty[data-mode="apocalypse"] {color:#ff8091}
 .menu {margin-top:clamp(10px,2.3vh,24px); width:100%; display:grid; align-items:center; gap:2.4%; grid-template-columns:1fr 1.86fr 1fr}
 .menu button {font-size:clamp(13px,1.9vh,18px); padding:0; height:clamp(39px,5.6vh,54px)}
 .menu #btn-start-game {height:clamp(46px,7vh,68px); font-size:clamp(19px,3.1vh,30px)}
@@ -330,10 +308,6 @@ input[type=checkbox] {width:21px; height:21px}
   h1 {width:100%; margin-bottom:2%}
   .choose {margin-bottom:2.2%; font-size:clamp(13px,3.6vw,18px)}
   .picker {gap:5px; --arrow:clamp(26px,7vw,34px)}
-  #stage-index {gap:5px}
-  .stage-btn {flex-basis:calc((100% - 10px) / 3); padding:6px 3px 4px; gap:3px; font-size:11px}
-  .flag {width:clamp(46px,15.6vw,68px)}
-  .rating {width:min(82%,62px)}
   .theater-label {font-size:13px; margin-bottom:0}
   .actions button {font-size:11px}
   #btn-start-game span:not(.seal) {display:none}
@@ -345,9 +319,6 @@ input[type=checkbox] {width:21px; height:21px}
 @media (max-height:680px) {
   .selection {width:min(96vw,460px)}
   .card {height:clamp(185px,35vh,236px);font-size:clamp(12px,3.42vw,16px)}
-  .flag {width:clamp(40px,8vh,52px)}
-  .stage-btn {padding:4px 2px; gap:2px}
-  .rating {width:50px}
   .track {padding:4px 0}
   h1 {height:min(28vh,47vw);margin-bottom:1%}
   .choose {margin-bottom:.5%}
@@ -390,7 +361,6 @@ input[type=checkbox] {width:21px; height:21px}
 @media(min-width:721px) and (min-height:721px) {
   .selection {width:min(640px,78vh)}
   h1 {height:27vh}
-  .flag {width:min(7vh,64px)}
 }
 @media(min-aspect-ratio:4/5) {
   .sky {background:radial-gradient(ellipse at center top,#165693 10%,#081532 60%,#02051a 84%)}
@@ -399,7 +369,6 @@ input[type=checkbox] {width:21px; height:21px}
 
 /* Country search, pace selector and developer playback. */
 .flag.extra {background-image:var(--flags); background-size:600% 600%; background-repeat:no-repeat}
-:is(.stage-btn,.badge)[data-stars="2.5"] {color:#91dcc6}
 .utilities {display:grid; grid-template-columns:1.21fr 1fr 1fr; width:100%; gap:7px; margin-top:10px}
 .utilities button {
   min-height:38px; padding:6px 1px; font-size:clamp(10px,2.8vw,13px); letter-spacing:.036em;
@@ -413,18 +382,6 @@ input[type=checkbox] {width:21px; height:21px}
 }
 #btn-review {color:#ffc877; border-color:#997841}
 #btn-pause-speed {width:100%}
-#mission-search {
-  display:block; border:1px solid #699db9; width:calc(100% - 24px); padding:10px 12px; color:white;
-  background:#030d1e; margin:4px 12px; font:600 16px system-ui; user-select:text; -webkit-user-select:text;
-}
-.mission-entry {
-  width:100%; display:grid; align-items:center; text-align:left; gap:9px; grid-template-columns:47px 1fr 56px;
-  padding:10px 8px; margin:5px 0; background:linear-gradient(100deg,#213c58,#0a1829);
-  box-shadow:inset 0 1px #ffffff2b; border-color:#355477; font-size:14px; text-transform:none; letter-spacing:.015em;
-}
-.mission-entry[aria-pressed=true] {border-color:#ffd753; background:linear-gradient(120deg,#1b5174,#123447)}
-.mission-entry strong small {display:block; color:#b7d6ee; font:700 11px monospace; margin-top:4px}
-.mission-entry .badge {font-size:12px; border-width:0; box-shadow:none; white-space:nowrap}
 #review-modal .box {
   border:1px solid #6d9bbc; border-top:3px solid #59dafa;
   background:linear-gradient(135deg,#183453,#0b172b 52%,#102844);
@@ -472,7 +429,6 @@ input[type=checkbox] {width:21px; height:21px}
 #btn-review-speed {color:#80faff; font-size:18px; width:clamp(44px,12%,70px)}
 @media (max-width:359px) {
   .utilities button {font-size:9px}
-  .mission-entry {font-size:12px; gap:5px; grid-template-columns:40px 1fr 50px}
   .review-controls .status {font-size:11px}
   .review-controls .status small {font-size:10px}
 }
@@ -802,9 +758,6 @@ input[type=checkbox] {width:21px; height:21px}
 .seal i {position:relative;width:.9em;height:.72em;background:currentColor;border-radius:2px;margin-top:.29em}
 .seal i:before {content:"";position:absolute;left:15%;bottom:70%;width:70%;height:94%;box-sizing:border-box;border:2px solid currentColor;border-bottom:0;border-radius:60% 60% 0 0}
 .seal i:after {content:"";position:absolute;background:#161826;width:19%;height:52%;top:22%;left:40%;border-radius:50%}
-.stage-btn {position:relative}
-:is(.card,.stage-btn):has(.seal)>:not(.seal) {filter:grayscale(.8) brightness(.52)}
-:is(.card,.stage-btn)>.seal {
   position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
   padding:.55em .95em;background:linear-gradient(#23334a,#081020);
   border:1px solid #e1ab4a;box-shadow:0 2px 6px #0009;border-radius:5px;font-size:18px
@@ -821,6 +774,51 @@ input[type=checkbox] {width:21px; height:21px}
 .admiral svg {height:39%;max-width:60%;filter:drop-shadow(0 2px 3px #010919)}
 .admiral b {font-weight:400;font-size:1.15em;text-transform:uppercase;color:white}
 .card.preview-pilot>.seal {left:74%;top:85%;font-size:clamp(12px,3.65vw,17px);padding:.52em .72em}
-.stage-btn>.seal {top:32%;font-size:clamp(9px,2.24vw,12px);letter-spacing:0;gap:.28em;padding:.45em .31em}
 button:disabled:has(.seal),#btn-review:disabled {cursor:default;filter:saturate(.46);opacity:.87}
 .primary .seal {font-size:20px;color:white}
+
+/* Convoy net. The receiver occupies its own rail so the pilot can always
+   see hostile fire, even at the top of the playfield. */
+.case-file {
+  max-width:520px; margin:5px auto; padding:10px 14px 12px;
+  background:linear-gradient(115deg,#041325f7,#0b213ee8 76%,#164364e6);
+  border:1px solid #457094;border-left:4px solid #ffc861;text-align:left;
+  clip-path:polygon(0 0,calc(100% - 13px) 0,100% 13px,100% 100%,0 100%);
+}
+.case-file small,.dispatch strong,.dispatch b {
+  color:#69edf9;font:800 11px/1.13 var(--body);letter-spacing:.08em;
+}
+.case-file strong {display:block;margin:4px 0;color:#ffdb80;font:italic 400 clamp(21px,6vw,30px)/1.02 var(--display)}
+.case-file p,.outcome p {margin:4px 0 0;font:500 14px/1.32 system-ui;color:#eff8ff}
+#country-options h3 {font:400 16px/1 var(--display);color:#ffdb80;margin:18px 7px 0}
+#country-options p {margin:6px 7px 14px}
+.dispatch {
+  flex:none;height:45px;display:grid;grid-template-columns:19% 1fr 34px;
+  background:linear-gradient(105deg,#061926 15%,#0f2e42 52%,#051726);
+  border-bottom:1px solid #378ba2;align-items:center;gap:7px;padding:0 max(8px,calc(50% - 360px));
+  font:600 clamp(12px,3.3vw,15px)/1.15 system-ui;text-align:left;
+}
+.dispatch strong {font-size:10px;letter-spacing:.03em;overflow-wrap:anywhere}
+.dispatch b {color:#ffdb80;font-size:12px;text-align:center;border-left:1px solid #316980}
+.dispatch b:before {content:'LOG';display:block;font:700 9px/1.35 var(--body);color:#78cbe8}
+#log-panel {padding:7px 10px;background:#071728;border:1px solid #45648a;margin:6px 0;text-align:left}
+#log-panel summary {color:#8cecfb;font:400 15px var(--display);cursor:pointer}
+#call-log {max-height:24vh;overflow:auto;overscroll-behavior:contain}
+#call-log p {margin:10px 0;font:500 13px/1.32 system-ui;color:#fff}
+#call-log b,.outcome b {color:#ffdc8d}
+.outcome {background:#0d263b;border:1px solid #367599;border-left:3px solid #55eecb;padding:10px;margin:5px 0 10px;text-align:left}
+.outcome p {font-size:13px}
+@media (max-height:720px) {
+  .case-file {padding:5px 10px;margin:2px auto}
+  .case-file strong {font-size:18px}
+  .case-file p {font-size:12px}
+}
+@media (max-width:355px) {
+  .dispatch {height:49px;grid-template-columns:20% 1fr 29px;gap:4px;font-size:11.5px}
+  .dispatch strong {font-size:9px}
+}
+@media(max-height:680px) and (max-width:540px) { #mission-globe {height:clamp(112px,calc(var(--height) - 380px),70vw)} }
+
+.convoy-net {display:flex;align-items:center;justify-content:space-between;padding:12px 7px 14px;border-bottom:1px solid #305571}
+.convoy-net span {display:grid;gap:4px;justify-items:center;color:#b7d6ee;font:700 11px var(--body)}
+.convoy-net .flag {width:24px;height:17px;box-shadow:0 0 0 1px #7996ae;align-self:center}
