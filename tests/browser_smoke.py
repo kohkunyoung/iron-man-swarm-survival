@@ -504,8 +504,8 @@ def check_ui(page, url):
       for (const id of ['P','P','P','P',...Array(11).fill('SP')]) IronGame.Tactics.drop(s,id,s.player.x,s.player.y);
       tick(2);
     }""")
-    assert run("s.power===5 && s.sp===110 && document.querySelector('#hud-sp').textContent==='110 SP'")
-    assert page.locator(".controls button:visible").count()==3
+    assert run("s.power===5 && s.sp===110 && document.querySelector('#hud-sp').textContent==='110/150 SP'")
+    assert page.locator(".controls button:visible").count()==4
     run("""() => {
       const {Renderer,Data:D}=IronGame;
       const g=document.querySelector('#game-canvas').getContext('2d');
@@ -532,8 +532,8 @@ def check_ui(page, url):
     page.tap("#btn-skill-2")
     run("tick(22)")
     assert run("s.uses===2 && s.skills.length===2 && s.skills[0].blast && s.skills[1].angle>0")
-    assert page.locator('.controls button:visible b').all_text_contents()==['Q','W','Ult']
-    assert page.locator('.controls button:visible small').all_text_contents()==['10 SP','20 SP','40 SP']
+    assert page.locator('.controls button:visible b').all_text_contents()==['Q','W','E','Ult']
+    assert page.locator('.controls button:visible small').all_text_contents()==['10 SP','20 SP','30 SP','40 SP']
     run("s.bullets.push({x:70,y:10,vx:0,vy:10,r:4})")
     page.tap("#btn-ultimate")
     assert run("!s.bullets.length && s.sp===40 && s.player.safe>=3")
@@ -560,7 +560,7 @@ def check_ui(page, url):
       tick(221);
       IronGame.Tactics.drop(s,'P',s.player.x,s.player.y);
       tick(2);
-      if (s.power!==6 || !s.ray || s.shots.some(b=>b.kind==='seeker') || document.querySelector('#hud-power').textContent!=='HOMING') throw Error('Homing HUD');
+      if (s.power!==6 || !s.ray || s.shots.some(b=>b.kind==='seeker') || document.querySelector('#hud-power').textContent!=='LOCK 6') throw Error('Homing HUD');
       s.player.safe=0;
       s.bullets=[{x:s.player.x+20,y:s.player.y,vx:0,vy:0,r:4}];
       const grazes=s.grazes; tick(2);
@@ -568,7 +568,11 @@ def check_ui(page, url):
       s.bullets.push({x:s.player.x,y:s.player.y,vx:0,vy:0,r:4});
       tick();
     }""")
-    assert run("s.lives===2 && s.power===5 && s.player.safe>2")
+    assert run("s.lives===2 && s.power===5 && s.hitStop.fall")
+    run("tick(60)")
+    assert run("s.player.descent>0 && !s.hitStop")
+    run("tick(28)")
+    assert run("s.player.shield>2.9 && printed.has('INVINCIBLE  3')")
     run("""() => {
       const b=IronGame.Campaign.spawnBoss(s);
       b.age=1.2; IronGame.Campaign.locate(b);
@@ -592,14 +596,15 @@ def check_ui(page, url):
         s.player.safe=0;
         s.bullets=[{x:s.player.x,y:s.player.y,vx:0,vy:0,r:4}];
         tick();
+        if(i<3) tick(87);
       }
-      if (!s.hitStop?.terminal || s.sp!==240 || s.mode!=='playing') throw Error('Missing death animation or re-entry SP');
+      if (!s.hitStop?.terminal || s.sp!==150 || s.mode!=='playing') throw Error('Missing death animation or re-entry SP');
       tick(54);
     }""")
     assert page.locator("#result-title").inner_text() == "GAME OVER"
     page.tap("#btn-continue")
-    assert run("s===IronGame.Game.getState() && s.mode==='playing' && s.continues===1 && s.lives===3 && s.player.safe>2 && s.sp===320")
-    run("s.lives=0;s.player.safe=0;s.bullets=[{x:s.player.x,y:s.player.y,vx:0,vy:0,r:4}];tick(55)")
+    assert run("s===IronGame.Game.getState() && s.mode==='playing' && s.continues===1 && s.lives===3 && s.player.safe>2 && s.sp===150 && s.player.descent>0")
+    run("tick(37);s.lives=0;s.player.safe=0;s.bullets=[{x:s.player.x,y:s.player.y,vx:0,vy:0,r:4}];tick(55)")
     page.tap("#btn-retry")
     assert run("IronGame.Game.getState().lives===3")
     page.keyboard.press('Escape')
@@ -776,7 +781,19 @@ def check_mobile_update(browser, url):
         page.goto(url)
     page.tap('#btn-pilot-confirm')
     page.tap('#btn-start-game')
-    run('window.s=IronGame.Game.getState();s.sp=100;tick(3)')
+    run('window.s=IronGame.Game.getState();s.sp=130;tick(3)')
+    run('''() => {
+      s.fire=3;s.player.safe=0;
+      window.originXY=[s.player.x,s.player.y];
+      for(let i=0;i<4;i++) IronGame.Campaign.spawn(s,'heavy',70+i*77,90+30*i,{hp:4000,fire:10,side:1});
+      tick();
+    }''')
+    page.tap('#btn-skill-3')
+    run('tick(37)')
+    assert run("s.mirror?.hits>=3 && s.sp===100 && s.lives===3")
+    run('tick(48)')
+    assert run("!s.mirror && s.player.x===originXY[0] && s.player.y===originXY[1]")
+    run("s.enemies=[];s.bullets=[];s.uses=0;tick()")
     assert run('s.suit.id==="kizaru" && s.map.code==="USA"')
     assert run('document.fonts.ready.then(()=>document.fonts.check("18px Russo One") && document.fonts.check("900 14px Rajdhani"))')
     for width,height in [(320,568),(390,844),(430,932),(390,844)]:
@@ -787,7 +804,7 @@ def check_mobile_update(browser, url):
           const keys=[...bar.querySelectorAll('button:not([hidden])')];
           const bank=bar.querySelector('.status').getBoundingClientRect();
           let last=0;
-          return keys.length===3 && keys.every(key=>{
+          return keys.length===4 && keys.every(key=>{
             const r=key.getBoundingClientRect();
             const ok=r.left>=last && r.right<bank.left && r.bottom<=innerHeight+1 &&
               r.width>=48 && r.height>=48 && key.querySelector('i svg');

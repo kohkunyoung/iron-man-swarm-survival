@@ -3,10 +3,11 @@
 window.IronGame.Tactics = (function ({Data:D, Audio:A}) {
   const clamp = (n, min, max) => Math.max(min, Math.min(n, max));
   const distance = (a, b) => Math.hypot(a.x-b.x, a.y-b.y);
-  function charging(s) { return s.skills.some(c=>c.id==='lance' && !c.released); }
+  function charging(s) { return s.skills.some(c=>c.id==='mirror' || c.id==='lance' && !c.released); }
+  function returning(s) { return !!s.hitStop?.fall || s.player.descent>0; }
   function move(s, dx, dy) {
     const p = s.player;
-    if (s.mode !== 'playing' || charging(s) || s.strike || s.hitStop?.terminal || s.phase==='flyby' || s.phase==='depart' || s.wreck?.age<.10) return;
+    if (s.mode !== 'playing' || returning(s) || charging(s) || s.strike || s.hitStop?.terminal || s.phase==='flyby' || s.phase==='depart' || s.wreck?.age<.10) return;
     p.x = clamp(p.x + dx, 12, D.WIDTH-12);
     p.y = clamp(p.y + dy, 24, D.HEIGHT-23);
   }
@@ -41,16 +42,24 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A}) {
     s.items.push(item);
     return item;
   }
-  // One guaranteed opportunity per leg. A rolled reserve is available only
-  // from a later, separate kill. Never pay both items from the same target.
+  // Pay at most one item per qualifying kill. Reserve rolls are per sector.
   function reward(s,id,x,y) {
     if (!id || s.review || s.phase!=='wave' || id==='P' && s.power>=s.suit.maxPower) return;
     const n=Number(s.midDefeated), key=id+n;
     const since=s.clock-(n?s.sector.midAt:0);
-    const bonus=s.issued.has(key);
-    if (bonus && (s.reserve[id]!==n || since<11 || s.issued.has(id+'Extra'))) return;
-    if (since<(id==='SP'?5:1)) return;
-    s.issued.add(bonus?id+'Extra':key);
+    const us=s.map.code==='USA';
+    if (since<(id==='SP'?(us?3:5):1)) return;
+    let slot=key;
+    if (s.issued.has(key)) {
+      if (us && !s.issued.has(key+'B')) {
+        if (since<8) return;
+        slot=key+'B';
+      } else {
+        if (s.reserve[id]!==n || since<(us?14:11) || s.issued.has(id+'Extra')) return;
+        slot=id+'Extra';
+      }
+    }
+    s.issued.add(slot);
     drop(s,id,x,y);
   }
   // Preserve the remaining health fraction when a wave meets P6 for the
@@ -69,7 +78,7 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A}) {
     const def=D.ITEMS[id];
     let message;
     if (id==='SP') {
-      s.sp+=def.amount;
+      s.sp=Math.min(D.SP_CAP,s.sp+def.amount);
       message='';
     } else if (s.power>=s.suit.maxPower) {
       message='';
@@ -102,7 +111,7 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A}) {
         item.vy *= -1;
         item.y = clamp(item.y,18,H-17);
       }
-      if (item.life>0 && (distance(s.player,item)>23 || !pickup(s,item))) s.items.push(item);
+      if (item.life>0 && (returning(s) || s.mirror || distance(s.player,item)>23 || !pickup(s,item))) s.items.push(item);
     }
   }
 
@@ -116,26 +125,39 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A}) {
     A.graze();
   }
 
+  function revive(s) {
+    const p=s.player;
+    s.sp=Math.min(D.SP_CAP,s.sp+D.REVIVE_SP);
+    Object.assign(p,{x:D.WIDTH/2,y:D.HEIGHT-118,entry:0,safe:D.SHIELD_TIME,descent:D.RETURN_TIME,shield:0});
+  }
   function damagePlayer(s) {
     const p = s.player;
-    if (s.review || s.strike || s.stasis>0 || s.hitStop?.terminal || s.mode !== 'playing' || p.safe>0 || s.phase==='clear' || s.phase==='approach' || s.phase==='flyby' || s.phase==='depart' || s.wreck?.age<.10) return;
+    if (s.review || s.strike || s.mirror || returning(s) || s.stasis>0 || s.hitStop?.terminal || s.mode !== 'playing' || p.safe>0 || s.phase==='clear' || s.phase==='approach' || s.phase==='flyby' || s.phase==='depart' || s.wreck?.age<.10) return;
     s.skills=s.skills.filter(c=>!s.suit.tech && (c.id!=='lance' || c.released));
     A.playPlayerHit();
     A.fall(s.suit.id,!s.lives,s.pace);
-    // Remember the hit point before moving the live pilot to the entry lane.
-    s.hitStop={x:p.x,y:p.y,life:.84,terminal:!s.lives,side:p.x>D.WIDTH/2?-1:1};
+    const fall=s.suit.id==='kizaru';
+    if (fall) s.skills=[];
+    s.hitStop={fall,x:p.x,y:p.y,life:.84,terminal:!s.lives,side:p.x>D.WIDTH/2?-1:1};
     effect(s,'burst',p.x,p.y,'#ff6b28',68,.47);
     clear(s,p,186);
     s.ray=null;
     s.power = Math.max(1, s.power-1);
     s.stage.misses++; s.misses++;
     if (!s.lives) { s.victory=false; return; }
-    s.lives--; s.sp+=D.REVIVE_SP; p.x=D.WIDTH/2; p.y=D.HEIGHT-52; p.safe=2.45; p.entry=.48;
-    notice(s,'RE-ENTRY  ·  80 SP','#6affea');
+    s.lives--;
+    if (fall) {
+      p.safe=D.SHIELD_TIME;
+      s.notice=null;
+    } else {
+      s.sp=Math.min(D.SP_CAP,s.sp+D.REVIVE_SP);
+      Object.assign(p,{x:D.WIDTH/2,y:D.HEIGHT-52,safe:2.45,entry:.48});
+      notice(s,'RE-ENTRY  ·  80 SP','#6affea');
+    }
   }
   function live(s) {
-    if (!s.boss || s.boss.dead || s.boss.cloak || s.boss.age < 1) return s.enemies.filter(e => !e.dead && !e.cloak && e.y>0);
-    return s.enemies.concat(s.boss.parts).filter(e => !e.dead && !e.cloak && e.y>0);
+    if (!s.boss || s.boss.dead || s.boss.cloak || s.boss.age < 1) return s.enemies.filter(e => !e.dead && !e.rail && !e.cloak && e.y>0);
+    return s.enemies.concat(s.boss.parts).filter(e => !e.dead && !e.rail && !e.cloak && e.y>0);
   }
 
   // Attribute damage after the armor gate and clamp overkill. A single
@@ -186,13 +208,15 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A}) {
     const b=s.boss;
     if (!t.part || !b || b.dead || s.map.code!=='USA' || t.hp>=before) return;
     b.supplyDamage=(b.supplyDamage||0)+(before-Math.max(0,t.hp))/b.parts[3].max;
-    b.nextSupply??=.24+Math.random()*.12;
+    b.nextSupply??=.15+Math.random()*.07;
     if (b.supplyDamage<b.nextSupply) return;
     const at=point||port||t;
-    const power=s.power<s.suit.maxPower && (b.firstSupply===undefined?Math.random()<.48:!b.firstSupply);
+    const power=s.power<s.suit.maxPower && (b.lastPower===undefined?Math.random()<.48:!b.lastPower);
     drop(s,power?'P':'SP',at.x,at.y);
-    b.nextSupply=b.mid || b.firstSupply!==undefined?Infinity:.70+Math.random()*.15;
-    b.firstSupply=power;
+    b.lastPower=power;
+    b.supplyCount=(b.supplyCount||0)+1;
+    const threshold=(b.mid?[.55]:[.42,.73])[b.supplyCount-1];
+    b.nextSupply=threshold===undefined?Infinity:threshold+Math.random()*.09;
   }
   function hit(s,t,damage,port,point,critical=false) {
     if (damage<=0 || !t || t.dead || t.cloak || (t.part && (!s.boss || s.boss.dead || s.boss.cloak))) return;
@@ -275,6 +299,6 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A}) {
       }
     } else if (t.cargo || t.ground) reward(s,t.cargo || 'SP',x,y+25);
   }
-  return {charging,clamp, distance, move, effect, label, notice, clear, drop, pickup,
+  return {charging,returning,revive,clamp, distance, move, effect, label, notice, clear, drop, pickup,
     drift, graze, damagePlayer, live, hit, strike, reinforce};
 })(window.IronGame);

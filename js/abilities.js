@@ -3,9 +3,12 @@
 window.IronGame.Abilities = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Roster}) {
   function ready(s,index) {
     const skill=D.actions(s.suit)[index];
-    return !s.review && !s.strike && !T.charging(s) && !(skill?.id==='lance' && s.player.entry>0) && !s.hitStop?.terminal && !!skill && s.mode==='playing' && ['wave','warning','boss'].includes(s.phase) &&
-      !s.wreck && !s.boss?.dead && s.sp>=skill.cost && !s.ultimateTime &&
-      !s.skills.some(c=>c.id===skill.id);
+    if (!skill || s.review || s.strike || T.returning(s) || T.charging(s) || s.hitStop?.terminal ||
+        s.mode!=='playing' || !['wave','warning','boss'].includes(s.phase) ||
+        s.wreck || s.boss?.dead || s.sp<skill.cost || s.ultimateTime) return false;
+    if (skill.id==='mirror') return !s.skills.length && mirrorTargets(s).length>0;
+    if (skill.id==='lance' && s.player.entry>0) return false;
+    return !s.skills.some(c=>c.id===skill.id);
   }
   function ultimate(s) {
     const span=Math.max(900,Math.hypot(D.WIDTH,D.HEIGHT));
@@ -15,7 +18,7 @@ window.IronGame.Abilities = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, R
     s.ray=null;
     T.clear(s);
     T.effect(s,'wave',s.player.x,s.player.y,s.suit.color,span*.92,.62);
-    if (s.suit.id==='kizaru') G.area(s,s.player,span,360);
+    if (s.suit.id==='kizaru') G.area(s,s.player,span,1800);
     else {
       s.ultimateTick=1.82;
       // A domain covers the battlefield, including submerged and cloaked targets.
@@ -98,7 +101,7 @@ window.IronGame.Abilities = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, R
         const tx=target ? target.x : D.WIDTH*(.5+(i-2)*.21+.14*Math.sin(wave*.51+i));
         const ty=target ? target.y : 0;
         const speed=(1050+((i+wave)%5)*65)/Math.hypot(tx-p.x,ty-p.y);
-        G.shot(s,'star',p.x,p.y,(tx-p.x)*speed,(ty-p.y)*speed,'#ffd13b',20,5);
+        G.shot(s,'star',p.x,p.y,(tx-p.x)*speed,(ty-p.y)*speed,'#ffd13b',100,5);
         s.ultimateShots++;
       }
     }
@@ -169,6 +172,15 @@ window.IronGame.Abilities = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, R
     T.notice(s,label,color);
     if (s.suit.tech) return Roster.cast(s,index);
     if (id==='ultimate') return ultimate(s);
+    if (id==='mirror') {
+      const origin={x:s.player.x,y:s.player.y}, duration=1.36;
+      const c=s.mirror={id,origin,duration,remaining:duration,elapsed:0,hits:0,
+        visited:new Set(),trail:[{...origin,at:0}],x:origin.x,y:origin.y};
+      s.ray=null;
+      s.skills.push(c);
+      A.lightSound('mirror');
+      return true;
+    }
     const support=id==='support';
     if (s.suit.id==='kizaru') {
       const duration=support?1.03:1.08;
@@ -239,6 +251,55 @@ window.IronGame.Abilities = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, R
       T.effect(s,'cut',port.x,port.y,'#ffe76e',42,.29);
     }
   }
+  // The live hitbox stays parked and untargetable. Each reflection seeks
+  // a different visible unit before allowing another pass over a survivor.
+  function mirrorTargets(s) {
+    return T.live(s).filter(o=>o.x>=0 && o.x<=D.WIDTH && o.y<=D.HEIGHT);
+  }
+  function reflect(s,c) {
+    const step=.16, wind=.1;
+    while (!c.back && c.hits<D.MIRROR_HITS && c.elapsed+1e-9>=wind+step*(c.hits+1)) {
+      const live=mirrorTargets(s);
+      if (!live.length) break;
+      if (live.every(o=>c.visited.has(o))) c.visited.clear();
+      const target=live.includes(c.target) && !c.visited.has(c.target) ? c.target :
+        live.filter(o=>!c.visited.has(o)).sort((a,b)=>T.distance(c.trail.at(-1),a)-T.distance(c.trail.at(-1),b))[0];
+      c.visited.add(target);
+      c.hits++;
+      c.trail.push({x:target.x,y:target.y,at:wind+step*c.hits});
+      T.strike(s,target,D.MIRROR_DAMAGE);
+      T.effect(s,'spark',target.x,target.y,'#ffed7b',38,.22);
+      A.lightSound('reflect');
+    }
+    const from=c.trail.at(-1);
+    const next=mirrorTargets(s);
+    const end=c.hits===D.MIRROR_HITS || !next.length;
+    if (end && !c.back) {
+      c.back={x:c.x,y:c.y,at:c.elapsed};
+      if (from.at>c.previous) c.back={...from};
+      A.lightSound('mirror');
+    }
+    if (c.back) {
+      const t=ramp((c.elapsed-c.back.at)/.30);
+      c.x=c.back.x+(c.origin.x-c.back.x)*t;
+      c.y=c.back.y+(c.origin.y-c.back.y)*t;
+      if (t>=1 || c.remaining<1e-9) {
+        c.x=c.origin.x;c.y=c.origin.y;
+        c.remaining=0;s.mirror=null;
+        T.effect(s,'wave',c.origin.x,c.origin.y,'#ffea72',64,.25);
+      }
+      return;
+    }
+    const target=c.target;
+    if (!next.includes(target) || from.at>c.previous) {
+      const unvisited=next.filter(o=>!c.visited.has(o));
+      c.target=(unvisited.length?unvisited:next).sort((a,b)=>T.distance(from,a)-T.distance(from,b))[0];
+    }
+    const u=ramp((c.elapsed-Math.max(wind,from.at))/step);
+    const bend=T.distance(from,c.target)<45?Math.sin(u*Math.PI)*68:0;
+    c.x=from.x+(c.target.x-from.x)*u+bend*(from.x>D.WIDTH/2?-1:1);
+    c.y=from.y+(c.target.y-from.y)*u-bend*.55;
+  }
   function update(s,dt) {
     if (s.ultimateTime>0) {
       s.ultimateTime=s.ultimateTime<=dt+1e-9?0:s.ultimateTime-dt;
@@ -252,6 +313,7 @@ window.IronGame.Abilities = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, R
       c.elapsed=c.duration-c.remaining;
       if (s.suit.tech) Roster.skill(s,c);
       else if (s.suit.id==='gojo') technique(s,c);
+      else if (c.id==='mirror') reflect(s,c);
       else if (c.id==='strike') laser(s,c);
       else sword(s,c);
       return c.remaining>0;

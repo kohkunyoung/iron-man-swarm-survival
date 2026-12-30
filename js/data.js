@@ -6,9 +6,9 @@ window.IronGame.Data = (function () {
   const SUITS = {
     kizaru: {
       id: 'kizaru', name: 'Kizaru', call: 'KIZARU', origin:'One Piece', trait:'Light', color: '#ffdf45',
-      shot:'Parallel Lasers', maxPower:SEEKER,
-      skills:['Finger Laser', 'Ama no Murakumo', 'Yasakani no Magatama'],
-      sound: 'playKizaruLaser', interval: .125, damage: 60
+      shot:'Parallel Lasers', maxPower:10,
+      skills:['Finger Laser', 'Ama no Murakumo', 'Yata no Kagami', 'Yasakani no Magatama'],
+      sound: 'playKizaruLaser', interval: .125, damage: 75
     },
     gojo: {
       id: 'gojo', name: 'Satoru Gojo', call: 'SATORU GOJO', origin:'Jujutsu Kaisen', trait:'Infinity', color: '#bf96ff',
@@ -31,10 +31,15 @@ window.IronGame.Data = (function () {
       sound:'playCannon',interval:.17,damage:69,style:'Air pressure',tech:['air','door','pocket']
     }
   };
-  const SKILLS = [
+  const BASE_SKILLS = [
     {id:'strike', key:'Q', label:'Q', cost:10, color:'#74ecff'},
     {id:'support', key:'W', label:'W', cost:20, color:'#c9acff'},
     {id:'ultimate', key:'E', label:'Ult', cost:40, color:'#ffdc64'}
+  ];
+  const SKILLS = [
+    BASE_SKILLS[0],BASE_SKILLS[1],
+    {id:'mirror',key:'E',label:'E',cost:30,color:'#61ffce'},
+    {...BASE_SKILLS[2],key:'R'}
   ];
   const VOID_SKILLS = [
     {id:'repel', key:'Q', label:'Q', cost:10, color:'#ff737b'},
@@ -48,11 +53,11 @@ window.IronGame.Data = (function () {
     doraemon:['#6eeaff','#ff9adb','#fff587']
   };
   for (const suit of Object.values(SUITS)) if (suit.tech) {
-    suit.actions=SKILLS.map((skill,i)=>({...skill,color:colors[suit.id][i],id:i===2?'ultimate':suit.tech[i]}));
+    suit.actions=BASE_SKILLS.map((skill,i)=>({...skill,color:colors[suit.id][i],id:i===2?'ultimate':suit.tech[i]}));
   }
   function actions(suit) { return suit.id==='gojo'?VOID_SKILLS:suit.actions||SKILLS; }
   const ITEMS = {
-    P: {name:'Power Up', color:'#ff9426', info:'At power 5, collect one more P for homing fire.'},
+    P: {name:'Power Up', color:'#ff9426', info:'Homing at P6. Upgrade the beam through P10.'},
     SP: {name:'Skill Points', color:'#24f5df', amount:10, info:'Bank 10 SP. Tap a skill below or press its key to spend points.'}
   };
   const CHAPTERS=[], BOSSES={};
@@ -78,9 +83,11 @@ window.IronGame.Data = (function () {
       const y=Math.max(r+40,Math.min(this.HEIGHT-r-12,a.v*this.HEIGHT));
       return {x,y,r};
     },
-    META: {title: 'ROSTER RIFT', version: '9.5.2'}, CONFIG: {saveKey:'ironman_swarm_save_v1'},
+    META: {title: 'ROSTER RIFT', version: '9.6.0'}, CONFIG: {saveKey:'ironman_swarm_save_v1'},
     AUDIO: {master: .80, music: .84, sfx: .82},
     BASE_WIDTH: 420, BASE_HEIGHT: 740, WIDTH: 420, HEIGHT: 740, CORE: 5.5, GRAZE: 24, TRACKING: 1.15,
+    SP_CAP:150, RETURN_TIME:.58, SHIELD_TIME:3,
+    GUIDED:[7.5,8.5,9.5,10.5,12], MIRROR_HITS:6, MIRROR_DAMAGE:930,
     PWR:[1.3,2.45,3.85,5.4,6.5], SEEKER, actions, INFINITY_RADIUS:116, INFINITY_SLOW:.4, REVIVE_SP:80, PURPLE_CHARGE:2, PURPLE_DAMAGE:22000, VOID_STUN:3, SUITS, ITEMS, SKILLS, THREAT:'#ff1460', CHAPTERS, BOSSES,
     DEFAULT_SUIT: 'kizaru', DEFAULT_STAGE: 0, DEFAULT_DIFFICULTY: 'standard',
     DIFFICULTIES: {

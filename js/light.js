@@ -232,7 +232,41 @@ window.IronGame.Light=(function({Data:D,Stages,Abilities:Skills,USScenes:US}) {
     return true;
   }
 
+  function reflections(g,s,c) {
+    g.save();
+    g.globalAlpha=Math.max(.7,s.opacity);
+    const t=c.elapsed,over=c.remaining/.3;
+    const path=c.trail.concat(c.back?[c.back]:[],[c]);
+    const fade=Math.min(1,over);
+    g.lineCap='round';
+    for(let i=1;i<path.length;i++) {
+      const a=path[i-1],b=path[i];
+      const life=Math.max(0,1-(t-a.at)/.68);
+      if (life<=0) continue;
+      g.save();
+      g.globalAlpha*=life*fade;
+      for (const [w,col] of [[21,'#ff932122'],[10,'#ffbc36aa'],[5,'#ffe85f'],[2,'#fffff8']])
+        stroke(g,a.x,a.y,b.x,b.y,w,col);
+      g.translate(a.x,a.y);
+      g.rotate(.76+t*2);
+      g.strokeStyle='#fff8af';g.lineWidth=2;
+      const d=10+9*(1-life);g.strokeRect(-d,-d,2*d,2*d);
+      glint(g,0,0,26,0);
+      g.restore();
+    }
+    ring(g,c.origin.x,c.origin.y,21+6*Math.sin(12*t),2,'#fff5ad');
+    if (!s.reduced) for(let i=0;i<16;i++) {
+      const a=seed(i)*tau+t*4,d=12+seed(i+9)*36;
+      const x=c.x+Math.cos(a)*d,y=c.y+Math.sin(a)*d;
+      stroke(g,x,y,x+6*Math.sin(a),y-6*Math.cos(a),2,'#ffe679');
+    }
+    glow(g,c.x,c.y,43,'#ffb119');
+    glint(g,c.x,c.y,34,t*4);
+    glint(g,c.x,c.y,22,-t*3);
+    g.restore();
+  }
   function skill(g,s,c) {
+    if (c.id==='mirror') return reflections(g,s,c);
     if (c.id==='strike') laser(g,s,c); else sword(g,s,c);
   }
   // Skill poses stay on the pilot's hitbox during touch movement.

@@ -313,12 +313,12 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
     set(dom.hudBest,bestTime());
     set(dom.hudLives,'✈ × '+s.lives);
     set(dom.hudGraze,'GRAZE '+s.grazes);
-    const power=s.power===D.SEEKER?'HOMING':'PWR '+s.power;
+    const power=s.power===s.suit.maxPower?'MAX '+s.power:s.power>=D.SEEKER?'LOCK '+s.power:'PWR '+s.power;
     if (dom.hudPower.textContent!==power) {
       set(dom.hudPower,power);
-      dom.flightControls.style.setProperty('--power',s.power/D.SEEKER*100+'%');
+      dom.flightControls.style.setProperty('--power',s.power/s.suit.maxPower*100+'%');
     }
-    set(dom.hudSp,s.sp+' SP');
+    set(dom.hudSp,s.sp+'/'+D.SP_CAP+' SP');
     const actions=D.actions(s.suit);
     dom.btnSkill3.hidden=actions.length===3;
     actions.forEach((skill,i)=>{
@@ -344,7 +344,7 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
     s.mode='paused'; clearInput(); A.stopBgm();
     dom.btnPauseSpeed.textContent='Speed '+s.pace+'×';
     dom.pauseLoadout.textContent=s.review ? 'PATTERN REVIEW · '+s.map.country+' · '+s.sector.title+
-      ' / Enemy fire on · Invincible · No records' : s.suit.name+' · '+s.map.name+' · '+s.difficulty.name+' / '+(s.power===D.SEEKER?'HOMING':'POWER '+s.power)+' · '+s.sp+' SP / '+
+      ' / Enemy fire on · Invincible · No records' : s.suit.name+' · '+s.map.name+' · '+s.difficulty.name+' / '+(s.power>=D.SEEKER?'HOMING ':'POWER ')+s.power+' · '+s.sp+'/'+D.SP_CAP+' SP / '+
       D.actions(s.suit).map(({cost,label},i)=>label+' '+s.suit.skills[i]+' ('+cost+')').join(' · ');
     const b=s.review && s.boss;
     dom.patternPicker.hidden=!b || b.dead;

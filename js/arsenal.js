@@ -207,20 +207,21 @@ window.IronGame.Arsenal = (function ({Data:D, Audio:A, Tactics:T}) {
       const u=i/18;
       points.push({x:x+(tx-x)*u*u*(3-2*u),y:y+(ty-y)*u});
     }
+    const tier=s.power-D.SEEKER, width=19+tier;
     let contact=null;
     for (let i=1;i<points.length;i++) {
-      contact=firstContact(s,targets,points[i-1],points[i],9.5);
+      contact=firstContact(s,targets,points[i-1],points[i],width/2);
       if (contact) {
         points.length=i;
         points.push(contact.point);
         break;
       }
     }
-    s.ray={points,lock,port:contact?.point,width:19};
+    s.ray={points,lock,port:contact?.point,width};
     if (!fire) return;
     if (contact) {
       const {target,point,port}=contact;
-      T.strike(s,target,s.suit.damage*7.5,port,point);
+      T.strike(s,target,s.suit.damage*D.GUIDED[tier],port,point);
       if (!s.reduced) T.effect(s,'spark',point.x,point.y,'#fff295',19,.13);
     }
     A.playKizaruLaser();
@@ -316,7 +317,7 @@ window.IronGame.Arsenal = (function ({Data:D, Audio:A, Tactics:T}) {
     s.fire-=dt;
     const fire=s.fire<=0;
     if (fire) s.fire+=s.suit.interval;
-    if (s.suit.id==='kizaru' && s.power===D.SEEKER) {
+    if (s.suit.id==='kizaru' && s.power>=D.SEEKER) {
       if (!s.ultimateTime && !s.skills.some(c=>c.id==='strike' && c.elapsed<.52)) guided(s,fire);
       else s.ray=null;
     } else {

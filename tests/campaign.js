@@ -99,7 +99,7 @@ async id => {
       click('#stage-index button[data-stage="'+chapter+'"]');
       click('#btn-start-game');
       s=Game.getState(); p=s.player;
-      check(Array.from(document.querySelectorAll('.action:not([hidden]) b'),el=>el.textContent).join('/')===(id==='gojo'?'Q/W/E/R':'Q/W/Ult'),'공통 기술명');
+      check(Array.from(document.querySelectorAll('.action:not([hidden]) b'),el=>el.textContent).join('/')===(id==='gojo'?'Q/W/E/R':id==='kizaru'?'Q/W/E/Ult':'Q/W/Ult'),'공통 기술명');
       check(s.suit.id===id && !s.sp && s.power===1 && s.lives===3 && s.map===map,'초기 자원');
       for(let i=0;i<60*1800 && s.mode==='playing';i++){
         check(s.chapter===chapter && s.map===map,'국가 자동 전환');
@@ -137,7 +137,7 @@ async id => {
           click('#btn-continue');
           check(Game.getState()===s && s.mode==='playing' && s.lives===3 && s.continues===continues+1 &&
             s.waveSeed===waveSeed && s.boss===boss && boss?.parts[3].hp===core &&
-            s.sp===sp+D.REVIVE_SP && s.power===power && s.kills===kills && s.elapsed===elapsed,'이어하기');
+            s.sp===Math.min(D.SP_CAP,sp+D.REVIVE_SP) && s.power===power && s.kills===kills && s.elapsed===elapsed,'이어하기');
         }
         check(p.x>=12 && p.x<=D.WIDTH-12 && p.y>=24 && p.y<=D.HEIGHT-23 && Number.isFinite(s.elapsed) && !('score' in s),'좌표·비행시간');
       }

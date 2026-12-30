@@ -167,6 +167,7 @@ window.IronGame.Selection=(function () {
     air:'<ellipse cx="16" cy="9" rx="14" ry="6" stroke="currentColor" stroke-width="3.1" fill="none"/><path d="M4 15Q16 22 28 15L24 22Q16 27 8 22ZM10 25Q16 29 22 25l-3 6h-6z"/>',
     door:'<path d="M3 29V2h23v27h-4V6H7v23Z"/><path d="M15 8 30 2v29l-15-4Z"/><circle cx="19" cy="18" r="2" fill="white"/>',
     pocket:'<path d="M1 14h30A15 15 0 0 1 1 14Z"/><path d="M2 20Q15 15 30 20" fill="none" stroke="#ec9234" stroke-width="3"/><circle cx="16" cy="24" r="3.6" fill="#803328"/>'+star(16,7,7),
+    mirror:'<path d="M16 1 30 16 16 31 2 16Z" stroke="currentColor" fill="none" stroke-width="2"/><path d="M2 9 17 14 9 19 31 22 15 17 23 12Z" fill="#fff9a1"/>'+star(22,9,6),
     strike:'<path d="M3 29 19 9l3 3Z"/><path d="m23 1 1.7 6L31 9l-6.3 2L23 18l-2-7-6.8-2L21 7Z" fill="#fffaa4"/><path d="m1 22 11-9M10 31l8-12" stroke="currentColor" stroke-width="2"/>',
     support:'<path d="M10 19 26 3l4-1-2 7-14 14zm-4-4 11 11-2.5 2L4 17zm2 7 2 2-6 6-3-1z"/><path d="M1 14Q8 4 18 5Q6 9 1 14" fill="#fff9ae"/>',
     flare:'<path d="m16 0 3 11L29 5l-6 10 9 3-10 2 5 10-11-7-10 7 4-10-10-2 9-3L3 5l10 6Z"/><circle cx="16" cy="17" r="5.4" fill="#ffb726"/><circle cx="16" cy="17" r="3"/>',
@@ -207,7 +208,7 @@ window.IronGame.Selection=(function () {
     return '<span class="portrait"><img alt="" draggable="false" src="'+src+'">'+insignia(suit)+
       '<strong>'+suit.call+'<small>'+suit.trait+'</small></strong></span>'+
       '<span class="profile"><span class="loadout">'+trait+'</span>'+
-      stat('Power',Math.round(dmg),dmg/1.2,'#ff904d')+stat('Rate',+rate.toFixed(1)+'/s',rate*10,'#4feeff')+
+      stat('Power',Math.round(dmg),dmg/1.5,'#ff904d')+stat('Rate',+rate.toFixed(1)+'/s',rate*10,'#4feeff')+
       stat('Critical',Math.round(D.CRIT_CHANCE*100)+'%',D.CRIT_CHANCE*100,'#ffdb60')+
       '<span class="loadout-icons">'+D.actions(suit).map((skill,i)=>
         '<span style="--key:'+skill.color+'" title="'+suit.skills[i]+'"><b>'+skill.label+'</b>'+icon(skill.id,suit.id)+'<small>'+skill.cost+'</small></span>'

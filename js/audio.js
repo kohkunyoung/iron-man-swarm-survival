@@ -408,6 +408,7 @@ window.IronGame = window.IronGame || {};
   function fall(pilot,last,pace=1) {
     if (!canPlay('fall',140)) return;
     const yellow=pilot==='kizaru', k=1/pace;
+    if (yellow) sample('fallCry',.78);
     if (pilot==='shanks') {
       foley('skin',.36,.68*pace);
       playNoise(.54*k,.19,'highpass',820,5800,.11*k);
@@ -863,6 +864,25 @@ window.IronGame = window.IronGame || {};
   // Short cues triggered on combat ticks, without a second playback clock.
   function lightSound(kind) {
     if (!canPlay('light-'+kind,kind==='shatter'?105:70)) return;
+    if (kind==='mirror' || kind==='return') {
+      playNoise(.29,.17,'bandpass',310,5300,0);
+      playTone('sine',340,1890,.28,.21,0);
+      playTone('triangle',790,2760,.22,.11,.05);
+      return;
+    }
+    if (kind==='reflect' || kind==='guard') {
+      const guard=kind==='guard';
+      playTone('triangle',guard?735:1660,guard?1540:720,.22,.16,0);
+      playTone('sine',guard?1480:2580,guard?1680:1770,.28,.085,.015);
+      playNoise(.15,.14,'highpass',1900,780,.01);
+      return;
+    }
+    if (kind==='deck') {
+      playNoise(.19,.26,'highpass',670,3600,0);
+      playTone('triangle',184,870,.34,.13,0);
+      playNoise(.54,.23,'bandpass',540,2450,.04);
+      return;
+    }
     if (kind==='scorch') {
       // Hard flash, then the expanding low-frequency pressure front.
       playNoise(.085,.28,'highpass',7200,1250,0);

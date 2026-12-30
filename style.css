@@ -497,14 +497,14 @@ input[type=checkbox] {width:21px; height:21px}
   background:linear-gradient(#020d1c,#173047);
 }
 .power-meter:before {
-  content:""; position:absolute; inset:0; width:var(--power,16.66%);
+  content:""; position:absolute; inset:0; width:var(--power,10%);
   background:linear-gradient(#fffcbe,#ffd733 48%,#f77c12 52%,#ffba01); transition:width .18s;
 }
 .power-meter:after {
   content:""; position:absolute; inset:0;
-  background:repeating-linear-gradient(to right,transparent 0 calc(100% / 6 - 2px),#061421 calc(100% / 6 - 2px) calc(100% / 6));
+  background:repeating-linear-gradient(to right,transparent 0 calc(100% / 10 - 2px),#061421 calc(100% / 10 - 2px) calc(100% / 10));
 }
-#hud-sp {font-size:clamp(18px,5.25vw,25px); color:#79f6ff; white-space:nowrap}
+#hud-sp {font:900 clamp(14px,4.3vw,23px)/1 var(--body); color:#79f6ff; white-space:nowrap}
 #btn-pause,.controls button,#result-modal button,#pause-modal .actions button {
   --c1:#69edff; --c2:#147ca4; --c3:#094a71; --c4:#072c48; --heel:#021220;
   --shell:linear-gradient(112deg,#ddfbff21,transparent 24% 80%,#0002),
@@ -538,6 +538,9 @@ input[type=checkbox] {width:21px; height:21px}
 }
 .controls button:is([data-skill=support],[data-skill=lance],[data-skill=haki]) {
   --c1:#bec3ff; --c2:#666ed8; --c3:#3f48b1; --c4:#242d74; --heel:#11153b;
+}
+.controls button[data-skill=mirror] {
+  --c1:#84ffeb; --c2:#17af8e; --c3:#09796a; --c4:#07473f; --heel:#00271e;
 }
 .controls button[data-skill=door] {
   --c1:#ffd6fc; --c2:#ff77bd; --c3:#e22f87; --c4:#b40869; --heel:#770f55;
@@ -616,6 +619,7 @@ input[type=checkbox] {width:21px; height:21px}
   .controls {padding-inline:6px; gap:4px}
   .controls .action {column-gap:1px}
   .action i {width:16px}
+  .controls #btn-ultimate b {font-size:14px}
   #flight-controls .status {flex-basis:70px}
   #hud-boss {font-size:10.5px}
   #hud-stage {font-size:12px}
@@ -639,7 +643,7 @@ input[type=checkbox] {width:21px; height:21px}
   .controls {height:57px; padding-block:3px 6px}
   .controls .action {padding:0 2px 5px; grid-template-rows:1fr 14px}
   .action i {width:19px}
-  #hud-sp {font-size:17px}
+  #hud-sp {font-size:14px}
   #hud-power {font-size:13px}
 }
 @media(prefers-reduced-motion:no-preference) {

@@ -76,6 +76,9 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
     if (state?.player && (oldW!==D.WIDTH || oldH!==D.HEIGHT)) {
       state.player.x=T.clamp(state.player.x*D.WIDTH/oldW,12,D.WIDTH-12);
       state.player.y=T.clamp(state.player.y*D.HEIGHT/oldH,24,D.HEIGHT-23);
+      if (state.mirror) {
+        state.mirror.origin={x:state.player.x,y:state.player.y};
+      }
       for(const c of state.skills||[]) if (c.id==='lance' && !c.released) {
         c.x=state.player.x;c.y=state.player.y-20;c.width=Math.min(D.WIDTH*.29,132);
       }
@@ -244,8 +247,40 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
       g.restore();
     }
   }
+  function onDeck(e,s) {
+    const {u,t,port}=e.rail;
+    const hot=Math.min(1,t/.18), span=20+u*u*27, side=e.side;
+    const sheet=e.role && Stages.hull('flights'), art=unitArt(e.model);
+    g.save();
+    // The ship's twin gold tracks, a moving shadow and two steam trails.
+    g.lineCap='round';
+    line(port.x,port.y,e.x,e.y,10,'#fff7ae63');
+    disc(e.x,e.y+4+u*8,span*.36,'#00112a9e');
+    for (const d of [-1,1]) {
+      const x=e.x+d*span*.12,y=e.y-span*.31;
+      const len=(6+u*31)*hot;
+      line(x,y,x-side*u*12,y-len,6,'#148aff9c');
+      line(x,y,x-side*u*12,y-len*.78,2,'#ecffff');
+      if (!s.reduced) for(let i=0;i<13;i++) {
+        const q=(t*2+i*.417)%1;
+        g.globalAlpha=hot*(1-q)*.57;
+        disc(port.x+(e.x-port.x)*(1-q)+d*(5+q*(6+i)),e.y-q*(13+46*u),2+q*6,'#e0faff');
+      }
+      g.globalAlpha=1;
+    }
+    g.translate(e.x,e.y);g.rotate(-side*.13*u);
+    if (sheet) {
+      const cell=sheet.width/3;
+      g.drawImage(sheet,1,e.role==='fast'?1:cell+1,cell-2,cell-2,-span/2,-span/2,span,span);
+    } else if (art) {
+      const h=span*art.height/art.width;
+      unitSprite(e,art,-span/2,-h/2,span,h);
+    } else star(0,0,span*.38,'#f1faff');
+    g.restore();
+  }
   function enemy(e,s) {
     if (e.dead || e.y < -48) return;
+    if (e.rail) return onDeck(e,s);
     if (e.cloak?.type==='deep') {
       const ship=Stages.hull(e.hull);
       if (ship) WorldArt.dive(g,e,ship,s.reduced);
@@ -554,13 +589,22 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
     g.save();
     const shift=s.reduced?0:side*t*(terminal?51:30);
     const size=s.reduced?79:84+35*Math.sin(t*Math.PI);
-    const x0=T.clamp(x+shift,size*.26,w-size*.26), y0=T.clamp(y+(s.reduced?0:79*t*t-17*sin(t*4)),30,h-23);
+    const x0=T.clamp(x+shift,size*.26,w-size*.26);
+    const y0=fx.fall?y+(h+72-y)*t*t-(s.reduced?0:26*sin(Math.PI*t)):
+      T.clamp(y+(s.reduced?0:79*t*t-17*sin(t*4)),30,h-23);
+    if (fx.fall && !s.reduced) {
+      for(let j=0;j<12;j++) {
+        const xx=x0+sin(j*31)*29,yy=y0-18-(t*222+17*j)%93;
+        line(xx,yy,xx+side*4,yy+28*t,2,'#ffcd6590');
+      }
+    }
     g.translate(x0,y0);
+    if (fx.fall && !s.reduced) g.rotate(side*t*t*3.1);
     g.globalAlpha=Math.min(1,fade*3.6);
     if (frames) {
       const d=frames.width/4,row=amber?1:2;
       // Hold the first stagger, roll, and dissolve across the two particle cels.
-      const u=Math.min(3,t*3.86),frame=Math.floor(u);
+      const u=Math.min(3,t*(fx.fall?2.68:3.86)),frame=Math.floor(u);
       for (let i=frame;i<=Math.min(3,frame+1);i++) {
         const blend=Math.max(0,(u-frame-.6)/.4);
         const opacity=i===frame?1-blend:blend;
@@ -587,9 +631,44 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
     if (terminal) {g.globalAlpha=.66*t*t;rect(0,0,w,h,'#0b061b');}
     g.restore();
   }
+  function descend(s,p) {
+    const t=1-p.descent/D.RETURN_TIME,u=1-(1-t)**2;
+    const y=-56+(p.y+56)*u;
+    g.save();
+    for (const d of [-1,1]) {
+      line(p.x+d*6,y-24,p.x+d*6,y-240*(1-t),7,'#ffcf3760');
+      line(p.x+d*6,y-24,p.x+d*6,y-215*(1-t),2,'#fffac7');
+    }
+    if (!s.reduced) for(let i=3;i>=1;i--) {
+      g.globalAlpha=.12*(1-t);
+      pilot(s,p.x,y-(1-t)*48*i,64-i*5,false);
+    }
+    g.globalAlpha=1;
+    ring(p.x,p.y,21+32*(1-t),'#b6ffffb5',2);
+    pilot(s,p.x,y,D.PILOT_SIZE,false);
+    g.restore();
+  }
+  function shield(s,p) {
+    const r=37+(s.reduced?0:sin(s.time*9)*1.5);
+    g.save();g.translate(p.x,p.y);
+    ring(0,0,r,'#6effff58',7);
+    ring(0,0,r-5,'#e2fffd9a',1);
+    const start=-Math.PI/2;
+    g.lineWidth=3;g.strokeStyle='#6cffee';
+    g.beginPath();g.arc(0,0,r,start,start+tau*p.shield/D.SHIELD_TIME);g.stroke();
+    for(let i=0;i<6;i++) {
+      const a=i*tau/6+(s.reduced?0:s.time*2);
+      star(42*cos(a),42*sin(a),3,'#a7fffa');
+    }
+    const y=p.y<67?54:-54,x=T.clamp(0,54-p.x,D.WIDTH-54-p.x);
+    rect(x-51,y-10,102,20,'#031927e6');
+    text('INVINCIBLE  '+Math.ceil(p.shield),x,y,12,'#87ffef');
+    g.restore();
+  }
   function player(s) {
-    if (s.hitStop?.terminal || (s.mode==='result' && !s.victory)) return;
+    if (s.hitStop?.fall || s.mirror || s.hitStop?.terminal || (s.mode==='result' && !s.victory)) return;
     const p=s.player, color=s.suit.color;
+    if (p.descent>0) return descend(s,p);
     const trail=round(11+6*sin(s.time*42));
     if (s.suit.tech) RosterArt.trail(g,s);
     else for (const dir of [-1,1]) {
@@ -606,11 +685,12 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
       ring(p.x,p.y,31+23*t,'#fff',2);
       g.restore();
     }
-    if (p.safe && Math.floor(s.time*11)%2) g.globalAlpha=.62;
+    if (!p.shield && p.safe && Math.floor(s.time*11)%2) g.globalAlpha=.62;
     const attack=s.ultimateTime>0 || s.skills.length>0 || s.boss || s.enemies.some(e=>e.y>0 && e.y<p.y);
     if (!(s.suit.tech?RosterArt.pose(g,s):Light.pose(g,s))) pilot(s,p.x,p.y,D.PILOT_SIZE,attack && !p.entry);
     g.globalAlpha=1;
-    if (p.safe>0) ring(p.x,p.y,30+sin(s.time*13)*2,'#88edffcd',1.5);
+    if (p.shield>0) shield(s,p);
+    else if (p.safe>0) ring(p.x,p.y,30+sin(s.time*13)*2,'#88edffcd',1.5);
   }
   function projectile(b) {
     if (b.art) return RosterArt.shot(g,b);
@@ -1104,7 +1184,7 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
     const domain=s.ultimateTime>0 && s.suit.id==='gojo';
     if (domain) { Light.voidSky(g,s);g.save();Light.domainCamera(g,s); }
     for (const e of s.enemies) if (e.ground) enemy(e,s);
-    for (const e of s.enemies) if (!e.ground && !e.emals && !e.role) enemy(e,s);
+    for (const e of s.enemies) if (!e.ground && !e.emals && !e.role && !e.launched) enemy(e,s);
     if (s.falling) {
       const b=s.falling, hull=Stages.hull(b.def.id);
       if (b.def.world) US.remains(g,b,s.clock/1.48,s.reduced);
@@ -1112,7 +1192,7 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
     }
     boss(s.boss,s.time,s.reduced);
     // Flight-deck launches must pass over the hull, including the dive telegraph.
-    for (const e of s.enemies) if (e.emals || e.role) enemy(e,s);
+    for (const e of s.enemies) if (e.emals || e.role || (e.launched && !e.ground)) enemy(e,s);
     if (domain) g.restore();
     if (s.stasis>0) Light.stun(g,s);
     drawHazards(s);
