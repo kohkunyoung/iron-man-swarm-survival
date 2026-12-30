@@ -748,7 +748,7 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
       g.globalAlpha=ease((t-.76)/.28);
       if (!s.reduced) for(let i=0;i<28;i++){
         const u=(t*1.94+i*.613)%1,dx=(i%2?-1:1)*(49+(i*43)%109);
-        line(dx,h*(.54-u),dx*.77,h*(.4-u),1+i%2,'#a4efffb0');
+        line(dx,h*(.54-u),dx*.77,h*(.4-u),1+i%2,'#fff6dfb0');
       }
       for (const d of [-1,1]) {
         const xx=d*w*.058;
@@ -760,7 +760,7 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
         const u=ease((t-1.02)/.82);
         g.scale(1,.35);
         g.globalAlpha*=1-u;
-        ring(0,h*.76,17+u*W*.71,'#b3f5ff',7);
+        ring(0,h*.76,17+u*W*.71,'#fff3d8',7);
         ring(0,h*.76,13+u*W*.65,'#fff',2);
       }
       g.restore();
@@ -1466,9 +1466,9 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
       US.whiteout(g,s,player);
       const t=s.strike.age;
       g.save();
-      if (t<1.83) {
-        g.globalAlpha=Math.min(1,t*9,(1.83-t)*4);
-        const y=H*.68;
+      if (t<1.43) {
+        g.globalAlpha=Math.min(1,t*9,(1.43-t)*4);
+        const y=H*(s.player.y>H*.62?.35:.76);
         rect(0,y-20,W,40,'#100f18cf');
         for (const side of [-1,1]) {
           rect(0,y+side*20,W,2,'#ff6534');

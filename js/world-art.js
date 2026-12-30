@@ -62,12 +62,12 @@ window.IronGame.WorldArt=(function({Data:D, Arsenal, Stages, Campaign, Entrance,
   }
   function turbines(g,w,h,time,large,twin,key) {
     const pos=trailOrigins(key,twin);
-    const hot=sin(time*40)*.07, count=pos.dx?2:1;
+    const hot=sin(time*40)*.07, count=pos.dx?2:1, raptor=key==='usa_raptor';
     for (let i=0;i<count;i++) {
       const x=(i?1:-1)*w*pos.dx,y=h*pos.dy;
       const d=(large?28:13)*(1+hot);
-      line(g,x,y,x,y-d*1.78,large?12:5,'#398cff8d');
-      line(g,x,y,x,y-d*1.58,large?7:3,'#79ddff');
+      line(g,x,y,x,y-d*1.78,large?12:5,raptor?'#ed763355':'#398cff8d');
+      line(g,x,y,x,y-d*1.58,large?7:3,raptor?'#ffca88':'#79ddff');
       line(g,x,y,x,y-d*1.16,large?4:2,'#fff8da');
     }
     for(const side of [-1,1]) {
@@ -192,8 +192,36 @@ window.IronGame.WorldArt=(function({Data:D, Arsenal, Stages, Campaign, Entrance,
     ghosts.set(image,canvas);
     return canvas;
   }
+  // Narrow silver highlights follow the original wing panels, not a tinted duplicate.
+  function raptorVeil(g,b,image,t,alpha,reduced) {
+    const w=b.width,h=b.height,k=1-alpha;
+    g.save();
+    g.translate(b.x,b.y);g.rotate(b.bank||0);
+    const opacity=g.globalAlpha;
+    g.globalAlpha=opacity*(alpha+k*(reduced?.37:.17));
+    g.drawImage(image,-w/2,-h/2,w,h);
+    if (!reduced && k>.01) {
+      const silver=ghost(image,'#fff8e9'), sweep=(t*1.17)%1;
+      for (let i=0;i<22;i++) {
+        const v=i/22, bend=sin(13*v-8*t)*k;
+        const shine=Math.max(0,1-Math.abs(sweep-v)*8);
+        g.globalAlpha=opacity*k*(.13+shine*.41);
+        g.drawImage(shine>.4?silver:image,0,v*image.height,image.width,image.height/22,
+          -w/2+bend*3,(v-.5)*h,w,h/22+.4);
+      }
+      // Two short wisps of condensation peel off the tips.
+      for(const d of [-1,1]) {
+        const x=w*d*.47,y=-h*.19;
+        g.globalAlpha=opacity*k*.42;
+        g.beginPath();g.moveTo(x,y);g.quadraticCurveTo(x+d*13,y-24,x+d*(11+5*sin(t*9)),y-64);
+        g.strokeStyle='#fff6dc';g.lineWidth=1.4;g.stroke();
+      }
+    }
+    g.restore();
+  }
   function interference(g,b,image,t,alpha,reduced) {
     const {x,y,width:w,height:h,def}=b;
+    if (def.id==='usa_raptor_mid') return raptorVeil(g,b,image,t,alpha,reduced);
     const {cut,n,color}=D.STEALTH[def.hull] || D.STEALTH.p1;
     const tint=ghost(image,color), k=1-alpha;
     const noise=Math.floor(t*n),v=dot(noise+14);
@@ -242,13 +270,16 @@ window.IronGame.WorldArt=(function({Data:D, Arsenal, Stages, Campaign, Entrance,
     g.save();
     interference(g,b,image,t,alpha,reduced);
     if (!reduced) {
-      Stages.strip(g,3,t/.54,a.ox,a.oy,w*1.32,h*.94);
-      Stages.strip(g,3,(t-.54)/.54,b.x,b.y,w*1.35,h);
+      for (const [x,y,start] of [[a.ox,a.oy,0],[b.x,b.y,.54]]) {
+        const f=sat((t-start)/.54);
+        g.globalAlpha=.42*sin(f*PI);
+        ellipse(g,x,y,w*(.18+.42*f),h*(.08+.11*f),'#fff3d5',2*(1-f)+.5);
+      }
       for(let j=0;j<13;j++) {
         const u=(t*1.37+j/13)%1;
         const x=a.ox+(b.x-a.ox)*u,y=b.y+(dot(j+12)-.5)*h;
         g.globalAlpha=sin(u*PI)*.58;
-        line(g,x,y,x-(10+dot(j)*26)*a.side,y,1.5,'#84efff');
+        line(g,x,y,x-(10+dot(j)*26)*a.side,y,1.5,'#fff5df');
       }
     }
     g.restore();

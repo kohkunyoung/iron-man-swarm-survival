@@ -783,10 +783,11 @@ window.IronGame = window.IronGame || {};
   function abramsShot() {
     banks.abrams ||= window.IronGame.Synthesis.abrams(ctx);
     const rate=1+.042*Math.sin(ctx.currentTime*13);
-    foley('abrams',.89,rate);
-    foley('bore',.43,rate);
-    foley('plate',.37,rate*.72,.092);
-    foley('thunder',.22,rate*.91,.145);
+    const trim=.7;
+    foley('abrams',.89*trim,rate);
+    foley('bore',.43*trim,rate);
+    foley('plate',.37*trim,rate*.72,.092);
+    foley('thunder',.22*trim,rate*.91,.145);
   }
   function signature(kind,bore=false) {
     if (!canPlay('pattern-'+kind,100)) return;

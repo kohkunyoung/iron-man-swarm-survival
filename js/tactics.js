@@ -85,8 +85,9 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A}) {
   // Preserve the remaining health fraction when a wave meets P6 for the
   // first time. Recollecting a lost upgrade never repairs a damaged unit.
   const reinforced={fighter:610,heavy:1350,turret:805,train:950,gunboat:930};
+  const usLaserArmor={fighter:1750,heavy:3420,turret:2130,train:2510,gunboat:2440};
   function reinforce(s,e) {
-    const hull=reinforced[e.kind];
+    const hull=(s.map.code==='USA' && s.suit.id==='kizaru'?usLaserArmor:reinforced)[e.kind];
     if (!hull || e.dead || e.armored || !e.initialHP) return;
     const factor=Math.max(1,hull*s.difficulty.hp/e.initialHP);
     e.hp*=factor;

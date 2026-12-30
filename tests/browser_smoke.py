@@ -528,6 +528,13 @@ def check_ui(page, url):
       tick(2);
     }""")
     assert run("s.power===5 && s.sp===110 && document.querySelector('#hud-sp').textContent==='110/150 SP'")
+    run('''() => {
+      window.spCells=()=>{
+        const el=document.querySelector('.sp-meter');
+        return Math.round(15*parseFloat(getComputedStyle(el,'::before').width)/el.clientWidth);
+      };
+    }''')
+    assert run('spCells()===11')
     assert page.locator(".controls button:visible").count()==4
     run("""() => {
       const {Renderer,Data:D}=IronGame;
@@ -552,14 +559,16 @@ def check_ui(page, url):
       };
     }''')
     page.tap("#btn-skill-1")
+    assert run('spCells()===10')
     page.tap("#btn-skill-2")
+    assert run('spCells()===8')
     run("tick(22)")
     assert run("s.uses===2 && s.skills.length===2 && s.skills[0].blast && s.skills[1].angle>0")
     assert page.locator('.controls button:visible b').all_text_contents()==['Q','W','E','Ult']
     assert page.locator('.controls button:visible small').all_text_contents()==['10 SP','20 SP','30 SP','40 SP']
     run("s.bullets.push({x:70,y:10,vx:0,vy:10,r:4})")
     page.tap("#btn-ultimate")
-    assert run("!s.bullets.length && s.sp===40 && s.player.safe>=3")
+    assert run("!s.bullets.length && s.sp===40 && spCells()===4 && s.player.safe>=3")
     run("tick(20)")
     page.tap("#btn-pause")
     delta = run("s.time")
@@ -742,7 +751,7 @@ def check_review(browser, url):
     page.tap('#review-parts button:nth-child(2)')
     run("""async () => {
       window.s=IronGame.Game.getState();
-      await artReady('usa_sub','usa_ocean','outlet','usa_harbor','horizon','whiteout');
+      await artReady('usa_sub','usa_ocean','outlet','usa_harbor','kizaruFlight','whiteout');
       tick(26);
     }""")
     assert run("s.review && s.pace===4 && s.waveSeed==='usa_sub' && printed.has('Virginia-class Submarine')")
@@ -775,7 +784,21 @@ def check_review(browser, url):
     assert run("s.boss.launch>9 && printed.has('NUCLEAR LAUNCH') && !s.strike")
     run('C.advance(s,10);tick()')
     assert run("s.strike && printed.has('MISSILE LAUNCHED')")
-    run('C.advance(s,1.45);tick();C.advance(s,1.5);tick();C.advance(s,1.5);tick()')
+    run('''() => {
+      const stages=IronGame.Stages, hull=stages.hull, draws=[];
+      stages.hull=key=>{ draws.push(key);return hull(key); };
+      try {
+        C.advance(s,1.53);tick();
+        if(!draws.includes('kizaruFlight') || draws.includes('horizon')) throw Error('Lost map or pilot');
+        draws.length=0;
+        C.advance(s,.81);tick();
+        if(!draws.includes('whiteout') || !draws.includes('kizaruFlight')) throw Error('No thermal silhouette');
+        draws.length=0;
+        C.advance(s,1.42);tick();
+        if(draws.includes('kizaruFlight') || s.hitStop) throw Error('Pilot still visible after blast');
+        C.advance(s,.74);tick();
+      } finally { stages.hull=hull; }
+    }''')
     assert run("s.strike.age>4.39 && printed.has('REVIEW  /  NAVY')")
     page.tap('#btn-review-next')
     assert run("C.section(s)===6 && !s.boss && !s.strike && !s.hazards.length && !s.bullets.length")
@@ -843,6 +866,7 @@ def check_mobile_update(browser, url):
     page.tap('#btn-skill-3')
     run('tick(37)')
     assert run("s.mirror?.hits>=3 && s.sp===100 && s.lives===3")
+    assert run("Math.abs(parseFloat(document.querySelector('#flight-controls').style.getPropertyValue('--sp'))-100*10/15)<.001")
     run('tick(48)')
     assert run("!s.mirror && s.player.x===originXY[0] && s.player.y===originXY[1]")
     run("s.enemies=[];s.bullets=[];s.uses=0;tick()")

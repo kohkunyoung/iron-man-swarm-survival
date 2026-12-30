@@ -1128,6 +1128,49 @@ test('P6 후방 표적을 먼저 생성해도 첫 접촉에서 광선과 각 유
   }
 });
 
+test('미국 키자루 P6 일반기는 일반 난이도에서 비치명 4회, P10에서는 3회 맞아야 격추된다',ctx=>{
+  baseDamage(ctx);
+  for(const [power,hits] of [[6,4],[10,3]]) {
+    const s=fresh('kizaru',1);
+    s.power=power;
+    const t=C.spawn(s,'fighter',s.player.x,240);
+    for(let i=1;i<=hits;i++) {
+      s.fire=0;G.update(s,.01);
+      assert.equal(!!t.dead,i===hits);
+    }
+  }
+  const s=fresh('kizaru',1);
+  s.power=5;
+  const t=C.spawn(s,'turret',120,200);
+  T.hit(s,t,t.hp*.25);
+  get(s,'P');
+  const hp=t.hp;
+  assert.ok(Math.abs(hp-2130*s.difficulty.hp*.75)<1e-6);
+  s.power=5;get(s,'P');
+  assert.equal(t.hp,hp);
+  assert.equal(C.spawn(s,'supply',12,34).hp,82*s.difficulty.hp);
+  for (const [pilot,stage] of [['gojo',1],['kizaru',0]]) {
+    const other=fresh(pilot,stage);other.power=6;
+    assert.ok(Math.abs(C.spawn(other,'fighter',21,100).hp-610*other.difficulty.hp)<1e-6);
+  }
+});
+
+test('버지니아 탄두는 화면 안으로 재진입하고 보호막·추락·부활 없이 핵 결말로만 이어진다',()=>{
+  for(const [x,y] of [[12,24],[D.WIDTH-12,D.HEIGHT-24],[210,514]]) {
+    const s=usaEncounter(1),b=boss(s,'usa_sub');
+    Object.assign(s.player,{x,y,shield:2,safe:2});b.launch=.01;
+    C.advance(s,.05);
+    const k=s.strike;
+    assert.ok(k.impactX>=.24 && k.impactX<=.76 && k.impactY>=.30 && k.impactY<=.68);
+    assert.ok(!s.player.safe && !s.player.shield && !s.hitStop);
+    C.advance(s,3.72);
+    assert.ok(!s.hitStop && !s.player.descent && s.lives===3);
+    assert.deepEqual([s.player.x,s.player.y],[x,y]);
+    C.advance(s,1.6);
+    assert.ok(s.defeat==='nuclear' && !C.continueRun(s));
+  }
+});
+
 test('P6 강화 시 병종별 내구도와 남은 비율을 보존하고 재획득으로 적을 수리하지 않는다',()=>{
   const s=fresh();
   s.power=5;

@@ -492,18 +492,23 @@ input[type=checkbox] {width:21px; height:21px}
 .controls .status {flex:1}
 #flight-controls .status {margin-left:auto; flex:0 0 clamp(76px,25%,130px); text-align:center}
 #hud-power {font-size:clamp(15px,4vw,19px); color:#ffdb60}
-.power-meter {
-  position:relative; height:9px; transform:skew(-12deg); border:1px solid #527994; margin:5px 0; overflow:hidden;
+.power-meter,.sp-meter {
+  position:relative; height:9px; transform:skew(-12deg); border:1px solid #527994; margin:2px 0; overflow:hidden;
   background:linear-gradient(#020d1c,#173047);
 }
-.power-meter:before {
+.power-meter:before,.sp-meter:before {
   content:""; position:absolute; inset:0; width:var(--power,10%);
   background:linear-gradient(#fffcbe,#ffd733 48%,#f77c12 52%,#ffba01); transition:width .18s;
 }
-.power-meter:after {
-  content:""; position:absolute; inset:0;
-  background:repeating-linear-gradient(to right,transparent 0 calc(100% / 10 - 2px),#061421 calc(100% / 10 - 2px) calc(100% / 10));
+.sp-meter:before {
+  width:var(--sp,0%); transition:none;
+  background:linear-gradient(#e4ffff,#3dffec 48%,#03b3bf 52%,#30d6ff);
 }
+.power-meter:after,.sp-meter:after {
+  content:""; position:absolute; inset:0;
+  background:linear-gradient(to left,#061421 1.4px,transparent 1.4px) 0 0 / 10% 100%;
+}
+.sp-meter:after {background-size:calc(100% / 15) 100%}
 #hud-sp {font:900 clamp(14px,4.3vw,23px)/1 var(--body); color:#79f6ff; white-space:nowrap}
 #btn-pause,.controls button,#result-modal button,#pause-modal .actions button {
   --c1:#69edff; --c2:#147ca4; --c3:#094a71; --c4:#072c48; --heel:#021220;
@@ -627,6 +632,7 @@ input[type=checkbox] {width:21px; height:21px}
 }
 @media(max-height:700px) {
   .hud {grid-template-rows:37px 20px; padding-block:2px}
+  .power-meter,.sp-meter {margin:1px 0; height:7px}
   .controls {height:67px; padding-block:4px 7px}
   #result-modal .box {padding-block:13px}
   #result-stats .stat {padding-block:3px; font-size:13px}
@@ -640,6 +646,7 @@ input[type=checkbox] {width:21px; height:21px}
   .time-chip {height:32px; padding-block:1px}
   .time-chip b {font-size:15px}
   #btn-pause {height:35px; width:38px}
+  .power-meter,.sp-meter {height:6px}
   .controls {height:57px; padding-block:3px 6px}
   .controls .action {padding:0 2px 5px; grid-template-rows:1fr 14px}
   .action i {width:19px}

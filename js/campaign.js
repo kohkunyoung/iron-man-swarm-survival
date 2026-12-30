@@ -1355,7 +1355,11 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
   function startStrike(s,b) {
     T.clear(s);
     b.cloak=null;
-    s.strike={age:0,x:b.x/D.WIDTH,y:b.y/D.HEIGHT};
+    // Keep the impact in the playfield even if the pilot hugs an edge.
+    const px=s.player.x/D.WIDTH,py=s.player.y/D.HEIGHT;
+    s.strike={age:0,x:b.x/D.WIDTH,y:b.y/D.HEIGHT,
+      impactX:.5+(px-.5)*.52,impactY:T.clamp(py-.21,.30,.68)};
+    s.player.safe=s.player.shield=s.player.entry=0;
     s.skills=[]; s.mirror=null; s.ultimateTime=0; s.hitStop=null;
     s.ray=null;s.shots=[];s.effects=[];s.notice=null;
     s.enemies=[];s.items=[];

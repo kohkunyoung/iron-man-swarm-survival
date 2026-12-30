@@ -318,7 +318,11 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
       set(dom.hudPower,power);
       dom.flightControls.style.setProperty('--power',s.power/s.suit.maxPower*100+'%');
     }
-    set(dom.hudSp,s.sp+'/'+D.SP_CAP+' SP');
+    const spText=s.sp+'/'+D.SP_CAP+' SP';
+    if (dom.hudSp.textContent!==spText) {
+      set(dom.hudSp,spText);
+      dom.flightControls.style.setProperty('--sp',100*s.sp/D.SP_CAP+'%');
+    }
     const actions=D.actions(s.suit);
     dom.btnSkill3.hidden=actions.length===3;
     actions.forEach((skill,i)=>{
