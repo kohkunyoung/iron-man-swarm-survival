@@ -1531,7 +1531,7 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
     g.globalAlpha=1;
   }
   // Three armor seams per hull. Coordinates are in the local image frame,
-  // so that a rolling wing carries its own exposed ribs, smoke and flame.
+  // so banking the aircraft carries the torn skin and its ignition points.
   const seams={
     usa_apache:[[-.19,-.05,13],[.194,-.033,16],[-.064,.16,12]],
     usa_abrams:[[-.27,.18,15],[.19,-.145,20],[-.1,-.25,15]],
@@ -1561,48 +1561,113 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
     }
     g.closePath();
   }
-  function tear(g,ship,b,index,time,reduced) {
-    const [u,v,r]=seams[b.def.id][index],x=u*b.width,y=v*b.height;
-    const i=index+b.def.index*3,t=time-b.peelAt;
-    g.save();g.translate(x,y);
-    const flicker=reduced?.42:.5+.5*Math.cos(time*23+i);
-    torn(g,i,r);
-    g.strokeStyle='#351b1f';g.lineWidth=5;g.stroke();
-    g.fillStyle='#100f1d';g.fill();g.lineWidth=1;g.strokeStyle='#e8a660';g.stroke();
-    g.save();g.clip();g.rotate(i*.73);
-    for(let j=-2;j<=2;j++) {
-      const dx=j*r*.4;
-      ray(g,dx,-r,dx,r,3,'#414553');
-      ray(g,dx-1,-r,dx-1,r,1,'#939a98');
-      ray(g,dx+2,-r,dx+2,r,1,'#0b0812');
+  // Atlas rectangles in usa_wear.webp (724 x 543). Fire pivots sit on the
+  // white foot of each jet, not the centre of its windblown silhouette.
+  const rents=[[8,28,168,116],[186,33,171,108],[358,41,185,90],[546,22,175,129]];
+  const flames=[[49,183,86,177,91],[218,181,105,179,268],[395,177,117,183,447],[573,166,126,194,622]];
+  const plumes=[[32,400,119,113],[190,381,160,141],[368,370,171,161]];
+  function soot(g,sheet,size,wind,time,i,opacity) {
+    // A puff keeps its own outline and spin as it leaves the vent.
+    const alpha=g.globalAlpha, drift=time*wind.rate+seed(i);
+    for (let j=3;j>=0;j--) {
+      const clock=drift+j/4,u=clock%1, n=i+j+4*Math.floor(clock);
+      const [x,y,w,h]=plumes[n%3];
+      const width=size*(.76+u*wind.spread);
+      g.save();
+      g.translate(size*u*(wind.side+.31*Math.sin(n+u*4)), -size*(.22+wind.lift*u));
+      g.rotate(.3*Math.sin(n*7)+u*(seed(n)-.5)*1.7);
+      g.globalAlpha=alpha*opacity*(1-u*u)*smooth(u*9);
+      g.drawImage(sheet,x,y,w,h,-width*.5,-width*.5,width,width);
+      g.restore();
     }
-    for(const d of [-1,1]) {
-      ray(g,-r,d*5,1,d*2,3,'#27152b');
-      ray(g,-r,d*5,1,d*2,1,'#ea7b38');
-      circle(g,d*r*.51,1,r*.19,'#c98a54');
-      circle(g,d*r*.51,1,r*.12,'#120d22');
+  }
+  const winds={
+    slipstream:{rate:1.17,lift:3.21,spread:1.26,side:.14,reach:1.61},
+    rotor:{rate:1.35,lift:1.47,spread:1.4,side:1.42,reach:.87},
+    sea:{rate:.54,lift:2.13,spread:1.8,side:1.01,reach:1.02},
+    ground:{rate:.69,lift:1.9,spread:1.35,side:-.56,reach:1.09}
+  };
+  function airflow(b) {
+    if (b.def.id==='usa_apache') return winds.rotor;
+    return b.def.medium==='air'?winds.slipstream:b.def.medium==='sea'?winds.sea:winds.ground;
+  }
+  function vent(g,sheet,b,i,r,time,reduced,fire,smoke,side) {
+    const wind=airflow(b), phase=seed(i)*18;
+    const flicker=reduced?1:1+.09*Math.sin(time*17+phase)+.062*Math.sin(time*29+i);
+    g.save();
+    if (wind===winds.rotor) g.scale(side,1);
+    if (smoke>0 && !reduced) soot(g,sheet,r,wind,time,i,smoke);
+    heat(g,0,0,r*(.83+fire*.8),(.13+fire*.24)*flicker);
+    if (fire>0) {
+      g.rotate(Math.atan2(wind.side,wind.lift)*.73+(reduced?0:.09*Math.sin(time*13+phase)));
+      const cursor=reduced?i%4:time*10+phase;
+      const height=r*fire*flicker*wind.reach;
+      const width=r*Math.sqrt(fire)*(wind===winds.slipstream?.86:1.06);
+      // Blend adjacent drawings and keep their fuel source pinned to the rent.
+      const alpha=g.globalAlpha;
+      for (let k=0;k<(reduced?1:2);k++) {
+        const [x,y,w,h,root]=flames[(Math.floor(cursor)+k)%4];
+        g.globalAlpha=alpha*(k?cursor%1:1-cursor%1);
+        g.drawImage(sheet,x,y,w,h,-width*(root-x)/w,-height*.96,width,height);
+      }
+      g.globalAlpha=alpha;
+      if (!reduced) for (let j=0;j<4;j++) {
+        const t=(time*(1.1+seed(i+j))+seed(7*i+j))%1;
+        const x=width*(seed(i*19+j)-.5)*(.65+t);
+        const y=-height*(.21+t*1.35);
+        g.globalAlpha=alpha*(1-t*t);
+        ray(g,x,y,x*.94,y+2+3*t,1.2,j%2?'#ff9738':'#ffe698');
+      }
     }
     g.restore();
-    if (b.wear>1 || b.rage) {
-      heat(g,0,0,2*r,.47+flicker*.22);
-      if(!reduced) {
-        for(let j=0;j<6;j++) {
-          const q=(time*1.02+j/6+seed(i))%1;
-          g.globalAlpha=(1-q)*.61;
-          circle(g,Math.sin(q*6+i)*r*.45,-r*q*3.6,r*(.19+q*.58),j%2?'#402e32':'#201d2d');
-        }
-        g.globalAlpha=1;
+  }
+  function breach(g,sheet,i,r,angle) {
+    const [sx,sy,sw,sh]=rents[i%4],w=r*2.15,h=w*sh/sw;
+    g.save();g.rotate(angle);
+    // A second dark imprint gives scorched edges even on a white wing.
+    g.globalCompositeOperation='multiply';
+    g.globalAlpha*=.72;
+    g.drawImage(sheet,sx,sy,sw,sh,-w*.57,-h*.54,w*1.14,h*1.16);
+    g.restore();
+    g.save();g.rotate(angle);
+    g.drawImage(sheet,sx,sy,sw,sh,-w/2,-h/2,w,h);
+    g.restore();
+  }
+  function brokenMount(g,b,p,o,time,reduced) {
+    const sheet=Stages.hull('usa_wear');
+    const ford=b.def.id==='usa_ford' && p.index<2;
+    const age=Math.max(0,time-(p.brokenAt??-10)), side=o.x<b.x?-1:1;
+    const i=p.index*2+(side>0?1:0), r=ford?20:Math.min(13,p.r*.8);
+    if (!sheet) return;
+    g.save();g.translate(o.x,o.y);g.rotate(b.bank||0);
+    g.imageSmoothingEnabled=true;
+    breach(g,sheet,i,r,side*.24);
+    const cooling=1-smooth((age-.55)/(ford?3.6:1.8));
+    if (cooling>0) vent(g,sheet,b,i,r*1.4,time,reduced,cooling*.92,.65*cooling,side);
+    g.restore();
+  }
+  const ignition=[[0],[.46,.91],[.9,.66,1.18]];
+  function tear(g,sheet,b,index,time,reduced) {
+    const [u,v,r]=seams[b.def.id][index],i=index+b.def.index*3;
+    const age=index===b.wear-1?time-b.peelAt:10;
+    const side=u<0?-1:1;
+    g.save();g.translate(u*b.width,v*b.height);
+    breach(g,sheet,i,r,(seed(i+4)-.5)*.67);
+    const flare=reduced?0:1-smooth(age/.52);
+    const fire=ignition[b.wear-1][index]+flare*.77;
+    vent(g,sheet,b,i,r*1.82,time,reduced,fire,.48+.34*Math.min(1,fire),side);
+    if (flare>0) {
+      // Short-lived spall, ejected once on a threshold crossing.
+      const t=age/.52;
+      for (let j=0;j<9;j++) {
+        const a=seed(j+i*5)*tau;
+        const d=r*(.32+t*(1.45+seed(i+j)*2.7));
+        const x=d*Math.cos(a),y=d*Math.sin(a)+t*(62*t-21);
+        g.save();g.translate(x,y);g.rotate(a+t*9);
+        g.globalAlpha*=flare;
+        ray(g,-5,0,3,0,3,'#292438');ray(g,-5,-1,2,-1,1.4,j%2?'#ffbd64':'#e0e9f4');
+        g.restore();
       }
-      const size=r*(.87+.19*flicker+(b.wear===3?.36:0));
-      g.drawImage(fireball(reduced?8:4+Math.floor(time*22+i)%9),-size*.5,-size*.86,size,size*1.23);
-    }
-    if (!reduced && index===b.wear-1 && t>=0 && t<.66) {
-      const q=t/.66,d=u<0?-1:1;
-      g.save();g.globalAlpha=1-q*q;
-      g.translate(d*q*93,q*(q*152-103));g.rotate(q*d*5);
-      torn(g,i,r);g.clip();
-      g.drawImage(ship,-x-b.width/2,-y-b.height/2,b.width,b.height);
-      ray(g,-r,0,r,0,2,'#fff7bf99');g.restore();
     }
     g.restore();
   }
@@ -1905,10 +1970,12 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
     }
     g.restore();
   }
-  function battleWear(g,b,ship,time,reduced) {
+  function battleWear(g,b,time,reduced) {
     if (!seams[b.def.id] || b.cloak || b.dead || !b.wear && !b.rage) return;
     g.save();g.translate(b.x,b.y);g.rotate(b.bank||0);
-    for(let i=0;i<b.wear;i++) tear(g,ship,b,i,time,reduced);
+    const sheet=Stages.hull('usa_wear');
+    g.imageSmoothingEnabled=true;
+    if (sheet) for(let i=0;i<b.wear;i++) tear(g,sheet,b,i,time,reduced);
     g.restore();
     if (!b.rage) return;
     const flare=reduced?.6:.73+.24*Math.sin(time*27);
@@ -1940,15 +2007,12 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
         g.restore();continue;
       }
       heat(g,o.x,o.y,42,flare);
-      const len=jets?25+24*flare:11;
-      const dx=jets?Math.sin(b.bank||0)*len:0;
-      ray(g,o.x,o.y,o.x+dx,o.y-len,9,'#ff320591');
-      ray(g,o.x,o.y,o.x+dx*.73,o.y-len*.73,4,'#ffba3a');
-      circle(g,o.x,o.y,3,'#fffee9');
-      if(!reduced)for(let j=0;j<6;j++) {
-        const u=(time*1.66+j/6)%1;
-        g.save();g.globalAlpha=.54*(1-u);
-        circle(g,o.x+dx+u*11*Math.sin(j*9),o.y-len-u*41,3+10*u,j%2?'#3a2831':'#5c3941');g.restore();
+      if (sheet) {
+        g.save();g.translate(o.x,o.y);g.rotate(b.bank||0);
+        g.imageSmoothingEnabled=true;
+        const side=o.x<b.x?-1:1;
+        vent(g,sheet,b,side<0?0:3,jets?17:12,time,reduced,.78,.38,side);
+        g.restore();
       }
     }
   }
@@ -2037,5 +2101,5 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
     }
   }
 
-  return {deployment,ragePlating,unfold,battleWear,terrainScars,seaWake,lightSpill,pressure,blast,whiteout,payload,submarine,stealth,apache,rotorShade,tank,signatures,title,remains,explode,shake,depart,fade,approach,fireball};
+  return {deployment,ragePlating,unfold,battleWear,brokenMount,terrainScars,seaWake,lightSpill,pressure,blast,whiteout,payload,submarine,stealth,apache,rotorShade,tank,signatures,title,remains,explode,shake,depart,fade,approach,fireball};
 })(window.IronGame);

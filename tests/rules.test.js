@@ -2419,6 +2419,23 @@ test('급반전 잔상, 지형 스크롤에 고정한 탄흔과 미국 보스 �
   assert.equal(b.roll,1);
 });
 
+test('미국 보스 9기의 장비 파손과 장갑 파열은 최초 발생 시각을 유지한다',()=>{
+  for(const sector of D.CHAPTERS[1].sectors) for(const id of [sector.midboss,sector.boss,sector.encore].filter(Boolean)) {
+    const s=fresh('kizaru',1), b=boss(s,id), gun=b.parts[0], core=b.parts[3];
+    s.time=2;
+    T.hit(s,gun,gun.max);
+    assert.equal(gun.brokenAt,2);
+    s.time=3;
+    T.hit(s,gun,gun.max);
+    T.hit(s,core,.22*core.max);
+    assert.equal(gun.brokenAt,2);
+    assert.equal(b.wear,1);
+    s.time=4;
+    T.hit(s,core,1);
+    assert.equal(b.peelAt,3);
+  }
+});
+
 test('포드의 레이저가 지나간 바다에만 수증기가 일었다가 사라진다',()=>{
   const s=usaEncounter(1),b=boss(s,'usa_ford');
   s.fire=s.player.safe=60;

@@ -13,7 +13,7 @@ async () => {
     const s=C.start(P.load({selectedStage:index,selectedSuit:'kizaru',sortie}),{review:true,pace:1});
     for(const [branch,sector] of map.sectors.entries()) {
       C.jump(s,branch*4);
-      await artReady(s.chart,sector.art,...sector.escorts,sector.midboss,sector.boss,'blast','foam','wreck','combat','elements','badges');
+      await artReady(s.chart,sector.art,...sector.escorts,sector.midboss,sector.boss,'usa_wear','blast','foam','wreck','combat','elements','badges');
       if([sector.midboss,sector.boss].some(id=>D.BOSSES[id].kind==='carrier')) await artReady('flights');
       if(map.code==='USA' && branch===3) await artReady('kizaruReaction','usa_af1','usa_clouds');
       if (sector.art==='usa_harbor') await artReady('usa_ocean','outlet');
@@ -61,6 +61,32 @@ async () => {
             return g.getImageData(0,80,canvas.width,Math.floor(canvas.height*.35)).data;
           };
           const basic=pose(null);
+          // Check the three damage stages separately from the moving backdrop.
+          const layer=document.createElement('canvas');
+          layer.width=D.WIDTH;layer.height=D.HEIGHT;
+          const ctx=layer.getContext('2d',{willReadFrequently:true});
+          const frame=(time,reduced=false)=>{
+            ctx.clearRect(0,0,layer.width,layer.height);
+            IronGame.USScenes.battleWear(ctx,b,time,reduced);
+            check(ctx.globalAlpha===1 && ctx.globalCompositeOperation==='source-over' &&
+              ctx.getTransform().isIdentity,'Wear canvas leak '+id);
+            return new Uint32Array(ctx.getImageData(0,0,layer.width,layer.height).data.buffer);
+          };
+          const pixels=frame(s.time);
+          check(!pixels.some(Boolean),'Undamaged hull '+id);
+          b.peelAt=s.time;
+          for (let stage=1;stage<=3;stage++) {
+            b.wear=stage;
+            const now=frame(s.time+1),again=frame(s.time+1),later=frame(s.time+1.21);
+            check(now.some(Boolean) && now.every((v,i)=>v===again[i]) &&
+              now.some((v,i)=>v!==later[i]),'Wear animation '+id+' '+stage);
+          }
+          const quiet=frame(s.time+1,true),still=frame(s.time+1.23,true);
+          check(quiet.some(Boolean) && quiet.every((v,i)=>v===still[i]),'Reduced damage '+id);
+          b.cloak={type:'test'};
+          check(!frame(s.time).some(Boolean),'Cloaked smoke '+id);
+          b.cloak=null;
+          delete b.wear;delete b.peelAt;
           pose(.17);
           const armed=pose(.86);
           let changed=0;

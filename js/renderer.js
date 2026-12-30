@@ -480,14 +480,15 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
       rect(x+a-2,y+4,4,15,'#d2e3f2');
     }
   }
-  function fordBattery(p,time,reduced) {
+  function fordBattery(b,p,time,reduced) {
     const art=Stages.hull('fordGun'), side=p.index?1:-1;
     const m=window.IronGame.Campaign.fordMuzzle(p);
+    if (p.dead) US.brokenMount(g,b,p,p,time,reduced);
     g.save();g.translate(p.x,p.y);
     // Only filter this reduced mount, not the underlying pixel-art hull.
     g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
-    g.fillStyle='#071020ba';g.beginPath();g.ellipse(1,5,24,16,0,0,tau);g.fill();
     if (!p.dead) {
+      g.fillStyle='#071020ba';g.beginPath();g.ellipse(1,5,24,16,0,0,tau);g.fill();
       g.rotate(-m.turn);
       if (art) {
         // The gimbal pivot is at 49%, 34%. Lens center is 52% farther down.
@@ -499,24 +500,6 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
       }
     } else {
       const t=time-p.brokenAt;
-      // Scorched socket with a slowly cooling interior.
-      g.save();g.scale(1,.63);
-      ring(0,1,15,'#58454b',4);disc(0,1,13,'#130d1e');
-      ring(0,1,11,'#af4421',2);disc(0,1,6,'#ff6928');
-      // Leave torn pieces of the same housing around the burned-out center.
-      if (art) for (let i=0;i<7;i++) {
-        g.save();g.rotate(i*.9+side*.17);g.translate(0,16);
-        g.rotate(.35*sin(i*7));g.globalAlpha=.8;
-        g.drawImage(art,i%2?269:50,140+i*12,60,47,-6,-4,11,10);
-        g.restore();
-      }
-      g.restore();
-      for (let i=0;i<5;i++) {
-        const u=(time*1.42+i*.2)%1;
-        g.globalAlpha=(1-u)*.83;
-        disc(sin(u*5+i)*5+side*u*9,-u*33,4+u*10,i%2?'#382736':'#1b1627');
-      }
-      g.globalAlpha=1;
       if (t<1.1) {
         if(art && !reduced && t<.67) {
           // Eject the armored shoulders in opposite directions.
@@ -582,14 +565,11 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
     }
     for (const t of b.parts) for (const o of t.ports) {
       if (carrier && t.index<2) {
-        fordBattery(t,time,reduced);
-        if (!t.dead) impact(t,o);
+        fordBattery(b,t,time,reduced);
         continue;
       }
       if (t.dead) {
-        disc(o.x,o.y,10,'#150f22');
-        rect(o.x-5,o.y,10,3,'#ff662a');
-        disc(o.x+sin(time*12)*4,o.y-8-time*35%28,6,'#241f3ccc');
+        US.brokenMount(g,b,t,o,time,reduced);
         continue;
       }
       if (b.def.id==='usa_af1' && t.index!==3) {
@@ -600,7 +580,6 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
         glow.addColorStop(.45,hot?'#ff4d246e':'#46deff61');
         glow.addColorStop(1,'#479bff00');
         disc(o.x,o.y,r*1.9,glow);ring(o.x,o.y,r,hot?'#ffa352':'#91e8ff',1.1);
-        impact(t,o);
         continue;
       }
       const core=t.index===3, color=core ? (b.exposed?'#ff346c':'#ffcd65') : t.index===2?'#94eaff':'#ffb246';
@@ -614,7 +593,6 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
         disc(o.x,o.y,5,'#200b30'); disc(o.x,o.y,3,color); rect(o.x-1,o.y-2,2,3,'white');
       }
       if (b.timer<.2 && !core && b.def.pattern!=='cannon') star(o.x,o.y,10,color);
-      impact(t,o);
     }
   }
   function boss(b,time,reduced) {
@@ -648,7 +626,10 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
     if (b.def.pattern==='emals') fujian(b,image,time,reduced);
     else if (b.def.world) WorldArt.hull(g,b,skin,time,reduced,shadow,false,open);
     else drawUSABoss(b,skin,time,reduced,open);
-    US.battleWear(g,b,image,time,reduced);
+    // Hot exhaust remains visible through partial stealth. Full cloak
+    // suppresses every vent, even when the armour has been breached.
+    if (veil) g.globalAlpha=.48+.52*shade;
+    US.battleWear(g,b,time,reduced);
     if (veil) {
       g.restore();
       if (!reduced && shade<.88) {
@@ -662,7 +643,8 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
       // A short pale flash, confined to the hull, not the entire playfield.
       g.save();g.translate(b.x,b.y);g.rotate(b.bank||0);
       g.globalCompositeOperation='lighter';
-      g.globalAlpha=(reduced?.13:.34)*Math.pow(hot/D.HIT_TIME,2);
+      const flash=b.def.country==='USA'?shade*(reduced?.075:.18):(reduced?.13:.34);
+      g.globalAlpha=flash*Math.pow(hot/D.HIT_TIME,2);
       g.drawImage(image,-b.width/2,-b.height/2,b.width,b.height);
       g.restore();
     }
@@ -1111,6 +1093,31 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
       return;
     }
     if (f.kind==='detonation') {WorldArt.detonation(g,f,t,s.reduced);return;}
+    if (f.kind==='contact' && s.map.code==='USA') {
+      // Contact is a brief metal spark at the real hit, independent of
+      // the slower smoulder over persistent airframe damage.
+      g.save();g.translate(x,y);
+      const intensity=g.globalAlpha;
+      if (!s.reduced) {
+        for (let j=0;j<9;j++) {
+          const a=j*2.4+f.seed*8, len=r*(1+.52*sin(j*39+f.seed));
+          const u=1-(1-t)**2, dx=len*cos(a),dy=len*sin(a);
+          const tip=.24+u, base=tip-.25*(1-t);
+          g.globalAlpha=intensity*(1-t);
+          line(dx*base,dy*base,dx*tip,dy*tip,1.35,j%3?'#ffae46':'#fff0b0');
+        }
+      }
+      g.globalAlpha=intensity*(1-t)**2;
+      g.globalCompositeOperation='lighter';
+      const glow=g.createRadialGradient(0,0,0,0,0,r);
+      glow.addColorStop(0,'#ffefaa');glow.addColorStop(.36,'#ff81278f');glow.addColorStop(1,'#f74c0400');
+      disc(0,0,r,glow);
+      if (t<.44) {
+        g.scale(1,.22);
+        disc(0,0,r*(1-t),glow);
+      }
+      g.restore();return;
+    }
     if (f.kind==='contact') {
       const d=r*(.48+.82*t);
       g.save();g.translate(x,y);g.rotate(f.seed);

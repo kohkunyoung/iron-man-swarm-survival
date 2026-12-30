@@ -290,8 +290,8 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A}) {
     t.dead = true;
     const {x,y} = t;
     const cinematic=s.sector && t.part==='core';
+    if (t.part && s.boss.def.country==='USA') t.brokenAt=s.time;
     if (t.part && s.boss.def.id==='usa_ford' && t.index<2) {
-      t.brokenAt=s.time;
       // An active beam cannot survive the emitter even for the current hit check.
       s.hazards=s.hazards.filter(h=>h.mount!==t);
       effect(s,'spark',x,y,'#ffedac',51,.31);

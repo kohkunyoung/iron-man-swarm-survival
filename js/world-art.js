@@ -316,7 +316,11 @@ window.IronGame.WorldArt=(function({Data:D, Arsenal, Stages, Campaign, Entrance,
     if (intro) return;
     for (const p of b.parts) for (const o of p.ports) {
       const {x,y}=o,core=p.index===3;
-      if(p.dead) {scorch(g,x,y,Math.min(15,p.r),time,reduced);continue;}
+      if (p.dead) {
+        if (def.country==='USA') US.brokenMount(g,b,p,o,time,reduced);
+        else scorch(g,x,y,Math.min(15,p.r),time,reduced);
+        continue;
+      }
       if(core) {
         const r=13+2*sin(5*time),c=b.exposed?'#ff7646':'#ffdc69';
         for (const d of [-1,1]) for(const z of [-1,1]) {
