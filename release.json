@@ -1,9 +1,9 @@
 {
-  "version": "9.6.21",
+  "version": "9.6.22",
   "files": {
     "fonts/arcade.css": "b3ade9b47818977e99d0944b1b457b8fa73efaf5a5ca954b3cee688e6e4ffc0f",
-    "style.css": "38178d91a7aa52ccf9c03d066218c7f047c328f49fb079e581fce9e5029207ae",
-    "js/data.js": "750c668069840d09fe2a2cd2dfa3cfa759b475f456b148482d1ac4a8d37aa416",
+    "style.css": "53097dbce3941aae4ecbac06747c09514d59a64f30da295c53d5d9d4024e4fe0",
+    "js/data.js": "9636c831cf46de837ca7333185c26708d1f6955456891bb41bafd5f097e3198f",
     "js/missions.js": "0db6a2bdce0efc70490ad5c408965bafc34da572eed6887b7b6c7b62a55cab8f",
     "js/atlas.js": "bc6a175fd84dd7e1433bac1f37a59f6bcdb45a17033b817cdd9d80add18d3253",
     "js/progression.js": "12740f22b17d45e3da8255aa05d9fa265fe25b2dfcfd298d2a79595335bbc58d",
@@ -28,7 +28,7 @@
     "js/selection.js": "7b822d3a232007a6fbbbe2cb7d691f9ddf7d844b1b9c406db59f433c99360fc5",
     "js/globe.js": "dc1e88dcea058e67fad4e00dee8dc0576e93de713a162b5dc4cdbe7fe37ab86e",
     "js/portable.js": "0b09de965a9ceb7017a634bbe9bfd917ae24baacb375ab68c9ccd4df768c4a4e",
-    "js/game.js": "9e9438d2d4080b3918bec1250687320853e9a6fc9b93ef5ac7dcc403b53fcd90",
+    "js/game.js": "98561c3c70400f87a5956dc5ffb89140f9d93982494a13cc7bbd7b32330afd9f",
     "art/usa_rage.webp": "2339582f3d16391ce081c89b837b7120c93396766a62a2248c20f8dc947c4d00",
     "art/usa_towers.webp": "38e2295b945fcb0f6a893427aab08450abf1e177527f6b54e7a4fa4a2f231193",
     "art/usa_wear.webp": "38787e8e1b8f93123fe24a6d2c3ccfefbae5562dc9932b375ead0b6ac8df73f6",
@@ -202,6 +202,6 @@
     "art/kizaru-flight.webp": "ca9d5a3963884bbac6be08b39c97a822b3e54f398858836d7342dd973c144452",
     "art/gojo-portrait.webp": "98e7a1778541003c5203d1fada1bcab0048b90503d6154531cc77e608f5ee31a",
     "art/gojo-flight.webp": "3e16be9b00c403a59b450c92965bc0bbe6386a130b76d186ad677b32185bf8b5",
-    "index.html": "d21357bcc3dddadcbe77ed3d3f484f5fb399d44e457e34ba9e71d968a09d9e37"
+    "index.html": "71961002fd52d5338cf3184152c4d9bbec16f555d78e5640633841314b41f955"
   }
 }

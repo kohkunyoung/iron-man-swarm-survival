@@ -525,9 +525,15 @@ def check_ui(page, url):
     page.tap('#btn-start-game')
     run("window.s=IronGame.Game.getState(); tick(3)")
     assert run("s.suit.id==='kizaru' && s.map.code==='USA' && s.lives===3 && s.sp===0 && s.power===1")
+    assert page.locator('#hud-lives svg:not(.empty)').count()==3
     for w, h in [(320, 568), (1280, 720), (390, 844), (360, 640)]:
         page.set_viewport_size({"width": w, "height": h})
         assert run("Array.from(document.querySelectorAll('.action')).every(b=>b.scrollWidth<=b.clientWidth+1 && b.scrollHeight<=b.clientHeight+1)")
+        assert run("""() => {
+          const hearts=document.querySelector('#hud-lives');
+          return !hearts.textContent.trim() && [...hearts.children].every(el=>el.clientWidth>=16 && el.clientHeight>0)
+            && hearts.getBoundingClientRect().right<=document.querySelector('#hud-boss').getBoundingClientRect().left;
+        }""")
         if w==320:
             assert run("""() => {
               const el=document.querySelector('#hud-boss'), prev=el.textContent;
@@ -696,6 +702,11 @@ def check_ui(page, url):
         s.player.safe=0;
         s.bullets=[{x:s.player.x,y:s.player.y,vx:0,vy:0,r:4}];
         tick();
+        const hearts=document.querySelector('#hud-lives');
+        if(hearts.children.length!==3 || s.lives!==Math.max(0,2-i) ||
+           [...hearts.children].some((el,n)=>el.classList.contains('empty')!==(n>=s.lives)) ||
+           hearts.getAttribute('aria-label')!==s.lives+(s.lives===1?' extra life':' extra lives'))
+          throw Error('Reserve hearts out of sync');
         if(i<3) tick(87);
       }
       if (!s.hitStop?.terminal || s.sp!==150 || s.mode!=='playing') throw Error('Missing death animation or re-entry SP');
@@ -703,10 +714,12 @@ def check_ui(page, url):
     }""")
     assert page.locator("#result-title").inner_text() == "GAME OVER"
     page.tap("#btn-continue")
+    assert page.locator('#hud-lives svg:not(.empty)').count()==3
     assert run("s===IronGame.Game.getState() && s.mode==='playing' && s.continues===1 && s.lives===3 && s.player.safe>2 && s.sp===150 && s.player.descent>0")
     run("tick(37);s.lives=0;s.player.safe=0;s.bullets=[{x:s.player.x,y:s.player.y,vx:0,vy:0,r:4}];tick(55)")
     page.tap("#btn-retry")
     assert run("IronGame.Game.getState().lives===3")
+    assert page.locator('#hud-lives svg:not(.empty)').count()==3
     page.keyboard.press('Escape')
     page.tap('#btn-pause-lobby')
     return errors
@@ -837,6 +850,7 @@ def check_review(browser, url):
     page.tap('#review-branch button:nth-child(3)')
     assert page.locator('#btn-review-stage').inner_text()=='WATCH AIR FORCE ONLY'
     page.tap('#btn-review-stage')
+    assert page.locator('#hud-lives').inner_text()=='INVULN'
     assert run("s=IronGame.Game.getState(); s.stageOnly && s.pace===2 && C.section(s)===8")
     page.tap('#btn-review-prev')
     assert run("C.section(s)===7 && s.waveSeed==='usa_ford' && s.phase==='approach'")

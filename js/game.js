@@ -267,6 +267,12 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
     stagePicker=Selection.picker(dom.stageIndex,dom.stagePrev,dom.stageNext,selectStage);
   }
   function clearInput() { keys.clear(); drag=null; last=null; }
+  const heart=`<svg viewBox="0 0 18 16" aria-hidden="true">
+    <path fill="var(--rim)" d="M2 1h5v1h1v1h2V2h1V1h5v2h2v5h-2v2h-2v2h-2v2h-2v2H8v-2H6v-2H4v-2H2V8H0V3h2Z"/>
+    <path fill="var(--shade)" d="M3 2h4v1h1v1h2V3h1V2h4v2h2v3h-2v2h-2v2h-2v2h-1v1H8v-1H7v-2H5V9H3V7H1V4h2Z"/>
+    <path fill="var(--face)" d="M3 2h4v1h1v1h2V3h1V2h4v2h1v2h-2v2h-2v2h-2v2H8v-2H6V8H4V7H2V4h1Z"/>
+    <path fill="var(--shine)" d="M3 4h1V3h2v2H4v1H3zm9-1h2v1h-2Z"/>
+  </svg>`;
   function start(review=false,checkpoint=0,stageOnly=false) {
     if (!launchReady || pilot!=='kizaru' || country!==usa || save.selectedSuit!==pilot || save.selectedStage!==country) return;
     dom.lobby.inert=false;
@@ -282,6 +288,9 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
     dom.battle.hidden=false;
     Renderer.resize(dom.gameCanvas);
     s=Campaign.start(save,{review,encounter:Math.floor(checkpoint/4),part:checkpoint%4,pace:reviewSpeed,stageOnly});
+    dom.hudLives.innerHTML=review?'INVULN':heart.repeat(s.lives);
+    dom.hudLives.setAttribute('aria-label',review?'Invulnerable':'');
+    delete dom.hudLives.dataset.lives;
     if (!review) { save.sortie=(save.sortie+1)%12;write(); }
     savedStage=0;
     A.startBgm();
@@ -306,7 +315,6 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
       })[s.phase];
       set(dom.hudTime,'DEV');
       set(dom.hudBest,String(s.reviewed.reduce((sum,r)=>sum+r.moves.length,0)));
-      set(dom.hudLives,'INVULN');
       set(dom.hudGraze,b?b.round+'/'+b.program.length:'');
       set(dom.reviewIndex,s.sector.title+' · '+String(part+1).padStart(2,'0')+'/'+Campaign.stops(s));
       set(dom.reviewAction,action);
@@ -317,7 +325,12 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
     }
     set(dom.hudTime,D.clock(s.elapsed));
     set(dom.hudBest,bestTime());
-    set(dom.hudLives,'✈ × '+s.lives);
+    const hearts=dom.hudLives;
+    if (hearts.dataset.lives!==String(s.lives)) {
+      hearts.dataset.lives=s.lives;
+      hearts.setAttribute('aria-label',s.lives+(s.lives===1?' extra life':' extra lives'));
+      for (let i=0;i<hearts.children.length;i++) hearts.children[i].classList.toggle('empty',i>=s.lives);
+    }
     set(dom.hudGraze,'GRAZE '+s.grazes);
     const power=s.power===s.suit.maxPower?'MAX '+s.power:s.power>=D.SEEKER?'LOCK '+s.power:'PWR '+s.power;
     if (dom.hudPower.textContent!==power) {

@@ -499,6 +499,12 @@ input[type=checkbox] {width:21px; height:21px}
 #hud-stage {text-align:center; font-size:clamp(13px,3.75vw,18px); line-height:1.1; color:#d3efff}
 .ribbon {grid-column:1/-1; display:grid; grid-template-columns:auto 1fr auto; align-items:center; gap:5px; line-height:1}
 #hud-lives,#hud-graze {color:#8eeefe; white-space:nowrap; font-weight:400; font-size:14px}
+#hud-lives {
+  display:flex; gap:2px; align-items:center;
+  --rim:#ffb2a5; --shade:#b30b39; --face:#ff344d; --shine:#fff3dd;
+}
+#hud-lives svg {width:clamp(16px,4.7vw,20px); height:auto; filter:drop-shadow(0 1px #030a12)}
+#hud-lives .empty {--rim:#678299; --shade:#071523; --face:#132639; --shine:#294258}
 #hud-graze {color:#9fc6dc; font-size:12px}
 #hud-boss {color:#ffc865; font:900 clamp(12px,3.6vw,16px)/1 var(--body); min-width:0; text-align:center; text-shadow:0 1px 2px #000}
 .controls {height:81px; gap:clamp(5px,1.9vw,12px); padding-block:6px 9px}
