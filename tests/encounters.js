@@ -2,7 +2,7 @@
 // cache used by the game. Read pixels only in the local HTTP test harness.
 async () => {
   const {Renderer:R,Data:D,Stages,Campaign:C,Progression:P,Tactics:T}=IronGame;
-  const charts=new Set(), seen=new Set();
+  const charts=new Set(), seen=new Set(), profiles=new Set();
   const canvas=document.querySelector('#game-canvas');
   const g=canvas.getContext('2d');
   const check=(ok,msg)=>{if(!ok)throw Error(msg);};
@@ -13,7 +13,7 @@ async () => {
     const s=C.start(P.load({selectedStage:index,selectedSuit:'kizaru',sortie}),{review:true,pace:1});
     for(const [branch,sector] of map.sectors.entries()) {
       C.jump(s,branch*4);
-      await artReady(s.chart,sector.art,...sector.escorts,sector.midboss,sector.boss,'usa_wear','blast','foam','wreck','combat','elements','badges');
+      await artReady(s.chart,sector.art,...sector.escorts,sector.midboss,sector.boss,'usa_rage','usa_wear','blast','foam','wreck','combat','elements','badges');
       if([sector.midboss,sector.boss].some(id=>D.BOSSES[id].kind==='carrier')) await artReady('flights');
       if(map.code==='USA' && branch===3) await artReady('kizaruReaction','usa_af1','usa_clouds');
       if (sector.art==='usa_harbor') await artReady('usa_ocean','outlet');
@@ -91,7 +91,31 @@ async () => {
           const armed=pose(.86);
           let changed=0;
           for(let j=0;j<basic.length;j+=4) if(Math.abs(basic[j]-armed[j])>30) changed++;
-          check(changed>500,'Missing rage armor '+id);
+          check(changed>500,'Missing rage finish '+id);
+          // Track the painted cells actually used, independent of the background.
+          const sheet=Stages.hull('usa_rage'),US=IronGame.USScenes;
+          const marks=new Set(),draw=ctx.drawImage;
+          ctx.drawImage=function(img,...args) {
+            if(img===sheet) marks.add(Math.floor(args[0]/300)+3*Math.floor(args[1]/300));
+            draw.call(this,img,...args);
+          };
+          const renderRage=(time,quiet)=>{
+            ctx.clearRect(0,0,layer.width,layer.height);
+            const state={...b,elapsed:time,rage:{at:0,end:3.54}};
+            const strength=US.deployment(state,quiet);
+            US.rageWake(ctx,state,quiet,strength);
+            US.rageDetail(ctx,state,quiet,strength);
+            check(ctx.globalAlpha===1 && ctx.globalCompositeOperation==='source-over' &&
+              ctx.getTransform().isIdentity,'Rage canvas leak '+id);
+            return new Uint32Array(ctx.getImageData(0,0,layer.width,layer.height).data.buffer);
+          };
+          const peak=renderRage(.92,false), next=renderRage(1.13,false);
+          check(peak.some((v,i)=>v!==next[i]) && marks.size,'Static or unpainted rage '+id);
+          const low=renderRage(1.5,true);
+          check(low.every((v,i)=>v===peak[i]),'Motion reduction '+id);
+          check(!renderRage(3.54,false).some(Boolean),'Effect left behind '+id);
+          profiles.add([...marks].sort().join(','));
+          ctx.drawImage=draw;
           const dead=b.parts[0].dead;
           b.parts[0].dead=true;b.parts[0].brokenAt=s.time;s.reduced=true;
           pose(.05);
@@ -109,6 +133,7 @@ async () => {
       }
     }
   }
+  check(profiles.size===9,'Repeated US rage effects');
   check(charts.size===12 && seen.size===9,'Missing encounters');
   return charts.size+' CHARTS / '+seen.size+' ENCOUNTERS OK';
 }

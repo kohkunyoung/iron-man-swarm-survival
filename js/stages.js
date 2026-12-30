@@ -4,6 +4,7 @@ window.IronGame.Stages = (function () {
   'use strict';
 
   var paths = {
+    usa_rage:'art/usa_rage.webp',
     usa_wear:'art/usa_wear.webp',
     usa_clouds:'art/usa_clouds.webp', usa_af1:'art/usa_af1.webp',
     usa_fury:'art/usa_fury.webp',
@@ -184,7 +185,7 @@ window.IronGame.Stages = (function () {
       const branch=map.sectors.indexOf(sector);
       if (us) {
         if (branch===1) {add('whiteout');add('fordGun');}
-        add('usa_cargo');add('usa_wear');
+        add('usa_cargo');add('usa_wear');add('usa_rage');
         if (branch===2 && suit==='kizaru') add('kizaruReaction');
         if (branch===3) add((suit||'kizaru')+'Reaction');
         for (const key of usAssets[branch]) add(key);

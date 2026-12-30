@@ -528,7 +528,7 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
       // Reuse the same silhouette, pivot and clipping as the rotating gun.
       g.save();g.translate(7,distance);g.globalAlpha=.5;
       US.tank(g,b,silhouette(ship),true);g.restore();
-    } else if (!submarine) shadow(ship,x+7,y+distance,w,h,wing?.76:carrier?.31:.5);
+    } else if (!submarine) shadow(ship,x+7,y+distance,w,h,wing?.76-.45*open:carrier?.31:.5);
     if (b.def.id==='usa_apache') US.rotorShade(g,x+7,y+distance,w,time,.22,0);
     if (carrier) {
       for (let i=0;i<84;i++) {
@@ -548,7 +548,7 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
       US.submarine(g,b,ship,time,reduced);
       if (b.age<1) return;
     } else if (b.mid) US.apache(g,b,ship,time,reduced);
-    else if (b.def.pattern==='cannon') US.tank(g,b,ship,false,open,reduced);
+    else if (b.def.pattern==='cannon') US.tank(g,b,ship);
     else {
       if (b.def.id==='usa_af1') {
         g.save();g.imageSmoothingEnabled=true;
@@ -559,9 +559,6 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
         }
         g.restore();
       } else g.drawImage(ship,round(x-w/2),round(y-h/2),round(w),round(h));
-      if (open) {
-        g.save();g.translate(x,y);US.unfold(g,b,reduced,open);g.restore();
-      }
     }
     for (const t of b.parts) for (const o of t.ports) {
       if (carrier && t.index<2) {
@@ -623,9 +620,11 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
     // A transitioning skin is reused between hulls. Cache shadows against
     // the immutable original, which has the exact same silhouette.
     if (open && open<1) silhouettes.set(skin,silhouette(image));
+    if (open) US.rageWake(g,b,reduced,open);
     if (b.def.pattern==='emals') fujian(b,image,time,reduced);
     else if (b.def.world) WorldArt.hull(g,b,skin,time,reduced,shadow,false,open);
     else drawUSABoss(b,skin,time,reduced,open);
+    if (open) US.rageDetail(g,b,reduced,open);
     // Hot exhaust remains visible through partial stealth. Full cloak
     // suppresses every vent, even when the armour has been breached.
     if (veil) g.globalAlpha=.48+.52*shade;
