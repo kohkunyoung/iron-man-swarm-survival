@@ -37,17 +37,6 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
     g.fillStyle=metal; g.fillText(s.sector.title,0,0);
     g.fillStyle='#8befff'; g.font='900 15px "Rajdhani",sans-serif';
     g.fillText((s.location?s.location+'  /  '+s.forecast:s.sector.name).toUpperCase(),0,size*.73);
-    const leg=s.splits?.at(-1);
-    if (leg && s.encounter>0) {
-      const y=size*.98+13;
-      const delta=leg.delta;
-      const tag=delta==null?'FIRST':delta===0?'TIED':(delta<0?'−':'+')+(Math.abs(delta)/100).toFixed(2)+'s';
-      g.fillStyle='#031425ec';g.fillRect(-130,y-12,260,24);
-      g.fillStyle=delta>0?'#ffb779':'#76fce5';
-      g.fillRect(-130,y-12,3,24);g.fillRect(127,y-12,3,24);
-      g.font='900 14px "Rajdhani",sans-serif';
-      g.fillText(s.map.sectors[s.encounter-1].title+'   /   '+D.clock(leg.cs/100,true)+'   /   '+tag,0,y+1);
-    }
     g.restore();
   }
   function depart(g,s,pilot,t=s.clock) {
@@ -1166,7 +1155,9 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
       sequence(g,2,(t-.47)/1.11,x,H*.63,W*1.23,-.10,.64);
     } else if (!recon) {
       const d=smooth(t/.84)*(1-smooth((t-2.05)/1.75));
-      g.save();g.fillStyle='#050721';g.globalAlpha=.8*d;g.fillRect(0,0,W,H);
+      // The local districts below are already losing power. Leave the
+      // river and moonlit shore visible throughout the Nighthawk's turn.
+      g.save();g.fillStyle='#050721';g.globalAlpha=.22*d;g.fillRect(0,0,W,H);
       // Slivers of reflected moonlight trace a single pass over the facets.
       g.restore();
     }
@@ -3380,8 +3371,8 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
     g.save();g.translate(b.x,b.y);g.rotate(b.bank||0);
     g.imageSmoothingEnabled=true;g.globalAlpha*=amount;
     // Air, water and dust take their ambient colour from the stage beneath.
-    const orbit=s.encounter===3 && s.chart!=='usa_sky',dark=s.weather==='Night';
-    g.save();g.globalAlpha*=dark?.38:orbit?.47:.66;g.scale(w*.92,Math.max(h*.91,w*.47));
+    const dark=!!s.night || s.weather==='Night';
+    g.save();g.globalAlpha*=dark?.38:.66;g.scale(w*.92,Math.max(h*.91,w*.47));
     const shade=g.createRadialGradient(0,0,.16,0,0,1);
     shade.addColorStop(0,'#040616cc');shade.addColorStop(.61,'#0b071d87');shade.addColorStop(1,'#07081900');
     g.fillStyle=shade;g.fillRect(-1,-1,2,2);g.restore();
@@ -3471,14 +3462,14 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
         // Disturb the existing air or orbital light only behind live engines.
         for (const p of b.parts.slice(0,3)) if (!p.dead) for (const o of p.ports) {
           const x=o.x-b.x,y=o.y-b.y,side=Math.sign(x);
-          const wind=s.weather==='Rain' && !orbit?-.13:0;
+          const wind=s.weather==='Rain'?-.13:0;
           const u=.89+.09*Math.sin(t*5+side);
-          if (!orbit) stamp(g,sheet,'steam',x,y,side*w*.25,h*.48*u,.47,side*.17+wind);
+          stamp(g,sheet,'steam',x,y,side*w*.25,h*.48*u,.47,side*.17+wind);
           for (let j=0;j<3;j++) {
             const v=(t*.71+j/3)%1;
             g.save();g.globalAlpha*=Math.sin(v*Math.PI)*.7;
             const dx=(side*(.057+.075*j)+wind)*w;
-            const color=orbit?(s.chart==='usa_zone03'?'#89ffe8':'#ffdc81'):'#ebc2ff';
+            const color=s.weather==='Dawn'?'#ffdc81':'#ebc2ff';
             const px=x+dx*v*v,py=y-v*h*.58;
             ray(g,px,py,px+dx*v*.13,py-h*.043,1.5,color);
             g.restore();

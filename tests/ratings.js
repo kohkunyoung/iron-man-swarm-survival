@@ -4,7 +4,7 @@
 const assert=require('node:assert/strict');
 global.window=global;
 global.document={addEventListener() {}};
-for (const file of ['data','missions','atlas','progression','audio','tactics','arsenal','roster','abilities','operations','onslaught','formations','campaign']) {
+for (const file of ['data','missions','atlas','progression','audio','tactics','arsenal','roster','abilities','operations','onslaught','formations','passage','campaign']) {
   require('../js/'+file+'.js');
 }
 const {Data:D,Campaign:C,Progression:P}=IronGame;

@@ -1,4 +1,4 @@
-/* Local flight charts. Only the selected country's four backgrounds are decoded.
+/* Local flight charts. Only the current route and its next crossing are decoded.
    Sprite masks and source rectangles are shared with the hit detection code. */
 window.IronGame.Stages = (function () {
   'use strict';
@@ -15,7 +15,10 @@ window.IronGame.Stages = (function () {
     usa_zone00:'art/usa_zone00.webp', usa_zone01:'art/usa_zone01.webp',
     usa_zone02:'art/usa_zone02.webp', usa_zone03:'art/usa_zone03.webp',
     usa_zone10:'art/usa_zone10.webp', usa_zone11:'art/usa_zone11.webp',
-    usa_zone12:'art/usa_zone12.webp', usa_zone13:'art/usa_zone13.webp',
+    usa_zone12:'art/usa_zone12.webp', usa_shores:'art/usa_shores.webp',
+    usa_signal:'art/usa_signal.webp', usa_starship:'art/usa_starship.webp',
+    usa_launch:'art/usa_launch.webp', usa_cape:'art/usa_cape.webp', usa_estuary:'art/usa_estuary.webp',
+    usa_dawn:'art/usa_dawn.webp', usa_orbit:'art/usa_orbit.webp',
     titleA:'art/title-a.webp', titleB:'art/title-b.webp', titleC:'art/title-c.webp',
     akainuPortrait:'art/roster/akainu-portrait.webp',
     aokijiPortrait:'art/roster/aokiji-portrait.webp',
@@ -152,6 +155,12 @@ window.IronGame.Stages = (function () {
   // Only keep the selected operation and its active branch decoded. The
   // browser HTTP cache still serves a fast replay. A chart holds four tiles.
   const common=['title','runway','blast','foam','flare'];
+  const crossings=[
+    ['usa_shores','usa_signal','usa_clouds'],
+    ['usa_signal','usa_clouds'],
+    ['usa_signal','usa_clouds','usa_cape','usa_towers','usa_estuary'],
+    ['usa_signal','usa_cape','usa_launch','usa_starship','usa_clouds']
+  ];
   const usAssets=[
     ['usa_course','usa_units','usa_stryker','usa_bradley','usa_af1','usa_raptor'],
     ['usa_course','outlet','usa_ocean','n3','n5','n12','usa_burke','usa_hornet','usa_units','usa_deck'],
@@ -191,6 +200,8 @@ window.IronGame.Stages = (function () {
         if (branch===2 && suit==='kizaru') add('kizaruReaction');
         if (branch===3) add((suit||'kizaru')+'Reaction');
         for (const key of usAssets[branch]) add(key);
+        for (const key of crossings[branch]) add(key);
+        if (branch===3) for (const key of ['usa_orbit','usa_zone03','usa_dawn']) add(key);
       }
       if (map.code==='CHN') add('cnCargo');
       if (map.code==='CHN' && branch===1) add('usa_ocean');
@@ -214,6 +225,11 @@ window.IronGame.Stages = (function () {
   async function preload(map,index,chart,suit,part,signal,progress) {
     const sector=map.sectors[index];
     const keys=new Set([chart,suit+'Flight','combat','blast','flare','badges','techniques','sunburst','yasakani']);
+    if (part===7) {
+      for (const k of crossings[index]) keys.add(k);
+      if (index===3) for (const k of ['usa_orbit','usa_zone03','usa_dawn','usa_sky']) keys.add(k);
+    }
+    if (index===2 && [3,4,5].includes(part)) keys.add('usa_estuary');
     if (index===1) ['usa_ocean','outlet','foam'].forEach(k=>keys.add(k));
     const first=part===1?sector.midboss:part===3?sector.boss:sector.raids?.[part-4]?.id;
     if (first) {
@@ -417,7 +433,34 @@ window.IronGame.Stages = (function () {
     }
   }
 
-  function tileMap(g,image,w,h,scroll) {
+  // Attach the failure to districts painted on the tile, not to the screen.
+  // The ocean, bridges and the central channel keep their moonlight.
+  function blackout(g,w,h,t,quiet) {
+    const areas=[
+      [[0,0],[.49,0],[.51,.12],[.39,.208],[.245,.244],[.165,.37],[0,.39]],
+      [[0,.39],[.165,.37],[.21,.46],[.36,.57],[.25,.686],[0,.68]],
+      [[0,.68],[.25,.686],[.245,.85],[.345,1],[0,1]],
+      [[.53,0],[.91,0],[.846,.415],[.58,.42],[.61,.18],[.51,.12]],
+      [[.58,.42],[.846,.415],[.813,1],[.45,1],[.44,.74],[.53,.68]]
+    ];
+    g.save();g.scale(w,h);
+    // Cap only the bright pixels so the coastline and river retain
+    // their natural blue tones. No opaque polygons or spotlight masks.
+    g.globalCompositeOperation='darken';
+    for (const [j,outline] of areas.entries()) {
+      const k=[1,0,2,3,4][j];
+      const fall=Math.max(0,Math.min(1,(t-.22-.189*k)/(quiet?.62:.115)));
+      const back=Math.max(0,Math.min(1,(t-2.32-.139*(4-k))/.86));
+      const dim=fall*(1-back*back*(3-2*back));
+      if (dim<=0) continue;
+      g.fillStyle='rgba(23,37,62,'+.97*dim+')';
+      g.beginPath();
+      for (const [x,y] of outline) g.lineTo(x,y);
+      g.closePath();g.fill();
+    }
+    g.restore();
+  }
+  function tileMap(g,image,w,h,scroll,outage) {
     const colW=w<=560 ? w : Math.round(Math.min(540,Math.max(420,h*.62)));
     const colH=Math.round(colW*image.height/image.width);
     const offset=Math.floor(scroll%colH);
@@ -428,13 +471,35 @@ window.IronGame.Stages = (function () {
       g.save();
       g.translate(x+(flip?colW:0),0);
       if (flip) g.scale(-1,1);
-      for (let y=offset-colH;y<h;y+=colH) g.drawImage(image,0,y,colW,colH);
+      for (let y=offset-colH;y<h;y+=colH) {
+        g.drawImage(image,0,y,colW,colH);
+        if (outage) {
+          g.save();g.translate(0,y);blackout(g,colW,colH,outage.clock,outage.reduced);g.restore();
+        }
+      }
       g.restore();
     }
   }
   // Paint the route once. The beacons, shoals and deep swells now travel
   // together with the same scroll offset, including during the Ford approach.
   let route;
+  function pierHeads(c,w,h,edge) {
+    // Two breakwaters end separately over the scrolling water. Soften the
+    // mouth along the current, never at one horizontal edge across the bay.
+    c.save();
+    c.globalCompositeOperation='destination-out';
+    const m=edge-.43*h, step=Math.max(1,Math.round(w/150));
+    for(let x=0;x<w;x+=step) {
+      const k=x/w,u=Math.abs(k-.5);
+      const jetty=Math.min(1,Math.max(0,(u-.246)/.114));
+      const end=m+h*(.27+.147*jetty+.017*Math.sin(k*18)+.004*Math.cos(k*89));
+      const lead=h*(.26-.19*jetty);
+      const wash=c.createLinearGradient(0,end-lead,0,end);
+      wash.addColorStop(0,'#0000');wash.addColorStop(1,'#000');
+      c.fillStyle=wash;c.fillRect(x,m-h*.04,step,h*.54);
+    }
+    c.restore();
+  }
   function channel(harbor,exit,w,h) {
     if (route && route.harbor===harbor && route.width===w && route.height===h*3) return route;
     const tile=document.createElement('canvas');
@@ -450,6 +515,7 @@ window.IronGame.Stages = (function () {
       mouthFade.addColorStop(0,'#000');mouthFade.addColorStop(1,'#0000');
       c.globalCompositeOperation='destination-out';
       c.fillStyle=mouthFade;c.fillRect(0,0,w,h*1.06);
+      pierHeads(c,w,h,h*2.78);
       return route=tile;
     }
     c.drawImage(harbor,0,mouth*.845,w,mouth);
@@ -472,6 +538,7 @@ window.IronGame.Stages = (function () {
     foam.addColorStop(0,'#000');foam.addColorStop(1,'#0000');
     c.globalCompositeOperation='destination-out';
     c.fillStyle=foam;c.fillRect(0,0,w,mouth);
+    pierHeads(c,w,h,mouth*1.845);
     return route=tile;
   }
   function navalRoute(g,state,harbor,w,h) {
@@ -527,15 +594,53 @@ window.IronGame.Stages = (function () {
     }
     g.restore();
   }
+  // The next chart is requested while the boss is alive. Direct chapter
+  // inspection also primes it, even if the previous duel never rendered.
+  function primePassage(s) {
+    const i=s.encounter, dest=Math.min(3,i+1), next=s.map.sectors[dest];
+    for (const k of crossings[i]) load(k);
+    const chart=s.passage?.next.chart || window.IronGame.Campaign.usRoute(s.sortie,dest,next,s.rain,i===3).chart;
+    load(chart);
+    if (!i) {load('outlet');load('usa_ocean');}
+    if (i===3) load(s.sortie%3===1?'usa_zone03':'usa_orbit');
+  }
   function weather(g,state,w,h) {
     const type=state.weather, t=state.time;
     const night=type==='Night',rain=type==='Rain',snow=type==='Snow';
+    const shade=state.night??Number(night);
+    const twilight=type==='Dusk'||night;
+    g.save();
     const sky=g.createLinearGradient(0,0,w*.45,h);
-    sky.addColorStop(0,night?'#031340a8':snow?'#b1d9ff50':rain?'#051d436c':'#ffcf6b39');
-    sky.addColorStop(1,night?'#20094251':snow?'#67bce424':rain?'#0841664b':'#ffd35c04');
+    sky.addColorStop(0,twilight?'#ff974757':type==='Dawn'?'#ffc88d0c':snow?'#b1d9ff50':rain?'#051d436c':'#ffcf6b39');
+    sky.addColorStop(1,twilight?'#57176137':type==='Dawn'?'#f88c5331':snow?'#67bce424':rain?'#0841664b':'#ffd35c04');
+    g.globalAlpha=1-shade;
     g.fillStyle=sky;g.fillRect(0,0,w,h);
-    const orbit=state.encounter===3 && state.chart!=='usa_sky';
-    if (rain && !orbit) return downpour(g,state,w,h);
+    if (shade>0) {
+      // Preserve the lights on the coastal runway. Night over a bright
+      // cloud bank needs a much deeper indigo grade than the painted Cape.
+      g.globalAlpha=shade*(1-(state.encounter===2?state.estuary||0:0)*.91);
+      const dusk=g.createLinearGradient(0,0,w*.6,h);
+      dusk.addColorStop(0,state.chart==='usa_cape'?'#07246636':'#061043cd');
+      dusk.addColorStop(1,state.chart==='usa_cape'?'#33104212':'#160d42ae');
+      g.fillStyle=dusk;g.fillRect(0,0,w,h);
+    }
+    g.restore();
+    if (type==='Haze') {
+      const bank=hull('usa_clouds');
+      g.save();
+      g.fillStyle='#ffb66427';g.fillRect(0,0,w,h);
+      if (bank) {
+        g.globalAlpha=.25;
+        for(let i=0;i<3;i++) {
+          const drift=state.reduced?0:t*12;
+          const x=w*((i%2?.88:-.11)+.17*Math.sin((t+4*i)*.19));
+          const y=((drift+i*(h+w*.44)/3)%(h+w*.44))-w*.41;
+          g.drawImage(bank,x-w*.52,y,w*1.3,w*.44);
+        }
+      }
+      g.restore();
+    }
+    if (rain) return downpour(g,state,w,h);
     if (state.reduced || !(night||rain||snow)) return;
     g.save();g.lineWidth=1.1;g.beginPath();
     for (let i=0;i<(night?42:96);i++) {
@@ -553,18 +658,10 @@ window.IronGame.Stages = (function () {
   function draw(g,state) {
     const D=window.IronGame.Data;
     const w=g.canvas?.width || D.WIDTH, h=g.canvas?.height || D.HEIGHT;
-    // The US route uses separate files. Load the next terrain during the
-    // duel, before the fade. The other countries already share a chart.
-    if (state.map.code==='USA' && state.boss?.mid===false) {
-      const next=state.map.sectors[state.encounter+1];
-      if (next) {
-        load(window.IronGame.Campaign.usRoute(state.sortie,state.encounter+1,next).chart);
-        if (next.art==='usa_harbor') {load('outlet');load('usa_ocean');}
-      }
-    }
+    if (state.map.code==='USA' && state.boss && (!state.boss.mid || state.encounter===3)) primePassage(state);
     const key=state.sector?.art || state.map.art;
     const chart=state.chart && hull(state.chart)?state.chart:key;
-    const sky=key==='usa_sky' && hull(chart);
+    const sky=key==='usa_sky' && chart!=='usa_cape' && hull(chart);
     const still=charts.has(key) && (state.encounter===2 || state.encounter===3);
     const image=sky ? null : key==='usa_harbor'||still ? hull(chart) : surface(chart);
     g.globalAlpha=1;g.globalCompositeOperation='source-over';
@@ -583,7 +680,23 @@ window.IronGame.Stages = (function () {
       g.drawImage(image,Math.round((w-ww)*(.5+.18*Math.sin(t*.00052))),Math.round((h-span)*(.5+.45*Math.cos(t*.00093))),ww,span);
     } else if (image) {
       if (key==='usa_harbor') navalRoute(g,state,image,w,h);
-      else tileMap(g,image,w,h,state.scroll);
+      else if (state.encounter===2 && state.estuary>0 && surface('usa_estuary')) {
+        const u=state.estuary;
+        if (u<1) tileMap(g,image,w,h,state.scroll);
+        g.save();g.globalAlpha=u;
+        const outage=state.waveSeed==='usa_nighthawk' && state.phase==='approach';
+        tileMap(g,surface('usa_estuary'),w,h,state.scroll,outage?state:null);
+        const bank=u<1 && hull('usa_clouds');
+        if (bank) {
+          const a=Math.sin(Math.PI*u),y=h*(1.62*u-.35);
+          g.globalAlpha=a*.88;
+          for (const dir of [-1,1]) {
+            g.save();g.translate(w*(.5+.41*dir),y+w*dir*.12);g.scale(dir,1);
+            g.drawImage(bank,-.73*w,-.24*w,1.46*w,.49*w);g.restore();
+          }
+        }
+        g.restore();
+      } else tileMap(g,image,w,h,state.scroll);
     } else if (key==='usa' && surface('runway')) tileMap(g,surface('runway'),w,h,state.scroll);
     else backup(g,w,h,state);
     // A shore battery needs solid ground and the sea trials need water.
@@ -623,13 +736,13 @@ window.IronGame.Stages = (function () {
       // Grade the finished terrain, including rain and whitecaps. This layer
       // precedes the units, muzzle lights, red ordnance, pilot and HUD. Keep
       // dark nights readable and tame the brighter snow and ocean separately.
-      const snow=state.weather==='Snow', night=state.weather==='Night', sea=state.encounter===1;
+      const snow=state.weather==='Snow', shade=state.night||0, sea=state.encounter===1;
       g.save();
       g.globalCompositeOperation='saturation';
-      g.globalAlpha=sea?.38:night?.26:.32;
+      g.globalAlpha=sea?.38:.32-.06*shade;
       g.fillStyle='#808080';g.fillRect(0,0,w,h);
       g.globalCompositeOperation='source-over';
-      g.globalAlpha=(snow?.32:night?.12:state.weather==='Rain'?.19:.25)+(combat?0:.055);
+      g.globalAlpha=(snow?.32:state.weather==='Rain'?.19-.06*shade:.25-.13*shade)+(combat?0:.055);
       g.fillStyle='#060a16';g.fillRect(0,0,w,h);
       g.restore();
       return;
@@ -659,5 +772,5 @@ window.IronGame.Stages = (function () {
     }
     g.restore();
   }
-  return {draw, hull, onArtReady, preload, prepare, paths, strip};
+  return {draw, hull, onArtReady, preload, prepare, primePassage, paths, strip};
 })();

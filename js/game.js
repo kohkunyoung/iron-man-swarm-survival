@@ -92,6 +92,9 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
       hudLives: 'hud-lives',
       hudBoss: 'hud-boss',
       hudGraze: 'hud-graze',
+      flightBrief:'flight-brief',
+      flightOp:'flight-op',
+      flightInstruction:'flight-instruction',
       gameCanvas: 'game-canvas',
       hudPower: 'hud-power',
       hudSp: 'hud-sp',
@@ -246,6 +249,8 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
     // Large, self-contained HTML builds can exceed CSS variable token limits.
     Globe.init(dom.globe);
     document.body.style.setProperty('--flags','url("'+Stages.paths.flags+'")');
+    dom.flightBrief.style.setProperty('--guide-art','url("'+Stages.paths.usa_signal+'")');
+    dom.flightBrief.style.setProperty('--lamp-art','url("'+Stages.paths.usa_towers+'")');
     pilots.forEach((id,i)=>{
       const suit=D.PILOTS[id];
       const b=document.createElement('button');
@@ -301,7 +306,11 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
     if (dom.loading.dataset.failed || pendingLaunch || suspended || s.mode==='playing' || pilot!=='kizaru' || country!==usa ||
         save.selectedSuit!==pilot || save.selectedStage!==country) return;
     const map=D.CHAPTERS[country], {branch:index,part}=Campaign.reviewRoute(map)[checkpoint], sector=map.sectors[index];
-    const route=Campaign.usRoute(save.sortie,index,sector,save.rain===true);
+    const route=Campaign.usRoute(save.sortie,index,sector,save.rain===true,index===3 && [2,3,6].includes(part));
+    if (index===2 && [3,4,5,7].includes(part)) {
+      if (part!==4) route.location='Jacksonville';
+      route.forecast=route.weather==='Rain'?'Rain at night':'Night';
+    }
     const controller=new AbortController();
     const job=pendingLaunch={controller,review,checkpoint,stageOnly};
     if (s.mode==='result') A.stopBgm();
@@ -309,7 +318,7 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
     s={mode:'loading'};
     dom.lobby.inert=true;
     dom.battle.hidden=dom.resultModal.hidden=dom.pauseModal.hidden=dom.reviewModal.hidden=true;
-    dom.loadTitle.textContent=sector.title;
+    dom.loadTitle.textContent=review?sector.route:map.country;
     dom.loadStatus.textContent=route.location+' · '+route.forecast;
     dom.loadBack.hidden=dom.loading.hidden=false;
     dom.loadRetry.hidden=true;
@@ -335,8 +344,9 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
       deploy(review,checkpoint,stageOnly);
       dom.loading.hidden=true;
       pendingLaunch=null;
-    } catch {
+    } catch (err) {
       if (pendingLaunch!==job) return;
+      if (!controller.signal.aborted && !(err instanceof DOMException)) console.warn('Mission start',err);
       controller.abort();
       s={mode:'loading'};
       dom.battle.hidden=true;
@@ -378,23 +388,44 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
   function hud() {
     function set(el,value) { if (el.textContent!==value) el.textContent=value; }
     const speed=s.pace!==1 && !s.review?' · '+s.pace+'×':'';
-    set(dom.hudStage,s.map.code+' '+(s.encounter+1)+'/'+s.map.bosses.length+speed);
+    if (s.map.code==='USA') {
+      set(dom.hudStage,s.review?'USA':window.IronGame.Passage.localTime(s));
+      const tag=s.review?'DEV':speed?speed.slice(3):'LOCAL';
+      if (dom.hudStage.dataset.tag!==tag) dom.hudStage.dataset.tag=tag;
+    } else set(dom.hudStage,s.map.code+' '+(s.encounter+1)+'/'+s.map.bosses.length+speed);
+    const f=s.passage;
+    dom.flightControls.classList.toggle('piloting',!!f && !s.review);
+    dom.flightBrief.hidden=!f || s.review;
+    if (f && !s.review) {
+      const [title,task]=window.IronGame.Horizon.brief(f);
+      set(dom.flightOp,f.done==null?title+'  ·  '+f.count+'/'+f.goal:title);
+      set(dom.flightInstruction,task);
+      const panel=dom.flightBrief;
+      if (panel.dataset.route!==f.id) panel.dataset.route=f.id;
+      const amount=f.charge??f.count;
+      panel.style.setProperty('--goal-step',100/f.goal+'%');
+      panel.style.setProperty('--progress',Math.floor(100*amount/f.goal)+'%');
+      panel.classList.toggle('contact',f.boost>.1 || f.onLine || !!f.linked);
+      panel.classList.toggle('lost',f.shake>.1);
+    }
     const showBoss=['approach','warning','flyby','boss'].includes(s.phase) || s.wreck;
     const intercept=s.phase==='approach' && s.waveSeed==='usa_af1' && s.cutIns;
     const classified=intercept && D.commandTime(s)<D.COMMAND_ENTRY.identify;
-    set(dom.hudBoss,showBoss && !classified?(s.boss?.def||D.BOSSES[s.waveSeed]).name:'');
+    const log=s.map.code==='USA' && s.phase==='wave'?window.IronGame.Passage.message(s):'';
+    set(dom.hudBoss,showBoss && !classified?(s.boss?.def||D.BOSSES[s.waveSeed]).name:log);
+    dom.hudBoss.classList.toggle('signal',!!log);
     if (s.review) {
       const part=Campaign.section(s), b=s.boss;
       const name=b?.attack && D.attackName(b.def,b.attack);
       const support=s.phase==='wave' && s.hazards.find(h=>h.label);
-      const action=s.wreck || s.phase==='down'?'Destruction':support?.label || name || ({
+      const action=s.wreck || s.phase==='down'?'Destruction':s.passage?.name || support?.label || name || ({
         approach:'Entrance',flyby:'Flyover',wave:s.midDefeated?'Second wave':'Opening wave',
         boss:'Engaging',clear:'Complete',depart:'Transfer',salvage:'Exit'
       })[s.phase];
       set(dom.hudTime,'DEV');
       set(dom.hudBest,String(s.reviewed.reduce((sum,r)=>sum+r.moves.length,0)));
       set(dom.hudGraze,b?b.round+'/'+b.program.length:'');
-      set(dom.reviewIndex,s.sector.title+' · '+String(part+1).padStart(2,'0')+'/'+Campaign.stops(s));
+      set(dom.reviewIndex,(s.sector.route||s.sector.title)+' · '+String(part+1).padStart(2,'0')+'/'+Campaign.stops(s));
       set(dom.reviewAction,action);
       set(dom.btnReviewSpeed,s.pace+'×');
       dom.btnReviewPrev.disabled=part===0;
@@ -457,7 +488,7 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
   let interrupted=false, readyTime=0;
   function interrupt() {
     if (s.mode!=='playing' || s.hitStop?.terminal) return;
-    interrupted=!s.review && ['wave','boss','warning'].includes(s.phase);
+    interrupted=!s.review && ['wave','boss','warning','passage'].includes(s.phase);
     pause();
   }
   function pause() {
@@ -465,14 +496,26 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
     readyTime=0;
     s.mode='paused'; clearInput(); A.stopBgm();
     dom.btnPauseSpeed.textContent='Speed '+s.pace+'×';
-    dom.pauseLoadout.textContent=s.review ? 'PATTERN REVIEW · '+s.map.country+' · '+s.sector.title+
+    dom.pauseLoadout.textContent=s.review ? 'PATTERN REVIEW · '+s.map.country+' · '+(s.sector.route||s.sector.title)+
       ' / Enemy fire on · Invincible · No records' : s.suit.name+' · '+s.map.name+' · '+s.difficulty.name+' / '+(s.power===s.suit.maxPower?'HOMING ':'POWER ')+s.power+' · '+s.sp+'/'+D.SP_CAP+' SP / '+
       D.actions(s.suit).map(({cost,label},i)=>label+' '+s.suit.skills[i]+' ('+cost+')').join(' · ')+
       (s.map.code==='USA' && s.suit.id==='kizaru'?' / W cuts through red bullets.':'');
+    if (s.passage) {
+      const f=s.passage;
+      const hints={
+        inlet:'Use the gaps between the green buoys. Pass all three mine lines.',
+        pursuit:'Stay in the jet trail for three seconds. You can leave and catch up again.',
+        lights:'Avoid the pools of light on the runway. You can cross the beams.',
+        orbit:'Move to the hatch. Drag sideways to avoid debris, then stay under the dish for one second.'
+      };
+      dom.pauseLoadout.textContent=f.name.toUpperCase()+' · '+f.count+'/'+f.goal+' / '+hints[f.id]+
+        (s.review?' Drag to take control.':' Earn up to '+f.bonus+' SP. Missing a target costs no lives.');
+    }
+    dom.pauseModal.classList.toggle('in-flight',!!s.passage);
     dom.pauseBranch.hidden=!s.review;
     if (s.review) [...dom.pauseBranch.children].forEach((button,i)=>{
       button.setAttribute('aria-current',String(i===s.encounter));
-      button.setAttribute('aria-label','Watch '+s.map.sectors[i].title+' only');
+      button.setAttribute('aria-label','Watch '+s.map.sectors[i].route+' only');
     });
     const b=s.review && s.boss;
     dom.patternPicker.hidden=!b || b.dead;
@@ -533,17 +576,18 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
     const route=Campaign.usRoute(save.sortie,index,sector,save.rain===true);
     Stages.prepare(map,sector,save.selectedSuit,route.chart);
     [...dom.reviewBranch.children].forEach((b,i)=>b.setAttribute('aria-pressed',String(i===index)));
-    dom.btnReviewStage.textContent='Watch '+sector.title+' only';
+    dom.btnReviewStage.textContent='Watch '+sector.route+' only';
     const stops=Campaign.reviewRoute(map).filter(t=>t.branch===index && t.part!==6);
     [...dom.reviewParts.children].forEach((b,i)=>{
       const stop=stops[i];
       b.hidden=!stop;
       if (!stop) {b.textContent='';return;}
-      const label=['Wave 1','Midboss','Wave 2','Boss','Intercept','Night raid'][stop.part];
-      const boss=D.BOSSES[stop.id], name=boss?.name||(stop.part===0?route.location:'Reinforcements');
-      const key=boss?(boss.id==='usa_fury'?boss.id:boss.hull):route.chart;
-      const hull=boss?'airframe':'map';
-      b.className=boss?.raid?'intercept':boss?'duel':'sortie';
+      const label=stop.flight?'Pilot challenge':['Opening','Contact',index===3?'Return':'Pursuit','Encounter','Intercept','Night raid'][stop.part];
+      const boss=D.BOSSES[stop.id], name=stop.flight?.name || boss?.name || (stop.part===0?route.location:index===3?'Atlantic Sunrise':'Reinforcements');
+      const key=stop.flight?(index===3?'usa_launch':index===1?'usa_raptor':stop.flight.art):
+        boss?(boss.id==='usa_fury'?boss.id:boss.hull):index===3 && stop.part===2?(save.sortie%3===0?'usa_sky':'usa_dawn'):route.chart;
+      const hull=boss || key==='usa_raptor'?'airframe':'map';
+      b.className=stop.flight?'flight':boss?.raid?'intercept':boss?'duel':'sortie';
       b.innerHTML='<span class="checkpoint '+hull+'"><img alt="" src="'+Stages.paths[key]+'"></span>'+
         '<span><small>'+label+'</small><strong>'+name+'</strong></span>';
     });
@@ -576,11 +620,11 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
   }
   function sectorReport() {
     if (!s.splits?.length) return '';
-    return '<div class="sector-report" aria-label="Sector times">'+s.splits.map((leg,i)=>{
+    return '<div class="sector-report" aria-label="Route times">'+s.splits.map((leg,i)=>{
       const delta=leg.delta;
       const note=delta==null?'FIRST':delta===0?'TIED':
         (delta<0?'−':'+')+(Math.abs(delta)/100).toFixed(2)+'s';
-      return '<div class="leg"><span>'+s.map.sectors[i].title+'</span><time>'+D.clock(leg.cs/100,true)+
+      return '<div class="leg"><span>'+(s.map.sectors[i].route||s.map.sectors[i].title)+'</span><time>'+D.clock(leg.cs/100,true)+
         '</time><span class="'+(delta<0?'faster':delta>0?'slower':'')+'">'+note+'</span><b>'+
         (leg.hits?leg.hits+(leg.hits===1?' HIT':' HITS'):'NO HIT')+'</b></div>';
     }).join('')+'</div>';
@@ -592,8 +636,8 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
     if (s.review) {
       const moves=s.reviewed.reduce((sum,r)=>sum+r.moves.length,0);
       dom.resultTitle.textContent='REVIEW COMPLETE';
-      dom.resultLabel.textContent=s.stageOnly?'STAGE':'MISSION';
-      dom.resultTime.textContent=s.stageOnly?s.sector.title:s.map.code;
+      dom.resultLabel.textContent=s.stageOnly?'ROUTE':'MISSION';
+      dom.resultTime.textContent=s.stageOnly?(s.sector.route||s.sector.title):s.map.code;
       dom.resultStats.innerHTML='<div class="debrief">DEV MODE · NO RECORDS SAVED</div>'+
         '<div class="stat"><span>Encounters shown</span><strong>'+s.reviewed.length+'</strong></div>'+
         '<div class="stat"><span>Attacks shown</span><strong>'+moves+'</strong></div>';
@@ -608,9 +652,11 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
     dom.resultTime.textContent=D.clock(s.elapsed,true);
     dom.resultStats.innerHTML='<div class="debrief">'+(s.victory?
       (s.continues?'MISSION COMPLETE':s.misses?'ONE CREDIT CLEAR':'NO MISS CLEAR')+' &nbsp; · &nbsp; '+s.summary.rate+'% DESTROYED':
-      lost?'VIRGINIA LAUNCHED · FLEET LOST':s.map.code+' &nbsp; / &nbsp; '+(s.sector?.title||s.map.zone))+'</div>'+sectorReport()+'<div class="flight-stats">'+[
+      lost?'VIRGINIA LAUNCHED · FLEET LOST':s.map.code+' &nbsp; / &nbsp; '+(s.location||s.sector?.title||s.map.zone))+'</div>'+sectorReport()+'<div class="flight-stats">'+[
       ['Boss kills',s.defeated.length+(s.midKills||0)],['Kills',s.kills],['Parts destroyed',s.parts],
-      ['Critical hits',s.criticals],['Grazes',s.grazes],['Best chain',s.bestChain||0],['Skills used',s.uses],['Continues',s.continues]
+      ['Critical hits',s.criticals],['Grazes',s.grazes],['Best chain',s.bestChain||0],['Skills used',s.uses],['Continues',s.continues],
+      ...(s.traces.length?[['Flight goals',s.traces.reduce((a,v)=>a+v.score,0)+' / '+s.traces.reduce((a,v)=>a+v.goal,0)],
+        ['Flight SP',s.traces.reduce((a,v)=>a+v.reward,0)]]:[])
     ].map(([label,n])=>'<div class="stat"><span>'+label+'</span><strong>'+n+'</strong></div>').join('')+'</div>';
     dom.resultModal.hidden=false;
     dom.btnContinue.hidden=s.victory || lost;

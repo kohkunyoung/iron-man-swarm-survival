@@ -36,6 +36,16 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A}) {
   function move(s, dx, dy) {
     const p = s.player;
     if (s.mode !== 'playing' || s.boss?.turnCut || s.falling?.rear || returning(s) || charging(s) || s.strike || s.hitStop?.terminal || s.phase==='flyby' || (s.phase==='approach' && s.waveSeed==='usa_af1') || s.phase==='depart' || s.wreck?.age<.10) return;
+    if(s.passage) {
+      s.passage.manual=true;
+      // Keep lateral steering live during ascent but do not allow the pilot
+      // to leave the ship between boarding and recovery.
+      if(s.passage.id==='orbit') {
+        const f=s.passage;
+        if (f.join && f.age<4.8 || f.age>=17.38 && f.age<18.48) return;
+        if (f.age>=4.8 && f.age<17.38) dy=0;
+      }
+    }
     const x=clamp(p.x+dx,12,D.WIDTH-12);
     const y=clamp(p.y+(D.reversed(s)?-dy:dy),24,D.HEIGHT-23);
     turnTrail(s,p,x-p.x,y-p.y);
@@ -180,7 +190,7 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A}) {
   }
   function damagePlayer(s) {
     const p = s.player;
-    if (s.review || s.boss?.turnCut || s.strike || s.mirror || returning(s) || s.stasis>0 || s.hitStop?.terminal || s.mode !== 'playing' || p.safe>0 || s.phase==='clear' || s.phase==='approach' || s.phase==='flyby' || s.phase==='depart' || s.wreck?.age<.10) return;
+    if (s.review || s.passage || s.boss?.turnCut || s.strike || s.mirror || returning(s) || s.stasis>0 || s.hitStop?.terminal || s.mode !== 'playing' || p.safe>0 || s.phase==='clear' || s.phase==='approach' || s.phase==='flyby' || s.phase==='depart' || s.wreck?.age<.10) return;
     s.skills=s.skills.filter(c=>!s.suit.tech && (c.id!=='lance' || c.released));
     A.playPlayerHit();
     A.fall(s.suit.id,!s.lives,s.pace);

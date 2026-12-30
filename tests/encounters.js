@@ -2,13 +2,23 @@
 // cache used by the game. Read pixels only in the local HTTP test harness.
 async () => {
   const {Renderer:R,Data:D,Stages,Campaign:C,Progression:P,Tactics:T}=IronGame;
-  const charts=new Set(), seen=new Set(), profiles=new Set(), weaponOwners=new Map();
+  const charts=new Set(), locations=new Set(), seen=new Set(), profiles=new Set(), weaponOwners=new Map();
   const canvas=document.querySelector('#game-canvas');
   const g=canvas.getContext('2d');
   const check=(ok,msg)=>{if(!ok)throw Error(msg);};
   const terrain=document.createElement('canvas');
   const t=terrain.getContext('2d',{willReadFrequently:true});
   const index=1,map=D.CHAPTERS[index];
+  function register(key,chart,slot=0,cols=1) {
+    const id=key+':'+slot;
+    if (locations.has(id)) return;
+    check(chart && chart.width/cols>=300 && chart.height>=500,'Missing flight chart '+key);
+    terrain.width=16;terrain.height=24;
+    t.drawImage(chart,chart.width/cols*slot,0,chart.width/cols,chart.height,0,0,16,24);
+    const hash=t.getImageData(0,0,16,24).data.reduce((v,n)=>Math.imul(v,31)+n|0,0);
+    check(!charts.has(hash),'Repeated map '+key);
+    charts.add(hash);locations.add(id);
+  }
   for(let sortie=0;sortie<3;sortie++) {
     const s=C.start(P.load({selectedStage:index,selectedSuit:'kizaru',sortie}),{review:true,pace:1});
     for(const [branch,sector] of map.sectors.entries()) {
@@ -35,11 +45,34 @@ async () => {
         }
       }
       // Fingerprint each map on a reduced grid to catch duplicated source regions.
-      terrain.width=16;terrain.height=24;
-      t.drawImage(chart,0,0,16,24);
-      const hash=t.getImageData(0,0,16,24).data.reduce((v,n)=>Math.imul(v,31)+n|0,0);
-      check(!charts.has(hash),'Repeated map '+sector.art);
-      charts.add(hash);
+      register(s.chart,chart);
+      const gate=C.reviewRoute(map).findIndex(t=>t.branch===branch && t.flight);
+      C.jump(s,gate);
+      const f=s.passage;
+      await artReady(f.art,f.next.chart,'usa_signal','usa_clouds',...[
+        ['usa_ocean','outlet'],[],['usa_towers'],[f.orbit,'usa_launch']][branch]);
+      if (branch===2) {
+        await artReady('usa_estuary');
+        register('usa_estuary',Stages.hull('usa_estuary'));
+      }
+      if (branch===0) register('usa_shores',Stages.hull('usa_shores'),sortie,3);
+      if (branch===3) {
+        for (const key of [f.orbit,'usa_launch',f.next.chart]) register(key,Stages.hull(key));
+      }
+      for(const at of (branch===3?[.46,1.33,3.12,4.33,6.2,8.27,9.64,10.31,13.4,15.6,17.62,19.7]:[.1,1.25,3.35,5.5,6.7,7.53])) {
+        C.advance(s,at-f.age);
+        R.renderGame(s);
+        check(g.globalAlpha===1 && g.globalCompositeOperation==='source-over' && g.getTransform().a===1,'Flight state '+f.id);
+      }
+      check(f.count===f.goal && !s.sp && !s.settlements,'Review objective '+f.id+' sortie '+sortie+' '+f.count);
+      C.advance(s,f.seconds-f.age+.03);
+      check(!s.mission && !s.passage && !s.victory && s.chart===f.next.chart,'Seam '+f.id);
+      C.jump(s,C.reviewRoute(map).findIndex(t=>t.branch===branch));
+      await artReady(s.chart,sector.art,'usa_mounts',...sector.escorts,...D.encounters(sector),'usa_motion','usa_rage','usa_wear','blast','foam','wreck','combat','elements','badges');
+      if(branch===0) await artReady('usa_af1','usa_raptor');
+      if(branch===1) await artReady('usa_ocean','outlet','flights');
+      if(branch===2) await artReady('usa_estuary');
+      if(branch===3) await artReady('kizaruReaction','usa_af1','usa_blue_angel','usa_clouds','usa_dawn','usa_sky');
       for(const id of D.encounters(sector)) {
         C.jump(s,C.reviewRoute(map).findIndex(t=>t.id===id));
         const def=D.BOSSES[id], intro=def.intro||D.FLYBY_DURATION;
@@ -263,6 +296,6 @@ async () => {
   }
   check(weaponOwners.size===18,'Missing weapon drawings');
   check(profiles.size===11,'Repeated US rage effects');
-  check(charts.size===12 && seen.size===11,'Missing encounters');
+  check(charts.size===19 && seen.size===11,'Missing encounters');
   return charts.size+' CHARTS / '+seen.size+' ENCOUNTERS OK';
 }

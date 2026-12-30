@@ -69,7 +69,12 @@ window.IronGame.Progression = (function (D) {
   }
   // The timer advances in simulation seconds, so changing playback speed
   // cannot manufacture a faster record. Legacy survival time stays separate.
-  function runKey(country,id,mode) { return [country,id,mode].join('/'); }
+  // The full flight includes timed objectives and an orbital detour. Older
+  // US times remain in the save, but they were set over a shorter course.
+  function runKey(country,id,mode) {
+    const key=[country,id,mode].join('/');
+    return country==='USA' && id==='kizaru'?key+'/orbit':key;
+  }
   function best(save) {
     const key=runKey(D.CHAPTERS[save.selectedStage].code,save.selectedSuit,D.DIFFICULTIES[save.difficulty].name);
     return number(save.clearTimes[key]);

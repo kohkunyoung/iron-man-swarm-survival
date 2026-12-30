@@ -87,6 +87,29 @@ async id => {
     const vertical=D.reversed(s)?-move[1]:move[1];
     key('ArrowUp',vertical<0);key('ArrowDown',vertical>0);
   }
+  const flights=new Set();
+  function fly(f) {
+    const {Passage:F}=IronGame,w=D.WIDTH,h=D.HEIGHT;
+    let x=w*.5,y=h*.73;
+    if (f.id==='inlet') x=w*(f.gates.find(n=>!n.resolved)?.u??.5);
+    if (f.id==='pursuit') x=F.wake(f,p.y).x;
+    if (f.id==='lights') {
+      const lamp=f.spots.find(n=>!n.resolved);
+      x=lamp?w*(lamp.u>.5?.127:.873):w*.5;
+      y=h*.64;
+    }
+    if (f.id==='orbit') {
+      if (f.age<3) ({x,y}=F.ship(s).port);
+      else if (f.age>12.65 && f.age<17.37) x=F.satellite(f).x;
+      else {
+        const n=f.rocks.find(n=>!n.resolved);
+        if(n) x=w*(n.u>.5?.21:.79);
+      }
+    }
+    key('ArrowLeft',p.x-x>3);key('ArrowRight',x-p.x>3);
+    key('ArrowUp',p.y-y>3);key('ArrowDown',y-p.y>3);
+    flights.add(f.id);
+  }
   const visited=new Set(), warnings=new Set(), summaries=new Set(), ground=new Set();
   let rear=false;
   const ammo=new Set(), mids=new Set();
@@ -136,7 +159,10 @@ async id => {
           else if(s.sp>=20 && !s.skills.length) tap(1);
           else if(s.sp>=10 && !s.skills.some(c=>c.id==='strike')) tap(0);
         }
-        steer(x,y);
+        if (s.passage) {
+          check(!s.boss && !s.shots.length && !s.skills.length && !s.bullets.length && !s.mission && !s.settlements,'비행 중 교전 또는 정산');
+          fly(s.passage);
+        } else steer(x,y);
         tick();
         if (s.mode==='result' && !s.victory) {
           // Continue is a real result-screen control. It must keep the
@@ -155,6 +181,8 @@ async id => {
       for (const code of held) key(code,false);
       check(s.mode==='result' && s.victory && s.settlements===1 && s.defeated.join()===map.bosses.concat('usa_af1').join(),
         map.code+' 단독 임무 실패, 파괴 '+s.defeated+' 잔기 '+s.lives);
+      check(flights.size===4 && s.traces.map(t=>t.id).join()==='inlet,pursuit,lights,orbit' &&
+          s.traces.every(t=>t.score>0 && t.score<=t.goal),'미니게임 '+JSON.stringify(s.traces));
       check(document.querySelector('#result-title').textContent===map.code+' MISSION CLEAR','임무 종료');
       kills+=s.kills; parts+=s.parts; misses+=s.misses; hazards+=s.hazardCount;
       continues+=s.continues; criticals+=s.criticals;
@@ -178,5 +206,5 @@ async id => {
   check(['turret','gunboat','heavy'].every(k=>ground.has(k)) && formations && parts && uses,'공격 및 보급 누락');
   check(criticals>100,'크리티컬 미발동');
   check(ammo.size===2 && Object.keys(D.ITEMS).every(k=>ammo.has(k)),'캡슐 누락 '+Array.from(ammo));
-  return [id,Math.round(totalTime)+'s',kills+' kills',parts+' parts',hazards+' hazards',misses+' misses',continues+' continues',criticals+' crits','USA OK'].join(' ');
+  return [id,Math.round(totalTime)+'s',kills+' kills',parts+' parts',hazards+' hazards',misses+' misses',continues+' continues',criticals+' crits',s.traces.map(t=>t.score+'/'+t.goal).join(' ')+' objectives','USA OK'].join(' ');
 }

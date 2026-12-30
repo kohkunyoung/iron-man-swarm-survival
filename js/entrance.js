@@ -327,10 +327,18 @@ function breach(g,kind,x,u,entry,snow) {
   }
   g.restore();
 }
+const contacts={
+  usa_apache:'AIRFIELD PATROL',usa_abrams:'ROADBLOCK',
+  usa_sub:'SONAR CONTACT',usa_ford:'CARRIER GROUP',
+  usa_raptor_mid:'INTERCEPT',usa_blackbird:'HIGH ALTITUDE',
+  usa_nighthawk:'NIGHT RAID',usa_raider:'STRATEGIC BOMBER',
+  usa_fury:'LAUNCH SITE DEFENSE',usa_f47:'FINAL BOSS',usa_af1:'REAL FINAL BOSS'
+};
+function contact(id) {return contacts[id] || 'RADAR CONTACT';}
 function nameplate(g,s,width,y,open) {
   if (open<=0) return;
   const kind=D.branch(s.waveSeed),name=D.BOSSES[s.waveSeed].name;
-  const label=s.waveSeed==='usa_af1'?'REAL FINAL BOSS':D.BOSSES[s.waveSeed].raid?'INTERCEPT  //  AIR FORCE':s.waveSeed===s.sector?.midboss?'MIDBOSS  //  '+s.sector.title:s.encounter===s.map.bosses.length-1?'FINAL BOSS':'BOSS  0'+(s.encounter+1);
+  const label=s.map.code==='USA'?contact(s.waveSeed):s.waveSeed===s.sector?.midboss?'MIDBOSS  //  '+s.sector.title:s.encounter===s.map.bosses.length-1?'FINAL BOSS':'BOSS  0'+(s.encounter+1);
   const u=clamp((s.clock-D.plateStart(s))/D.BREAK_TIME);
   if (u===1) return;
   const entry=!u && open<1;
@@ -374,11 +382,19 @@ function draw(g,s) {
   ctx.imageSmoothingEnabled = false;
   ctx.save();
   ctx.translate(pos(intensity * Math.sin(t * 75)), pos(intensity * .43 * Math.cos(t * 93)));
-  drawSky(sky, t);
+  // Continue over the exact same dawn plate and scroll position. The
+  // pilot banks in from wherever the player actually ended the flight.
+  if(s.map.code==='USA') {
+    ctx.save();ctx.scale(H/D.HEIGHT,H/D.HEIGHT);
+    Stages.draw(ctx,s);
+    ctx.restore();
+  } else drawSky(sky,t);
   drawFlyby(shadow, t);
   bossShip({boss,shadow}, t);
   const dodge = Math.sin(smooth((t - 1.06) / 1.21) * Math.PI);
-  player(pilot, t, W / 2 - 20 * dodge + 2 * Math.sin(t * 2.2), H - 99 + 4 * Math.sin(t * 5));
+  const join=smooth(t/.98);
+  const x=mix(s.player.x*H/D.HEIGHT,W/2,join),y=mix(s.player.y*H/D.HEIGHT,H*.845,join);
+  player(pilot,t,x-20*dodge+2*Math.sin(t*2.2),y+4*Math.sin(t*5));
   if (!s.reduced) {
     wind(t, Math.max(pass, brake), 0, H);
     if (brake > .04) rect(0, 0, W, H, 'rgba(174,208,255,' + (brake * .14) + ')');
@@ -389,5 +405,5 @@ function draw(g,s) {
   for (let y = 1; y < H; y += 3) rect(0, y, W, 1, '#100b280f');
   ctx.restore();
 }
-return {draw,nameplate};
+return {draw,nameplate,contact};
 })(window.IronGame);

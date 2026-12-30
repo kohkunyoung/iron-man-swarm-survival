@@ -463,15 +463,20 @@
     index:serial++,country:'USA',world:false,mid:false,hp:24500*D.BOSS_SCALE,intro:D.COMMAND_ENTRY.flight+D.COMMAND_ENTRY.hold};
   // Intercepts interrupt the existing flight plan. Keep all legacy sector
   // indices, the Raptor's reversal and the hidden final stop intact.
-  const airIntercepts=D.CHAPTERS.find(ch=>ch.code==='USA').sectors[2];
+  const us=D.CHAPTERS.find(ch=>ch.code==='USA');
+  // Music stems and persisted split indices are stable. The pilot follows
+  // places and signals, not numbered military services.
+  const airIntercepts=us.sectors[2];
+  airIntercepts.midAt=10.6;
+  ['Outpost','Pacific','Nightfall','Cape'].forEach((name,i)=>{us.sectors[i].route=name;});
   airIntercepts.raids=[
-    {at:10.6,id:'usa_blackbird',name:'SR-71 Blackbird',pattern:'recon',hp:11800,intro:3.65},
+    {at:20,id:'usa_blackbird',name:'SR-71 Blackbird',pattern:'recon',hp:11800,intro:3.65},
     {at:30.6,id:'usa_nighthawk',name:'F-117 Nighthawk',pattern:'blackout',hp:13700,intro:3.8}
   ].map(({at,id,name,pattern,hp,intro})=>{
     D.BOSSES[id]={id,name,hull:id,pattern,arms:arms[pattern],kind:fleet[id],medium:'air',branch:2,
       index:serial++,country:'USA',world:false,mid:true,raid:true,hp:hp*D.BOSS_SCALE,intro};
     return {at,id};
   });
-  D.encounters=sector=>[sector.raids?.[0]?.id,sector.midboss,sector.raids?.[1]?.id,
+  D.encounters=sector=>[sector.midboss,...(sector.raids||[]).map(r=>r.id),
     sector.boss,sector.encore].filter(Boolean);
 })(window.IronGame.Data);

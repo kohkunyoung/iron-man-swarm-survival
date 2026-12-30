@@ -13,7 +13,7 @@ const {createHash} = require('node:crypto');
 const ROOT = path.resolve(__dirname, '../../../..');
 const SCRIPTS = [
   'js/data.js', 'js/missions.js', 'js/atlas.js', 'js/progression.js', 'js/samples.js', 'js/anthem.js', 'js/synthesis.js', 'js/audio.js', 'js/tactics.js',
-  'js/arsenal.js', 'js/roster.js', 'js/abilities.js', 'js/operations.js', 'js/onslaught.js', 'js/formations.js', 'js/campaign.js', 'js/stages.js', 'js/entrance.js', 'js/us-scenes.js', 'js/light.js', 'js/world-art.js', 'js/roster-art.js', 'js/renderer.js', 'js/selection.js', 'js/globe.js', 'js/portable.js', 'js/game.js'
+  'js/arsenal.js', 'js/roster.js', 'js/abilities.js', 'js/operations.js', 'js/onslaught.js', 'js/formations.js', 'js/passage.js', 'js/campaign.js', 'js/stages.js', 'js/entrance.js', 'js/us-scenes.js', 'js/light.js', 'js/world-art.js', 'js/roster-art.js', 'js/horizon.js', 'js/renderer.js', 'js/selection.js', 'js/globe.js', 'js/portable.js', 'js/game.js'
 ];
 const failures = [];
 
@@ -363,7 +363,18 @@ if (failures.length === 0) {
       elements['btn-review-next'].click();
       elements['btn-review-prev'].click();
       assert(IG.Campaign.section(demo)===0,'Cannot rewind review checkpoint');
-      IG.Campaign.jump(demo,5);
+      const route=IG.Campaign.reviewRoute(demo.map);
+      assert(route.length===23 && route.filter(t=>t.flight).length===4,'Missing playable crossings');
+      for (const stop of route.filter(t=>t.flight)) {
+        const pos=route.indexOf(stop);
+        IG.Campaign.jump(demo,pos);
+        IG.Campaign.advance(demo,.46);
+        IG.Renderer.renderGame(demo);
+        assert(IG.Campaign.section(demo)===pos && demo.passage?.id===stop.flight.id,'Wrong flight '+stop.flight.name);
+        IG.Campaign.advance(demo,stop.flight.seconds/2);
+        assert(demo.phase==='wave' && !demo.mission && !demo.settlements,'Broken route '+stop.flight.name);
+      }
+      IG.Campaign.jump(demo,route.findIndex(t=>t.id==='usa_sub'));
       IG.Campaign.advance(demo,2.36);
       assert(demo.review && demo.boss?.def.id==='usa_sub' && !demo.shots.length && demo.hazards.length>0,'Virginia review must show torpedoes');
       demo.mode='paused';

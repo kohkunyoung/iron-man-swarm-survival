@@ -1381,7 +1381,7 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
   let mist;
   function entryWake(s,u,span,y) {
     if (u<=0 || u>=1) return;
-    const W=D.WIDTH,sky=s.chart==='usa_sky',night=s.weather==='Night',storm=s.weather==='Rain';
+    const W=D.WIDTH,sky=s.aloft || s.chart==='usa_sky',night=s.weather==='Night' || s.night===1,storm=s.weather==='Rain';
     const cloud=sky && Stages.hull('usa_clouds');
     const a=Math.sin(Math.PI*u);
     g.save();g.imageSmoothingEnabled=true;
@@ -1633,7 +1633,7 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
       g.save();g.globalAlpha=Math.min(1,a*6,(1.57-a)*5);
       const y=H*.55;
       panel(y-35,71,'#efa745');
-      text('MIDBOSS  //  '+s.sector.title,cx,y-13,13,'#ffca72');
+      text(s.map.code==='USA'?Entrance.contact(s.boss.def.id):'MIDBOSS  //  '+s.sector.title,cx,y-13,13,'#ffca72');
       text(s.boss.def.name,cx,y+10,21,'#fffbdf');
       g.restore();
     } else if (s.boss?.cloak && !s.boss.cloak.type) {
@@ -1903,6 +1903,7 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
   }
   function renderGame(s) {
     const W=D.WIDTH, H=D.HEIGHT;
+    if (s.passage) return window.IronGame.Horizon.draw(g,s,pilot,capsule);
     if (s.phase==='flyby') { Entrance.draw(g,s); return; }
     if (s.phase==='approach') {
       if (s.waveSeed==='usa_af1') return commandEntry(s);
@@ -1945,7 +1946,7 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
         text('MISSILE LAUNCHED',W/2,y,23,'#fff4d8');
       } else if (t>D.VIRGINIA.caption && s.mode!=='result') {
         g.globalAlpha=Math.min(1,(t-D.VIRGINIA.caption)*3,(D.VIRGINIA.end-t)*5);
-        text(s.review?'REVIEW  /  NAVY':'FLEET LOST',W/2,H*.52,36,'#fff2c7');
+        text(s.review?'REVIEW  /  FLEET':'FLEET LOST',W/2,H*.52,36,'#fff2c7');
       }
       g.restore();
       return;
@@ -2023,7 +2024,7 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
     if (reversed) g.restore();
     if (shake) g.restore();
     if (s.wreck) g.restore();
-    if (s.sector && s.encounter>0 && s.phase==='wave' && s.clock<.4) US.fade(g,1-s.clock/.4);
+    if (s.map.code!=='USA' && s.sector && s.encounter>0 && s.phase==='wave' && s.clock<.4) US.fade(g,1-s.clock/.4);
   }
   function readySignal(s,left) {
     const x=D.WIDTH/2, py=D.reversed(s)?D.HEIGHT-s.player.y:s.player.y;

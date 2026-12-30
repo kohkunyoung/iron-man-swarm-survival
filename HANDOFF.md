@@ -2,7 +2,16 @@
 
 ## 현재 최신 상태
 
-**v9.6.32** · 기준 커밋 6902e35. 사용자 지시로 미국과 키자루만 공개한다. 잠긴 42개 국가와 파일럿 6명의 콘텐츠는 작업하지 않는다. 새 공개 지시 전까지 일반 출격과 개발자 모드 모두 잠금을 유지한다.
+**v9.7.0** · 기준 커밋 e0bab15. 사용자 지시로 미국과 키자루만 공개한다. 잠긴 42개 국가와 파일럿 6명의 콘텐츠는 작업하지 않는다. 새 공개 지시 전까지 일반 출격과 개발자 모드 모두 잠금을 유지한다.
+
+## [Codex] v9.7.0 미국 연속 출격과 스타쉽 궤도 비행
+
+- Data.META.version은 9.7.0이다. Data.encounters의 미국 공중전은 랩터 → SR-71 → F-117 → B-21 순서다. 내부 구간 키는 로딩·배경음·저장에 계속 사용한다. 일반 비행에는 병과 표시나 중간 정산, 암전이 없다. Campaign.sunlight와 현지 시각은 전투 진행을 따르며, 잭슨빌 상공에서 나이트호크를 만나기 전에 밤이 된다. 발사장 방어 후 궤도에서 복귀하면 F-47 전투로 이어진다.
+- 브라우저 스크립트 29개. campaign 앞에 js/passage.js, renderer 앞에 js/horizon.js를 로드한다. DOM과 캐시 각 94개. flight-brief, flight-op, flight-instruction이 비행 중 하단 기술 버튼 자리를 대신한다. 기존 저장 키는 유지하고 미국 개인 기록 키에 /orbit을 덧붙여 연장 전 기록을 보존한다.
+- Passage.begin과 advance가 s.passage를 관리한다. gate·wake·spot·ship·rock·satellite의 좌표를 판정과 Horizon.draw에서 함께 쓴다. 120Hz 틱에서 8.4초, 8.8초, 8.4초, 20.8초 순으로 진행한다. 달성한 목표에 비례해 실전에서 최대 10·10·12·18 SP를 한 번씩 지급한다. 실패해도 잔기를 잃지 않으며 탑승을 놓치면 자력으로 합류한다. s.traces는 결과 화면용이다.
+- Campaign.reviewRoute는 23개 지점이다. part 7이 비행이며 section 4·9·16·19에서 재현할 수 있다. Dev mode → Cape → Starship으로 발사 테스트를 시작한다. 처음에는 시범 비행을 보여 주고 드래그하면 수동으로 전환한다. 시연은 보상·기록에 영향을 주지 않는다.
+- Stages.primePassage가 다음 배경과 스프라이트를 준비한다. usa_shores는 3열, usa_signal은 2×2이며 usa_starship은 선체·부스터·발사대·잔해가 분리된 원화다. usa_cape, usa_launch, usa_estuary, usa_orbit, usa_dawn을 추가하고 쓰지 않는 달 기지 usa_zone13은 삭제했다. 원화 배치와 확장 후보는 docs/US-ROUTES.md를 참조한다.
+- 규칙 테스트 152개와 계약 검증, 미국 위협도 792회 측정을 통과했다. Chromium·Firefox·WebKit에서 동일 입력으로 523초, 피격 2회, 이어하기 0회, 목표 13/13을 확인했다. Firefox·WebKit에서 다운로드판 시작과 오프라인 캐시·업데이트를 확인했다. 다음 확인은 실제 휴대폰에서 발사 구간의 프레임, 저음과 드래그 감도다.
 
 ## [Codex] v9.6.32 미국 공군 요격전과 선택 도전
 

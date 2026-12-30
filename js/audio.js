@@ -669,6 +669,10 @@ window.IronGame = window.IronGame || {};
       foley('rupture',.57,.89*pace,(.58-offset)/pace,0,'approach');
     }
     if (id==='usa_nighthawk' && offset<1.56) {
+      for (let j=0;j<5;j++) {
+        const delay=(.22+.189*j-offset)/pace;
+        if (delay>=0) foley('plate',.085-.009*j,(1.57-.17*j)*pace,delay,0,'approach');
+      }
       foley('beam',.27,.57*pace,(1.56-offset)/pace,0,'approach');
       foley('plate',.36,.84*pace,(1.71-offset)/pace,0,'approach');
     }
@@ -829,6 +833,93 @@ window.IronGame = window.IronGame || {};
     if (!canPlay('pattern-'+kind,single?35:100)) return;
     if (bore) return abramsShot();
     switch (kind) {
+      case 'breaker':
+        playNoise(1.42,.21,'lowpass',310,2210,0);
+        playNoise(1.16,.11,'bandpass',3180,480,.54);
+        break;
+      case 'tailwind':
+        foley('turbine',.21,1.12);
+        playNoise(1.78,.21,'bandpass',125,1630,0);
+        playTone('sine',83,212,1.09,.067,.09);
+        playTone('triangle',233,92,.83,.041,1.07);
+        break;
+      case 'runway':
+        playNoise(.8,.13,'highpass',210,3090,.04);
+        playTone('sine',696,562,.23,.066,.33);
+        playTone('sine',366,280,.37,.045,.54);
+        break;
+      case 'lamp':
+        foley('plate',.058,1.93);
+        playNoise(.35,.068,'bandpass',222,1540,.02);
+        break;
+      case 'countdown':
+        playTone('sine',859,855,.092,.061,0);
+        playTone('sine',1718,1714,.068,.021,.006);
+        break;
+      case 'liftReady':
+        playNoise(.65,.13,'bandpass',3340,691,0);
+        playTone('sine',55,61,1.7,.12,.02);
+        playTone('sine',818,711,.19,.065,.61);
+        playTone('sine',824,719,.19,.06,.93);
+        break;
+      case 'confirm':
+        playTone('sine',632,993,.127,.075,0);
+        playTone('triangle',1197,1266,.24,.044,.088);
+        break;
+      case 'mine':
+        playTone('sine',130,39,.44,.21,.03);
+        playNoise(.46,.25,'lowpass',2350,117,.01);
+        playNoise(.54,.18,'bandpass',640,2220,.06);
+        break;
+      case 'grazeHull':
+        foley('plate',.21,1.38);
+        playNoise(.36,.18,'highpass',342,1930,.02);
+        playTone('triangle',210,56,.31,.08,.076);
+        break;
+      case 'staticDrop':
+        playNoise(.38,.15,'bandpass',2511,273,.02);
+        playTone('triangle',317,118,.15,.07,0);
+        break;
+      case 'dock':
+        playTone('sine',240,1100,.22,.089,0);
+        playNoise(.41,.09,'bandpass',181,1750,.025);
+        break;
+      case 'clamp':
+        foley('plate',.173,.82);
+        playNoise(.49,.13,'bandpass',2920,647,.05);
+        playTone('sine',128,44,.22,.145,.046);
+        break;
+      case 'ignition':
+        playNoise(1.77,.36,'lowpass',108,1780,0);
+        playTone('sine',29,63,1.34,.19,.07);
+        playNoise(1.22,.21,'bandpass',1140,370,.28);
+        break;
+      case 'thrust':
+        // Partially overlapping envelopes sustain a rumble even at 1x.
+        playNoise(.54,.157,'lowpass',512,128,0);
+        playNoise(.38,.062,'bandpass',1150,246,.058);
+        playTone('sine',57,44,.49,.068,.043);
+        break;
+      case 'stageSep':
+        foley('plate',.18,.83);
+        playNoise(.78,.26,'lowpass',3683,180,.08);
+        playTone('sine',180,36,.74,.153,.05);
+        playNoise(.89,.115,'highpass',650,3090,.18);
+        break;
+      case 'acquire':
+        playTone('sine',1177,545,.37,.077,.05);
+        playTone('sine',735,1470,.36,.052,.34);
+        break;
+      case 'hatchOpen':
+        foley('plate',.113,1.21);
+        playNoise(.89,.123,'bandpass',3700,760,.12);
+        playTone('sine',260,960,.63,.067,.132);
+        break;
+      case 'reentry':
+        playTone('sine',194,38,.62,.147,0);
+        playNoise(1.21,.24,'lowpass',2400,175,.02);
+        playNoise(1.46,.16,'bandpass',493,2630,.09);
+        break;
       case 'course':
         playNoise(.19,.08,'bandpass',270,1450,0);
         playTone('triangle',257,588,.19,.069,.04);
