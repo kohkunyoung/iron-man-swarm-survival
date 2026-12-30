@@ -115,7 +115,7 @@ window.IronGame.Stages = (function () {
     usa_burke: 'art/usa_burke.webp', usa_hornet: 'art/usa_hornet.webp',
     usa_raptor: 'art/usa_raptor.webp', usa_valkyrie: 'art/usa_valkyrie.webp',
     usa_cargo: 'art/usa_cargo.webp', kizaruReaction: 'art/kizaru-reaction.webp', gojoReaction:'art/gojo-reaction.webp',
-    usa_raider: 'art/usa_raider.webp', usa_ford: 'art/usa_ford.webp',
+    usa_raider: 'art/usa_raider.webp', usa_ford: 'art/usa_ford.webp', fordGun:'art/ford_gun.webp',
     jpn_izumo: 'art/jpn_izumo.webp', jpn_asev: 'art/jpn_asev.webp',
     chn_sichuan: 'art/chn_sichuan.webp', chn_fujian: 'art/chn_fujian.webp',
     rus_nakhimov: 'art/rus_nakhimov.webp', rus_belgorod: 'art/rus_belgorod.webp',
@@ -180,7 +180,7 @@ window.IronGame.Stages = (function () {
       if (!us && branchNeedsGun(map,sector)) add(map.gunHull);
       const branch=map.sectors.indexOf(sector);
       if (us) {
-        if (branch===1) {add('whiteout');add('horizon');}
+        if (branch===1) {add('whiteout');add('horizon');add('fordGun');}
         add('usa_cargo');
         if (branch===3) add((suit||'kizaru')+'Reaction');
         for (const key of usAssets[branch]) add(key);

@@ -387,9 +387,13 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
 
   function runwayDamage(g,s) {
     for (const {side,x,head,at} of s.arrival.towers || []) {
-      const t=s.clock-at,fall=smooth(t/.64);
+      const t=s.clock-at, wind=smooth((t+.43)/.43);
+      // Short flex at the footing, shear at the crossbar, then a free fall.
+      const flex=side*(wind*.023+Math.sin(25*t)*wind*.012+
+        (t>0?.1*Math.exp(-4*t)*Math.sin(19*t):0));
       g.save();g.translate(x,head);
-      g.globalAlpha=smooth(s.clock/.28)*(1-smooth((s.clock-2.69)/.42));
+      g.globalAlpha=smooth(s.clock/.28)*(1-smooth((s.clock-2.85)/.34));
+      g.translate(0,68);g.rotate(flex);g.translate(0,-68);
       // Footing and bolted bracing below the shear line.
       g.fillStyle='#070d21a6';g.fillRect(-18,74,45,19);
       for (let i=0;i<3;i++) {
@@ -404,10 +408,16 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
         }
       }
       g.save();
-      const u=sat(t/.83);
-      g.translate(side*41*u,88*u*u);
-      g.rotate(side*(.02*Math.sin(16*s.clock)+fall*(s.reduced?.7:1.95)));
-      g.globalAlpha*=1-smooth((u-.59)/.41);
+      const u=sat((t-.042)/.58), bounce=sat((t-.622)/.24);
+      const shift=side*(22*u+4*bounce), landing=78*u*u-19*u-9*Math.sin(bounce*Math.PI);
+      g.translate(shift,landing);
+      g.rotate(side*(.13*sat(t/.042)+1.42*u+.31*u*u+.14*Math.sin(bounce*Math.PI)));
+      if (t>0) {
+        g.save();
+        g.globalAlpha*=1-smooth(t/.14);
+        ray(g,-7,0,6,23,2,'#fff5a3');
+        g.restore();
+      }
       for(const d of [-1,1]) {
         ray(g,7*d,1,6*d,-33,6,'#242438');ray(g,7*d,1,6*d,-33,2,'#c0c8d2');
         ray(g,6*d,-31,-6*d,0,3,'#443c42');
@@ -415,11 +425,12 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
       for (let i=0;i<2;i++) {
         g.fillStyle=i?'#edac45':'#262538';g.fillRect(-23,-38+i*3,46,9-i*6);
       }
+      // The powered lights die before the broken assembly hits the ground.
       if (side>0) {
         g.fillStyle='#1a1a30';g.fillRect(-19,-57,38,20);
         for(let i=0;i<4;i++) {
           g.fillStyle='#b69c72';g.fillRect(i*9-17,-55,7,15);
-          g.fillStyle='#ffdf8f';g.fillRect(i*9-16,-53,5,11);
+          g.fillStyle=t>.032+i*.024?'#464657':'#ffdf8f';g.fillRect(i*9-16,-53,5,11);
         }
         ray(g,0,-55,0,-73,3,'#212134');
       } else {
@@ -428,11 +439,35 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
         for (let i=-1;i<=1;i++) ray(g,-11,-49+6*i,10,-49+6*i,1,'#545578');
         ray(g,0,-62,0,-73,3,'#202231');
       }
-      circle(g,0,-73,6,'#f3231e88');circle(g,0,-73,3,s.clock%.5>.2?'#fff49a':'#ff4138');
+      if (t<.06) {
+        circle(g,0,-73,6,'#f3231e88');circle(g,0,-73,3,s.clock%.5>.2?'#fff49a':'#ff4138');
+      }
       g.restore();
       if (t>=0 && t<1.08) {
         g.save();
-        if (t<.58) blast(g,t*1.26,58,false,s.reduced);
+        // The advancing blade throws a tangential fan of hot metal.
+        if (t<.34) {
+          const f=t/.34;
+          g.save();g.globalAlpha*=(1-f)**2;
+          if(t<.09) circle(g,0,0,13*(1-f),'#fff6b4');
+          for(let i=0;i<(s.reduced?5:23);i++) {
+            const a=(side>0?1.05:-1.75)+1.7*(seed(i)-.5);
+            const d=(27+seed(i+44)*103)*f, dx=Math.cos(a),dy=Math.sin(a);
+            ray(g,dx*d,dy*d+31*f*f,dx*(d+15),dy*(d+15)+31*f*f,2,'#ffb039');
+            ray(g,dx*d,dy*d+31*f*f,dx*(d+9),dy*(d+9)+31*f*f,1,'#fffad8');
+          }
+          g.restore();
+        }
+        if (t>.61) {
+          const a=sat((t-.61)/.47);
+          for(let i=0;i<11;i++) {
+            const px=side*31+(seed(i+2)-.5)*(28+110*a),py=70-seed(i)*42*a;
+            const r=9+a*28, dust=g.createRadialGradient(px,py,0,px,py,r);
+            dust.addColorStop(0,'#f8cf92');dust.addColorStop(1,'#bf794700');
+            g.globalAlpha=.79*(1-a);circle(g,px,py,r,dust);
+          }
+        }
+        g.globalAlpha=smooth(s.clock/.28)*(1-smooth((s.clock-2.85)/.34));
         const count=s.reduced?6:29;
         for (let i=0;i<count;i++) {
           const age=t/(.5+seed(i)*.56);
@@ -696,12 +731,14 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
     g.drawImage(ship,-w/2,-h/2,w,h);
     // The radar dome sits above the spinning rotor, at the sprite's center.
     g.save();
-    const phase=13*(t-.325*fall*u);
+    // Integrate the slowing rotor until the gearbox seizes at 0.63 s.
+    const spin=Math.min(fall,.63);
+    const phase=13*(t-fall+spin-spin*spin/1.26);
     g.rotate(phase);
     for (let i=0;i<4;i++) {
       g.rotate(Math.PI/2);
       const len=w*.91;
-      if (!reduced) for (let j=1;j<=5;j++) {
+      if (!reduced) for (let j=1;j<=5*(1-spin/.63);j++) {
         g.beginPath();g.arc(0,0,len*.91,-j*.106,-j*.106+.105);
         g.strokeStyle='rgba(194,206,185,'+(.15-j*.023)+')';g.lineWidth=17;g.stroke();
       }
@@ -985,13 +1022,47 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
       circle(g,x,y,r,D.THREAT,2.4);
     }
   }
+  function fordBeam(g,h,t,reduced) {
+    const {x0:x,y0:y,x1:xx,y1:yy,radius:r}=h;
+    const a=h.sighting?Math.PI/2-h.mount.turn:Math.atan2(yy-y,xx-x);
+    const len=Math.hypot(xx-x,yy-y);
+    g.translate(x,y);g.rotate(a);
+    if (!h.fired) {
+      g.fillStyle='#ff144726';g.fillRect(0,-r,len,2*r);
+      g.setLineDash([12,7]);g.lineDashOffset=-t*94;
+      for(const d of [-1,1]) ray(g,0,d*r,len,d*r,1.4,'#ff376b');
+      g.setLineDash([]);
+      ray(g,0,0,len,0,2,'#ff537a');
+      circle(g,0,0,5+3*t,'#ff2066');circle(g,0,0,2+3*t,'white');
+      if (!reduced) for(let i=0;i<9;i++) {
+        const u=(i*.41+t*2)%1, ang=i*2.4+.6*u, dist=38*(1-u);
+        ray(g,dist*Math.cos(ang),dist*Math.sin(ang),dist*.75*Math.cos(ang),dist*.75*Math.sin(ang),1.8,'#ffe0c7');
+      }
+    } else {
+      // A fixed outer envelope marks the actual lethal width. The hot core pulses.
+      const hot=reduced?.6:.5+.5*Math.sin(t*41);
+      const color=g.createLinearGradient(0,-r*1.65,0,r*1.65);
+      for(const [k,c] of [[0,'#ff145400'],[.19,'#ff0053ac'],[.2,'#ff1954'],[.36,'#ff83ba'],[.5,'#fff'],[.64,'#ff83ba'],[.8,'#ff1954'],[.81,'#ff0053ac'],[1,'#ff145400']]) color.addColorStop(k,c);
+      g.fillStyle=color;g.fillRect(0,-r*1.65,len,r*3.3);
+      ray(g,0,0,len,0,r*(.29+.23*hot),'#fffff4');
+      const flare=g.createRadialGradient(0,0,2,0,0,22+hot*5);
+      flare.addColorStop(0,'#fffde7');flare.addColorStop(.28,'#ff90ba');
+      flare.addColorStop(.43,'#ff235aaf');flare.addColorStop(1,'#ff145400');
+      circle(g,0,0,28,flare);circle(g,0,0,4+hot*2,'#fffce0');
+      if(!reduced) for(let i=0;i<20;i++){
+        const d=((seed(i)+t*1.58)%1)*len, y=(i%2?1:-1)*r*(.55+.69*seed(i+8));
+        ray(g,d,y,d+21,y,1.5,'#ffedf2');
+      }
+    }
+  }
   function signatures(g,s) {
     for (const h of s.hazards) {
-      if (!h.signature) continue;
+      if (!h.signature || h.pending) continue;
       const {x1:x,y1:y,radius:r}=h;
       const t=sat(h.fired?1-h.life/h.duration:1-h.warn/h.maxWarn);
       g.save();
-      if(h.full) heavy(g,h,t,s.reduced);
+      if (h.kind==='ion' && s.boss?.def.id==='usa_ford') fordBeam(g,h,t,s.reduced);
+      else if(h.full) heavy(g,h,t,s.reduced);
       else if (h.sonar) {
         if (h.fired) {
           circle(g,x,y,r,'#ff277751');
@@ -1283,5 +1354,5 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
     }
     g.globalAlpha=1;
   }
-  return {whiteout,payload,submarine,stealth,apache,rotorShade,tank,signatures,title,remains,explode,shake,depart,fade,approach,fireball};
+  return {blast,whiteout,payload,submarine,stealth,apache,rotorShade,tank,signatures,title,remains,explode,shake,depart,fade,approach,fireball};
 })(window.IronGame);

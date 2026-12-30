@@ -411,6 +411,60 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
       rect(x+a-2,y+4,4,15,'#d2e3f2');
     }
   }
+  function fordBattery(p,time,reduced) {
+    const art=Stages.hull('fordGun'), side=p.index?1:-1;
+    const m=window.IronGame.Campaign.fordMuzzle(p);
+    g.save();g.translate(p.x,p.y);
+    // Only filter this reduced mount, not the underlying pixel-art hull.
+    g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
+    g.fillStyle='#071020ba';g.beginPath();g.ellipse(1,5,24,16,0,0,tau);g.fill();
+    if (!p.dead) {
+      g.rotate(-m.turn);
+      if (art) {
+        // The gimbal pivot is at 49%, 34%. Lens center is 52% farther down.
+        g.drawImage(art,-30,m.length-40,61,47);
+      }
+      if (p.recoil>0) {
+        g.globalAlpha=p.recoil;
+        star(0,m.length,10,'#ffdc84');
+      }
+    } else {
+      const t=time-p.brokenAt;
+      // Scorched socket with a slowly cooling interior.
+      g.save();g.scale(1,.63);
+      ring(0,1,15,'#58454b',4);disc(0,1,13,'#130d1e');
+      ring(0,1,11,'#af4421',2);disc(0,1,6,'#ff6928');
+      // Leave torn pieces of the same housing around the burned-out center.
+      if (art) for (let i=0;i<7;i++) {
+        g.save();g.rotate(i*.9+side*.17);g.translate(0,16);
+        g.rotate(.35*sin(i*7));g.globalAlpha=.8;
+        g.drawImage(art,i%2?269:50,140+i*12,60,47,-6,-4,11,10);
+        g.restore();
+      }
+      g.restore();
+      for (let i=0;i<5;i++) {
+        const u=(time*1.42+i*.2)%1;
+        g.globalAlpha=(1-u)*.83;
+        disc(sin(u*5+i)*5+side*u*9,-u*33,4+u*10,i%2?'#382736':'#1b1627');
+      }
+      g.globalAlpha=1;
+      if (t<1.1) {
+        if(art && !reduced && t<.67) {
+          // Eject the armored shoulders in opposite directions.
+          for (const d of [-1,1]) {
+            g.save();g.globalAlpha=1-t/.67;
+            g.translate(d*(12+76*t),251*t*t-116*t);g.rotate(d*t*7);
+            g.drawImage(art,d===1?267:24,70,92,149,-7,-10,14,20);
+            g.restore();
+          }
+        }
+        US.blast(g,t,39,false,reduced);
+        g.translate(side*13,7);US.blast(g,t-.17,31,false,reduced);
+        g.translate(-side*22,-17);US.blast(g,t-.32,22,false,reduced);
+      }
+    }
+    g.restore();
+  }
   function drawUSABoss(b,ship,time,reduced) {
     if (b.cloak) { US.stealth(g,b,ship,reduced);return; }
     const {x,y,width:w,height:h}=b;
@@ -445,6 +499,11 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
     else if (b.def.pattern==='cannon') US.tank(g,b,ship);
     else g.drawImage(ship,round(x-w/2),round(y-h/2),round(w),round(h));
     for (const t of b.parts) for (const o of t.ports) {
+      if (carrier && t.index<2) {
+        fordBattery(t,time,reduced);
+        if (!t.dead) impact(t,o);
+        continue;
+      }
       if (t.dead) {
         disc(o.x,o.y,10,'#150f22');
         rect(o.x-5,o.y,10,3,'#ff662a');
@@ -459,7 +518,6 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
           rect(o.x+i*r,o.y+j*r-1,-i*7,3,color);
         }
       } else {
-        if (carrier && t.index<2) deckGun(o.x,o.y);
         disc(o.x,o.y,5,'#200b30'); disc(o.x,o.y,3,color); rect(o.x-1,o.y-2,2,3,'white');
       }
       if (b.timer<.2 && !core && b.def.pattern!=='cannon') star(o.x,o.y,10,color);

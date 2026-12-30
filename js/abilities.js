@@ -18,7 +18,10 @@ window.IronGame.Abilities = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, R
     s.ray=null;
     T.clear(s);
     T.effect(s,'wave',s.player.x,s.player.y,s.suit.color,span*.92,.62);
-    if (s.suit.id==='kizaru') G.area(s,s.player,span,1800);
+    if (s.suit.id==='kizaru') {
+      s.shots=s.shots.filter(shot=>shot.kind!=='ray');
+      G.area(s,s.player,span,1800);
+    }
     else {
       s.ultimateTick=1.82;
       // A domain covers the battlefield, including submerged and cloaked targets.

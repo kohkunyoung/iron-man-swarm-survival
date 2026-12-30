@@ -406,7 +406,8 @@ test('주포 예고 후 발사, 포드 사출대 및 B-21 교차탄의 개별 �
   C.salvo(sea,carrier);
   assert.ok(!sea.enemies.some(e=>e.launched));
   assert.ok(!sea.bullets.some(b=>b.x===carrier.parts[0].x));
-  assert.ok(sea.bullets.some(b=>b.x===carrier.parts[1].x && b.y===carrier.parts[1].y+19));
+  const fordPort=C.fordMuzzle(carrier.parts[1]);
+  assert.ok(sea.bullets.some(b=>b.x===fordPort.x && b.y===fordPort.y));
   const air=usaEncounter(2);
   const wing=boss(air,air.waveSeed);
   wing.deck=['pincer'];
@@ -562,7 +563,7 @@ test('US English runtime strings and four distinct stereo defeat buffers',()=>{
   assert.deepEqual(starts.map(m=>m.duration),[3.2,4,5.5]);
   assert.equal(title.duration,16);
   const rms=(v)=>Math.sqrt(v.reduce((a,b)=>a+b*b,0)/v.length);
-  for (const clip of buffers.concat(title,music,starts)) {
+  for (const clip of buffers.concat(title,music,starts,synth.brakeRotor(ctx),synth.abrams(ctx))) {
     const L=clip.getChannelData(0),R=clip.getChannelData(1);
     assert.ok(rms(L)>.02 && rms(R)>.02);
     assert.notDeepEqual(L,R);
@@ -2000,4 +2001,46 @@ test('포드 사출대는 기체를 갑판에 고정하고 발진한 뒤에만 �
   assert.equal(waiting.length,2);
   T.hit(s,b.parts[2],1e6);C.advance(s,.1);
   assert.ok(waiting.every(e=>e.dead) && !a.dead && !z.dead);
+});
+
+test('P1~10 팔척경곡옥은 기존 광선을 걷고 250발만 발사한 뒤 자동 사격으로 복귀한다',()=>{
+  for(let power=1;power<=10;power++) {
+    const s=fresh('kizaru',1);
+    s.sp=40;s.fire=0;s.power=power;
+    G.update(s,1/120);
+    const firing=()=>s.ray || s.shots.some(b=>b.kind==='ray');
+    assert.ok(firing());
+    assert.ok(A.use(s,3));
+    while(s.ultimateTime>0) {
+      assert.ok(!firing());
+      G.update(s,1/120);
+      assert.ok(!firing());
+      A.update(s,1/120);
+    }
+    assert.equal(s.ultimateShots,250);
+    for(let i=0;i<16;i++) G.update(s,1/120);
+    assert.ok(firing());
+  }
+});
+
+test('포드 양쪽 이온포는 2차 예고를 기다리고 포구에서만 발사하며 파괴된 쪽은 즉시 끊긴다',()=>{
+  const s=usaEncounter(1),b=boss(s,'usa_ford');
+  b.deck=['rage'];s.fire=s.player.safe=10;
+  C.salvo(s,b);
+  assert.equal(s.hazards.filter(h=>!h.pending).length,2);
+  C.advance(s,1.3);
+  for(const h of s.hazards.filter(h=>h.fired)) {
+    const m=C.fordMuzzle(h.mount);
+    assert.deepEqual([h.x0,h.y0],[m.x,m.y]);
+    assert.ok(Math.abs(Math.atan2(h.x1-m.x,h.y1-m.y)-m.turn)<.001);
+  }
+  assert.equal(s.hazards.filter(h=>h.fired).length,2);
+  T.hit(s,b.parts[0],1e6);
+  assert.ok(s.hazards.every(h=>h.mount===b.parts[1]));
+  assert.equal(b.parts[0].brokenAt,s.time);
+  C.advance(s,.91);
+  assert.equal(s.hazards.length,1);
+  assert.ok(s.hazards[0].fired && !s.hazards[0].pending);
+  T.hit(s,b.parts[1],1e6);
+  assert.equal(s.hazards.length,0);
 });

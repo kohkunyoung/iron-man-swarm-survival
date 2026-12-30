@@ -313,12 +313,12 @@ window.IronGame.Arsenal = (function ({Data:D, Audio:A, Tactics:T}) {
   }
   function update(s,dt) {
     if (s.review) return;
-    if (T.charging(s) || (s.suit.tech && s.ultimateTime)) { fly(s,dt);return; }
+    if (T.charging(s) || ((s.suit.tech || s.suit.id==='kizaru') && s.ultimateTime)) { fly(s,dt);return; }
     s.fire-=dt;
     const fire=s.fire<=0;
     if (fire) s.fire+=s.suit.interval;
     if (s.suit.id==='kizaru' && s.power>=D.SEEKER) {
-      if (!s.ultimateTime && !s.skills.some(c=>c.id==='strike' && c.elapsed<.52)) guided(s,fire);
+      if (!s.skills.some(c=>c.id==='strike' && c.elapsed<.52)) guided(s,fire);
       else s.ray=null;
     } else {
       s.ray=null;

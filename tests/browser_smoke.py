@@ -251,7 +251,7 @@ def check_ui(page, url):
       for (const id of ['usa_abrams','usa_ford','usa_raider']) {
         await hear(s.sector.title);
         await artReady(s.sector.art,s.sector.midboss,id,'battery','usa_units','combat','elements','badges');
-        if (id==='usa_ford') await artReady('outlet','usa_ocean','usa_deck','foam');
+        if (id==='usa_ford') await artReady('outlet','usa_ocean','usa_deck','foam','fordGun');
         if (id==='usa_raider') await artReady('usa_bomb','usa_impact');
         s.player.safe=120;
         C.advance(s,.6); tick();
@@ -358,6 +358,15 @@ def check_ui(page, url):
           if (!s.hazards.some(h=>h.kind==='carrier' && !h.fired)) throw Error('Laser warning');
           C.advance(s,1.15);tick();
           if (!s.hazards.some(h=>h.kind==='carrier' && h.fired)) throw Error('Missing reactor beam');
+          s.hazards=[];s.boss.deck=['rage'];C.salvo(s,s.boss);
+          C.advance(s,1.25);draw();
+          if (s.hazards.filter(h=>h.fired && h.kind==='ion').length!==2) throw Error('Twin beams');
+          IronGame.Tactics.hit(s,s.boss.parts[0],1e6);
+          C.advance(s,.12);draw();
+          if(s.hazards.some(h=>h.mount===s.boss.parts[0])) throw Error('Disabled port');
+          C.advance(s,.85);draw();
+          IronGame.Tactics.hit(s,s.boss.parts[1],1e6);
+          C.advance(s,.28);draw();
         }
         if (id!=='usa_ford') {
           const wanted=h=>id==='usa_abrams'?h.direct:h.signature;

@@ -210,10 +210,14 @@ window.IronGame = window.IronGame || {};
   // bounded. Trim a soft tail on every slice and track it for pause / seek.
   const playing=new Map();
   function foley(key,volume,rate=1,delay=0,skip=0,group='combat') {
-    const cut=window.IronGame.Foley?.[key];
-    if (!banks.foley || !cut || skip>=cut[1] || muted || document.hidden || !unlocked) return false;
+    if (!ctx || muted || document.hidden || !unlocked) return false;
+    const reel=window.IronGame.Foley?.[key];
+    const buffer=reel?banks.foley:banks[key];
+    if (!buffer) return false;
+    const cut=reel || [0,buffer.duration];
+    if (skip>=cut[1]) return false;
     const sound=ctx.createBufferSource(), bus=ctx.createGain();
-    sound.buffer=banks.foley;
+    sound.buffer=buffer;
     sound.playbackRate.value=rate;
     const when=ctx.currentTime+delay, length=cut[1]-skip;
     bus.gain.setValueAtTime(volume,when);
@@ -642,7 +646,12 @@ window.IronGame = window.IronGame || {};
       foley(name,volume,pitch*pace,Math.max(0,start/pace),Math.max(0,-start*pitch),'defeat');
     }
     layer(.016,contact[kind]?.[0]||'plate',.47,.86);
-    if (kind==='rotor') {
+    if (id==='usa_apache') {
+      banks.brakeRotor ||= window.IronGame.Synthesis.brakeRotor(ctx);
+      layer(0,'brakeRotor',.92,1/shape);
+      layer(0,'brake',.59,1.36);
+      layer(.61,'plate',.47,.76);
+    } else if (kind==='rotor') {
       layer(.01,'stall',.48,1.29);layer(.44,'skin',.41,.72);
     } else if (kind==='sub') {
       layer(.04,'depth',.44,.71);layer(.34,'spray',.56,1.11);
@@ -711,8 +720,17 @@ window.IronGame = window.IronGame || {};
   }
 
   // Short attack cues share the effects volume.
-  function signature(kind) {
+  function abramsShot() {
+    banks.abrams ||= window.IronGame.Synthesis.abrams(ctx);
+    const rate=1+.042*Math.sin(ctx.currentTime*13);
+    foley('abrams',.89,rate);
+    foley('bore',.43,rate);
+    foley('plate',.37,rate*.72,.092);
+    foley('thunder',.22,rate*.91,.145);
+  }
+  function signature(kind,bore=false) {
     if (!canPlay('pattern-'+kind,100)) return;
+    if (bore) return abramsShot();
     switch (kind) {
       case 'emals':
         playTone('sine',130,1870,.19,.14,0);
@@ -908,7 +926,16 @@ window.IronGame = window.IronGame || {};
       playTone('triangle',2910,1180,.078,.055,.024);
       return;
     }
+    if (kind==='rupture') {
+      foley('rupture',.56,1.32);
+      foley('plate',.38,.86,.094);
+      foley('burst',.42,1.31,.186);
+      return;
+    }
     if (kind==='mast') {
+      foley('plate',.43,1.39);
+      foley('skin',.38,1.22,.145);
+      foley('crush',.49,.84,.61);
       foley('gravel',.55,1.22);
       playNoise(.34,.26,'bandpass',5600,215,0);
       playTone('triangle',721,95,.21,.21,0);
@@ -971,6 +998,7 @@ window.IronGame = window.IronGame || {};
       foley('beam',.53,1.28);
       playTone('sawtooth',223,71,.23,.089,0);
     } else if(cue==='fire') {
+      if (def.id==='usa_abrams') return abramsShot();
       foley('plate',.62,.92);foley('rupture',.47,.97,.04);
       playNoise(.41,.38,'lowpass',1800,65,.01);
       playTone('sine',153,39,.49,.39,.055);

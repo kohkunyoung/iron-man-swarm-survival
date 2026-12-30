@@ -264,5 +264,38 @@ window.IronGame.Synthesis=(function() {
       }
     });
   }
-  return {title,defeat,sector,approach,rotor};
+  function brakeRotor(ctx) {
+    return render(ctx,1.35,false,(layer,air,tone)=>{
+      // Integrate falling rpm: increasingly widely spaced blade passes up to lock.
+      for(let i=0;i<6;i++) {
+        const at=.75*(1-Math.sqrt(1-i/6));
+        const pitch=1-at/.87;
+        tone(at,.112,.49,pitch*.35,142*pitch,51,2.7);
+        air(at,.134,.72,-pitch*.35,1840*pitch,138,.009);
+      }
+      layer(0,.75,.16,0,(t,u)=>Math.sin(tau*(455*t-281*t*t))*(1-u*u));
+      air(.18,.57,.45,-.1,4110,450,.19);
+      for (const hz of [1273,1850,2641]) tone(.62,.19,.106,.1,hz,hz*.65,5);
+      air(.625,.25,.67,.1,2700,180);
+      tone(.63,.36,.58,0,156,49);
+    });
+  }
+  function abrams(ctx) {
+    return render(ctx,1.96,false,(layer,air,tone)=>{
+      // Muzzle crack, pressure front, carriage recoil, then scattered field returns.
+      air(0,.085,2.5,.05,12000,1100,.033);
+      air(.006,.44,2.9,0,2100,94);
+      tone(.003,.38,1.08,.02,152,44,3.6);
+      tone(.021,.58,.54,-.02,89,35,4.8);
+      for(const at of [.086,.186]) {
+        air(at,.146,.61,.22,3750,460,.065);
+        for(const f of [356,674,1102]) tone(at,.145,.13,.17,f,f*.78,6);
+      }
+      for(let i=0;i<15;i++) {
+        const at=.102+.047*i+.021*Math.sin(13*i), pan=.68*Math.sin(i*4);
+        air(at,1.14,.54*Math.exp(-i*.145),pan,920-i*48,79,.011);
+      }
+    });
+  }
+  return {title,defeat,sector,approach,rotor,brakeRotor,abrams};
 })();
