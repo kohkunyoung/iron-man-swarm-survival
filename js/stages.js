@@ -226,7 +226,8 @@ window.IronGame.Stages = (function () {
   async function preload(map,index,chart,suit,part,signal,progress) {
     const sector=map.sectors[index];
     const keys=new Set([chart,suit+'Flight','combat','blast','flare','badges','techniques','sunburst','yasakani']);
-    if ([7,8,9].includes(part)) {
+    if ([7,8,9,10].includes(part)) {
+      if (part===10) keys.add('wreck');
       for (const k of crossings[index]) keys.add(k);
       if (index===3) for (const k of ['usa_orbit','usa_zone03','usa_dawn','usa_sky']) keys.add(k);
     }

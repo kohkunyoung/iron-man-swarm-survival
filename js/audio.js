@@ -951,6 +951,15 @@ window.IronGame = window.IronGame || {};
         playNoise(.89,.123,'bandpass',3700,760,.12);
         playTone('sine',260,960,.63,.067,.132);
         break;
+      case 'heatRush':
+        playNoise(.59,.11,'bandpass',490,2160,0);
+        playNoise(.54,.13,'lowpass',3070,372,.43);
+        playTone('sine',128,46,.41,.069,.46);
+        break;
+      case 'cloudBreak':
+        playNoise(.53,.13,'highpass',620,2400,0);
+        playNoise(.55,.105,'lowpass',1440,230,.27);
+        break;
       case 'reentry':
         playTone('sine',194,38,.62,.147,0);
         playNoise(1.21,.24,'lowpass',2400,175,.02);

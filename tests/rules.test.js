@@ -1081,11 +1081,9 @@ function finishMid(s,id=s.sector.midboss) {
   T.hit(s,c,1e8);
   if (s.boss.breakAway) C.advance(s,D.REAR_CUT+.04);
   T.hit(s,c,1e8);
-  C.advance(s,1.53);finishFlight(s);
-  if (id==='usa_x37b') {
-    assert.equal(s.phase,'reentry');
-    C.advance(s,s.space.descent);
-  }
+  C.advance(s,1.53);
+  if (id==='usa_x37b') assert.equal(s.phase,'reentry');
+  finishFlight(s);
 }
 function clearOrbit(s) {
   assert.ok(s.space && !s.aloft);
@@ -1619,7 +1617,7 @@ test('Dev mode는 각 지점으로 즉시 이동하고 아군 무기와 피해·
   const s=C.start(save,{review:true,encounter:1,part:1,pace:1});
   assert.equal(s.waveSeed,'usa_sub');assert.equal(C.section(s),stop(s,1,1));
   assert.equal(s.phase,'approach');assert.equal(s.cutIns,true);
-  assert.equal(C.stops(s),25);
+  assert.equal(C.stops(s),26);
   for (const [i,t] of C.reviewRoute(s.map).entries()) {
     assert.ok(C.jump(s,i));
     assert.equal(C.section(s),i);assert.equal(s.encounter,t.branch);
@@ -1628,8 +1626,8 @@ test('Dev mode는 각 지점으로 즉시 이동하고 아군 무기와 피해·
     else if (t.flight) assert.equal(s.passage.id,t.flight.id);
     else assert.equal(s.phase,'wave');
   }
-  assert.ok(C.jump(s,24) && s.waveSeed==='usa_af1' && C.section(s)===24);
-  for (const n of [-1,.5,25,Infinity]) assert.equal(C.jump(s,n),false);
+  assert.ok(C.jump(s,25) && s.waveSeed==='usa_af1' && C.section(s)===25);
+  for (const n of [-1,.5,26,Infinity]) assert.equal(C.jump(s,n),false);
   assert.ok(!C.jump(fresh(),4));
   C.jump(s,stop(s,1,1));
   const x=s.player.x;
@@ -1684,7 +1682,7 @@ test('시연은 마지막부터 첫 구간까지 역순으로 이동하며 직�
     assert.equal(s.pace,2);
     assert.ok(!s.strike && !s.wreck && !s.falling && !s.hazards.length && !s.bullets.length);
     assert.ok(!s.victory && !s.settlements && !s.summary);
-    if(i===24) {
+    if(i===25) {
       for(let t=0;t<500 && s.phase!=='clear';t++) C.advance(s,.1);
       assert.equal(s.phase,'clear');
     } else C.advance(s,3);
@@ -1798,7 +1796,7 @@ test('국제 전장 공통 좌표를 쓰는 보스는 기체 회전 중에도 �
 
 // Start every move with an empty field. A lingering bullet from an earlier
 // attack must not count as evidence that the requested pattern actually fires.
-test('최고 배속에서 697개 바로가기가 실사격 또는 조종 구간으로 연결된다',()=>{
+test('최고 배속에서 698개 바로가기가 실사격 또는 조종 구간으로 연결된다',()=>{
   const armed=s=>s.bullets.length>0 || s.hazards.some(h=>h.launched || h.fired);
   const original=Math.random;
   let seed=2880;
@@ -3628,13 +3626,13 @@ function crossing(branch,sortie=0,review=false,pace=1,rain=false) {
   return s;
 }
 
-test('미국은 병과별 퇴장 없이 12기와 비행 네 구간, 마지막 정산 한 번으로 구성된다',()=>{
+test('미국은 병과별 퇴장 없이 12기와 비행 다섯 구간, 마지막 정산 한 번으로 구성된다',()=>{
   const s=crossing(0,0,true);
   const route=C.reviewRoute(s.map);
-  assert.equal(C.stops(s),25);
+  assert.equal(C.stops(s),26);
   assert.deepEqual(route.map(t=>t.flight?.id||t.id).filter(Boolean),[
     'usa_apache','usa_abrams','inlet','usa_sub','usa_ford','pursuit','usa_raptor_mid',
-    'usa_blackbird','usa_nighthawk','usa_raider','lights','usa_fury','orbit','usa_x37b','usa_f47','usa_af1'
+    'usa_blackbird','usa_nighthawk','usa_raider','lights','usa_fury','orbit','usa_x37b','reentry','usa_f47','usa_af1'
   ]);
   for (const k of [4,9,16,19]) {
     for(const at of [k,k+1,k-1,k]) {
@@ -3853,7 +3851,7 @@ test('고속 조종 중 선체를 가로지른 잔해만 충격을 주고 위성
 
 test('미국 연속 비행의 기록은 이전 코스와 분리하고 예전 저장값을 덮지 않는다',()=>{
   const key='USA/kizaru/STANDARD';
-  const save=P.load({selectedStage:1,selectedSuit:'kizaru',clearTimes:{[key]:407,[key+'/orbit']:514},
+  const save=P.load({selectedStage:1,selectedSuit:'kizaru',clearTimes:{[key]:407,[key+'/orbit']:514,[key+'/orbit2']:541},
     sectorBests:{[key]:{0:8840}},credits:153,records:{kizaru:{wins:7}}});
   assert.equal(P.best(save),0);
   const s=C.start(save);
@@ -3861,6 +3859,7 @@ test('미국 연속 비행의 기록은 이전 코스와 분리하고 예전 저
   P.bank(s,save);
   assert.equal(P.best(save),512);
   assert.equal(save.clearTimes[key],407);assert.equal(save.clearTimes[key+'/orbit'],514);
+  assert.equal(save.clearTimes[key+'/orbit2'],541);assert.equal(save.clearTimes[key+'/orbit3'],512);
   assert.equal(save.sectorBests[key][0],8840);
   assert.equal(s.splits[0].delta,null);
   assert.equal(save.records.kizaru.wins,8);
@@ -3971,10 +3970,57 @@ test('X-37B 직행과 일반 출격 모두 귀환은 격추 후 한 번만 시�
     C.advance(s,.08);
     assert.equal(s.phase,'reentry');
     assert.ok(!A.use(s,0) && !s.shots.length && !s.hazards.length);
-    C.advance(s,2.94);
+    assert.ok(s.passage.wreck);finishFlight(s);
     assert.ok(!s.space && s.aloft && !s.passage && s.midDefeated);
     assert.equal(s.chart,expected);assert.equal(s.waveSeed,'usa_f47');
     assert.ok(!s.settlements && s.next>=idx && s.clock<s.sector.midAt+.2);
     if(!review) assert.ok(s.sp>=85);
+  }
+});
+
+test('재진입은 여섯 경로에서 잔해 네 무리를 피해 귀환하고 시연 재생과 일시정지를 지원한다',ctx=>{
+  const width=D.WIDTH,height=D.HEIGHT;
+  ctx.after(()=>{D.WIDTH=width;D.HEIGHT=height;});
+  const routes=new Set();
+  for(const [w,h] of [[420,740],[420,940],[1480,740]]) {
+    D.WIDTH=w;D.HEIGHT=h;
+    for(let i=0;i<6;i++) {
+      const s=crossing(3,i,true);
+      C.jump(s,22);
+      const f=s.passage;
+      routes.add(f.bands.map(b=>b.gap).join());
+      assert.equal(f.id,'reentry');assert.equal(C.section(s),22);
+      C.advance(s,2);
+      s.mode='paused';const before=f.age;C.advance(s,4);assert.equal(f.age,before);
+      s.mode='playing';finishFlight(s);
+      assert.equal(f.count,4);
+      assert.equal(C.section(s),23);assert.ok(s.aloft && !s.space);
+      assert.ok(!s.sp && !s.traces.length);
+      C.jump(s,22);assert.deepEqual(s.passage.bands.map(b=>b.gap),f.bands.map(b=>b.gap));
+    }
+  }
+  assert.equal(routes.size,6);
+});
+
+test('재진입 고속 드래그 교차와 장식 불꽃을 구분하고 충돌은 무리당 한 번만 정산한다',()=>{
+  for (const [hits,sp] of [[0,0],[1,0],[4,53],[0,148]]) {
+    const s=crossing(3,2,true);
+    C.jump(s,22);s.review=false;s.sp=sp;
+    const f=s.passage,start=s.lives;
+    for(const [i,b] of f.bands.entries()) {
+      T.move(s,D.WIDTH*b.gap-s.player.x,120);
+      const n=b.gap<.5?b.pieces.at(-2):b.pieces[1];
+      C.advance(s,n.at-f.age);
+      if (i<hits) T.move(s,b.gap<.5?D.WIDTH:-D.WIDTH,0);
+      C.advance(s,.44);
+      assert.equal(!!b.hit,i<hits);
+    }
+    C.advance(s,.7);
+    assert.ok(f.manual && f.done && s.passage);
+    finishFlight(s);
+    assert.equal(s.lives,start);assert.equal(s.misses,0);
+    const reward=Math.min(150-sp,4*(4-hits));
+    assert.equal(s.sp,sp+reward);
+    assert.deepEqual(s.traces,[{id:'reentry',score:4-hits,goal:4,reward}]);
   }
 });

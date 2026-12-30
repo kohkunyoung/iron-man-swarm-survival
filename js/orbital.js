@@ -43,7 +43,7 @@ window.IronGame.Orbital=(function({Data:D,Tactics:T,Audio:A}) {
   function begin(s,next,f,duel) {
     const duration=27;
     return {next,origin:f?.orbit || (s.sortie%3===1?'usa_zone03':'usa_orbit'),
-      duration,descent:2.9,time:duel?duration:0,age:duel?duration:0,cursor:duel?events.length:0,
+      duration,time:duel?duration:0,age:duel?duration:0,cursor:duel?events.length:0,
       mirror:s.review?s.sortie%2:Math.random()<.5};
   }
   // A live link is a segment between two moving lenses, not a line across

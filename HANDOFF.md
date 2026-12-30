@@ -2,7 +2,15 @@
 
 ## 현재 최신 상태
 
-**v9.7.1** · 기준 커밋 5294fd6. 사용자 지시로 미국과 키자루만 공개한다. 잠긴 42개 국가와 파일럿 6명의 콘텐츠는 작업하지 않는다. 새 공개 지시 전까지 일반 출격과 개발자 모드 모두 잠금을 유지한다.
+**v9.7.2** · 기준 커밋 ec7e02e. 사용자 지시로 미국과 키자루만 공개한다. 잠긴 42개 국가와 파일럿 6명의 콘텐츠는 작업하지 않는다. 새 공개 지시 전까지 일반 출격과 개발자 모드 모두 잠금을 유지한다.
+
+## [Codex] v9.7.2 X-37B 격추 후 대기권 재진입
+
+- Data.META.version은 9.7.2다. 미국에서 X-37B가 격추되면 1.48초 뒤 reenter가 Passage.begin에 Passage.reentry를 전달한다. 이때 s.phase는 reentry이고 s.space와 s.passage가 함께 존재한다. 전용 하강 시계는 제거했다. 복귀 순간까지 s.space.time은 고정하고 s.passage.age로 비행과 시각을 진행한다.
+- 10.4초 동안 고도는 자동으로 변하고 좌우를 직접 조종한다. 여섯 경로 중 하나를 골라 네 무리를 배치한다. Passage.fragment에서 그리기와 충돌 위치를 함께 산출한다. 불꽃과 연기는 연출용이다. 8.87초에 무사 통과한 무리당 4 SP씩 최대 16 SP를 한 번만 정산한다. 잔기와 화력은 유지한다. finishCrossing은 f.next를 복구하고 대서양 편대전 18.5초 지점으로 돌아간다.
+- OrbitalArt.fall과 Horizon.descent는 Horizon.breakup을 공유한다. usa_x37b의 날개·동체와 wreck의 불꽃, usa_clouds의 구름을 재사용한다. 새 외부 파일은 없다. heatRush와 cloudBreak는 Web Audio 합성 효과음이다.
+- 스크립트 31개, DOM ID와 캐시 각 94개다. 기존 review-parts에 버튼 한 개를 추가했다. Dev mode → Cape → Reentry는 part 10, section 22다. 전체 시연은 26개 지점이다. 대서양과 F-47, 마지막 교전은 section 23·24·25다. 미국·키자루의 새 기록은 /orbit3에 보관하고 이전 /orbit2 등은 그대로 둔다.
+- 규칙 테스트 159개와 COLLAB_VERIFY_OK, Chromium·Firefox의 미국 캠페인 완주 및 오프라인 ZIP의 격추부터 복귀까지 확인했다. 다음 확인은 실제 휴대폰의 2× 조작 감도와 구름이 겹칠 때의 프레임 유지다.
 
 ## [Codex] v9.7.1 미국 저궤도 편대와 X-37B 보스전
 

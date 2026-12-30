@@ -38,6 +38,7 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A}) {
     if (s.mode !== 'playing' || s.boss?.turnCut || s.falling?.rear || returning(s) || charging(s) || s.strike || s.hitStop?.terminal || s.phase==='flyby' || (s.phase==='approach' && s.waveSeed==='usa_af1') || s.phase==='depart' || s.wreck?.age<.10) return;
     if(s.passage) {
       s.passage.manual=true;
+      if (s.passage.id==='reentry') dy=0;
       // Keep lateral steering live during ascent but do not allow the pilot
       // to leave the ship between boarding and recovery.
       if(s.passage.id==='orbit') {

@@ -590,6 +590,7 @@ input[type=checkbox] {width:21px; height:21px}
   filter:drop-shadow(0 3px 2px #010513);
 }
 #flight-brief[data-route=inlet] i {background-position:right bottom}
+#flight-brief[data-route=reentry] i {background:var(--wreck-art) center / contain no-repeat;transform:rotate(27deg);filter:drop-shadow(-3px -4px 4px #ff7728)}
 #flight-brief[data-route=orbit] i {background-position:left top}
 #flight-brief[data-route=lights] i {background:var(--lamp-art) 66.667% center / 400% 100% no-repeat}
 #flight-op {font:400 clamp(10px,3vw,13px)/1 var(--display);letter-spacing:.035em;color:var(--accent)}

@@ -360,7 +360,12 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
   function finishCrossing(s) {
     const f=s.passage;
     s.passage=null;
-    if (s.encounter===3) {
+    if (f.id==='reentry') {
+      Object.assign(s,f.next);
+      s.space=null;s.phase='wave';s.clock=s.sector.midAt;
+      s.waveSeed=s.sector.boss;s.scroll=0;s.fire=.1;s.player.safe=1.1;
+      s.effects=[];s.notice=null;
+    } else if (s.encounter===3) {
       startSpace(s,f);
     } else {
       split(s);
@@ -398,19 +403,9 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
       A.playWarning();
     }
   }
-  function returnFlight(s,dt) {
-    s.clock+=dt;
-    // The final SP capsule comes along during the gravity turn.
-    for (const item of s.items) {
-      const u=1-Math.exp(-6*dt);
-      item.x+=(s.player.x-item.x)*u;item.y+=(s.player.y-item.y)*u;
-    }
-    if (!s.review) T.drift(s,dt);
-    if (s.clock<s.space.descent) return;
-    Object.assign(s,s.space.next);
-    s.space=null;s.phase='wave';s.clock=s.sector.midAt;
-    s.waveSeed=s.sector.boss;s.scroll=0;s.fire=.1;s.player.safe=1.1;
-    s.effects=[];s.notice=null;
+  function reenter(s) {
+    Flight.begin(s,s.space.next,Flight.reentry);
+    A.setBgmIntensity('normal');
   }
   // Side objectives share the wave clock and use the original touch input.
   // Choose a route once. No random calls in the simulation tick or renderer.
@@ -571,7 +566,8 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
         // Stable tie breaks. The Starship comes between Fury and the return.
         a.push({part:7,at:beforeWave?v.midAt:v.duration,flight:Flight.plans[branch]});
         if (beforeWave) {
-          a.push({part:8,at:v.midAt},{part:9,at:v.midAt,id:v.orbital});
+          a.push({part:8,at:v.midAt},{part:9,at:v.midAt,id:v.orbital},
+            {part:10,at:v.midAt,flight:Flight.reentry});
           a.find(p=>p.part===2).after=true;
         }
       }
@@ -585,8 +581,8 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
   }
   function section(s) {
     const route=reviewRoute(s.map);
+    if (s.passage) return route.findIndex(t=>t.flight?.id===s.passage.id);
     if (s.space) return route.findIndex(t=>t.part===(s.phase==='wave'?8:9));
-    if (s.passage) return route.findIndex(t=>t.branch===s.encounter && !!t.flight);
     if (s.phase==='wave') {
       // Once an intercept ends, Next should advance instead of looping back.
       const last=s.sector.raids?.[s.raidIndex-1];
@@ -635,7 +631,11 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
     s.groundIndex=s.plan.slice(0,s.next).filter(e=>e.kind==='ground').length;
     s.supportIndex=s.plan.slice(0,s.next).filter(e=>e.kind==='heavy').length;
     s.scroll=s.clock*s.map.speed;
-    if (part===8 || part===9) startSpace(s,null,part===9);
+    if (part===10) {
+      startSpace(s,null);
+      s.space.time=s.space.duration+36;s.space.age=s.space.duration;
+      reenter(s);
+    } else if (part===8 || part===9) startSpace(s,null,part===9);
     else if (part===7) {
       s.midDefeated=true;
       cross(s);
@@ -2865,9 +2865,7 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
         s.shots=[];s.effects=[];s.ray=null;
       }
       if (s.falling.def.orbital) {
-        s.falling=null;s.phase='reentry';s.clock=0;s.shots=[];s.ray=null;
-        s.effects=[];s.notice=null;s.player.safe=s.space.descent+1;
-        A.setBgmIntensity('normal');A.signature('reentry');
+        reenter(s);
         return;
       }
       const spaceport=s.falling.def.id==='usa_fury';
@@ -2983,14 +2981,6 @@ window.IronGame.Campaign = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Ab
       return;
     }
     s.time+=dt;
-    if (s.phase==='reentry') {
-      const mag=Math.hypot(input.x,input.y);
-      if (mag) {
-        const dx=(input.precision?123:323)*dt/mag;
-        T.move(s,input.x*dx,input.y*dx);
-      }
-      returnFlight(s,dt);return;
-    }
     if (s.space) s.space.time+=dt;
     if (s.phase==='flyby') {
       s.clock+=dt;

@@ -365,7 +365,7 @@ if (failures.length === 0) {
       elements['btn-review-prev'].click();
       assert(IG.Campaign.section(demo)===0,'Cannot rewind review checkpoint');
       const route=IG.Campaign.reviewRoute(demo.map);
-      assert(route.length===25 && route.filter(t=>t.flight).length===4,'Missing playable crossings');
+      assert(route.length===26 && route.filter(t=>t.flight).length===5,'Missing playable crossings');
       for (const stop of route.filter(t=>t.flight)) {
         const pos=route.indexOf(stop);
         IG.Campaign.jump(demo,pos);
@@ -375,6 +375,9 @@ if (failures.length === 0) {
         IG.Campaign.advance(demo,stop.flight.seconds/2);
         assert(demo.phase==='wave' && !demo.mission && !demo.settlements,'Broken route '+stop.flight.name);
       }
+      assert(demo.aloft && !demo.space && IG.Campaign.section(demo)===23,'Reentry must reach the Atlantic');
+      IG.Campaign.jump(demo,route.findIndex(t=>t.flight?.id==='orbit'));
+      IG.Campaign.advance(demo,IG.Passage.plans[3].seconds/2+.02);
       assert(demo.space && !demo.aloft && IG.Campaign.section(demo)===20,'Starship must enter the orbital wave');
       IG.Campaign.advance(demo,1.18);
       assert(demo.hazards.some(h=>h.orbital && h.fired),'Missing relay crosslink');

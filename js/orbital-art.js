@@ -11,7 +11,7 @@ window.IronGame.OrbitalArt=(function({Data:D,Orbital:O,Stages,Horizon,Entrance,U
   }
   function sky(g,s) {
     const w=D.WIDTH,h=D.HEIGHT,q=s.space,t=q.time;
-    const descent=s.phase==='reentry'?ease(s.clock/q.descent):0;
+    const descent=s.phase==='reentry'?ease(s.clock/s.passage.seconds):0;
     const dawn=ease(t/13),drift=s.reduced?0:.033*sin(.064*t);
     g.save();
     if (dawn<1 || !Stages.hull('usa_terminator')) {
@@ -187,6 +187,7 @@ window.IronGame.OrbitalArt=(function({Data:D,Orbital:O,Stages,Horizon,Entrance,U
     for (const [x,y,r,start] of [[0,-.04,.38,0],[-.155,.045,.32,.25],[.155,.045,.39,.43],[0,-.15,.54,.62],[0,0,.93,.88]])
       fragments(g,x*w,y*w,r*w,(t-start)/.6,s.reduced);
     g.restore();
+    Horizon.breakup(g,s,b,t);
   }
   return {sky,approach,satellite,links,boss,fall,fragments};
 })(window.IronGame);

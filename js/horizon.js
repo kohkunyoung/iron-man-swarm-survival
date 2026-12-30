@@ -598,9 +598,10 @@ window.IronGame.Horizon=(function({Data:D,Stages,Passage:F}) {
     if (f.done!=null) {
       if(f.id==='orbit' && t>18.62) return ['LOW EARTH ORBIT','Incoming contacts'];
       const msg=f.reward?'  ·  +'+f.reward+' SP':'';
-      const next={inlet:'HARBOR AHEAD',pursuit:'RAPTOR IN SIGHT',lights:'RUNWAY AHEAD',orbit:f.linked?'SAM  28000':'RELAY MISSED'};
+      const next={reentry:'ATLANTIC SUNRISE',inlet:'HARBOR AHEAD',pursuit:'RAPTOR IN SIGHT',lights:'RUNWAY AHEAD',orbit:f.linked?'SAM  28000':'RELAY MISSED'};
       return [next[f.id],f.count+' / '+f.goal+msg];
     }
+    if (f.id==='reentry') return ['REENTRY','Dodge the burning debris'];
     if (f.id==='inlet') return ['BREAKWATER','Fly between the green buoys'];
     if (f.id==='pursuit') return ['INTERCEPT','Stay in the trail for 3s'];
     if (f.id==='lights') return ['CAPE CANAVERAL','Dodge the searchlights'];
@@ -664,29 +665,148 @@ window.IronGame.Horizon=(function({Data:D,Stages,Passage:F}) {
     g.restore();
     guide(g,s,f);
   }
-  function descent(g,s,pilot,capsule) {
-    const q=s.space,p=s.player,t=s.clock,d=q.descent,w=D.WIDTH,h=D.HEIGHT;
-    const u=sat(t/d),burn=bell(u,.03,.32,.55,.96);
-    const a=fade((u-.13)/.79);
-    if (a<1) window.IronGame.OrbitalArt.sky(g,s);
-    if (a>0) {
-      const c=plate(w,h);
-      Stages.draw(c,{...s,...q.next,phase:'wave',space:null,clock:s.sector.midAt,scroll:(t-d)*s.map.speed});
-      g.save();g.globalAlpha=a;g.drawImage(buffer,0,0);g.restore();
+  // Sample real pieces of the broken orbiter. The six polygons follow the
+  // wing roots, black nose, two instruments and engine on its 760px sheet.
+  const shards=[
+    [92,175,92,[[44,168],[115,146],[126,158],[113,181],[120,196],[111,219],[48,183]]],
+    [265,173,95,[[239,144],[314,163],[312,187],[254,216],[242,197],[248,184],[234,166]]],
+    [180,320,85,[[143,304],[154,281],[179,290],[195,280],[214,303],[201,358],[158,358]]],
+    [179,111,70,[[148,96],[171,80],[204,90],[208,124],[196,146],[159,141],[151,121]]],
+    [184,224,77,[[153,194],[174,201],[206,188],[211,242],[182,258],[152,239]]],
+    [179,43,77,[[157,6],[203,5],[196,37],[214,58],[203,77],[149,71],[164,37]]]
+  ];
+  function panel(g,tile,x,y,angle,size,hot) {
+    const art=Stages.hull('usa_x37b');
+    if (!art) return;
+    const [cx,cy,d,poly]=shards[tile];
+    g.save();g.translate(x,y);g.rotate(angle);g.scale(size/d,size/d);g.translate(-cx,-cy);
+    g.beginPath();
+    for(const [u,v] of poly) g.lineTo(u,v);
+    g.closePath();g.clip();
+    const k=art.width/360;
+    g.drawImage(art,(cx-d/2)*k,(cy-d/2)*k,d*k,d*k,cx-d/2,cy-d/2,d,d);
+    g.fillStyle='rgba(57,12,6,'+(.21+hot*.24)+')';g.fill();
+    g.lineWidth=6;g.strokeStyle='#711902';g.stroke();
+    g.lineWidth=3;g.strokeStyle=hot>.35?'#ffce62':'#f97937';g.stroke();
+    g.restore();
+  }
+  // Both sides of the camera handoff use the same positions and spin.
+  function breakup(g,s,b,age) {
+    const t=age-1.01;
+    if (!b || t<0 || t>1.72) return;
+    const w=b.width,roll=s.reduced?0:.66*(b.roll||1);
+    const x=b.x+roll*w*.19,y=b.y+62;
+    g.save();g.globalAlpha*=bell(t,0,.22,.91,1.72);
+    for(let i=0;i<12;i++) {
+      const a=i*2.4+b.bank+roll,drift=w*(.22+.31*(i%4))*(1-Math.exp(-t*2.1));
+      const xx=x+cos(a)*drift,yy=y+sin(a)*drift*.71+t*t*D.HEIGHT*.29;
+      const r=(12+i%5*4)*(1-.42*sat(t));
+      if (!s.reduced) light(g,xx,yy-r,r*1.5,'#ff6518',.72,1+t);
+      panel(g,i%6,xx,yy,a+t*(s.reduced?.3:3.42),r,.51);
     }
-    const air={...s,passage:{age:t}};
-    clouds(g,air,h*(1.45-u*2.1),1.46,burn*.82,-.19);
-    const y=p.y-h*.19*burn;
-    if (!s.reduced && burn>0) {
-      light(g,p.x,y-19,89,'#ff8a42',burn,1.6);
-      for(let i=0;i<38;i++) {
-        const x=w*((i*.61803)%1),v=h*((i*.317+3-u*1.7)%1);
-        line(g,x,v,x,v+burn*(12+i%6*9),'#ffd3a567',1.15*burn);
+    g.restore();
+  }
+  function plasma(g,f,n,reduced) {
+    const t=f.age,dt=t-n.at;
+    if(dt< -1.28 || dt>.88) return;
+    const {x,y,r,angle}=F.fragment(n,t);
+    if (y< -r*1.6 || y>D.HEIGHT+r*7) return;
+    const hit=n.hit?sat((t-n.hit)/.18):0;
+    if (hit===1) return;
+    const a=F.fragment(n,t-.19),lean=(a.x-x)/(y-a.y);
+    const theta=reduced?n.seed:n.seed+t*17,heat=reduced?.62:.83+.12*sin(theta);
+    const len=r*(reduced?2.15:4.3+.43*cos(theta)+.37*sin(theta*1.48));
+    g.save();g.globalAlpha*=1-hit;
+    g.save();g.translate(x,y);g.transform(1,0,-lean,1,0,0);
+    light(g,0,-r*.45,r*1.92,'#ff510c',heat,1.45);
+    // Layer the existing fire/smoke plate along the wake.
+    // Only the incandescent plume is sampled, leaving its nozzle behind.
+    const art=Stages.hull('wreck'),seed=n.seed;
+    const drift=reduced?0:.21*r*sin(t*5+seed);
+    if (art) {
+      const length=len*(1+.21*cos(seed*11)),smoke=seed%3!==0;
+      const wobble=reduced?0:sin(theta*.64);
+      for (let j=0;j<2;j++) {
+        g.save();g.translate(j?r*.16:0,r*.39);
+        g.transform(j?-1:1,0,(drift/r+.12*wobble)*(j?-.55:1),1,0,0);
+        const scale=j?.66+.16*sin(seed):1;
+        g.globalAlpha*=j?.83:.96;
+        const ww=(j?1.83:2.72)*r,hh=length*scale;
+        if (smoke && !j) g.drawImage(art,523,500,205,179,-ww/2,-hh,ww,hh);
+        else g.drawImage(art,24,582,200,101,-ww/1.68,-hh,ww*1.17,hh);
+        g.restore();
       }
     }
-    for (const item of s.items) capsule(item);
-    pilot(s,p.x,y,D.PILOT_SIZE*(1-.26*burn),false,g,.055*burn);
-    clouds(g,air,h*(2.16-u*2.55),1.52,bell(u,.46,.57,.71,.98)*.81,-.08);
+    const glow=g.createLinearGradient(0,r,0,-len);
+    glow.addColorStop(0,'#fffbad');glow.addColorStop(.27,'#ff8d1e9c');glow.addColorStop(1,'#ff450000');
+    g.fillStyle=glow;g.beginPath();g.moveTo(-r,0);
+    g.bezierCurveTo(-r,-r*1.4,drift,-r*2,drift*2,-len);
+    g.quadraticCurveTo(r*1.1,-r*1.7,r,0);g.fill();
+    if (!reduced) for (let i=0;i<11;i++) {
+      const k=(t*1.9+i*.618+n.seed)%1,dx=sin(i*17+n.seed)*r*(1.1+k*.67);
+      line(g,dx,-k*len,dx*.98,-k*len-r*.43,i%3?'#ffd06dbd':'#ff7720ce',1.52-k);
+    }
+    g.restore();
+    panel(g,n.tile,x,y,reduced?n.seed+dt*.32:angle,r*2.05,heat);
+    const fire=g.createLinearGradient(0,y,0,y+r);
+    fire.addColorStop(0,'#ff591100');fire.addColorStop(.79,'#ff8511d3');fire.addColorStop(1,'#fffcba');
+    g.beginPath();g.arc(x,y,r*.94,.21,PI-.21);g.strokeStyle=fire;g.lineWidth=1.7;g.stroke();
+    if (hit) light(g,x,y,r*3,'#ffba57',hit*2);
+    g.restore();
   }
-  return {draw,brief,descent,photo,light};
+  function descent(g,s,pilot,capsule) {
+    const f=s.passage,p=s.player,t=f.age,d=f.seconds,w=D.WIDTH,h=D.HEIGHT;
+    const burn=bell(t,0,1.46,6.8,9.94),a=fade((t-5.16)/.94);
+    g.save();g.globalAlpha=1;g.globalCompositeOperation='source-over';
+    if(a<1) window.IronGame.OrbitalArt.sky(g,s);
+    if(a>0) {
+      const c=plate(w,h);
+      Stages.draw(c,{...s,...f.next,phase:'wave',space:null,passage:null,clock:s.sector.midAt,scroll:(t-d)*s.map.speed});
+      g.save();g.globalAlpha=a;g.drawImage(buffer,0,0);g.restore();
+    }
+    const haze=bell(t,.6,4.88,5.84,7.5);
+    if(haze>0) {
+      const horizon=g.createLinearGradient(0,0,0,h);
+      horizon.addColorStop(0,'#071739');horizon.addColorStop(.53,'#4c88c0');
+      horizon.addColorStop(.76,'#ffb685');horizon.addColorStop(1,'#fcda96');
+      g.save();g.globalAlpha=.96*haze;g.fillStyle=horizon;g.fillRect(0,0,w,h);g.restore();
+    }
+    // Near cloud banks rise faster. Dense edges cover the sky join, but
+    // always pass behind dangerous metal and the steering reference.
+    const depth=s.reduced?.48:1;
+    for(const [at,rate,span,alpha] of [[4.61,.48,1.86,.84],[5.46,.89,2.03,.96],[5.96,.78,1.94,.91],[6.88,.61,1.59,.72],[8.62,1.14,1.67,.76],[9.2,1.2,1.49,.52]]) {
+      const v=.61+(at-t)*rate;
+      if (v>1.6 || v<-.6) continue;
+      clouds(g,s,v*h,span,alpha*depth,-.16+.075*sin(at*12));
+    }
+    if (f.wreck) breakup(g,s,{...f.wreck,x:f.wreck.x*w,y:f.wreck.y*h},1.48+t);
+    if(!s.reduced && burn>0) {
+      for(let i=0;i<49;i++) {
+        const x=w*((i*.61803)%1),v=h*(1-(i*.317+t*(.45+i%7*.084))%1);
+        line(g,x,v,x,v+burn*(12+i%6*9),t<5?'#ffd3a54d':'#e0faff65',1.18*burn);
+      }
+    }
+    for(const item of s.items) capsule(item);
+    for(const b of f.bands) for(const n of b.pieces) plasma(g,f,n,s.reduced);
+    const tilt=f.bank*(s.reduced?.085:.26),size=D.PILOT_SIZE*(1-.12*burn);
+    if(burn>0) {
+      g.save();g.translate(p.x,p.y);g.rotate(-tilt);
+      light(g,0,-11,39,'#ffe058',burn*.76,1.82);
+      if (!s.reduced) for(const side of [-1,1]) {
+        const grad=g.createLinearGradient(0,12,0,-94);
+        grad.addColorStop(0,'#fffbde');grad.addColorStop(.32,'#ffe563ad');grad.addColorStop(1,'#ffbd2400');
+        g.globalAlpha=burn;g.beginPath();g.moveTo(0,23);
+        g.quadraticCurveTo(side*29,10,side*8,-91);g.strokeStyle=grad;g.lineWidth=2.7;g.stroke();
+      }
+      g.restore();
+    }
+    pilot(s,p.x,p.y,size,false,g,-tilt);
+    if (!s.reduced) for(const at of [5.62,8.94]) {
+      const v=.65+(at-t)*1.34;
+      if(v>-.55 && v<1.55) clouds(g,s,h*v,1.74,at<8?.21:.59,-.19);
+    }
+    sparks(g,f,s.reduced);
+    g.restore();guide(g,s,f);
+  }
+  return {draw,brief,descent,breakup,photo,light};
 })(window.IronGame);

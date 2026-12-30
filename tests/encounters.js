@@ -67,6 +67,18 @@ async () => {
       check(f.count===f.goal && !s.sp && !s.settlements,'Review objective '+f.id+' sortie '+sortie+' '+f.count);
       C.advance(s,f.seconds-f.age+.03);
       check(!s.mission && !s.passage && !s.victory && s.chart===(branch===3?'usa_terminator':f.next.chart),'Seam '+f.id);
+      if (branch===3) {
+        C.jump(s,C.reviewRoute(map).findIndex(t=>t.part===10));
+        const flight=s.passage;
+        await artReady(flight.next.chart,'usa_x37b','wreck');
+        for(const at of [.2,1.88,2.35,4.22,5.5,6.2,7.98,8.88,9.7]) {
+          C.advance(s,at-flight.age);
+          R.renderGame({...s,reduced:sortie===2});
+          check(g.globalAlpha===1 && g.globalCompositeOperation==='source-over' && g.getTransform().isIdentity,'Descent state');
+        }
+        C.advance(s,flight.seconds-flight.age+.02);
+        check(!s.space && s.aloft && flight.count===4 && s.chart===flight.next.chart,'Atlantic return');
+      }
       C.jump(s,C.reviewRoute(map).findIndex(t=>t.branch===branch));
       await artReady(s.chart,sector.art,'usa_mounts',...sector.escorts,...D.encounters(sector),'usa_motion','usa_rage','usa_wear','blast','foam','wreck','combat','elements','badges');
       if(branch===0) await artReady('usa_af1','usa_raptor');

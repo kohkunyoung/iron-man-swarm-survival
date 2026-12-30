@@ -249,6 +249,7 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
     // Large, self-contained HTML builds can exceed CSS variable token limits.
     Globe.init(dom.globe);
     document.body.style.setProperty('--flags','url("'+Stages.paths.flags+'")');
+    dom.flightBrief.style.setProperty('--wreck-art','url("'+Stages.paths.usa_x37b+'")');
     dom.flightBrief.style.setProperty('--guide-art','url("'+Stages.paths.usa_signal+'")');
     dom.flightBrief.style.setProperty('--lamp-art','url("'+Stages.paths.usa_towers+'")');
     pilots.forEach((id,i)=>{
@@ -307,7 +308,7 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
         save.selectedSuit!==pilot || save.selectedStage!==country) return;
     const map=D.CHAPTERS[country], {branch:index,part}=Campaign.reviewRoute(map)[checkpoint], sector=map.sectors[index];
     const route=Campaign.usRoute(save.sortie,index,sector,save.rain===true,index===3 && [2,3,6].includes(part));
-    if (part===8 || part===9) {route.chart='usa_terminator';route.location='Low Earth Orbit';route.forecast='Space';}
+    if (part===8 || part===9 || part===10) {route.chart='usa_terminator';route.location='Low Earth Orbit';route.forecast='Space';}
     if (index===2 && [3,4,5,7].includes(part)) {
       if (part!==4) route.location='Jacksonville';
       route.forecast=route.weather==='Rain'?'Rain at night':'Night';
@@ -489,7 +490,7 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
   let interrupted=false, readyTime=0;
   function interrupt() {
     if (s.mode!=='playing' || s.hitStop?.terminal) return;
-    interrupted=!s.review && ['wave','boss','warning','passage'].includes(s.phase);
+    interrupted=!s.review && ['wave','boss','warning','passage','reentry'].includes(s.phase);
     pause();
   }
   function pause() {
@@ -507,6 +508,7 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
         inlet:'Use the gaps between the green buoys. Pass all three mine lines.',
         pursuit:'Stay in the jet trail for three seconds. You can leave and catch up again.',
         lights:'Avoid the pools of light on the runway. You can cross the beams.',
+        reentry:'Steer left or right between burning fragments. Only solid debris can hit you.',
         orbit:'Move to the hatch. Drag sideways to avoid debris, then stay under the dish for one second.'
       };
       dom.pauseLoadout.textContent=f.name.toUpperCase()+' · '+f.count+'/'+f.goal+' / '+hints[f.id]+
@@ -585,7 +587,7 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
       if (!stop) {b.textContent='';return;}
       const label=stop.part===8?'Orbit':stop.part===9?'Orbital duel':stop.flight?'Pilot challenge':['Opening','Contact',index===3?'Return':'Pursuit','Encounter','Intercept','Night raid'][stop.part];
       const boss=D.BOSSES[stop.id], name=stop.part===8?'Low Earth Orbit':stop.flight?.name || boss?.name || (stop.part===0?route.location:index===3?'Atlantic Sunrise':'Reinforcements');
-      const key=stop.part===8?'usa_terminator':stop.flight?(index===3?'usa_launch':index===1?'usa_raptor':stop.flight.art):
+      const key=stop.part===10?'usa_dawn':stop.part===8?'usa_terminator':stop.flight?(index===3?'usa_launch':index===1?'usa_raptor':stop.flight.art):
         boss?(boss.id==='usa_fury'?boss.id:boss.hull):index===3 && stop.part===2?(save.sortie%3===0?'usa_sky':'usa_dawn'):route.chart;
       const hull=boss || key==='usa_raptor'?'airframe':'map';
       b.className=stop.flight?'flight':boss?.raid?'intercept':boss?'duel':'sortie';

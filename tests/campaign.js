@@ -91,6 +91,9 @@ async id => {
   function fly(f) {
     const {Passage:F}=IronGame,w=D.WIDTH,h=D.HEIGHT;
     let x=w*.5,y=h*.73;
+    if (f.id==='reentry') {
+      x=w*(f.bands.find(b=>!b.resolved)?.gap??.5);y=p.y;
+    }
     if (f.id==='inlet') x=w*(f.gates.find(n=>!n.resolved)?.u??.5);
     if (f.id==='pursuit') x=F.wake(f,p.y).x;
     if (f.id==='lights') {
@@ -181,7 +184,7 @@ async id => {
       for (const code of held) key(code,false);
       check(s.mode==='result' && s.victory && s.settlements===1 && s.defeated.join()===map.bosses.concat('usa_af1').join(),
         map.code+' 단독 임무 실패, 파괴 '+s.defeated+' 잔기 '+s.lives);
-      check(flights.size===4 && s.traces.map(t=>t.id).join()==='inlet,pursuit,lights,orbit' &&
+      check(flights.size===5 && s.traces.map(t=>t.id).join()==='inlet,pursuit,lights,orbit,reentry' &&
           s.traces.every(t=>t.score>0 && t.score<=t.goal),'미니게임 '+JSON.stringify(s.traces));
       check(document.querySelector('#result-title').textContent===map.code+' MISSION CLEAR','임무 종료');
       kills+=s.kills; parts+=s.parts; misses+=s.misses; hazards+=s.hazardCount;

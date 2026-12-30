@@ -1,5 +1,5 @@
 'use strict';
-// The US flight is one timeline. These four playable crossings share the
+// The US flight is one timeline. These five playable crossings share the
 // 120 Hz combat tick. All targets and the renderer sample the same geometry.
 window.IronGame.Passage=(function({Data:D,Tactics:T,Audio:A}) {
   const plans=[
@@ -8,6 +8,7 @@ window.IronGame.Passage=(function({Data:D,Tactics:T,Audio:A}) {
     {id:'lights',name:'Searchlights',seconds:8.4,goal:3,bonus:12,art:'usa_cape'},
     {id:'orbit',name:'Starship',seconds:20.8,goal:4,bonus:18,art:'usa_starship'}
   ];
+  const reentry={id:'reentry',name:'Reentry',seconds:10.4,goal:4,bonus:16,art:'usa_x37b'};
   const sat=x=>Math.max(0,Math.min(1,x));
   const ease=x=>sat(x)*sat(x)*(3-2*sat(x));
   const mix=(a,b,t)=>a+(b-a)*t;
@@ -20,11 +21,11 @@ window.IronGame.Passage=(function({Data:D,Tactics:T,Audio:A}) {
     const u=sat(at/s.sector.duration);
     let value;
     if (i===3) {
-      if (f) value=mix(1445,1740,ease((f.age-3.65)/15.92));
+      if (f && !s.space) value=mix(1445,1740,ease((f.age-3.65)/15.92));
       else if (s.space) {
         const q=s.space;
         const here=1740+40*sat(q.age/q.duration)+19*sat((q.time-q.duration)/44);
-        value=s.phase==='reentry'?mix(here,1804,ease(s.clock/q.descent)):here;
+        value=s.phase==='reentry'?mix(here,1804,ease(f.age/f.seconds)):here;
       }
       else if (s.aloft) value=1804+27*sat((at-s.sector.midAt)/(s.sector.duration-s.sector.midAt));
       else value=mix(timeline[3],1445,sat(at/s.sector.midAt));
@@ -51,8 +52,8 @@ window.IronGame.Passage=(function({Data:D,Tactics:T,Audio:A}) {
   ];
   // All route choices are made just once. A retry in the demo reproduces
   // its last trajectory, and rendering, pausing and resizing never draw RNG.
-  function begin(s,next) {
-    const i=s.encounter,plan=plans[i],p=s.player;
+  function begin(s,next,plan=plans[s.encounter]) {
+    const i=s.encounter,p=s.player,fall=s.falling;
     const variant=s.review?(s.sortie+i)%lanes.length:Math.floor(Math.random()*lanes.length);
     const path=lanes[variant];
     const f=s.passage={...plan,variant,path,age:0,next,count:0,events:[],lastX:p.x/D.WIDTH,
@@ -64,7 +65,12 @@ window.IronGame.Passage=(function({Data:D,Tactics:T,Audio:A}) {
     p.motion=p.lastSeen=s.mirror=null;
     s.ultimateTime=0;s.stasis=0;
     s.surfaceMarks=[];s.vapor=[];p.safe=Math.max(p.safe,.8);p.entry=0;
-    if (i===0) {
+    if (plan===reentry) {
+      s.phase='reentry';
+      f.entry=p.y/D.HEIGHT;f.bank=0;
+      f.wreck=fall && {x:fall.x/D.WIDTH,y:fall.y/D.HEIGHT,width:fall.width,bank:fall.bank,roll:fall.roll};
+      f.bands=debrisField(variant);
+    } else if (i===0) {
       f.gates=path.map((u,k)=>({u,at:1.48+1.72*k}));
     } else if (i===1) f.charge=0;
     else if (i===2) {
@@ -75,8 +81,11 @@ window.IronGame.Passage=(function({Data:D,Tactics:T,Audio:A}) {
       f.lock=0;f.roll=0;
     }
     A.guidedBeam?.();
-    A.setSector(s.map.sectors[Math.min(i+1,3)].title,'normal');
-    A.signature(['breaker','tailwind','runway','liftReady'][i]);
+    if (plan===reentry) A.signature('reentry');
+    else {
+      A.setSector(s.map.sectors[Math.min(i+1,3)].title,'normal');
+      A.signature(['breaker','tailwind','runway','liftReady'][i]);
+    }
     window.IronGame.Stages?.primePassage(s);
     return f;
   }
@@ -247,10 +256,61 @@ window.IronGame.Passage=(function({Data:D,Tactics:T,Audio:A}) {
       pay(s,f);
     }
   }
+  // The centres fan out a little as density rises. At the crossing
+  // altitude each fragment is on its original track, even after resize.
+  function debrisField(variant) {
+    const gaps=[[1,4,2,5],[3,1,4,2],[5,2,4,1],[1,3,5,2],[4,2,5,3],[2,5,1,4]];
+    return gaps[variant].map((slot,k)=>{
+      const gap=(slot+.5)/7,at=2.32+k*1.88,pieces=[];
+      for (let i=0;i<7;i++) {
+        if (i===slot || !k && i===slot+1) continue;
+        const seed=variant*17+k*7+i;
+        pieces.push({at:at+.125*Math.sin(seed*1.73),u:(i+.5)/7,
+          curve:(i-slot)*.014+.049*Math.cos(seed*2),spin:(seed%2?1:-1)*(1.62+seed%5*.36),
+          tile:seed%6,seed});
+      }
+      return {gap,at,pieces};
+    });
+  }
+  function fragment(n,t) {
+    const dt=t-n.at;
+    const y=.69+dt*(.718+dt*.095);
+    return {x:D.WIDTH*(n.u+n.curve*dt),y:D.HEIGHT*y,
+      r:Math.min(D.WIDTH*.066,35)*(1+.12*dt),angle:n.seed+n.spin*dt};
+  }
+  function dive(s,f,dt,prev) {
+    const p=s.player,w=D.WIDTH,h=D.HEIGHT,t=f.age;
+    p.y=h*mix(f.entry,.69,ease(t/1.16));
+    const dx=p.x-f.lastX*w;
+    f.bank=mix(f.bank,T.clamp(dx/(dt*w),-1,1),1-Math.exp(-dt*11));
+    for (const band of f.bands) {
+      cue(f,prev,band.at-.86,'heatRush');
+      if (band.resolved) continue;
+      for (const n of band.pieces) {
+        if (n.hit || t<n.at-.34 || prev>n.at+.32) continue;
+        // Test relative movement, including a drag across the whole screen.
+        const a=fragment(n,prev),b=fragment(n,t);
+        const x=f.lastX*w-a.x,y=f.lastY*h-a.y;
+        const vx=p.x-b.x-x,vy=p.y-b.y-y;
+        const u=sat(-(x*vx+y*vy)/(vx*vx+vy*vy||1));
+        if (Math.hypot(x+u*vx,y+u*vy)>b.r+D.CORE) continue;
+        n.hit=t;
+        if (!band.hit) result(f,false,b.x,b.y);
+        band.hit=true;
+      }
+      if(t>=band.at+.37) {
+        band.resolved=true;
+        if(!band.hit) result(f,true,p.x,p.y);
+      }
+    }
+    cue(f,prev,5.36,'cloudBreak');cue(f,prev,8.66,'cloudBreak');
+    if(t>=8.87) pay(s,f);
+  }
   // In review, demonstrate each objective until the first manual input.
   function guide(s,f,dt) {
     const p=s.player,w=D.WIDTH,h=D.HEIGHT,t=f.age;
     let x=w*.5,y=h*.75;
+    if (f.id==='reentry') x=w*(f.bands.find(b=>!b.resolved)?.gap??.5);
     if (f.id==='inlet') x=w*(f.gates.find(n=>!n.resolved)?.u??.5);
     if (f.id==='pursuit') x=wake(f,y).x;
     if (f.id==='lights') {
@@ -320,9 +380,10 @@ window.IronGame.Passage=(function({Data:D,Tactics:T,Audio:A}) {
         }
       }
       if(t>=7.35) pay(s,f);
-    } else starship(s,f,dt,prev);
+    } else if (f.id==='reentry') dive(s,f,dt,prev);
+    else starship(s,f,dt,prev);
     f.lastX=p.x/w;f.lastY=p.y/h;
     return t>=f.seconds;
   }
-  return {plans,begin,advance,gate,wake,spot,satellite,rock,ship,localTime,message};
+  return {plans,reentry,fragment,begin,advance,gate,wake,spot,satellite,rock,ship,localTime,message};
 })(window.IronGame);
