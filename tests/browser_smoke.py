@@ -708,6 +708,8 @@ def check_review(browser, url):
         else:
             route.continue_()
     page.route("**/usa.webp*",load_map)
+    for key in ['usa_f117','usa_valkyrie','usa_hornet','usa_cargo','usa_units','usa_abrams']:
+        page.route("**/"+key+".webp*",load_map)
     page.goto(url,wait_until='domcontentloaded')
     run=page.evaluate
     run("artReady('runway','kizaruFlight')")
@@ -726,12 +728,43 @@ def check_review(browser, url):
     }""")
     assert delayed and run("!IronGame.Stages.hull('usa') && s.suit.id==='kizaru' && s.map.code==='USA'")
     assert run("terrain()>130 && s.pace===1.25 && Math.abs(s.time-1)<.01 && s.shots.length>0")
+    # Hold real downloads open. Reserve sprites must render from the actual
+    # silhouettes, then relinquish their cache entries when originals arrive.
+    run("""() => {
+      const stages=IronGame.Stages;
+      window.keysUnderTest=['usa_f117','usa_valkyrie','usa_hornet','usa_cargo','usa_units','usa_abrams'];
+      window.previewArt=keysUnderTest.map(k=>stages.hull(k));
+      if (!previewArt.every(img=>img instanceof HTMLCanvasElement)) throw Error('Missing reserve sprite');
+      window.renderFlight=()=>{
+        const canvas=document.querySelector('#game-canvas'),ctx=canvas.getContext('2d');
+        const original=ctx.drawImage,tiles=[];
+        const enemies=['f117','valkyrie','hornet','cargo','m113'].map((model,i)=>({
+          model,x:52+i*74,y:190,age:1,kind:i===3?'supply':'fighter',cargo:'P',fire:1
+        }));
+        ctx.drawImage=function(image,...args) {
+          if (image instanceof HTMLCanvasElement && [128,112,100,166,74].includes(image.width) &&
+              args.length===4 && args[2]===image.width/2) tiles.push(image);
+          return original.call(this,image,...args);
+        };
+        try { R.renderGame({...s,enemies}); } finally { ctx.drawImage=original; }
+        if (new Set(tiles).size!==5) throw Error('Lost aircraft or armor '+tiles.length);
+        return tiles;
+      };
+      window.previewTiles=renderFlight();
+      window.abramsReady=false;
+      stages.onArtReady('usa_abrams',()=>window.abramsReady=true);
+      if(abramsReady) throw Error('Preview treated as original');
+    }""")
     # Block only the first sortie. Selecting another country evicts USA art
     # and the return flight may make a fresh request even in the same session.
     block_map=False
     for request in delayed:
         request.continue_()
-    run("artReady('usa','usa_abrams')")
+    run("artReady('usa',...keysUnderTest)")
+    assert run("""abramsReady && keysUnderTest.every((k,i)=>{
+      const full=IronGame.Stages.hull(k), before=previewArt[i];
+      return full!==before && full.width===before.width && full.height===before.height;
+    }) && renderFlight().every(tile=>!previewTiles.includes(tile))""")
     run("tick()")
     assert run("terrain()>180 && !s.review && !document.querySelector('#flight-controls').hidden")
     page.tap('#btn-pause')

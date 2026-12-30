@@ -110,7 +110,7 @@ window.IronGame.Stages = (function () {
     kor_aegis: 'art/kor_aegis.webp', kor_arsenal: 'art/kor_arsenal.webp',
     usa_apache:'art/usa_apache.webp', usa_abrams: 'art/usa_abrams.webp', usa_f47: 'art/usa_f47.webp',
     usa_harbor: 'art/usa_harbor.webp', usa_air: 'art/usa_air.webp', usa_sky: 'art/usa_sky.webp',
-    usa_units:'art/usa_units.webp',
+    usa_units:'art/usa_units.webp', usa_f117:'art/usa_f117.webp', usa_reserve:'art/usa_reserve.webp',
     usa_stryker: 'art/usa_stryker.webp', usa_bradley: 'art/usa_bradley.webp',
     usa_burke: 'art/usa_burke.webp', usa_hornet: 'art/usa_hornet.webp',
     usa_f47_escort: 'art/usa_f47_escort.webp',
@@ -142,7 +142,7 @@ window.IronGame.Stages = (function () {
     if (images[key] || !Object.hasOwn(paths,key)) return images[key];
     const img=document.createElement('img');
     images[key]=img;
-    if (key==='usa' || key==='runway' || key.startsWith('chart_') || key.endsWith('Flight')) img.fetchPriority='high';
+    if (key==='usa_reserve' || key==='usa' || key==='runway' || key.startsWith('chart_') || key.endsWith('Flight')) img.fetchPriority='high';
     img.src=paths[key];
     return img;
   }
@@ -152,7 +152,7 @@ window.IronGame.Stages = (function () {
   const usAssets=[
     ['usa_units','usa_stryker','usa_bradley'],
     ['outlet','usa_ocean','usa_burke','usa_hornet','usa_units','usa_deck'],
-    ['usa_units','usa_raptor','usa_valkyrie','usa_bomb','usa_impact'],
+    ['usa_units','usa_raptor','usa_valkyrie','usa_f117','usa_bomb','usa_impact'],
     ['usa_units','usa_raptor','usa_valkyrie','usa_f47_escort']
   ];
   function fileFor(id) {
@@ -170,7 +170,7 @@ window.IronGame.Stages = (function () {
     const retain=new Set(common);
     if (D.SUITS[suit]) retain.add(suit+'Flight');
     const us=map.code==='USA';
-    if (us) {retain.add('usa'); if (chart) retain.add(chart);}
+    if (us) {retain.add('usa_reserve');retain.add('usa'); if (chart) retain.add(chart);}
     else retain.add('chart_'+map.art);
     const add=key=>retain.add(fileFor(key));
     if (sector) {
@@ -202,6 +202,21 @@ window.IronGame.Stages = (function () {
     // Send the map request first, ahead of the larger visual effects.
     load(us?chart||sector?.art||'usa':'chart_'+map.art);
     for (const key of retain) load(key);
+  }
+  // The launcher waits only for this small atlas. If its request fails or
+  // stalls, let the individual stage downloads carry the sortie instead.
+  const firstPaint=load('usa_reserve');
+  function onLaunchReady(ready) {
+    if (firstPaint.complete!==false) return ready();
+    const timeout=window.setTimeout(finish,4000);
+    function finish() {
+      window.clearTimeout(timeout);
+      firstPaint.removeEventListener('load',finish);
+      firstPaint.removeEventListener('error',finish);
+      ready();
+    }
+    firstPaint.addEventListener('load',finish);
+    firstPaint.addEventListener('error',finish);
   }
   load('runway'); load('title');
 
@@ -245,7 +260,7 @@ window.IronGame.Stages = (function () {
 
   // Paint once per branch. Keep the exact original alpha, panel seams, and
   // registration of the radar cap. No pixel readback, including on file://.
-  function usFinish(key,image) {
+  function usFinish(key,image,cacheKey=key) {
     const tile=document.createElement('canvas');
     const w=tile.width=image.width,h=tile.height=image.height;
     const c=tile.getContext('2d'), pearl=key==='usa_raider';
@@ -273,10 +288,34 @@ window.IronGame.Stages = (function () {
     }
     c.clip();c.drawImage(image,0,0);c.restore();
     c.globalCompositeOperation='destination-in';c.drawImage(image,0,0);
-    sprites.set(key,tile);
+    sprites.set(cacheKey,tile);
     return tile;
   }
 
+  // tools/us-reserve.sh packs the original silhouettes into 7 columns.
+  // Preserve native coordinates for gun pivots and multi-frame sprite sheets.
+  const reserveSizes={
+    usa_units:[1254,1254],usa_stryker:[171,243],usa_bradley:[181,244],usa_burke:[102,292],
+    usa_deck:[644,626],usa_hornet:[360,371],usa_cargo:[360,363],
+    usa_f117:[360,352],usa_valkyrie:[360,350],usa_raptor:[592,800],usa_f47_escort:[448,303],
+    flights:[864,576],battery:[1536,1024],fordGun:[384,384],
+    usa_apache:[512,768],usa_abrams:[254,393],usa_sub:[300,630],usa_ford:[1561,1008],
+    usa_raider:[895,240],usa_fury:[398,507],usa_f47:[1180,590]
+  };
+  const reserveKeys=Object.keys(reserveSizes);
+  function reserve(key) {
+    const sheet=images.usa_reserve;
+    if (!sheet?.complete || !sheet.naturalWidth || !reserveSizes[key]) return null;
+    const id='preview_'+key;
+    if (sprites.has(id)) return sprites.get(id);
+    const i=reserveKeys.indexOf(key),size=sheet.naturalWidth/7;
+    const tile=document.createElement('canvas');
+    [tile.width,tile.height]=reserveSizes[key];
+    tile.getContext('2d').drawImage(sheet,i%7*size,Math.floor(i/7)*size,size,size,0,0,tile.width,tile.height);
+    if (key==='usa_apache' || key==='usa_raider') return usFinish(key,tile,id);
+    sprites.set(id,tile);
+    return tile;
+  }
   function hull(id) {
     const key=id==='usa_fury'?id:D.BOSSES[id]?.hull || id;
     if (sprites.has(key)) return sprites.get(key);
@@ -293,14 +332,15 @@ window.IronGame.Stages = (function () {
       return sheet ? region(key,sheet,...entry.rect) : null;
     }
     const sprite=load(key);
-    if (!sprite?.complete || !sprite.naturalWidth) return null;
+    if (!sprite?.complete || !sprite.naturalWidth) return reserve(key);
+    if (reserveSizes[key]) sprites.delete('preview_'+key);
     return key==='usa_apache' || key==='usa_raider'?usFinish(key,sprite):sprite;
   }
 
   function onArtReady(id,useImage) {
     const image=load(fileFor(id));
     if (!image) return;
-    if (hull(id)) useImage(hull(id));
+    if (image.complete && image.naturalWidth && hull(id)) useImage(hull(id));
     else image.addEventListener('load',()=>{ const ready=hull(id);if (ready) useImage(ready); },{once:true});
   }
 
@@ -504,5 +544,5 @@ window.IronGame.Stages = (function () {
     }
     g.restore();
   }
-  return {draw, hull, onArtReady, prepare, paths, strip};
+  return {draw, hull, onArtReady, onLaunchReady, prepare, paths, strip};
 })();

@@ -134,66 +134,24 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
   // Separate once into small textures. Hit masks are cached per texture too.
   const atlasRects={f35c:[45,29,538,568],a10:[632,27,615,570],
     m113:[143,655,340,560],f16:[668,642,543,591]};
-  const unitTiles={};
-  // Top-down F-117A, nose towards the player. Build the mirrored facets once
-  // on a transparent tile so hit flashes use the actual sawtooth outline.
-  function nighthawk() {
-    const tile=document.createElement('canvas');
-    tile.width=192;tile.height=222;
-    const c=tile.getContext('2d');
-    c.translate(96,0);
-    const panel=(fill,edge,...p)=>{
-      c.beginPath();c.moveTo(p[0],p[1]);
-      for(let i=2;i<p.length;i+=2)c.lineTo(p[i],p[i+1]);
-      c.closePath();c.fillStyle=fill;c.fill();
-      if (edge) {c.lineWidth=1.6;c.strokeStyle=edge;c.stroke();}
-    };
-    for (const side of [-1,1]) {
-      c.save();c.scale(side,1);
-      const lit=side<0;
-      // Swept diamond wings, recessed exhaust slots and angular control surfaces.
-      panel('#0a0d17','#afc8e3',0,218,93,64,69,44,49,55,31,36,0,48);
-      panel(lit?'#343e51':'#1e2636',null,2,211,91,64,48,87,25,130);
-      panel(lit?'#161e30':'#101420','#445367',30,125,48,86,90,64,69,48,38,63);
-      panel('#090e1a','#3c475c',44,80,70,49,86,64);
-      panel('#141a26','#29344b',24,121,44,82,34,51,18,91);
-      panel('#050815','#526078',0,54,33,39,40,54,8,70);
-      panel('#472e29',null,8,54,30,45,30,49,8,57);
-      panel('#ffad6d',null,12,53,27,47,24,50);
-      // Flat upper fuselage and dark serrated intakes.
-      panel(lit?'#3e4a60':'#151c2b','#66748b',0,216,29,132,32,85,13,63,0,59);
-      panel(lit?'#171d29':'#0b111c',null,0,212,27,134,13,147);
-      panel('#090c16','#758291',14,147,31,132,29,114,15,124);
-      for(let j=0;j<4;j++)panel('#334055',null,17,127+5*j,28,119+5*j,28,121+5*j);
-      panel(lit?'#252f42':'#303749','#141925',0,126,16,118,17,78,0,62);
-      panel('#161c29','#465263',0,104,11,98,11,84,0,81);
-      panel(lit?'#6e8094':'#394658',null,0,213,3,171,13,150);
-      // Gold-tinted faceted windscreen, canted twin tail fins, wing lights.
-      panel('#090c18','#8292a8',0,175,12,152,9,135,0,127);
-      panel(lit?'#edbb6b':'#b77738',null,1,169,9,153,1,148);
-      panel(lit?'#a6d4dc':'#536d93',null,1,144,8,149,6,137,1,132);
-      panel('#080c16','#93a3b0',18,90,27,48,51,5,60,10,47,49);
-      panel(lit?'#515b6c':'#273144',null,21,83,52,8,57,12,45,47);
-      panel('#101723',null,28,66,52,15,46,48);
-      panel('#afb9be',null,43,32,50,25,48,30,41,37);
-      panel(lit?'#7bfbff':'#ff8c79',null,82,63,91,64,84,69);
-      c.restore();
-    }
-    return tile;
-  }
+  // A preview is a different source from the final texture. Key the cache
+  // by source so a slow connection never locks a model at preview resolution.
+  const unitTiles=new WeakMap(), escortTiles=new WeakMap();
   function unitArt(model) {
-    if (model==='f117') return unitTiles.f117??=nighthawk();
-    if (!atlasRects[model]) return Stages.hull('usa_'+model);
-    if (unitTiles[model]) return unitTiles[model];
-    const atlas=Stages.hull('usa_units');
-    if (!atlas) return null;
-    const rect=atlasRects[model],tile=document.createElement('canvas');
+    const region=atlasRects[model];
+    const src=Stages.hull(region?'usa_units':'usa_'+model);
+    if (!src) return null;
+    if (!unitTiles.has(src)) unitTiles.set(src,{});
+    const cache=unitTiles.get(src);
+    if (cache[model]) return cache[model];
+    const rect=region || [0,0,src.width,src.height];
+    const tile=document.createElement('canvas');
     tile.width=unitWidth[model]*2;
     tile.height=round(tile.width*rect[3]/rect[2]);
     const ctx=tile.getContext('2d');
     ctx.imageSmoothingQuality='high';
-    ctx.drawImage(atlas,...rect,0,0,tile.width,tile.height);
-    return unitTiles[model]=tile;
+    ctx.drawImage(src,...rect,0,0,tile.width,tile.height);
+    return cache[model]=tile;
   }
   // Cache alpha silhouettes, never read back pixels or filter the full screen.
   const masks=new WeakMap();
@@ -201,16 +159,18 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
     if (stealthRim && g.globalAlpha<.99) {
       g.save();
       const veil=1-g.globalAlpha;
-      g.globalAlpha=veil*1.6;
+      g.globalAlpha=veil*1.35;
       g.drawImage(silhouette(art),x-2,y-1,w+4,h+4);
-      g.globalAlpha=veil*1.32;
+      g.globalAlpha=veil*.77;
       g.drawImage(warmMask(art),x-1,y-1,w+2,h+1);
       g.restore();
     }
     g.drawImage(art,x,y,w,h);
     if (!e.flash) return;
-    g.globalAlpha=.78*e.flash/D.HIT_TIME;
+    g.save();
+    g.globalAlpha=(e.model ? .44 : .78)*e.flash/D.HIT_TIME;
     g.drawImage(warmMask(art),x,y,w,h);
+    g.restore();
   }
   function warmMask(art) {
     let mask=masks.get(art);
@@ -243,13 +203,13 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
   }
   function drawEscort47(e,art,sprite,reduced) {
     // Cache a 2x reduction so the swept wings stay crisp during banking.
-    if (!unitTiles.escort47) {
+    if (!escortTiles.has(art)) {
       const tile=document.createElement('canvas');
       tile.width=128; tile.height=86;
       const c=tile.getContext('2d');
       c.imageSmoothingQuality='high';
       c.drawImage(art,0,0,tile.width,tile.height);
-      unitTiles.escort47=tile;
+      escortTiles.set(art,tile);
     }
     const boost=reduced?0:Math.max(0,1-e.age/.45);
     const plume=14+boost*22+(reduced?0:sin(e.age*32)*1.5);
@@ -264,7 +224,7 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
       g.fillStyle='#9251ffe0';g.fill();
       line(x,-13,x,-13-plume*.55,2,'#eeeaff');
     }
-    sprite(e,unitTiles.escort47,-32,-21.5,64,43);
+    sprite(e,escortTiles.get(art),-32,-21.5,64,43);
     if (e.fire>0 && e.fire<.28) star(0,16,4+(.28-e.fire)*13,'#ffc339');
     g.restore();
   }
@@ -273,7 +233,12 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
     g.save();
     g.translate(round(e.x),round(e.y));
     g.rotate(e.bank||0);
-    if (e.model==='f117') {
+    g.imageSmoothingEnabled=true;
+    if (e.model==='valkyrie') {
+      const y=-h*.33, burn=9+sin(e.age*35)*2;
+      line(0,y,0,y-burn,5,'#ff731eab');
+      line(0,y,0,y-burn*.74,2,'#fff0a7');
+    } else if (e.model==='f117') {
       for (const side of [-1,1]) {
         line(7*side,-18,10*side,-36,3,'#92cfff42');
         line(29*side,-14,32*side,-40,1,'#e3eeff56');
@@ -294,11 +259,15 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
     } else if (e.model==='burke') {
       for (const side of [-1,1]) line(0,h*.4,side*w*.95,-h*.55,2,'#96eaffaa');
     } else if (!e.ground && e.kind!=='supply') {
-      for (const side of [-1,1]) rect(side*w*.1-2,-h*.39-5,4,12,'#ffb247');
+      for (const side of [-1,1]) {
+        const x=side*w*.1, y=-h*.26;
+        line(x,y,x,y-11,4,'#ff8120bd');
+        line(x,y,x,y-7,2,'#fff3be');
+      }
     }
     sprite(e,art,round(-w/2),round(-h/2),round(w),round(h));
     g.restore();
-    if (e.kind==='supply') text(e.cargo,e.x,e.y+21,16,'#ffe764');
+    if (e.kind==='supply') text(e.cargo,e.x,e.y+9,16,'#ffe764');
     else if (e.fire<.28 && e.fire>0) star(e.x,e.y+h*.39,7,'#ff395f');
   }
   function stealth(t,reduced,hull,escort=false) {

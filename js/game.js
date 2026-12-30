@@ -200,12 +200,13 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
     dom.pilotPages.innerHTML=pilots.map(id=>'<i class="'+(id===suit.id?'selected':'')+'"></i>').join('');
     dom.btnChangePilot.innerHTML='<span aria-hidden="true">❮</span><img alt="" src="'+Stages.paths[suit.id+'Portrait']+'"><strong>'+suit.call+'</strong><small>Change</small>';
   }
+  let launchReady=false;
   function refreshStage(animate=false) {
     dom.bestClear.textContent=bestTime();
     stagePicker.show(country,animate);
     const m=D.CHAPTERS[country];
-    dom.btnStartGame.disabled=dom.btnReview.disabled=country!==usa;
-    dom.btnStartGame.innerHTML=country===usa?'<span>▶</span> START':seal;
+    dom.btnStartGame.disabled=dom.btnReview.disabled=country!==usa || !launchReady;
+    dom.btnStartGame.innerHTML=country!==usa?seal:launchReady?'<span>▶</span> START':'LOADING…';
     dom.missionName.innerHTML='<strong>'+m.country+'</strong><small>'+m.region+' &nbsp; / &nbsp; '+m.stars+' ★</small>';
     if (animate) {
       Globe.select(m.code);
@@ -264,7 +265,7 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
   }
   function clearInput() { keys.clear(); drag=null; last=null; }
   function start(review=false,checkpoint=0) {
-    if (pilot!=='kizaru' || country!==usa || save.selectedSuit!==pilot || save.selectedStage!==country) return;
+    if (!launchReady || pilot!=='kizaru' || country!==usa || save.selectedSuit!==pilot || save.selectedStage!==country) return;
     dom.lobby.inert=false;
     dom.reviewModal.hidden=true;
     dom.flightControls.hidden=review;
@@ -727,6 +728,10 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
   Renderer.init(dom.gameCanvas);
   setupRoster(); settings(); menu(); controls();
   showLobby();
+  Stages.onLaunchReady(()=>{
+    launchReady=true;
+    refreshStage();
+  });
   if (editing) {
     document.title=D.META.title+' · Local edit';
   } else if (window.location?.protocol==='file:' && !blocked) {
