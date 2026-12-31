@@ -302,7 +302,12 @@ def verify(browser, url, full, drills):
         const t=C.start(Progression.load({}),{practice:i,seed:23});
         await Stages.preload(t.map,t.encounter,t.chart,t.suit.id,t.waveSeed,new AbortController().signal,()=>{});
         t.phase='approach';t.boss=null;
-        for(const time of [2.2,3.32,4.44]){t.clock=time;Renderer.renderGame(t);}
+        for(const reduced of [false,true]){
+          t.reduced=reduced;
+          for(const time of [.8,2.2,3.32,4.44,5.45,6.7,7.04,7.69,8.33,8.66,9.93,10.12,10.73,11.69,12.1,12.74,13.23,14.5]){
+            t.clock=time;Renderer.renderGame(t);
+          }
+        }
         return ['TWIN ENGINES COUPLING','CANARD HINGES DEPLOYING','WING ARMOR LOCKING',
           'ESCORT FIRE','BOMBS AWAY','RADAR CONTACT LOST','TARGET REACQUIRED','CHECK SIX!','STAY UNDER THE SHADOW',
           'DROP BLOCKED  /  12 SP','SCAN EVADED  /  12 SP'].every(k=>seen.has(k)) &&

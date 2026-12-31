@@ -1475,6 +1475,25 @@ test('합체는 접힘, 동체 체결, 좌우 축 고정, 외장 폐쇄 순이�
   assert.equal(rig(11.79).axisX,180);
 });
 
+test('트라이던트의 집게와 고정 링, 중앙 잠금, 조리개, 점화는 순차적으로 작동한다',()=>{
+  require('../js/trident.js');
+  const {contacts,mechanism}=IronGame.Trident;
+  const keys=['reach','grip','seat','collar','bolt','iris','burn'];
+  const end=mechanism(contacts.ignition);
+  for(const key of keys)assert.equal(end[key],1);
+  for(let i=0;i<1540;i++){
+    const t=i/100, a=mechanism(t), b=mechanism(t+.01);
+    for(const [j,key] of keys.entries()){
+      assert.ok(0<=a[key] && a[key]<=b[key] && b[key]<=1);
+      if(j && a[key]>0)assert.equal(a[keys[j-1]],1);
+    }
+    if(t<contacts.right)assert.equal(a.collar,0);
+    if(t<contacts.bolt)assert.equal(a.iris,0);
+  }
+  assert.equal(mechanism(contacts.bolt).bolt,1);
+  assert.ok(mechanism(12).iris>0 && mechanism(12).iris<1);
+});
+
 test('트라이던트 주익은 운반대에서 분리되지 않고 좌우 잠금과 외장 폐쇄가 순서대로 끝난다',()=>{
   require('../js/trident.js');
   const {contacts,wingPose,mechanism}=IronGame.Trident;

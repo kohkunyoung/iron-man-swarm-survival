@@ -78,7 +78,7 @@ window.IronGame.Trident=(function({Data:D,Stages,Operations:Ops,Tactics:T}){
     return step(t,at+.36,at+1.19);
   }
   // All joints use the same absolute clock, including after a seek.
-  const contacts=Object.freeze({keel:7.69,yoke:8.66,left:9.86,right:10.01,bolt:11.69});
+  const contacts=Object.freeze({keel:7.69,yoke:8.66,left:9.86,right:10.01,bolt:11.69,ignition:12.74});
   function impulse(t,at){
     const age=t-at;
     return age<0?0:sin(age*29)*Math.exp(-age*10);
@@ -95,10 +95,15 @@ window.IronGame.Trident=(function({Data:D,Stages,Operations:Ops,Tactics:T}){
       sweep:(.105+.32*travel)*(1-spread), dihedral:1.27*(1-spread)};
   }
   function mechanism(t,starts=foldAt){
-    const reach=step(t,6.59,7.13), seat=step(t,7.07,contacts.keel);
+    const reach=step(t,6.25,6.88), seat=step(t,7.07,contacts.keel);
+    // The dogs catch the tapered ends before the winch takes the load.
+    const grip=step(t,6.88,7.07), collar=step(t,contacts.right,10.42);
+    const bolt=step(t,11.26,contacts.bolt);
+    const iris=step(t,contacts.bolt,12.45);
+    const burn=step(t,12.45,contacts.ignition);
     return {
       starts,fold:starts.map(a=>step(t,a,a+.93)),
-      gap:106*(1-seat), reach, seat,...wingPose(t,-1),
+      gap:106*(1-seat), reach, grip, seat, collar, bolt, iris, burn,...wingPose(t,-1),
       cover:step(t,10.05,10.94),seal:step(t,11.51,11.774)
     };
   }
@@ -209,6 +214,13 @@ window.IronGame.Trident=(function({Data:D,Stages,Operations:Ops,Tactics:T}){
     if(!fold){g.drawImage(img,-.5,-h/720,1,h/360);return;}
     g.scale(1/360,1/360);g.translate(0,-h/2);
     const retract=step(stow,0,.94),doors=step(open,0,.84);
+    // Collapse the folded skin around its longitudinal hinge. Carry the
+    // nose and tail with their own bogies under the lip of the bay.
+    if(stow>0){
+      g.translate(0,h*.5);
+      g.transform(cos(stow*PI/2),0,0,1-.22*stow,0,0);
+      g.translate(0,-h*.5);
+    }
     const panel=edge.concat(rim);
     const fin=[[42,243],[51,231],[101,218],[101,288],[42,289]];
     for(const d of [-1,1])half(g,d,()=>{
@@ -249,10 +261,10 @@ window.IronGame.Trident=(function({Data:D,Stages,Operations:Ops,Tactics:T}){
       for(const sign of [-1,1])scope(g,()=>{
         const span=sign>0?h-split:split;
         const slide=step(open,0,1);
-        const length=span*(1-slide*.69);
+        const length=span*(1-slide*.52);
         // Open from the middle of the back, towards the nose and tail.
         // The root-side edge rides on the same rail as the outer skin.
-        const travel=span*.17*slide;
+        const travel=span*(.17*slide+.34*stow);
         box(g,-.25,sign>0?h-length-travel:travel,40.65,length);
         g.translate(0,-sign*travel);
         draw();
@@ -293,41 +305,73 @@ window.IronGame.Trident=(function({Data:D,Stages,Operations:Ops,Tactics:T}){
       });
     });
   }
-  function rack(g,t,rig,reduced){
-    const {gap,reach,seat}=rig;
-    const engage=step(t,6.35,6.65)*(1-step(t,7.84,8.18));
-    if(!engage)return;
+  // A matched plug and split socket, anchored to opposite sides of
+  // the keel. Local +Y always points out of its parent casting.
+  function coupler(g,rig,male){
+    const {reach,grip,seat}=rig;
+    const stem=12+reach*71-seat*87;
     scope(g,()=>{
-      g.globalAlpha*=engage;
-      g.translate(0,SEAT);
-      for(const d of [-1,1])half(g,d,()=>{
-        // A male tongue slides down between two receiving fingers.
-        for(const x of [35,104,154]){
-          const lead=x===104?0:x===35?.03:.062;
-          const stroke=step(t,6.53+lead,7.08+lead);
-          const outer=x===154;
-          if(outer){
-            ram(g,x,-gap/2-38,x,-gap/2+14+stroke*27,12);
-            lock(g,x,gap/2+6,19,seat*PI,seat>.95);
-            continue;
-          }
-          scope(g,()=>{
-            g.translate(x,-gap/2-29);g.rotate(PI/2);
-            metal(g,0,-14,48+60*stroke,28);
-            metal(g,-21,-20,51,40);
-            metal(g,23,-22,12,44,true);
-            metal(g,42+60*stroke,-10,13,20,true);
-            for(let j=0;j<5;j++)metal(g,37+stroke*(12*j+8),-16,5,32,true);
-          });
-          for(const sign of [-1,1])scope(g,()=>{
-            g.translate(x+sign*(20+6*(1-seat)),gap/2+65);g.rotate(-PI/2);
-            metal(g,0,-6,72+reach*15,12,true);
-            metal(g,0,-9,45,18);
-            metal(g,68+reach*15,-8,12,16);
-          });
-          lock(g,x,46+gap/2,14,seat*PI*1.5,seat>.96);
-          burst(g,x,0,t-contacts.keel,reduced);
+      g.rotate(PI/2);
+      if(male){
+        metal(g,-23,-13,stem+23,26);
+        for(let i=0;i<5;i++)metal(g,stem-10-i*8,-14,3,28,i===0);
+        metal(g,stem-4,-9,13,18,true);
+        metal(g,stem+6,-15,7,30);
+        outline(g,[[stem+13,-15],[stem+20,-7],[stem+20,7],[stem+13,15]]);
+        g.fillStyle='#b38451';g.fill();
+      }else{
+        metal(g,-23,-19,32,38);
+        for(const d of [-1,1])scope(g,()=>{
+          g.scale(1,d);g.translate(-18,21);
+          g.rotate(.26*(1-grip)-.07);
+          const l=44-29*seat;
+          metal(g,0,-6,l,12,true);
+          metal(g,0,-9,l*.62,18);
+          metal(g,l-5,-8,8,16);
+          outline(g,[[l,-7],[l+1,-13],[l+6,-13],[l+11,-4],[l+7,7],[l,7]]);
+          g.fillStyle='#e3aa58';g.fill();g.strokeStyle='#281e27';g.lineWidth=1.5;g.stroke();
+          lock(g,0,0,10,grip*1.8,false);
+        });
+      }
+      metal(g,-55,-19,42,38);
+      for(const sign of [-1,1])scope(g,()=>{
+        g.scale(1,sign);
+        for(const [ink,width] of [['#160e16',6],['#9f592a',4],['#ffdc84',1.5]]){
+          g.lineWidth=width;g.strokeStyle=ink;
+          g.beginPath();g.moveTo(-73,9);g.bezierCurveTo(-45,7,-62,25,-18,18);g.stroke();
         }
+        metal(g,-52,7,23,9);
+        lock(g,-46,11,6,0,false);
+        lock(g,-28,11,5,0,false);
+      });
+      metal(g,-22,-22,12,44,true);
+      for(const x of [-54,-39,-34])metal(g,x,-20,3,40);
+      for(const sign of [-1,1])metal(g,-24,sign*13-3,9,6);
+    });
+  }
+  function dockingFace(g,t,rig,k,u,reduced,frame){
+    const male=k===0, visible=step(u,.22,.87)*(1-step(t,7.8,8.32));
+    if(!visible)return;
+    scope(g,()=>{
+      g.translate(0,SEAT);g.scale(1,male?1:-1);g.globalAlpha*=visible;
+      for(const d of [-1,1])half(g,d,()=>{
+        for(const x of [57,134])scope(g,()=>{
+          g.translate(x,0);
+          // Bevel the plate over the rail ends and leave a dark well.
+          outline(g,[[-36,-58],[-27,-69],[27,-69],[36,-58],[36,-7],[23,5],[-23,5],[-36,-7]]);
+          g.fillStyle='#0b1122';g.fill();g.lineWidth=3;g.strokeStyle='#696e81';g.stroke();
+          scope(g,()=>{
+            g.clip();
+            g.drawImage(frame,581,221,87,85,-38,-70,76,78);
+            g.fillStyle='#08112966';g.fillRect(-36,-69,72,74);
+          });
+          for(const sign of [-1,1])ram(g,sign*30,-53,sign*29,-4,4);
+          coupler(g,rig,male);
+          if(male){
+            burst(g,0,rig.gap*.76,t-7.04,reduced);
+            burst(g,0,0,t-contacts.keel,reduced);
+          }
+        });
       });
     });
   }
@@ -339,7 +383,7 @@ window.IronGame.Trident=(function({Data:D,Stages,Operations:Ops,Tactics:T}){
   // Carry the donor pose through the hinge motion; the rails extend
   // out of it, with no extra ship behind the original fuselage.
   function carriage(t,k,p){
-    const approach=step(t,[5.04,5.35,5.19][k],[6.31,6.57,7.17][k]);
+    const approach=step(t,[5.04,5.35,5.19][k],[6.18,6.28,7.17][k]);
     const pull=k===2?step(t,7.72,contacts.yoke):0;
     const targetY=[-87,55,-140+pull*137][k];
     const dy=k===2?-69*sin(PI*approach):0;
@@ -350,14 +394,14 @@ window.IronGame.Trident=(function({Data:D,Stages,Operations:Ops,Tactics:T}){
       const open=openHatch(t,k,rig);
       if(open<=0)continue;
       const side=k===0?-1:1;
-      const u=step(t,k?5.42:5.13,k?6.66:6.44);
+      const u=step(t,k?5.35:5.04,k?6.28:6.18);
       const p=jet[k],src=carriage(t,k,p),unit=1050/w;
       const top=k?SEAT:-375,h=k?375-SEAT:375+SEAT,mid=top+h/2;
       const compression=reduced?0:impulse(t,contacts.keel)*7;
       const target=mid+side*(rig.gap*.5-compression);
       scope(g,()=>{
-        g.translate(src.x*unit*(1-u),mix(src.y*unit,target,u));
-        g.rotate(src.r*(1-u));
+        g.translate(src.x*unit,mix(src.y*unit,target,u));
+        g.rotate(src.r);
         g.scale(mix(p.w*unit*[.324,.288][k]/360,1,u),
           mix(p.w*unit*frames[k].height/frames[k].width/h,1,u));
         g.translate(0,-mid);
@@ -366,15 +410,15 @@ window.IronGame.Trident=(function({Data:D,Stages,Operations:Ops,Tactics:T}){
         const shell=step(t,k?5.48:5.19,k?6.45:6.21);
         const halfWidth=180*open;
         const cap=h*(1-shell);
-        box(g,-halfWidth,top+cap*(k?.15:.04),2*halfWidth,h-cap*(k?.23:.19));
-        g.drawImage(frame,345,375+top,360,h,-180,top,360,h);
-        if(rig.seat<1 && u>0){
-          g.globalAlpha*=u*(1-rig.seat);
-          metal(g,-174,SEAT+(side<0?-14:0),348,14);
-          for(const d of [-1,1])half(g,d,()=>{
-            for(const x of [30,103,152])metal(g,x-19,SEAT+(side<0?-26:-5),38,31,true);
-          });
-        }
+        scope(g,()=>{
+          box(g,-halfWidth,top+cap*(k?.15:.04),2*halfWidth,h-cap*(k?.23:.19));
+          g.drawImage(frame,345,375+top,360,h,-180,top,360,h);
+        });
+        dockingFace(g,t,rig,k,u,reduced,frame);
+        if(k===1 && t<10.05)scope(g,()=>{
+          box(g,-halfWidth,top,2*halfWidth,h);
+          iris(g,t,rig,reduced);
+        });
       });
     }
   }
@@ -395,7 +439,7 @@ window.IronGame.Trident=(function({Data:D,Stages,Operations:Ops,Tactics:T}){
         const width=(115+220*lift)*open;
         box(g,-width,-length,2*width,2*length);
       }
-      const shroud=step(t,9.89,10.38);
+      const shroud=step(t,10.16,10.62);
       for(const d of [-1,1])half(g,d,()=>{
         const side=d<0?rig:wingPose(t,d),{sweep,pin,latch,spread,axisX:x,at}=side;
         const y=side.axisY+471;
@@ -447,61 +491,99 @@ window.IronGame.Trident=(function({Data:D,Stages,Operations:Ops,Tactics:T}){
           for(const row of [-56,0,56]){
             const yr=y+row;
             const extend=step(pin,Math.abs(row)*.003,1);
-            metal(g,x-42-extend*89,yr-9,48+extend*89,18);
-            for(let j=0;j<4;j++)metal(g,x-34-extend*(j*18+19),yr-11,6,22,true);
-            for(const sign of [-1,1])metal(g,115,yr+sign*(15-5*latch)-4,61,8,true);
+            const tip=x-21-extend*67;
+            // The taper enters a hollow bushing. The two castellated
+            // halves then rotate into the grooves on the gold shaft.
+            metal(g,tip,yr-11,x-tip,22,true);
+            for(let j=0;j<4;j++)metal(g,tip+4+j*6,yr-12,3,24);
+            for(const sign of [-1,1]){
+              const jaw=yr+sign*(22-8*latch);
+              metal(g,93,jaw-6,58,12);
+              metal(g,103,jaw-8,8,16,true);
+              metal(g,131,jaw-8,6,16,true);
+              strip(g,97,jaw-2,146,jaw-2,'#e2f1ff',1);
+            }
+            metal(g,86,yr-18,13,36);
+            metal(g,147,yr-20,11,40,true);
           }
         });
-        lock(g,x,y,38,-angle*2.8+latch*PI*.75,latch>.97);
+        if(latch>0)scope(g,()=>{
+          g.translate(x,y);g.rotate(rig.collar*PI/3);
+          for(let i=0;i<8;i++){
+            g.rotate(PI/4);
+            metal(g,31,-6,11+7*latch,12,i%2===0);
+          }
+        });
+        lock(g,x,y,38,-angle*2.8+latch*PI*.75+rig.collar*PI/3,rig.collar>.78);
         burst(g,WING,y,t-at,reduced);
       });
     });
   }
   function plating(g,img,rig,t){
-    // Outboard skins hinge down first. The engine shutters and the
-    // two inner covers slide into their guides after the pins engage.
+    // Draw the thickness of each skin using its own alpha contour.
     for(const d of [-1,1]){
-      const {cover,seal}=rig;
-      if(cover>0)scope(g,()=>{
-        g.translate(d*WING,AXLE);
-        const hinge=(1-cover)*PI/2;
-        g.transform(cos(hinge),-d*.18*sin(hinge),0,1,0,0);
-        g.translate(-d*WING,-AXLE);
-        leaf(g,img,d,WING,-375,345,750);
-      });
-      const u=step(t,10.49,11.36);
-      if(u>0)scope(g,()=>{
-        g.translate(d*WING,0);g.scale(sin(PI*u/2),1);g.translate(-d*WING,0);
-        leaf(g,img,d,53,-375,WING-53,750);
-      });
-      if(seal>0)scope(g,()=>{
-        g.translate(d*53,0);g.scale(sin(PI*seal/2),1);g.translate(-d*53,0);
-        leaf(g,img,d,0,-375,53,750);
-      });
+      const delay=d>0?.08:0;
+      const panels=[
+        [WING,345,delay?step(t,10.05+delay,10.94+delay):rig.cover],
+        [53,WING-53,step(t,10.49+delay,11.36+delay)],
+        [0,53,rig.seal]
+      ];
+      for(const [x,w,u] of panels){
+        if(!u)continue;
+        scope(g,()=>{
+          const axis=x===WING?x:x+w,angle=(1-u)*PI/2;
+          g.translate(d*axis,0);
+          g.transform(cos(angle),-d*.18*sin(angle),0,1,0,0);
+          g.translate(-d*axis,0);
+          if(u<1)scope(g,()=>{
+            g.translate(0,9*sin(angle));g.globalAlpha*=.57;
+            leaf(g,img,d,x,-375,w,750);
+          });
+          leaf(g,img,d,x,-375,w,750);
+        });
+      }
     }
+  }
+  // The unpowered core is behind an eight-leaf iris. Both the underlying
+  // skeleton and the flight skin share this optical centre at (0,-58).
+  function iris(g,t,rig,reduced){
+    const {bolt,iris:u}=rig;
+    if(u>=1)return;
+    scope(g,()=>{
+      g.translate(0,-58);
+      const radius=41;
+      g.beginPath();g.arc(0,0,radius,0,TAU);g.clip();
+      for(let i=0;i<8;i++)scope(g,()=>{
+        g.rotate(i*PI/4+.38*bolt);
+        g.translate(42+22*u,0);g.rotate(-u*1.22);g.translate(-42,0);
+        const blade=g.createLinearGradient(4,-19,39,12);
+        for(const [f,col] of [[0,'#0a0e1c'],[.55,'#38465a'],[.83,'#798499'],[1,'#283348']])blade.addColorStop(f,col);
+        outline(g,[[-3,-2],[34,-29],[50,-19],[45,18],[26,14]]);
+        g.fillStyle=blade;g.fill();g.strokeStyle='#060914';g.lineWidth=1.6;g.stroke();
+        strip(g,6,-7,36,-28,'#cbd6de',1);
+        metal(g,27,-9,9,5,true);
+      });
+      if(u<.94){
+        g.globalAlpha*=1-step(u,.44,.94);
+        lock(g,0,0,17*(1-u),bolt*PI*.75,bolt===1);
+      }
+    });
+    if(!reduced)for(const d of [-1,1])half(g,d,()=>{
+      const flow=step(t,10.44,11.34);
+      if(flow>0 && flow<1){
+        const x=mix(WING,42,flow),y=mix(AXLE,-58,flow);
+        light(g,x,y,41,'#ffbe57',sin(PI*flow)*.75,.62);
+      }
+    });
   }
   function assembly(g,t,img,frame,frames,jet,w,reduced,starts){
     const rig=mechanism(t,starts);
     scope(g,()=>{
       g.scale(w/1050,w/1050);
       chassis(g,frame,frames,jet,rig,t,w,reduced);
-      rack(g,t,rig,reduced);
       wings(g,frame,t,rig,reduced,jet,1050/w);
-      // The final bolt waits for both sleeves to cover the wing pins.
-      if(t>10.02 && t<11.77) {
-        const travel=step(t,10.02,10.79)*.58+.42*step(t,11.49,contacts.bolt);
-        scope(g,()=>{
-          g.translate(0,-58);
-          const x=-106*(1-travel);
-          const lift=step(t,10.02,10.32)*(1-step(t,11.68,11.77));
-          g.scale(1,lift);
-          metal(g,-104,-15,208,30);
-          metal(g,x-28,-11,101,22,true);
-          for(let k=0;k<3;k++)metal(g,x-28+k*12,-13,5,26);
-          lock(g,0,0,25,travel*PI,travel>.95);
-        });
-      }
       plating(g,img,rig,t);
+      if(t>=10.05)iris(g,t,rig,reduced);
     });
     for(const k of [0,1,2]){
       if(!starts || t<starts[k])continue;
@@ -512,13 +594,6 @@ window.IronGame.Trident=(function({Data:D,Stages,Operations:Ops,Tactics:T}){
       scope(g,()=>{
         g.translate(src.x,src.y);
         g.rotate(src.r);g.scale(p.w,p.w);
-        // Withdraw the folded casing into the receiving collar.
-        const h=frames[k].height/frames[k].width;
-        const edge=.5*h*(1-retract);
-        box(g,-.51,-edge,1.02,2*edge);
-        if(retract>0){
-          g.translate(0,(k===0?1:-1)*retract*.085);
-        }
         donor(g,k,frames[k],fold,openHatch(t,k,rig),retract);
       });
     }
@@ -644,6 +719,68 @@ window.IronGame.Trident=(function({Data:D,Stages,Operations:Ops,Tactics:T}){
       y:mix((from.y-D.HEIGHT*.413)/view,target.y,u),
       w:mix(from.w/view,target.w,u),r:mix(from.r,target.r,u)+(k-1)*arc*.26};
   }
+  // Sample earlier engine positions in the moving air mass. This keeps
+  // the vapor attached as the three fighters bank out of combat.
+  function trails(g,t,k,from,img){
+    if(t<=0 || t>=2.58)return;
+    const q=step(t,0,.28)*(1-step(t,1.34,2.58));
+    for(const d of [-1,1]){
+      let prev;
+      for(let i=0;i<=15;i++){
+        const age=i*.058,p=rendezvous(Math.max(0,t-age),k,from);
+        const x=p.w*d*(k===2?.064:.078),y=-p.w*.43*img.height/img.width;
+        const px=p.x+x*cos(p.r)-y*sin(p.r),py=p.y+y*cos(p.r)+x*sin(p.r)-age*203;
+        if(prev)scope(g,()=>{
+          g.globalAlpha*=q*.32*(1-i/16)**1.3;
+          g.lineCap='round';
+          strip(g,prev.x,prev.y,px,py,'#bdd6e8',3+i*.72);
+          strip(g,prev.x,prev.y,px,py,'#ffe9ca',1+i*.22);
+        });
+        prev={x:px,y:py};
+      }
+    }
+  }
+  function ignite(g,t,w,reduced){
+    const rig=mechanism(t),spark=contacts.ignition;
+    const wave=step(t,spark,spark+1.12);
+    const charge=rig.iris*(1-wave);
+    const scale=w/1050;
+    scope(g,()=>{
+      g.scale(scale,scale);
+      iris(g,t,rig,reduced);
+      // The two generators energise in succession before the throttle opens.
+      for(const d of [-1,1])half(g,d,()=>{
+        const u=step(t,d<0?11.83:11.99,12.65);
+        const thrust=rig.burn*(1-step(t,13.16,14.89));
+        light(g,67,-335,43,'#ffc06a',.9*u);
+        if(reduced || thrust<=0)return;
+        const len=(285+14*sin(48*t))*thrust;
+        const glow=g.createLinearGradient(0,-340,0,-340-len);
+        glow.addColorStop(0,'#fffcea');glow.addColorStop(.25,'#b9fbff');glow.addColorStop(1,'#48b9ff00');
+        outline(g,[[40,-343],[94,-343],[83,-343-len*.35],[67,-343-len],[51,-343-len*.35]]);
+        g.fillStyle=glow;g.fill();
+        light(g,67,-393,79,'#37efff',thrust*.74,2.38);
+      });
+      light(g,0,-58,49+124*charge,'#31f7ec',charge*.85);
+      light(g,0,-58,44+9*sin(t*4),'#55ffed',wave*.77);
+      if(reduced || !charge)return;
+      light(g,0,-58,445,'#a7fffa',charge*rig.burn,.022);
+      if(wave>0){
+        // Broken vapor arcs are convected aft by the accelerating airframe.
+        g.translate(0,-58-305*wave);g.scale(1,.61);
+        const r=47+wave*987;
+        g.globalAlpha*=(1-wave)*.75;
+        const fog=g.createRadialGradient(0,0,r*.69,0,0,r*1.12);
+        for(const [a,c] of [[0,'#7ccaed00'],[.62,'#b5dcf551'],[.73,'#eefcffc5'],[1,'#bfd7ff00']])fog.addColorStop(a,c);
+        g.fillStyle=fog;g.fillRect(-r*1.12,-r*1.12,2.24*r,2.24*r);
+        for(let i=0;i<34;i++){
+          const a=i*2.4;
+          g.beginPath();g.arc(0,0,r*(.94+.06*sin(i*7)),a,a+.12+.1*cos(i));
+          g.strokeStyle='#e4f9ff93';g.lineWidth=1+i%4;g.stroke();
+        }
+      }
+    });
+  }
   function draw(g,s,player,shadow){
     const W=D.WIDTH,H=D.HEIGHT,t=s.clock,mid=H*.413;
     const frame=sheet(Stages.hull('tridentFrame'));
@@ -677,17 +814,17 @@ window.IronGame.Trident=(function({Data:D,Stages,Operations:Ops,Tactics:T}){
     const close=step(t,5.55,6.94)*(1-travel);
     // Pull wide to keep both tips visible. Follow the starboard
     // lock only after the two spars have cleared the fuselage.
-    const pin=step(t,9.26,9.93)*(1-step(t,10.12,11.36));
+    const pin=step(t,9.18,9.88)*(1-step(t,10.28,11.25));
     const wide=step(t,8.27,8.88)*(1-step(t,9.3,9.57));
     const pan=s.reduced?0:1;
-    view+=pan*(1.88*close+1.84*pin-.48*sin(PI*travel)-.034*wide);
-    cy-=pan*(close*33+37*sin(PI*travel));
-    cx+=pan*pin*59;
-    roll+=pan*(close*.105-pin*.08);
+    view+=pan*(2.45*close+3.37*pin-.36*sin(PI*travel)-.034*wide);
+    cy-=pan*(close*34+37*sin(PI*travel)+pin*4);
+    cx+=pan*pin*mix(58,46,step(t,9.68,10.25));
+    roll+=pan*(close*.145-pin*.16);
     {
       // Return to the last bolt before the recoil and wide reveal.
-      const hold=step(t,10.04,10.92)*(1-step(t,11.54,12.58));
-      view+=pan*hold*1.55;
+      const hold=step(t,10.48,11.51)*(1-step(t,12.13,12.97));
+      view+=pan*hold*2.59;
       cy-=pan*hold*17;
     }
     if(!s.reduced){
@@ -697,36 +834,26 @@ window.IronGame.Trident=(function({Data:D,Stages,Operations:Ops,Tactics:T}){
       cy+=impulse(t,contacts.keel)*3.1+impulse(t,contacts.yoke)*2.6;
     }
     const elapsed=Math.max(0,t-contacts.bolt);
-    const kick=!s.reduced?19*sin(elapsed*14)*Math.exp(-6.2*elapsed):0;
+    const kick=!s.reduced?8*sin(elapsed*14)*Math.exp(-6.2*elapsed):0;
     const width=mix(312,w,zoomOut),base=mix(mid,top,zoomOut)+kick;
     g.save();g.translate(W/2+shudder*sin(t*147),base+shudder*cos(t*126));
     g.rotate(roll);g.scale(view,view);g.translate(-cx,-cy);
     if(t<11.79){
       if(t<5.04)for(let k=0;k<3;k++){
-        if(!s.reduced && t<1.74)for(let j=3;j>0;j--)plane(g,rendezvous(t-.026*j,k,donors?.[k]),frames[k],t,k,.069,starts);
+        if(!s.reduced)trails(g,t,k,donors?.[k],frames[k]);
         plane(g,jet[k],frames[k],t,k,1,starts);
-        wave(g,jet[k].x,jet[k].y,82,(t-1.28-k*.155)/.98,.62);
       }
       assembly(g,t,img,frame||img,frames,jet,width,s.reduced,starts);
     } else {
       const height=width/1.4;
       shadow(img,12,37,width,height,.52*ease((t-11.79)/1.62));
       g.drawImage(img,-width/2,-height/2,width,height);
-      exhaust(g,0,-height*.456,width,.94*ease((t-11.79)/.52),s.time);
-      const a=ease((t-11.96)/.77),r=ease((t-12.74)/.97);
-      wave(g,0,-height*.078,380,r);
-      light(g,0,-height*.078,13+4*sin(s.time*6)+98*(a-r),'#55ffed',a*(1-.23*r));
-      if(!s.reduced){
-        light(g,0,-height*.078,167,'#abffff',a*(1-r),.044);
-        for(let i=0;i<42;i++){
-          const angle=i*2.4,len=(.62+i%7/13)*r*338;
-          strip(g,len*cos(angle),-height*.078+len*sin(angle),len*1.22*cos(angle),-height*.078+len*1.22*sin(angle),'#e1fffebb',1.3);
-        }
-      }
+      exhaust(g,0,-height*.456,width,.94*step(t,12.17,12.74),s.time);
+      ignite(g,t,width,s.reduced);
     }
     if(t>=contacts.bolt && t<contacts.bolt+.37)scope(g,()=>{
       g.scale(width/1050,width/1050);
-      burst(g,0,-58,t-contacts.bolt,s.reduced);
+      for(const d of [-1,1])burst(g,d*42,-58,t-contacts.bolt,s.reduced);
     });
     g.restore();
     if(donors && t<.58)label(g,W/2,H*.595,'LINK UP','#86ffea',1-ease(t/.58),'TRIPLE FUSION');
