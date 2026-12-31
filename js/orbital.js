@@ -42,9 +42,15 @@ window.IronGame.Orbital=(function({Data:D,Tactics:T,Audio:A}) {
   ];
   function begin(s,next,f,duel) {
     const duration=27;
+    // Keep paired optical links together. Reroll each crossing separately
+    // while preserving the tug and reinforcement windows and their cargo.
+    const passes=duel?[]:events.map(([at,id,x,prize])=>[
+      at+(s.rand()-.5)*.34,id,T.clamp((s.rand()<.5?x:1-x)+(s.rand()-.5)*.115,.14,.86),prize,
+      .91+s.rand()*.18
+    ]);
     return {next,origin:f?.orbit || (s.sortie%3===1?'usa_zone03':'usa_orbit'),
       duration,time:duel?duration:0,age:duel?duration:0,cursor:duel?events.length:0,
-      mirror:s.rand()<.5};
+      passes};
   }
   // A live link is a segment between two moving lenses, not a line across
   // the whole playfield. A wing beam pivots with its socket until it dies.
@@ -80,12 +86,12 @@ window.IronGame.Orbital=(function({Data:D,Tactics:T,Audio:A}) {
     function waves(s,dt) {
       const q=s.space;
       q.age=q.age+dt>=q.duration-1e-9?q.duration:q.age+dt;
-      while (q.cursor<events.length && q.age>=events[q.cursor][0]) {
-        const [,id,x,prize]=events[q.cursor++],u=q.mirror?1-x:x;
+      while (q.cursor<q.passes.length && q.age>=q.passes[q.cursor][0]) {
+        const [,id,u,prize,rate]=q.passes[q.cursor++];
         if (id==='pair') {
-          const left=launch(s,'transport',u,-35,{prize});
-          left.peer=launch(s,'transport',1-u,-59);
-        } else launch(s,id,u,-58,{prize});
+          const left=launch(s,'transport',u,-35,{prize,rate});
+          left.peer=launch(s,'transport',1-u,-59,{rate});
+        } else launch(s,id,u,-58,{prize,rate});
       }
       return q.age>=q.duration;
     }
@@ -95,7 +101,7 @@ window.IronGame.Orbital=(function({Data:D,Tactics:T,Audio:A}) {
       A.signature('eject');
     }
     function unit(s,e) {
-      const t=e.age,w=D.WIDTH,h=D.HEIGHT,k=e.side;
+      const t=e.age*(e.rate||1),w=D.WIDTH,h=D.HEIGHT,k=e.side;
       let at;
       if (e.orbital==='transport') {
         e.x=w*(e.u+k*.065*Math.sin(1.55*t));
@@ -125,7 +131,7 @@ window.IronGame.Orbital=(function({Data:D,Tactics:T,Audio:A}) {
       e.charge=at && e.y<h*.84?sat((t-at+.28)/.28):0;
       if (at===undefined || t<at || e.y>h*.84) return;
       e.charge=0;
-      e.round++;e.emit=t;
+      e.round++;e.emit=e.age;
       const o=port(e);
       if (e.orbital==='cygnus') cube(s,o,e.round%2?k:-k);
       else if (e.orbital==='elytra') {

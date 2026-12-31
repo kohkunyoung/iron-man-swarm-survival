@@ -1792,3 +1792,97 @@ test('Review entry, single encounter, invulnerability, attack seek and drill iso
     assert.equal(orbit.space.time,stop===26?0:27);
   }
 });
+
+test('첫 출몰과 순서가 바뀌며 같은 시드에서는 출현과 좌우 기동을 재현한다',()=>{
+  const openings=new Set(),sequences=new Set(),passes=new Set();
+  for(let i=0;i<96;i++){
+    const seed=Math.imul(i,0x9e3779b1)>>>0;
+    const s=C.start(P.load({}),{seed});
+    openings.add(s.plan[0].kind);
+    sequences.add(s.plan.map(e=>e.kind).join('/'));
+    for(let j=0;j<R.rounds.length;j++){
+      const round=R.configure(s,j);
+      if(!round.cards.length) continue;
+      assert.ok(!['hazard','supply','heavy'].includes(s.plan[0].kind));
+      assert.equal(s.plan.filter(e=>e.role==='P').length,Number(round.cards.includes('P')));
+      assert.ok(s.plan.at(-1).at<=round.span-3);
+      for(let k=1;k<s.plan.length;k++)assert.ok(s.plan[k].at-s.plan[k-1].at>.7);
+    }
+    const orbit=C.start(P.load({}),{review:{stop:26},seed}).space.passes;
+    assert.equal(orbit.length,15);
+    assert.ok(orbit.every(([at,,u],j)=>u>=.14 && u<=.86 && (!j || at>orbit[j-1][0])));
+    passes.add(orbit[0][2]);
+  }
+  assert.equal(openings.size,3);
+  assert.ok(sequences.size>=20 && passes.size>80);
+  const fly=seed=>{
+    const s=C.start(P.load({}),{seed});
+    s.plan=[{kind:'pincer',at:0}];s.fire=12;
+    C.advance(s,1.25);
+    return s.enemies.map(e=>[e.x,e.y,e.bank,e.flight.cell,e.fire]);
+  };
+  assert.deepEqual(fly(312),fly(312));assert.notDeepEqual(fly(312),fly(991));
+});
+
+test('측면 기습기는 화면에 진입한 뒤 조준되고 발사 전에 경고 시간을 확보한다',()=>{
+  const lanes=new Set();
+  for(let n=1;n<45;n++){
+    const s=C.start(P.load({}),{seed:n*11127});
+    s.plan=[{at:0,kind:'sweep',dispersed:true}];s.fire=s.player.safe=10;
+    C.advance(s,.02);
+    const e=s.enemies.find(e=>e.lateral);
+    if(!e)continue;
+    lanes.add(e.path.side);
+    assert.ok(!T.live(s).includes(e));
+    for(let i=0;i<300 && !T.live(s).includes(e);i++) C.advance(s,1/120);
+    assert.ok(T.live(s).includes(e) && e.fire>.41);
+    C.advance(s,e.fire+.02);
+    assert.ok(e.muzzle && e.x>8 && e.x<D.WIDTH-8);
+  }
+  assert.equal(lanes.size,2);
+});
+
+test('기종별 연사·분기·유도·분열·정밀사격과 격추 시 연사 중단',()=>{
+  function pass(model){
+    const s=fresh();s.plan=[];s.player.safe=s.fire=10;
+    const e=C.spawn(s,'fighter',140,96,{model,side:1,offset:0,fire:.1,formation:{count:3,kills:0}});
+    C.advance(s,.12);
+    return {s,e};
+  }
+  const run=pass('a10');
+  assert.equal(run.s.bullets.length,1);
+  C.advance(run.s,.31);assert.equal(run.s.bullets.length,4);
+  assert.equal(new Set(run.s.bullets.map(b=>Math.atan2(b.vy,b.vx))).size,4);
+  const lost=pass('a10');lost.e.dead=true;
+  C.advance(lost.s,.43);assert.equal(lost.s.bullets.length,1);
+  const fork=pass('f16').s.bullets;
+  assert.equal(fork.length,2);
+  assert.ok(Math.abs(Math.atan2(fork[1].vy,fork[1].vx)-Math.atan2(fork[0].vy,fork[0].vx)-.34)<1e-6);
+  const {s}=pass('f35c'),rocket=s.bullets[0];
+  assert.equal(rocket.kind,'rocket');assert.ok(rocket.steer>0);
+  C.advance(s,.46);assert.ok(rocket.steer<=0);
+  const pod=pass('valkyrie').s;
+  assert.equal(pod.bullets[0].kind,'mine');
+  C.advance(pod,.9);assert.equal(pod.bullets.length,5);
+  const sniper=pass('raptor'),b=sniper.s.bullets[0];
+  assert.ok(Math.abs(Math.atan2(b.vy,b.vx)-sniper.e.snipe)<1e-6);
+});
+
+test('해상 지원은 호위함의 시차탄, 구축함의 순항미사일, 잠수함의 어뢰로 분리한다',()=>{
+  for(const model of ['frigate','burke','attackSub']){
+    const s=fresh();R.configure(s,3);s.plan=[];s.fire=s.player.safe=10;
+    const e=C.spawn(s,'gunboat',161,90,{model,drift:14,side:-1,fire:.1,formation:{}});
+    C.advance(s,.12);
+    if(model==='frigate'){
+      assert.equal(s.bullets.length,2);
+      const [a,b]=s.bullets;
+      assert.ok(Math.hypot(a.vx,a.vy)<Math.hypot(b.vx,b.vy));
+    }else{
+      const h=s.hazards[0];
+      assert.equal(h.kind,model==='burke'?'cruise':'torpedo');
+      assert.ok(!h.launched && h.source===e);
+      e.dead=true;C.advance(s,.7);
+      assert.ok(!s.hazards.includes(h));
+    }
+  }
+});

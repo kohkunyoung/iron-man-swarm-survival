@@ -124,6 +124,25 @@ progress{width:100%;accent-color:var(--sun)}
 #meter:after,#rail:after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(6.6667% - 2px),#041125 calc(6.6667% - 2px) 6.6667%)}
 #rail:after{background:repeating-linear-gradient(90deg,transparent 0 calc(var(--unit) - 2px),#041125 calc(var(--unit) - 2px) var(--unit))}
 #combo{color:#ffe397;background:linear-gradient(to right,#75501eca var(--fill,0%),transparent 0);min-width:14cqw;text-align:center}
+/* Swap the lower HUD line in place. The thin blue run rail stays visible
+   along the bezel, so no battlefield pixels or touch coordinates are lost. */
+.hud:has(#boss-hp:not([hidden])) #rail{position:absolute;bottom:0;left:0;right:0;height:2px;opacity:.85}
+#boss-hp{display:flex;align-items:center;min-width:0;flex:1;gap:1.1cqw;font:italic min(3.18cqw,1.62cqh) var(--head);letter-spacing:.025em;color:#ffae61;--red:#eb345e;--tip:#ffb448}
+#boss-hp svg{height:1.2em;width:1.3em;filter:drop-shadow(0 0 3px #ff573576)}
+#boss-name{white-space:nowrap;color:#fff2db;text-shadow:1px 1px #72301e}
+#hp-value{color:#ffdfad;min-width:3.7em;text-align:right}
+.armor{position:relative;flex:1;transform:skewX(-18deg);height:min(3.25cqw,1.6cqh);border:1px solid #a16a61;background:#2e1d2c;box-shadow:0 0 5px #ff783c32;overflow:hidden}
+.armor i,.armor:after{position:absolute;inset:0}
+#hp-fill,#hp-trail{width:var(--fill,100%)}
+#hp-trail{background:#fff6cd}
+#hp-fill{background:linear-gradient(90deg,var(--red),var(--tip));box-shadow:inset 0 1px #fff7,inset 0 -2px #85143a65}
+.armor:after{content:"";background:repeating-linear-gradient(90deg,transparent 0 calc(10% - 1.5px),#11132dcf calc(10% - 1.5px) 10%)}
+.armor .limit{left:43%;width:2px;background:#fffbe5;box-shadow:0 0 0 1px #31192d}
+#boss-hp.exposed{color:#ff6a71;--red:#fa2351;--tip:#ff6751}
+#boss-hp.exposed .limit{display:none}
+#boss-hp.critical{--red:#bc133a;--tip:#ff304b}
+#boss-hp.critical #hp-value,#boss-hp.rage #boss-name{color:#ff6173}
+#boss-hp.rage svg{color:#ff3757;filter:drop-shadow(0 0 3px #ff2048)}
 /* Use the whole portrait viewport. Keep the lobby and landscape cabinet framed. */
 @media (orientation:portrait){
   .machine:has(#field:not([hidden])){width:100%;max-height:none}

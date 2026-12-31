@@ -203,8 +203,11 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A, Score}) {
     }
   }
   function live(s) {
-    if (!s.boss || s.boss.dead || s.boss.cloak || s.boss.turnCut || s.boss.age < 1) return s.enemies.filter(e => !e.dead && !e.breakOff && !e.rail && !e.cloak && e.y>0);
-    return s.enemies.concat(s.boss.parts).filter(e => !e.dead && !e.breakOff && !e.rail && !e.cloak && e.y>0);
+    const b=s.boss;
+    const active=b && !b.dead && !b.cloak && !b.turnCut && b.age>=1;
+    const targets=active?s.enemies.concat(b.parts):s.enemies;
+    return targets.filter(e => !e.dead && !e.breakOff && !e.rail && !e.cloak && e.y>0 &&
+      (!e.lateral || (e.x>=8 && e.x<=D.WIDTH-8)));
   }
 
   // Attribute damage after the armor gate and clamp overkill. A single

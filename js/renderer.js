@@ -381,6 +381,8 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
     drawEnemyHull(e,s);
     if (s.map.code!=='USA' || e.exit || e.dead || e.y<0 || e.rail || e.cloak?.type==='deep') return;
     const {unitMuzzle}=window.IronGame.Combat;
+    if(e.snipe!=null && e.fire>0 && e.fire<=.42 && !e.stun)
+      window.IronGame.Flights.lines(g,unitMuzzle(e),e.snipe,false,e.fire);
     if (e.muzzle && e.age-e.muzzle.at<.13) {
       const {x,y}=unitMuzzle(e);
       US.muzzle(g,x,y,e.muzzle.angle,16,1-(e.age-e.muzzle.at)/.13,s.reduced);

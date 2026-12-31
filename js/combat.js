@@ -15,6 +15,9 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
   // Fraction of the flight spent reaching each lateral waypoint. Mirror
   // the path at entry; neither the pilot nor the RNG steers it afterwards.
   const tracks={
+    bankBack: [[0,.78],[.19,.50],[.39,.67],[.76,.11],[1,.19]],
+    slalom: [[0,.16],[.25,.53],[.48,.33],[.78,.81],[1,.62]],
+    ambush: [[0,-.065],[.32,.43],[.53,.45],[.85,.76],[1,.74]],
     cross: [[0,.07],[.65,.91],[1,.81]],
     hook:  [[0,.19],[.48,.78],[.86,.14],[1,.09]],
     weave: [[0,.31],[.29,.68],[.62,.2],[1,.77]],
@@ -44,18 +47,21 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
     const pool=routes.slice(), count=formation.count;
     const lead=flankSign(s),side=flankSign(s);
     const end=s.waveLength;
-    const gap=T.clamp((end-event.at-1.36)/(count-1),0,.38);
+    const gap=T.clamp((end-event.at-1.36)/(count-1),0,.41);
     let delay=0;
     for (let i=0;i<count;i++) {
       const offset=i-(count-1)/2;
       const model=airModel(event.kind,s.encounter,offset,lead);
-      const index=Math.floor(s.rand()*pool.length);
+      const index=!i && s.rand()<.38 ? pool.indexOf('ambush'):Math.floor(s.rand()*pool.length);
       const path={route:pool.splice(index,1)[0],side:i%2?-side:side,
         span:vary(s,.93,.07),offset:vary(s,0,.028)};
-      const speed=(model==='a10'?148:176)*(vary(s,1,.13));
+      const speed=(model==='a10'?148:176)*vary(s,1,.17);
+      // Enter from a side at altitude. Suppress the muzzle until clear.
+      const lateral=path.route==='ambush';
+      if(lateral){path.span=1;path.offset=0;}
       const fire=delay+(vary(s,1.05,.16));
-      spawn(s,'fighter',D.WIDTH*pathX(path,0),-38-delay*speed,
-        {formation,model,offset,path,delay,speed,fire,bank:0});
+      spawn(s,'fighter',D.WIDTH*pathX(path,0),(lateral?46:-38)-delay*speed,
+        {formation,model,offset,path,delay,speed,lateral,fire,bank:0});
       delay+=gap*(vary(s,.84,.15));
     }
   }
@@ -63,7 +69,8 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
     // Integrate only the lateral delta so stun and displacement remain intact.
     const rate=e.speed/(D.HEIGHT+38),u=(e.age-e.delay)*rate;
     const dx=(pathX(e.path,u)-pathX(e.path,u-dt*rate))*D.WIDTH;
-    e.x=T.clamp(e.x+dx,23,D.WIDTH-23);
+    e.x+=dx;
+    if(!e.lateral || u>.22)e.x=T.clamp(e.x,18,D.WIDTH-18);
     e.y+=dt*e.speed;
     const bank=T.clamp(-Math.atan2(dx,dt*e.speed),-.93,.93);
     e.bank+=(bank-e.bank)*Math.min(1,dt*11);
@@ -74,7 +81,7 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
     const route=Math.floor(s.rand()*3);
     const formation={count:5,kills:0,prize:'SP',route};
     const speed=vary(s,244,17),gap=W*vary(s,.157,.011);
-    const lead=flankSign(s),fireAt=vary(s,.99,.1);
+    const lead=flankSign(s),fireAt=vary(s,.99,.13);
     for (let offset=-2;offset<=2;offset++) {
       // Staggered echelon, outer pair banking in, or a V opening outward.
       const delay=route===0?2+offset*side:route===1?2-Math.abs(offset):Math.abs(offset);
@@ -83,7 +90,7 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
       const model=(Math.abs(offset)%2===0)===(lead>0)?'f35c':'deck';
       spawn(s,'fighter',lane,-40-delay*33,{model,formation,wing:true,offset,
         sweep,speed,fire:fireAt+delay*.15,hp:48*s.difficulty.hp,side,
-        role:offset===-2?'fast':offset===2?'diver':null});
+        role:offset===-2*lead?'fast':offset===2*lead?'diver':null});
     }
     A.playEnemyLockOn();
   }
@@ -95,13 +102,14 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
     const models=subs?['attackSub','attackSub']:convoy?['frigate','burke','frigate']:['burke','frigate'];
     const formation={count:models.length,kills:0,prize:s.groups++%2?'SP':'P'};
     const center=W*vary(s,.5,open?.045:.018);
-    const gap=W*(open?(subs?.35:convoy?.27:.19):subs?.17:convoy?.145:.12);
+    const gap=W*(open?(subs?.35:convoy?.27:.19):subs?.17:convoy?.145:.12)*vary(s,1,.12);
+    const speed=vary(s,1,.36),frequency=vary(s,.93,.25),line=s.rand()<.45;
     models.forEach((model,i)=>{
       const flank=side*Math.sign(i-(models.length-1)/2);
-      const lag=convoy?(flank?64:0):i*52;
+      const lag=convoy && !line?(flank?64:0):i*vary(s,50,17);
       const drift=subs?-flank*(open?29:11):model==='frigate'?flank*(open?17:6):0;
       spawn(s,'gunboat',center+flank*gap,-42-lag,{
-        formation,model,drift,side:flank,fire:1.18+lag/108+vary(s,0,.09)
+        formation,model,drift:drift*speed,frequency,side:flank,fire:1.18+lag/108+vary(s,0,.17)
       });
     });
   }
@@ -130,7 +138,8 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
     if (event.dispersed) return independent(s,event,formation);
     const side=flankSign(s),lead=flankSign(s);
     const stride=vary(s,42,7),stagger=s.rand()<.45;
-    const center=vary(s,mid,gap*.49), tempo=vary(s,1,.12);
+    const center=vary(s,mid,gap*.78), tempo=vary(s,1,.13);
+    const drift=vary(s,17,9),stop=vary(s,1.52,.39);
     for (let n=0;n<count;n++) {
       const offset=n-(count-1)/2;
       let model;
@@ -140,14 +149,15 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
       // normal escort, spawn count and supply award on both sides of the duel.
       if (role==='nighthawk' && Math.abs(offset)===1) {
         spawn(s,'fighter',center+offset*gap*1.24,-55-(offset===lead?0:42),{
-          formation,model:'f117',offset,side,tempo,r:17,hp:68*s.difficulty.hp,
+          formation,model:'f117',offset,side,tempo,peel:vary(s,2.14,.32),r:17,hp:68*s.difficulty.hp,
           fire:offset===lead?1.10:1.54});
         continue;
       }
       const x=center+offset*gap*(count===3?1.35:1);
       const lag=stagger?(count-1)/2+offset*side:Math.abs(offset);
       spawn(s,ground?'turret':'fighter',x,-38-lag*stride,
-        {formation,model,offset,side,tempo,fire:1.14*tempo+lag*.25});
+        {formation,model,offset,side,tempo,stop,drift:ground?offset*drift:0,frequency:tempo,
+          fire:1.14*tempo+lag*.25+vary(s,0,.115)});
     }
   }
   // Keep the path tangent independent from the firing pose. Lead into the
@@ -159,7 +169,8 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
     const t=T.clamp(locked?(.38-since)/.28:1-e.fire/.39,0,1);
     const lock=T.sight(s),dy=lock.y-e.y;
     const target=locked?e.muzzle.heading:Math.atan2(e.x-lock.x,T.lost(s)?dy:Math.max(1,dy));
-    const delta=target-bank;
+    const bearing=e.burst?.angle??e.snipe;
+    const delta=(bearing!=null?bearing-Math.PI/2:target)-bank;
     e.heading=bank+Math.atan2(Math.sin(delta),Math.cos(delta))*t*t*(3-2*t);
   }
   function pairedShot(s,e,v) {
@@ -167,6 +178,19 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
     fire(s,e,a,v);
     fire(s,e,a+((e.serial%2)?-.16:.16),v);
   }
+  // One locked bearing per burst. Follow-up rounds leave the live muzzle,
+  // never an empty spot where a moving (or destroyed) aircraft used to be.
+  function ripple(s,e,angle,speed,steps,gap,kind) {
+    e.burst={angle,speed,steps,gap,kind,index:0};
+    nextRound(s,e);
+  }
+  function nextRound(s,e) {
+    const b=e.burst;
+    fire(s,e,b.angle+b.steps[b.index++],b.speed,b.kind);
+    if(b.index<b.steps.length)e.fire=b.gap;
+    else {e.burst=null;e.fire=Infinity;}
+  }
+  const strafe=[-.065,-.022,.022,.065],double=[0,0];
   function unitUSA(s,e,dt) {
     if (e.battery) {
       if (e.age<.65) e.y+=dt*220;
@@ -176,7 +200,7 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
     if (e.path) flyPath(e,dt);
     else if (e.model==='f117') {
       // Shallow inward bank, level bomb run, then peel away to the flanks.
-      const turn=T.clamp((e.age-2.17)/.96,0,1);
+      const turn=T.clamp((e.age-(e.peel??2.17))/.96,0,1);
       const vx=e.offset*(turn*116-30*Math.max(0,1-e.age));
       const speed=142*e.tempo+turn*101;
       e.x=T.clamp(e.x+dt*vx,28,D.WIDTH-28);
@@ -191,15 +215,15 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
       e.bank=-Math.atan2(vx,e.speed);
     } else if (e.ground) {
       if (e.drift) {
-        const vx=e.drift*Math.cos(e.age*.86);
-        const extra=e.model==='frigate'?42:17;
+        const vx=e.drift*Math.cos(e.age*(e.frequency??.86));
+        const extra=e.kind==='gunboat'?(e.model==='frigate'?42:17):0;
         e.x=T.clamp(e.x+vx*dt,21,D.WIDTH-21);
         e.y+=extra*dt;
         e.bank=-Math.atan2(vx,s.map.speed+extra);
       }
       if (e.model==='stryker') e.y+=dt*38;
       if (e.model==='m113') e.y+=dt*21;
-      if (e.model==='bradley' && e.age>1.14 && e.age<2.55) e.y-=s.map.speed*dt;
+      if (e.model==='bradley' && e.age>(e.stop??1.14) && e.age<(e.stop??1.14)+1.41) e.y-=s.map.speed*dt;
     } else if (e.kind==='supply') {
       e.y+=dt*122;
       e.x+=dt*e.side*82*Math.cos(e.age*1.6);
@@ -216,11 +240,23 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
       e.x=T.clamp(e.x+dt*vx,19,D.WIDTH-19);
       e.bank=-.58*Math.atan2(vx,speed);
     }
-    e.fire-=dt;
+    // A side entry must be visible for the entire wind-up. Keep the
+    // warning on screen even for the slowest approach on a tall phone.
+    if(e.lateral && (e.x<8 || e.x>D.WIDTH-8))e.fire=Math.max(.43,e.fire-dt);
+    else e.fire-=dt;
     lineUp(s,e);
+    if(e.model==='raptor' && !e.interceptor && e.fire<.42 && e.y>0 && e.snipe==null)
+      e.snipe=aim(s,unitMuzzle(e));
     if (e.model==='blue_angel' && !s.reduced) smokeTrail(e);
-    if (e.fire>0 || e.y<0 || (!T.lost(s) && e.y>T.sight(s).y-65) || e.kind==='supply') return;
-    e.fire=e.formation || e.launched ? 10 : 1.46*s.tempo.pause;
+    if (e.fire>0 || e.y<0 || e.kind==='supply') return;
+    if(e.x<8 || e.x>D.WIDTH-8){e.burst=null;e.fire=Infinity;return;}
+    if ((!T.lost(s) && e.y>T.sight(s).y-65) || T.distance(e,s.player)<96) {
+      // A missed pass must not fire late as the player pulls away.
+      e.burst=null;e.fire=Infinity;
+      return;
+    }
+    if(e.burst)return nextRound(s,e);
+    e.fire=e.formation || e.launched ? Infinity : 1.46*s.tempo.pause;
     const v=252+s.threat*12;
     const lock=aim(s,unitMuzzle(e));
     switch (e.model) {
@@ -228,41 +264,40 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
         fire(s,e,lock,v+58,'cross');
         break;
       case 'deck':
-        fire(s,e,lock,v*.88);
+        // A single fast tracer from the escort between the two special roles.
+        fire(s,e,lock,v+26,'cross');
         break;
-      case 'f35c': {
-        const a=lock;
-        fire(s,e,a,v);
-        if (!e.wing) fire(s,e,a,v+74);
+      case 'f35c':
+        // A turn-limited missile stops tracking before reaching the player.
+        fire(s,e,lock+Math.sign(e.side||1)*.19,v*.81,'rocket').steer=.43;
         break;
-      }
-      case 'm113': {
-        const gun=unitMuzzle(e);
-        T.effect(s,'muzzle',gun.x,gun.y,'#ffcc46',15,.12,{angle:aim(s,e)});
-        for (const speed of [v*.84,v*1.07]) fire(s,gun,aim(s,e),speed);
+      case 'm113':
+        ripple(s,e,lock,v*.92,double,.24,'aim');
         break;
-      }
-      case 'a10': {
-        for (let i=0;i<3;i++) fire(s,e,lock,v+46*i,'cross');
+      case 'a10':
+        ripple(s,e,lock,v+44,strafe,.084,'cross');
         break;
-      }
       case 'f117': {
         const bomb=payload(s,'glide',e,.54,e.offset*10,8);
         bomb.radius=35;bomb.arc=0;bomb.flight=.87;
         A.playEnemyLockOn();
         break;
       }
-      case 'f16': pairedShot(s,e,v); break;
+      case 'f16':
+        // Split around the nose, leaving the original aim line open.
+        fan(s,e,2,v,.34,lock,'cross');break;
       case 'stryker':
         for (const side of [-1,1]) {
           const gun=unitMuzzle(e,side);
-          fire(s,gun,Math.PI/2,v+52);
+          fire(s,gun,Math.PI/2+side*.043,v+52);
           T.effect(s,'muzzle',gun.x,gun.y,'#ffd55d',14,.12,{angle:Math.PI/2});
         }
         break;
-      case 'raptor': fire(s,e,lock,v+145); break;
+      case 'raptor': fire(s,e,e.snipe??lock,v+145);break;
       case 'hornet':
-        for (let i=0;i<3;i++) fire(s,e,lock,v+55*i,'cross');
+        // A fast center shot overtakes a deliberately wide pair.
+        fire(s,e,lock,v+45);
+        fan(s,e,2,v*.72,.58,lock,'cross');
         break;
       case 'attackSub': {
         // Bracket the last sighting. Both boats have to survive the warning
@@ -274,16 +309,27 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
       case 'frigate': {
         const bow=unitMuzzle(e);
         T.effect(s,'muzzle',bow.x,bow.y,'#ffcc46',17,.14,{angle:aim(s,bow)});
-        for (const speed of [v*.82,v]) fire(s,bow,aim(s,bow),speed);
+        // Two shells bracket the captured bearing at different speeds.
+        fire(s,bow,aim(s,bow)-.105,v*.77);
+        fire(s,bow,aim(s,bow)+.105,v*1.09);
         break;
       }
       case 'burke': {
         const bow=unitMuzzle(e);
-        T.effect(s,'muzzle',bow.x,bow.y,'#ffcc46',21,.14,{angle:aim(s,bow)});
-        fan(s,bow,3,v*.72,.28,aim(s,bow));
+        const salvo=payload(s,'cruise',e,.52,0,bow.y-e.y);
+        salvo.bow=true;
+        salvo.radius=35;salvo.bend=(e.side||1)*45;
         break;
       }
-      case 'bradley': fan(s,e,3,v,.24,aim(s,e)); break;
+      case 'bradley':
+        fan(s,e,3,v*.84,.24,lock);break;
+      case 'valkyrie':
+        // A single fuse per squad, never a minefield under the player.
+        if(!e.launched && (!e.formation || e.offset===0) && T.distance(e,s.player)>223){
+          const pod=fire(s,e,lock,123,'mine');
+          pod.count=5;pod.fuse=.88;
+        }else fire(s,e,lock,v*.83,'cross');
+        break;
       default: fan(s,e,3,v*.88,.26,lock,'cross');
     }
   }
@@ -520,7 +566,10 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
     if (!h.launched) {
       if (h.source.dead) return false;
       const source=h.bore?tankGun(s.boss):h.rail==null?h.source:h.source.ports[h.rail];
-      h.x0=source.x+h.dx;h.y0=source.y+h.dy;
+      if(h.bow){
+        const port=unitMuzzle(source);
+        h.x0=port.x;h.y0=port.y;
+      }else{h.x0=source.x+h.dx;h.y0=source.y+h.dy;}
       h.warn-=dt;
       if (h.warn>0 || (h.bearing!=null && (s.boss.kick || Math.abs(s.boss.barrel-h.bearing)>.002))) return true;
       h.launched=true;
@@ -596,7 +645,7 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
     const sector=s.encounter;
     const model=['howitzer','burke','raptor','valkyrie'][sector];
     const kind=['shell','cruise','intercept','intercept'][sector];
-    const x=D.WIDTH*(sector%2?.76:.24);
+    const x=D.WIDTH*vary(s,s.rand()<.5?.25:.75,.084);
     const source=spawn(s,'heavy',x,-49,{model,battery:true,ground:sector<2,
       fire:99,r:25,hp:1100*s.difficulty.hp,cargo:'SP'});
     payload(s,kind,source,1.08,0,[86,14,22,22][sector]);
@@ -1876,7 +1925,10 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
       e.y+=dt*(Math.min(age,.25)*65+Math.min(clock/.69,1)*310);
       e.bank=a.flank*Math.min(clock*1.5,.59);
     }
-    e.fire-=dt;
+    // A side entry must be visible for the entire wind-up. Keep the
+    // warning on screen even for the slowest approach on a tall phone.
+    if(e.lateral && (e.x<8 || e.x>D.WIDTH-8))e.fire=Math.max(.43,e.fire-dt);
+    else e.fire-=dt;
     lineUp(s,e);
     if (e.fire<=0) {
       const heading=aim(s,unitMuzzle(e));

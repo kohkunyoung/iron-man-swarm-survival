@@ -27,26 +27,40 @@ window.IronGame.Director=(function({Data:D}) {
     let v=seed>>>0;
     return ()=>((v=(Math.imul(v,1664525)+1013904223)>>>0)/4294967296);
   }
-  // Draw a whole encounter up front. Animations and dropped frames cannot
-  // reroll a flight path. Keep the supply and first contact in their slots.
+  // Shuffle the wave, not the rewards. Preserve the number of each kind
+  // of opponent, leave the first pass readable and separate repeat attacks.
   function schedule(s,round) {
-    const cards=round.cards.slice(),rand=s.rand;
-    const swap=1+Math.floor(rand()*(cards.length-2));
-    if(cards.length>2 && !cards.slice(swap,swap+2).includes('P') && rand()<.68)
-      [cards[swap],cards[swap+1]]=[cards[swap+1],cards[swap]];
-    const flank=['hook','split','pincer'];
-    if((s.rank>=.82 || s.loop>1) && cards.length) cards.splice(2,0,flank[Math.floor(rand()*3)]);
-    // Late runs change *how* a wave enters. Replace one ordinary pass
-    // instead of packing yet more volleys into a shorter interval.
+    const rand=s.rand,flank=['hook','split','pincer'];
+    const pool=round.cards.filter(k=>k!=='P');
+    if(!pool.length)return [];
+    const pressure=s.rank>=.82 || s.loop>1;
     if(s.loop>1 || s.rank>=1.22){
-      const i=cards.findLastIndex((k,j)=>j>2 && ['wing','sweep','strafe','drones','airWing'].includes(k));
-      if(i>=0)cards[i]=flank[(s.loop+s.round+Math.floor(rand()*2))%3];
+      const i=pool.findLastIndex(k=>['wing','sweep','strafe','drones','airWing'].includes(k));
+      if(i>=0)pool[i]=flank[Math.floor(rand()*3)];
     }
+    const cards=[];
+    for(const slot of round.cards){
+      if(slot==='P'){cards.push(slot);continue;}
+      let options=pool.filter(k=>cards.length || (k!=='hazard' && k!=='heavy' && k!=='stealth'));
+      if(!options.length) options=pool;
+      const fresh=options.filter(k=>k!==cards.at(-1));
+      if(fresh.length)options=fresh;
+      const pick=options[Math.floor(rand()*options.length)];
+      cards.push(pick);
+      pool.splice(pool.indexOf(pick),1);
+    }
+    if(pressure){
+      const options=flank.filter(k=>k!==cards[1] && k!==cards[2]);
+      cards.splice(2,0,options[Math.floor(rand()*options.length)]);
+    }
+    // Vary spacing inside disjoint slots. Keep the last exit window clear.
+    const spacing=(round.span-3.6)/(cards.length-1);
+    const jitter=Math.min(.57,Math.max(0,(spacing-.77)*.5));
     return cards.map((card,i)=>{
-      const at=i?i*(round.span-3.6)/(cards.length-1)+(rand()-.5)*.38:.05;
+      const at=i?i*spacing+(rand()*2-1)*jitter:.05+rand()*.21;
       if(card==='P')return {at,i,kind:'supply',role:'P'};
       if(card==='stealth')return {at,i,kind:'sweep',role:'nighthawk'};
-      const dispersed=['strafe','sweep','drones'].includes(card)&&rand()<.6;
+      const dispersed=['strafe','sweep','drones'].includes(card)&&rand()<.78;
       return {at,i,kind:card,dispersed};
     });
   }

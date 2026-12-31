@@ -94,6 +94,7 @@ def verify(browser, url, full, drills):
     page.reload()
     page.tap('#launch')
     page.wait_for_function(PLAY)
+    assert not page.is_visible('#boss-hp')
     # The bitmap, input and playfield share a scale, even on short portrait screens.
     for width,height in [(320,568),(375,812),(768,1024),(360,800),(390,844)]:
         page.set_viewport_size(dict(width=width,height=height))
@@ -136,6 +137,26 @@ def verify(browser, url, full, drills):
     page.wait_for_function(PLAY)
     page.evaluate('steps(79)')
     assert page.evaluate(STATE+'.round')==17 and page.inner_text('#best')=='UNRANKED'
+    # Exercise the live hull, armor gate and delayed damage in a drill.
+    page.evaluate("""()=>{
+      const s=IronGame.Game.getState();
+      s.fire=20;s.player.safe=20;
+      while(!s.boss)IronGame.Combat.advance(s,1/60);
+      IronGame.Combat.advance(s,1.2);steps(1);
+    }""")
+    assert page.is_visible('#boss-hp') and page.inner_text('#boss-name')=='AF ONE'
+    assert page.evaluate("""()=>{
+      const b=IronGame.Game.getState().boss,core=b.parts[3];
+      const hit=hp=>{IronGame.Tactics.hit(IronGame.Game.getState(),core,core.hp-core.max*hp);steps(1)};
+      hit(.67);
+      const $=q=>document.querySelector(q),fill=q=>parseFloat($(q).style.getPropertyValue('--fill'));
+      if($('#boss-hp').getAttribute('aria-valuenow')!=='67' || fill('#hp-fill')!==67 || fill('#hp-trail')<=67)return false;
+      hit(.42);
+      if(!$('#boss-hp').classList.contains('exposed'))return false;
+      hit(.16);
+      return $('#boss-hp').classList.contains('critical') && $('#hp-value').textContent==='16%' &&
+        $('#boss-hp').getBoundingClientRect().bottom<=$('canvas').getBoundingClientRect().top;
+    }""")
     page.tap('#pause')
     page.tap('#end')
     assert page.is_visible('#launch')
@@ -163,6 +184,7 @@ def verify(browser, url, full, drills):
     page.tap('#review-prev')
     page.wait_for_function(PLAY)
     assert page.evaluate(STATE+".phase==='wave'") and page.is_disabled('#review-prev')
+    assert not page.is_visible('#boss-hp')
     page.tap('#review-next')
     page.wait_for_function(PLAY)
     page.tap('#review-replay')

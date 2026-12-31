@@ -52,6 +52,11 @@ window.IronGame.Game=(function({Data:D,Progression:P,Combat:C,Director,Score,Abi
       pause: 'pause',
       wave: 'wave',
       rail: 'rail',
+      bossHp: 'boss-hp',
+      bossName: 'boss-name',
+      hpTrail: 'hp-trail',
+      hpFill: 'hp-fill',
+      hpValue: 'hp-value',
       combo: 'combo',
       gameCanvas: 'game-canvas',
       bonus: 'bonus',
@@ -317,7 +322,39 @@ window.IronGame.Game=(function({Data:D,Progression:P,Combat:C,Director,Score,Abi
     const record=s.practice?'Unranked':s.difficulty.name+(s.place?'  #'+s.place:'');
     dom.stats.replaceChildren(points,table([['Flight',record],['Time',D.clock(s.elapsed,true)],['Bosses',s.cleared],['Kills',s.kills],['Grazes',s.grazes],['Best chain',s.bestCombo]]));
   }
+  // Track only actual hull damage. Weapon HP and scripted drill timing
+  // must never subtract from the bar. Sample the delayed trail on game time.
+  const callSigns={usa_apache:'APACHE',usa_abrams:'ABRAMS',usa_sub:'VIRGINIA',
+    link_j20:'J-20',usa_ford:'USS FORD',link_foxhound:'MiG-31',usa_raptor_mid:'F-22A',
+    link_hornet:'CF-18',usa_blackbird:'SR-71',usa_nighthawk:'F-117',usa_raider:'B-21',
+    usa_fury:'FQ-44',usa_af1:'AF ONE'};
+  let tracked=null,trail=1,trailTime=0;
+  function bossMeter(){
+    const b=s.boss,box=dom.bossHp;
+    if(!b || b.dead || s.phase!=='boss'){
+      if(tracked){tracked=null;box.hidden=true;dom.wave.hidden=false;}
+      return;
+    }
+    const core=b.parts[3],hp=T.clamp(core.hp/core.max,0,1);
+    if(b!==tracked){
+      tracked=b;trail=1;trailTime=b.elapsed;
+      set(dom.bossName,callSigns[b.def.id]||b.def.name.toUpperCase());
+      box.setAttribute('aria-label',b.def.name+' hull HP');
+      box.hidden=false;dom.wave.hidden=true;
+    }
+    const dt=Math.max(0,b.elapsed-trailTime);
+    trailTime=b.elapsed;
+    trail=hp+Math.max(0,trail-hp)*Math.exp(-dt*4.3);
+    fill(dom.hpFill,hp);fill(dom.hpTrail,trail);
+    const pct=hp>0 && hp<1?T.clamp(Math.ceil(hp*100-1e-8),1,99):hp*100;
+    if(box.getAttribute('aria-valuenow')!==String(pct))box.setAttribute('aria-valuenow',pct);
+    set(dom.hpValue,pct+'%');
+    box.classList.toggle('exposed',!!b.exposed);
+    box.classList.toggle('critical',hp<=.2);
+    box.classList.toggle('rage',!!b.rage);
+  }
   function hud(){
+    bossMeter();
     set(dom.clock,D.clock(s.elapsed));
     if(s.review)return reviewHud();
     set(dom.score,fmt(s.score));

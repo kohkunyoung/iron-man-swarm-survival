@@ -1,12 +1,16 @@
 # 인수인계 · 로스터 리프트
 
-## 현재 최신 상태 · v12.0.4 Endless Flight
+## 현재 최신 상태 · v12.0.5 Endless Flight
 
 **[Codex]** 기준 커밋 a358289 이후 사용자가 스토리 감상과 작전 선택을 없애고 한 판의 전투와 최고 기록에 집중하도록 요청했다. START는 키자루로 곧바로 출격한다. 18번째 보스를 격파하면 장비·잔기·점수를 이월해 같은 맵에서 다음 바퀴를 시작한다. BOSS DRILL은 보스 한 기를 선택하는 훈련이다. 기존 캐릭터와 예비 기체 자료는 보존한다. 과거 캠페인의 경로와 검사는 복원하지 않는다. 이전 인계는 `git show a358289:HANDOFF.md`에서 볼 수 있다.
 
 [게임 안내](README.md) · [편성표와 규칙](GDD.md) · [검증 결과와 남은 확인](TODO.md) · [공개판](https://roster-rift.geonyeonggo6.chatgpt.site/)
 
+보스가 등장하면 상단 체력계가 진행계 자리를 사용한다. 편대와 공격은 Director와 Combat, Flights, Orbital에서 출격 시드에 따라 결정한다.
+
 ## 최근 인계 로그
+
+- **[Codex] v12.0.5 변칙 편대와 보스 체력계**. Director.schedule은 첫 접촉부터 섞고 기본 P 순번을 유지한다. Combat의 lateral, burst, snipe는 측면 진입·연사·고정 조준 상태다. Tactics.live는 화면 밖 기습기를 제외한다. Flights의 guns와 sights를 함께 유지한다. Orbital.begin은 space.passes로 궤도 기동을 예약한다. 새 DOM ID는 boss-hp, boss-name, hp-trail, hp-fill, hp-value. Game.bossMeter가 실제 parts[3]의 hp/max를 읽으므로 본체 인덱스를 보존한다. 저장 형식과 공개 API 변경 없음. 규칙 81개, HUD·단일 HTML 업데이트 검사 통과.
 
 - **[Codex] v12.0.4 야타의 거울**. Abilities.reflect가 기록하는 타격점과 반사점으로 Light의 빛 변환·거울·타격·복귀를 그린다. mirror.wind와 home은 변환과 복귀 시간, trail의 normal과 finisher는 고정된 반사면 각도와 마지막 타격 여부다. Audio.lightSound의 거울 계열 두 번째 인자는 화면 너비로 나눈 x좌표다. 별도 타이머나 이미지 없이 시뮬레이션에 맞춘다. DOM, 저장, 공개 API와 비용·피해·무적 시간 유지. 규칙 77개와 계약, Chromium STANDARD 한 바퀴, Firefox 로컬 실행 및 단일 HTML 업데이트 통과. 실제 휴대폰 음향은 추가 점검 대상이다.
 
