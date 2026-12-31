@@ -2253,8 +2253,11 @@ test('K3 power loss slows the next charge and a broken pod only cancels pending 
   assert.equal(s.hazards.filter(h=>h.k3Pod).length,1);
   assert.ok(Math.abs(b.railCycle.h.warn-1.68)<1e-6);
   T.clear(s);T.hit(s,b.parts[3],1e6);C.advance(s,.55);
-  assert.equal(b.attack,'rage');
-  assert.equal(b.railCycle.offsets.length,3);
+  assert.ok(b.deployment && !b.railCycle);
+  C.advance(s,1.4);
+  assert.equal(b.attack,'crossfire');
+  assert.equal(b.railCycle.shots.length,2);
+  assert.equal(b.railCycle.h.maxWarn,1.58);
   T.hit(s,b.parts[3],1e6);
   assert.ok(s.wreck && !s.hazards.length);
 });
@@ -2510,5 +2513,115 @@ test('Thunderclap can be dodged on all difficulties with normal movement and a t
     }
     C.advance(s,.86);
     assert.ok(reversed && s.misses===0 && b.ventUntil>b.elapsed,difficulty+' '+x);
+  }
+});
+
+test('K3 deploys once at 43%, preserves live ammunition and presents two moving weak points',ctx=>{
+  baseDamage(ctx);
+  const {s,b}=railFight('outrider'),core=b.parts[3];
+  C.advance(s,.91);
+  const fired=s.hazards.filter(h=>h.launched);
+  T.hit(s,core,core.max*.56);
+  assert.ok(!b.wings && fired.length && fired.length<s.hazards.length);
+  T.hit(s,core,core.hp-core.max*.43);
+  assert.ok(b.deployment && !b.siegeMode);
+  assert.deepEqual(s.hazards,fired);
+  const hp=core.hp, k=IronGame.K3, wings=b.wings;
+  T.strike(s,core,100);
+  assert.equal(core.hp,hp-28);
+  const folded=k.muzzle(b,0);
+  C.advance(s,.94);
+  const mid=k.muzzle(b,0);
+  s.mode='paused';C.advance(s,3);
+  assert.deepEqual(k.muzzle(b,0),mid);
+  s.mode='playing';C.advance(s,.96);
+  const out=k.muzzle(b,0);
+  assert.ok(out.x<mid.x && mid.x<folded.x && out.y>mid.y && mid.y>folded.y);
+  assert.ok(b.siegeMode && !b.deployment && b.wings===wings);
+  assert.equal(b.attack,'crossfire');
+  const contact=G.hullContact(b,{x:out.x,y:out.y+80},out,1);
+  assert.ok(contact.wing);
+  T.strike(s,core,100,contact,contact);T.strike(s,core,100);
+  assert.equal(core.hp,hp-28-135-38);
+  assert.ok(!b.deployment && b.wings===wings);
+});
+
+test('K3 fires from each physical muzzle and leaves its core open after the closing salvo',ctx=>{
+  baseDamage(ctx);
+  const {s,b}=railFight(),core=b.parts[3];
+  T.hit(s,core,core.max*.6);
+  s.fire=s.player.safe=60;
+  const moves=[],shots=new Set(),powers=new Set();
+  for(let i=0;i<2600 && !(b.ventUntil>b.elapsed);i++){
+    C.advance(s,1/120);
+    const c=b.railCycle;
+    if(!c?.shots)continue;
+    if(moves.at(-1)!==c.move)moves.push(c.move);
+    for(const h of c.shots){
+      if(!h.launched){
+        if(h.locked){
+          const o=IronGame.K3.muzzle(b,h.wing);
+          assert.ok(Math.hypot(h.x0-o.x,h.y0-o.y)<.01);
+        }
+        continue;
+      }
+      if(shots.has(h))continue;
+      shots.add(h);powers.add(h.wing);
+      assert.ok(h.locked && h.liveStep);
+      assert.ok(Math.hypot(h.lastX-h.x0,h.lastY-h.y0)<.01);
+      assert.ok(Math.abs(Math.atan2(h.x-h.lastX,h.y-h.lastY)-h.a)<1e-5);
+    }
+  }
+  assert.deepEqual(moves,b.def.siegeMoves);
+  assert.deepEqual(powers,new Set([0,1,null]));
+  assert.equal(shots.size,5+4+9);
+  assert.ok(b.ventUntil>b.elapsed);
+  const hp=core.hp;T.strike(s,core,100);
+  assert.equal(core.hp,hp-140);
+});
+
+test('K3 phase II attacks are gated and the developer menu can replay deployment from each entry',()=>{
+  const s=C.start(P.load({}),{review:{stop:5,single:true,pace:1},seed:322});
+  C.advance(s,4);
+  const def=s.boss.def;
+  for(const move of def.siegeMoves){
+    s.mode='paused';
+    assert.ok(C.seekAttack(s,s.boss.program.indexOf(move)));
+    s.mode='playing';C.advance(s,1);
+    assert.ok(s.boss.deployment && !s.hazards.length);
+    C.advance(s,1.5);
+    assert.ok(s.boss.siegeMode && s.boss.attack===move);
+  }
+  s.mode='paused';assert.ok(C.seekAttack(s,0));s.mode='playing';
+  C.advance(s,.66);
+  assert.ok(!s.boss.wings && s.boss.attack==='railShot');
+  const freshBoss=railFight();
+  for(let i=0;i<28;i++){
+    T.clear(freshBoss.s);
+    C.salvo(freshBoss.s,freshBoss.b);
+    assert.ok(!def.siegeMoves.includes(freshBoss.b.attack));
+  }
+});
+
+test('K3 siege sequence leaves a normal-speed dodge through all eight locks on each difficulty',()=>{
+  for(const difficulty of Object.keys(D.DIFFICULTIES))for(const x of [18,210,402]){
+    const s=C.start({...P.load({}),difficulty},{practice:2,seed:9386});
+    s.fire=60;C.advance(s,3.55);
+    s.player.x=x;s.player.safe=0;
+    const b=s.boss;
+    T.hit(s,b.parts[3],b.parts[3].max*.6);
+    let last=null,dest=x,locks=0;
+    for(let i=0;i<1300 && !(b.ventUntil>b.elapsed);i++){
+      const c=b.railCycle;
+      if(c?.shots && c.h!==last && c.shots.some(h=>h.locked)){
+        last=c.h;locks++;
+        // Run toward the firing side to get behind the diverging fragments.
+        const shift=c.move==='siege'?154:88;
+        dest=c.move==='shatter'?(c.shots[0].wing?396:24):s.player.x+(s.player.x<210?shift:-shift);
+      }
+      const dx=dest-s.player.x;
+      C.advance(s,1/60,{x:Math.abs(dx)>3?Math.sign(dx):0,y:0});
+    }
+    assert.ok(locks===8 && !s.misses && b.ventUntil>b.elapsed,difficulty+' '+x);
   }
 });

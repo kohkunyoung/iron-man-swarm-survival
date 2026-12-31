@@ -358,6 +358,28 @@ def verify(browser, url, full, drills):
     page.tap('#pause')
     page.tap('#end')
     assert page.evaluate(KEY)==stored
+    page.tap('#dev')
+    page.select_option('#encounter','2')
+    page.tap('#segments button:last-child')
+    page.tap('#watch')
+    page.wait_for_function(PLAY)
+    page.evaluate("IronGame.Combat.advance(IronGame.Game.getState(),2);steps(1)")
+    for index,action in [(7,'CROSSFIRE'),(8,'SHATTER VOLLEY'),(9,'SIEGE PRESS')]:
+        page.tap('#pause')
+        page.select_option('#attack',str(index))
+        page.evaluate('''()=>{
+          const {Game,Combat,Renderer}=IronGame,s=Game.getState();
+          for(const dt of [.64,.45,.68,1.08,.42,.53]){
+            Combat.advance(s,dt/s.pace);
+            Renderer.renderGame(s);
+          }
+          steps(1);
+        }''')
+        assert page.inner_text('#review-action')==action
+        assert page.evaluate(STATE+'.boss.siegeMode && !!IronGame.Stages.hull("k3Wing")')
+    page.tap('#pause')
+    page.tap('#end')
+    assert page.evaluate(KEY)==stored
     page.tap('#launch')
     page.wait_for_function(PLAY)
     assert page.is_visible('#q') and page.is_hidden('#review-deck')

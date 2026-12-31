@@ -260,7 +260,12 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A, Score}) {
     s.critSeed=(Math.imul(s.critSeed,1664525)+1013904223)>>>0;
     const focus=s.suit.id==='shanks' && s.skills.some(c=>c.id==='haki' && c.elapsed>=.24);
     const critical=s.critSeed<(focus?.36:D.CRIT_CHANCE)*4294967296;
-    if(t.part==='core' && s.boss?.def.railgun && s.boss.ventUntil>s.boss.elapsed)damage*=1.4;
+    if(t.part==='core' && s.boss?.def.railgun){
+      const b=s.boss;
+      if(b.ventUntil>b.elapsed)damage*=1.4;
+      else if(b.deployment)damage*=.28;
+      else if(b.siegeMode)damage*=point?.wing ? 1.35 : .38;
+    }
     const before=t.hp;
     hit(s,t,critical?damage*D.CRIT_MULTIPLIER:damage,port,point,critical);
     // Direct hits only. Budget by damage so a 250-shot burst cannot farm drops.
@@ -306,7 +311,8 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A, Score}) {
       }
       t.hp = Math.max(t.hp,t.max*.36);
       effect(s,'burst',t.x,t.y,'#ffcf56',92,.6);
-      notice(s,'ARMOR BREAK  ·  CORE EXPOSED');
+      if(s.boss.def.railgun)window.IronGame.K3.deploy(s,s.boss);
+      else notice(s,'ARMOR BREAK  ·  CORE EXPOSED');
       A.playLayerBreak();
     }
     if (t.part==='core' && s.boss.def.id==='usa_raptor_mid' && s.boss.exposed &&

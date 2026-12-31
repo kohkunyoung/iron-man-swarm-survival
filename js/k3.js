@@ -4,20 +4,126 @@
 window.IronGame.K3=(function({Data:D,Tactics:T,Audio:A}){
   const clamp=T.clamp, sat=u=>clamp(u,0,1), ease=u=>sat(u)**2*(3-2*sat(u));
   const scale=.342, length=716*scale, turnCue=.58, cooling=1.65;
+  const deployTime=1.86, wingReach=151;
+  // Deployment is permanent. The two slide rails carry separate accelerators,
+  // not replacements for the destructible missile boxes on the front deck.
+  function deploy(s,b){
+    if(b.wings)return;
+    b.deployment={start:b.elapsed};
+    b.wings=[-1,1].map(side=>({side,a:0,kick:-1}));
+    b.railCycle=b.rage=null;b.ventUntil=0;b.timer=deployTime;
+    b.sinceRage=0;b.ragedExposed=true;b.nextRage=b.elapsed+14;
+    if(!s.review)b.deck=b.def.siegeMoves.slice();
+    // Cancel only reservations. A released shell and its fuse keep their clock.
+    s.hazards=s.hazards.filter(h=>!(h.railShot || h.k3Pod) || h.launched);
+    A.signature('siegeUnlock');
+  }
+  function unfold(b,dt){
+    const t=b.elapsed-b.deployment.start;
+    for(const [at,sound] of [[.29,'siegeSlide'],[.91,'siegeSlide'],[1.53,'siegeLatch']]){
+      if(t>=at && t-dt<at){
+        A.signature(sound);
+        if(at===1.53)b.shock=.17;
+      }
+    }
+    b.timer=Math.max(.01,deployTime-t);
+    b.barrel+=clamp(-b.barrel,-dt*2,dt*2);
+    if(t>=deployTime){b.deployment=null;b.siegeMode=true;b.timer=0;}
+  }
+  function slideProgress(b){
+    return b.deployment?ease((b.elapsed-b.deployment.start-.16)/.97):1;
+  }
+  function wingMount(b,w){
+    const t=b.deployment?b.elapsed-b.deployment.start:deployTime;
+    const slide=slideProgress(b),extend=ease((t-.81)/.78);
+    const kick=1-sat((b.elapsed-w.kick)/.26);
+    return {x:b.x+w.side*(62+79*slide),y:b.y-68+34*extend,
+      a:w.a,slide,reach:wingReach-84*(1-extend)-14*kick*kick};
+  }
+  function gun(b,wing){
+    return wing==null?mount(b):wingMount(b,b.wings[wing]);
+  }
+  // Each beat takes a fresh snapshot. All bearings stay fixed until the next
+  // beat, even when the target changes direction or disappears.
+  function volley(s,b,c){
+    const mark=T.sight(s),i=c.index,sign=c.side;
+    const delay=(i===0?1.26:.91)-c.tier*.065+(b.parts[2].dead?.32:0);
+    const shots=c.shots=[];
+    const add=(wing,x,y,offset=0,split=false)=>{
+      const m=gun(b,wing),aux=wing!=null;
+      const target=clamp(x,12,D.WIDTH-12);
+      const a=clamp(Math.atan2(target-m.x,Math.max(y-m.y,m.reach+38)),aux?-.76:-.82,aux?.76:.82);
+      const end=split?Math.min(D.HEIGHT-145,m.y+Math.cos(a)*(m.reach+124)):D.HEIGHT+22;
+      const warn=delay+offset;
+      const h={kind:'railShot',railShot:true,signature:true,source:b.parts[3],
+        wing,a,split,maxWarn:warn,warn,freeze:.49,life:.26,duration:.26,radius:0,
+        x0:m.x+Math.sin(a)*m.reach,y0:m.y+Math.cos(a)*m.reach,
+        x1:m.x+(end-m.y)*Math.tan(a),y1:end};
+      shots.push(h);s.hazards.push(h);
+    };
+    const x=mark.x,y=Math.max(mark.y,470);
+    if(c.move==='crossfire'){
+      // Cross the side rails above the target. The second X reverses its lead.
+      if(i!==1){
+        const cross=i?clamp(x,D.WIDTH*.33,D.WIDTH*.67):x;
+        for(let j=0;j<2;j++)add(j,cross,i?Math.max(391,y-136):y,j===i/2?0:.18);
+      }else add(null,x,y);
+    }else if(c.move==='shatter'){
+      // The darts split around an empty centreline. Force a move out of it
+      // with a delayed centre shot on the opposite flank.
+      const j=i?Number(sign>0):Number(sign<0);
+      add(j,x,y,0,true);
+      add(null,x,y,.38);
+    }else{
+      const spacing=[109,66,43][i];
+      const focus=clamp(x,spacing+10,D.WIDTH-spacing-10);
+      add(0,focus-spacing,y);
+      add(1,focus+spacing,y);
+      add(null,i===2?x:focus,y,i===2?.18:.34);
+    }
+    c.h=shots.find(h=>h.wing==null)||shots[0];
+    A.signature(i?'railFeed':'railBrace');
+  }
+  function trainBattery(s,b,c,dt){
+    const main=c.shots.some(h=>h.wing==null);
+    if(!main)b.barrel+=clamp(-b.barrel,-dt*2,dt*2);
+    for(const h of c.shots){
+      const w=h.wing==null?null:b.wings[h.wing];
+      const a=w?w.a:b.barrel;
+      const next=a+clamp(h.a-a,-dt*4.6,dt*4.6);
+      if(w)w.a=next;else b.barrel=next;
+    }
+    if(!c.shots.every(h=>h.done && h.life<.1))return;
+    if(++c.index<c.beats){volley(s,b,c);return;}
+    b.railCycle=null;
+    b.timer=c.move==='siege'?cooling:.51;
+    if(c.move==='siege'){b.ventUntil=b.elapsed+cooling;A.signature('railVent');}
+  }
   function mount(b){
     const kick=1-sat((b.elapsed-(b.discharge??-1))/.27);
     return {x:b.x,y:b.y-116*scale,a:b.barrel,reach:length-(b.heavyKick?25:15)*kick*kick};
   }
-  function muzzle(b){
-    const m=mount(b);
+  function muzzle(b,wing){
+    const m=gun(b,wing);
     return {x:m.x+m.reach*Math.sin(m.a),y:m.y+m.reach*Math.cos(m.a)};
   }
   function railContact(b,a,z,r){
-    const m=mount(b),sin=Math.sin(m.a),cos=Math.cos(m.a);
+    let nearest=contact(mount(b),a,z,r,12,68);
+    if(b.wings)for(const w of b.wings){
+      const m=wingMount(b,w);
+      for(const box of [[26,-42,35],[9,35,m.reach]]){
+        const hit=contact(m,a,z,r,...box);
+        if(hit && (!nearest || hit.u<nearest.u)){hit.wing=true;nearest=hit;}
+      }
+    }
+    return nearest;
+  }
+  function contact(m,a,z,r,width,start,end=m.reach){
+    const sin=Math.sin(m.a),cos=Math.cos(m.a);
     const dx=z.x-a.x,dy=z.y-a.y,x=a.x-m.x,y=a.y-m.y;
     let lo=0,hi=1;
-    for(const [p,d,min,max] of [[x*cos-y*sin,dx*cos-dy*sin,-12-r,12+r],
-        [x*sin+y*cos,dx*sin+dy*cos,68-r,m.reach+r]]){
+    for(const [p,d,min,max] of [[x*cos-y*sin,dx*cos-dy*sin,-width-r,width+r],
+        [x*sin+y*cos,dx*sin+dy*cos,start-r,end+r]]){
       if(Math.abs(d)<1e-8){if(p<min||p>max)return;continue;}
       const t=(min-p)/d,v=(max-p)/d;
       lo=Math.max(lo,Math.min(t,v));hi=Math.min(hi,Math.max(t,v));
@@ -28,7 +134,8 @@ window.IronGame.K3=(function({Data:D,Tactics:T,Audio:A}){
   }
   function locate(b){
     b.width=640*scale;b.height=930*scale;
-    b.x=D.WIDTH/2+Math.sin(b.travel)*Math.min(66,D.WIDTH*.14);
+    b.x=D.WIDTH/2+Math.sin(b.travel)*Math.min(66,D.WIDTH*.14)*
+      (1-(b.wings ? .56*slideProgress(b):0));
     b.y=187+Math.sin(b.travel*2)*10;
     // Chassis hardpoints are independent of turret yaw.
     const ports=[[-201,165,17],[205,165,17],[0,-351,20],[0,-116,29]];
@@ -50,6 +157,12 @@ window.IronGame.K3=(function({Data:D,Tactics:T,Audio:A}){
       h.k3Pod=true;
     };
     b.sinceRage=(b.sinceRage||0)+1;
+    if(b.siegeMode && b.def.siegeMoves.includes(move)){
+      const c=b.railCycle={move,index:0,side:mark.x>D.WIDTH/2?1:-1,
+        beats:move==='shatter'?2:3,tier:s.level==='apocalypse'?2:s.level==='overload'?1:0};
+      volley(s,b,c);
+      return;
+    }
     if(rage){
       b.rage={at:b.elapsed,end:b.elapsed+3.82,role:'overload'};
       b.sinceRage=0;b.nextRage=b.elapsed+12;b.ragedExposed=b.exposed;
@@ -128,7 +241,10 @@ window.IronGame.K3=(function({Data:D,Tactics:T,Audio:A}){
   }
   function move(b,s,dt){
     b.sceneTime=s.time;b.trackScroll=s.scroll;
+    if(b.deployment)return unfold(b,dt);
     const cycle=b.railCycle;
+    if(cycle?.shots)return trainBattery(s,b,cycle,dt);
+    if(b.wings)for(const w of b.wings)w.a+=clamp(-w.a,-dt*1.43,dt*1.43);
     if(!cycle){
       if(b.ventUntil>b.elapsed){
         b.timer=b.ventUntil-b.elapsed;
@@ -172,13 +288,18 @@ window.IronGame.K3=(function({Data:D,Tactics:T,Audio:A}){
     if(!h.launched){
       h.warn-=dt;
       if(!h.locked && h.warn<=(h.freeze??.42)) {h.locked=true;A.signature('railLock');}
-      if(h.warn>0 || Math.abs(b.barrel-h.a)>.001)return true;
-      const o=muzzle(b);
+      if(h.warn>0 || Math.abs(gun(b,h.wing).a-h.a)>.001)return true;
+      const o=muzzle(b,h.wing);
       h.x=h.x0=o.x;h.y=h.y0=o.y;
-      h.launched=true;b.discharge=b.elapsed;b.shock=.31;
-      b.heavyKick=!!h.thunder;
+      h.launched=true;
+      if(h.wing!=null){
+        b.wings[h.wing].kick=b.elapsed;
+        b.shock=Math.max(b.shock,.13);
+      }else{
+        b.discharge=b.elapsed;b.shock=.31;b.heavyKick=!!h.thunder;
+      }
       h.speed=1510+190*s.rank;h.radius=h.thunder?12:9;
-      A.signature(h.thunder?'railBreak':'railShot');
+      A.signature(h.wing!=null?'siegeShot':h.thunder?'railBreak':'railShot');
     }
     h.lastX=h.x;h.lastY=h.y;
     const step=Math.min(h.speed*dt,Math.hypot(h.x1-h.x,h.y1-h.y));
@@ -298,6 +419,13 @@ window.IronGame.K3=(function({Data:D,Tactics:T,Audio:A}){
   // Paint ground light and debris below the player and the red cores.
   function ground(g,s){
     const b=s.boss;
+    if(b.deployment && !s.reduced){
+      const t=b.elapsed-b.deployment.start;
+      for(const d of [-1,1]){
+        if(t>.35 && t<1.19)dust(g,b.x+d*107,b.y-24,(t-.35)*.67,s,false);
+        if(t>1.53)dust(g,b.x+d*140,b.y+15,t-1.53,s,false);
+      }
+    }
     for(const h of s.hazards){
       if(!h.thunder || !h.launched)continue;
       const t=b.elapsed-b.discharge;
@@ -324,7 +452,7 @@ window.IronGame.K3=(function({Data:D,Tactics:T,Audio:A}){
     for(const side of [-1,1]){
       if(!b.parts[2].dead){
         g.save();g.translate(b.x+side*20,b.y-130);
-        const heat=vent || (h.final?.74:.25)+charging*.32;
+        const heat=vent || (h?.final?.74:.25)+charging*.32;
         for(let i=0;i<6;i++){
           const y=i*4;
           stroke(g,-13,y,13,y,2.6,'#19161b');
@@ -354,7 +482,7 @@ window.IronGame.K3=(function({Data:D,Tactics:T,Audio:A}){
         stroke(g,x,y,x,y+13,1.7,vent?'#ff8941':'#99f9ff');
         glow(g,x,y+6,15,vent?'#ff7421':'#009aff',level*.47);
       }
-      if(h?.locked && !h.launched && !s.reduced){
+      if(h?.locked && h.wing==null && !h.launched && !s.reduced){
         arc(g,side*10,length-39,-side*10,length-8,t+side,8);
       }
       g.restore();
@@ -362,13 +490,15 @@ window.IronGame.K3=(function({Data:D,Tactics:T,Audio:A}){
   }
   function readout(g,s,text){
     const b=s.boss,h=b.railCycle?.h,vent=b.ventUntil-b.elapsed;
-    if(!h?.thunder && !(vent>0))return;
+    const c=b.railCycle,deploy=b.deployment;
+    if(!h?.thunder && !(vent>0) && !c?.shots && !deploy)return;
     const echo=h?.done && h.final;
-    const label=vent>0?'VENTING   /   CORE ×1.4':echo?
+    const label=deploy?'PHASE II   /   DEPLOYING':c?.shots?
+      D.attackName(b.def,c.move).toUpperCase()+'    '+(c.index+1)+' / '+c.beats:vent>0?'VENTING   /   CORE ×1.4':echo?
       (h.age>=turnCue && !h.echo?'ECHO   /   SWITCH SIDE':'THUNDERCLAP   /   ECHO'):
       'THUNDERCLAP   /   0'+(h.final?2:1);
-    const tone=vent>0?'#92ffe3':echo?'#ffb969':'#ffb7a1';
-    const fill=vent>0?vent/cooling:echo?sat(h.age/h.after):1-sat(h.warn/h.maxWarn);
+    const tone=deploy || c?.shots?'#ffcb72':vent>0?'#92ffe3':echo?'#ffb969':'#ffb7a1';
+    const fill=deploy?sat((b.elapsed-deploy.start)/deployTime):vent>0?vent/cooling:echo?sat(h.age/h.after):1-sat(h.warn/h.maxWarn);
     g.save();g.translate(D.WIDTH/2,s.player.y<74?D.HEIGHT-32:27);
     g.fillStyle='#0b101cf0';g.beginPath();g.moveTo(-113,-14);g.lineTo(123,-14);
     g.lineTo(113,14);g.lineTo(-123,14);g.closePath();g.fill();
@@ -378,6 +508,10 @@ window.IronGame.K3=(function({Data:D,Tactics:T,Audio:A}){
       stroke(g,x-4,10,x+4,-10,2,tone);
     }
     text(label,0,0,14,tone,'center',221);
+    if(deploy || c?.shots && c.index===0){
+      g.fillStyle='#10131be6';g.fillRect(-84,17,168,19);
+      text(deploy?'FRONT ARMOR ONLINE':'SIDE GUNS   ×1.35',0,27,12,'#ffe1a6','center',158);
+    }
     g.restore();
   }
   function trail(g,s,h){
@@ -387,8 +521,9 @@ window.IronGame.K3=(function({Data:D,Tactics:T,Audio:A}){
     }
     const d=Math.hypot(h.x1-h.x0,h.y1-h.y0),t=s.time;
     const turning=!h.launched && s.boss;
-    const origin=turning?muzzle(s.boss):{x:h.x0,y:h.y0};
-    g.save();g.translate(origin.x,origin.y);g.rotate(turning?-s.boss.barrel:-h.a);
+    const aux=h.wing!=null;
+    const origin=turning?muzzle(s.boss,h.wing):{x:h.x0,y:h.y0};
+    g.save();g.translate(origin.x,origin.y);g.rotate(turning?-gun(s.boss,h.wing).a:-h.a);
     if(!h.launched){
       const u=sat(1-h.warn/h.maxWarn);
       g.globalAlpha*=h.locked?.92:.43+.42*u;
@@ -410,9 +545,9 @@ window.IronGame.K3=(function({Data:D,Tactics:T,Audio:A}){
       const dist=Math.hypot(h.x-h.x0,h.y-h.y0);
       const fade=h.done?h.thunder?sat(1-h.age/.23):h.life/h.duration:1;
       g.globalAlpha*=fade;
-      stroke(g,0,0,0,dist,15,'#26bbff35');
-      stroke(g,0,0,0,dist,3.1,'#78ecffcd');
-      if(!s.reduced)arc(g,0,0,0,dist,t,8);
+      stroke(g,0,0,0,dist,15,aux?'#ff872e52':'#26bbff35');
+      stroke(g,0,0,0,dist,3.1,aux?'#ffe199':'#78ecffcd');
+      if(!s.reduced && !aux)arc(g,0,0,0,dist,t,8);
       if(!h.done){
         stroke(g,0,Math.max(0,dist-58),0,dist,8,'#faffff');
         glow(g,0,dist,29,'#ff4775',.76);
@@ -421,14 +556,68 @@ window.IronGame.K3=(function({Data:D,Tactics:T,Audio:A}){
     }
     g.restore();
   }
+  function outriggers(g,b,fall,flash){
+    if(!b.wings)return;
+    const art=window.IronGame.Stages.hull('k3Wing');
+    if(!art)return;
+    const img=flash?window.IronGame.Stages.warmMask(art):art;
+    for(const [index,w] of b.wings.entries()){
+      const m=wingMount(b,w),side=w.side;
+      if(!m.slide)continue;
+      const loose=ease((fall-.19-index*.09)/.58);
+      g.save();
+      g.translate(m.x,m.y);
+      if(!flash && !loose){
+        // Both rams stay behind the hull. The yoke swings on the outer pin.
+        for(const dy of [-23,17]){
+          const end=b.x+side*91-m.x;
+          stroke(g,end,dy,0,dy,15,'#110f0d');
+          stroke(g,end,dy,0,dy,11,'#47444a');
+          stroke(g,end,dy-2,0,dy-2,4,'#948474');
+          stroke(g,end,dy-3,0,dy-3,1,'#ded8c3');
+          stroke(g,-side*27,dy,-side*18,dy,13,'#232428');
+        }
+      }
+      g.translate(loose*side*68,loose*111-49*Math.sin(loose*Math.PI));
+      g.rotate(-m.a-side*loose*1.37);
+      const kick=sat(1-(b.elapsed-w.kick)/.24);
+      // The long accelerator slides out of the housing, with its breech
+      // masked underneath the bearing. Art pivot (160,151), tip (160,640).
+      const visible=Math.min(366,(m.reach-27)*3.24);
+      g.drawImage(img,0,640-visible,320,visible,-49.5,m.reach-visible/3.24,99,visible/3.24);
+      g.drawImage(img,0,0,320,289,-49.5,-46.7-3*kick,99,89.4);
+      if(!flash && !fall){
+        const h=b.railCycle?.shots?.find(h=>h.wing===index);
+        const power=h&&!h.launched?sat(1-h.warn/h.maxWarn):0;
+        for(const d of [-1,1]){
+          glow(g,d*18,-1,14,'#ff700d',m.slide*(.23+.6*power));
+          if(power)stroke(g,d*4,36,d*4,36+power*(m.reach-36),1.6,'#ffc47d');
+        }
+        if(power)glow(g,0,m.reach,14+19*power,'#ff650b',power*power);
+        if(kick){
+          glow(g,0,m.reach,55,'#ffa12c',kick);
+          stroke(g,0,m.reach,0,m.reach+38*kick,5*kick,'#fff6bf');
+        }
+      }
+      g.restore();
+    }
+  }
   // Coordinates in the original two-part painting. Keep the fender
   // equipment on the hull and rotate the second sprite about the bearing.
   function paint(g,img,b,fall,flash){
     const m=mount(b),u=ease((fall-.39)/.61);
     const dx=m.x-b.x,dy=m.y-b.y;
-    g.save();g.translate(b.x,b.y);
+    g.save();
     if(flash)g.globalAlpha*=flash;
+    // When fully extended the barrels traverse above the fenders. During
+    // deployment the retracted housings emerge from behind the tracks.
+    const raised=b.wings && slideProgress(b)===1;
+    if(!raised)outriggers(g,b,fall,flash);
+    g.save();g.translate(b.x,b.y);
     g.drawImage(img,110,10,670,990,-334*scale,-519*scale,670*scale,990*scale);
+    g.restore();
+    if(raised)outriggers(g,b,fall,flash);
+    g.translate(b.x,b.y);
     g.translate(dx+u*91,dy-92*Math.sin(u*Math.PI)+u*86);
     g.rotate(-m.a+u*2.15);
     g.translate(0,m.reach-length);
@@ -440,7 +629,7 @@ window.IronGame.K3=(function({Data:D,Tactics:T,Audio:A}){
     if(!img)return;
     const us=window.IronGame.USScenes,m=mount(b);
     const t=b.elapsed,h=b.railCycle?.h;
-    const charging=h&&!h.launched?sat(1-h.warn/h.maxWarn):0;
+    const charging=h&&h.wing==null&&!h.launched?sat(1-h.warn/h.maxWarn):0;
     const pulse=sat(1-(t-(b.discharge??-1))/.21);
     const hot=b.rage || b.exposed;
     g.save();
@@ -466,11 +655,11 @@ window.IronGame.K3=(function({Data:D,Tactics:T,Audio:A}){
       }
     }
     if(!fall){
-      if(h?.thunder || b.ventUntil>t)capacitors(g,s,b,h,charging);
+      if(h?.thunder || b.ventUntil>t || b.wings)capacitors(g,s,b,h,charging);
       const glowColor=hot || b.ventUntil>t?'#ff7135':'#46caff';
       for(const side of [-1,1]){
         glow(g,b.x+side*38,b.y+98,16,'#14eeff',.48);
-        if(hot&&!b.parts[2].dead && !h?.thunder && !(b.ventUntil>t))for(let j=0;j<6;j++){
+        if(hot&&!b.wings&&!b.parts[2].dead && !h?.thunder && !(b.ventUntil>t))for(let j=0;j<6;j++){
           const y=b.y-133+4*j;
           stroke(g,b.x+side*6,y,b.x+side*32,y,1.3,'#ff873cba');
           glow(g,b.x+side*20,y,17,glowColor,.13);
@@ -518,5 +707,5 @@ window.IronGame.K3=(function({Data:D,Tactics:T,Audio:A}){
     g.restore();
     window.IronGame.Entrance.nameplate(g,s,D.WIDTH,D.HEIGHT*.61,ease((u-.12)/.14));
   }
-  return {salvo,locate,railContact,move,track,muzzle,draw,trail,approach,ground,readout};
+  return {deploy,salvo,locate,railContact,move,track,muzzle,draw,trail,approach,ground,readout};
 })(window.IronGame);

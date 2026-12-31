@@ -374,6 +374,7 @@ window.IronGame.Game=(function({Data:D,Progression:P,Combat:C,Director,Score,Abi
       box.setAttribute('aria-label',b.trio?'Combined interceptor HP':b.def.name+' hull HP');
       box.hidden=false;dom.wave.hidden=true;
     }
+    if(b.def.railgun && b.siegeMode)set(dom.bossName,'K3 II');
     const dt=Math.max(0,b.elapsed-trailTime);
     trailTime=b.elapsed;
     trail=hp+Math.max(0,trail-hp)*Math.exp(-dt*4.3);

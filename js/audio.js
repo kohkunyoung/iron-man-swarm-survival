@@ -1127,6 +1127,27 @@ window.IronGame = window.IronGame || {};
         foley('plate',.14,1.42);
         playNoise(.27,.075,'bandpass',270,1550,.02);
         break;
+      case 'siegeUnlock':
+        foley('steel',.23,.69);
+        playTone('sine',39,79,.68,.13,0);
+        playNoise(.67,.14,'bandpass',260,1520,.045);
+        break;
+      case 'siegeSlide':
+        foley('plate',.18,.72);
+        playTone('triangle',168,61,.51,.066,.04);
+        playNoise(.44,.09,'bandpass',1960,330,.04);
+        break;
+      case 'siegeLatch':
+        foley('plate',.28,.91);
+        foley('steel',.17,1.48,.056);
+        playTone('sine',97,41,.28,.17,0);
+        break;
+      case 'siegeShot':
+        foley('bore',.24,1.27);
+        playTone('triangle',1280,141,.13,.095,0);
+        playNoise(.19,.15,'bandpass',4500,380,.006);
+        playTone('sine',132,45,.29,.13,.015);
+        break;
       case 'railBrace':
       case 'railFeed': {
         const fast=kind==='railFeed',span=fast?.72:1.1;

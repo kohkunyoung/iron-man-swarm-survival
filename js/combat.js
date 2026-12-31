@@ -1087,7 +1087,7 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
       const deck=patterns(def);
       boss.program=deck.concat('rage',id==='usa_af1'?directives:id==='usa_sub'?['launch']:[]);
       boss.deck=boss.program.slice();
-      boss.exposeAt=Math.ceil(deck.length/2);
+      boss.exposeAt=def.railgun?def.moves.length:Math.ceil(deck.length/2);
     }
     if(s.screen) {
       flights.deploy(s,{kind:s.screen,escort:true});
@@ -1428,6 +1428,7 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
   };
   function patterns(def) {
     const moves=def.railgun || def.joint?def.moves.slice():def.raid?[]:def.world?Ops.deck(def):repertoires[def.pattern].slice();
+    if (def.railgun) moves.push(...def.siegeMoves);
     if (specials[def.id]) moves.push(specials[def.id]);
     if (D.FLIGHT_PLANS[def.id]) moves.push(...Object.keys(D.FLIGHT_PLANS[def.id]));
     return moves;
@@ -1435,7 +1436,7 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
   const directives=['wingLock','thunderRun','lastDirective'];
   function shuffle(b) {
     if (!b.deck.length) {
-      b.deck=patterns(b.def);
+      b.deck=b.def.railgun ? (b.siegeMode?[...b.def.siegeMoves,'thunderclap']:b.def.moves.slice()) : patterns(b.def);
       for (let i=b.deck.length-1;i>0;i--) {
         const j=Math.floor(b.rand()*(i+1));
         [b.deck[i],b.deck[j]]=[b.deck[j],b.deck[i]];
@@ -1448,7 +1449,7 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
           [b.deck[slot],b.deck[i]]=[b.deck[i],b.deck[slot]];
         }
       }
-      if (b.def.railgun && !b.attack) {
+      if (b.def.railgun && !b.siegeMode && !b.attack) {
         const i=b.deck.indexOf('railShot');
         [b.deck[0],b.deck[i]]=[b.deck[i],b.deck[0]];
         // Teach the straight rail first, then the two-stage ground burst.
@@ -2306,6 +2307,11 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
   // reverse pass short. The final scripted hit uses the normal wreck path.
   function reviewBoss(s,b) {
     if(b.launch!=null || b.railCycle || b.timer>0 || b.hold || b.ambush || b.cloak || b.run || b.queue.length || b.launches?.length)return;
+    if(b.def.railgun && b.round>=b.exposeAt && !b.siegeMode){
+      b.exposed=true;
+      K3.deploy(s,b);
+      return;
+    }
     if(b.round>=b.exposeAt)b.exposed=true;
     if(b.deck.length){
       salvo(s,b);
