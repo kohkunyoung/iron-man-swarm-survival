@@ -104,6 +104,7 @@ window.IronGame.Game=(function({Data:D,Progression:P,Combat:C,Director,Score,Abi
     };
     for (var k in ids) dom[k]=document.getElementById(ids[k]);
     buttons=[dom.q,dom.w,dom.e,dom.r];
+    buttons.forEach(btn=>btn.querySelector('image').setAttribute('href',Stages.paths.skillArt));
   }
   function load(){
     let raw;

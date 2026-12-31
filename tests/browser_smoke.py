@@ -95,6 +95,18 @@ def verify(browser, url, full, drills):
     page.tap('#launch')
     page.wait_for_function(PLAY)
     assert not page.is_visible('#boss-hp')
+    # All four key labels must still point at their own panel after a reload.
+    assert page.evaluate("""async()=>{
+      const atlas=new Image();
+      atlas.src=IronGame.Stages.paths.skillArt;
+      await atlas.decode();
+      const keys=['q','w','e','r'];
+      return atlas.naturalWidth===768 && atlas.naturalHeight===768 && keys.every((key,i)=>{
+        const svg=document.querySelector('#'+key+' svg'), v=svg.viewBox.baseVal;
+        return svg.querySelector('image').href.baseVal===IronGame.Stages.paths.skillArt &&
+          v.x===3+(i%2)*384 && v.y===3+Math.floor(i/2)*384 && v.width===378 && v.height===378;
+      });
+    }""")
     # The bitmap, input and playfield share a scale, even on short portrait screens.
     for width,height in [(320,568),(375,812),(768,1024),(360,800),(390,844)]:
         page.set_viewport_size(dict(width=width,height=height))

@@ -1,9 +1,9 @@
 {
-  "version": "12.5.0",
+  "version": "12.5.1",
   "files": {
     "fonts/arcade.css": "b3ade9b47818977e99d0944b1b457b8fa73efaf5a5ca954b3cee688e6e4ffc0f",
-    "style.css": "1b5b7ab9720d5c6f7f50e21c36aac581abb5d949f243f6d147533bf65fb9aaa8",
-    "js/data.js": "d3f60c0e7a760790acc260303cc02c2d6e5f124128468701916df1ef8b60f692",
+    "style.css": "5e6a9c18af63054cf83da1a5317d7e1852d5215f36d202f788e6825bc2f46116",
+    "js/data.js": "dddbba1319bb6441b21a3d2ac5da282873d9cd4f8e8a889bdf6d5527d966cecf",
     "js/fleet.js": "beae9b8025def4da694826e8ab8220b3d0bb4c98337d09adbdb91f280257d726",
     "js/atlas.js": "bc6a175fd84dd7e1433bac1f37a59f6bcdb45a17033b817cdd9d80add18d3253",
     "js/progression.js": "712d54afaabedd2f478d46ec8aa9b27d000602383a28e6a3f3560ea742bc2336",
@@ -25,7 +25,7 @@
     "js/k3.js": "36ff917e48c242b183a67f2313aefc36681584ed2acefd3ddc995e993cfe46eb",
     "js/pursuit.js": "acb87392027166d35491f1940401a6c11a4fdda5921eaf821a2364e937b453b1",
     "js/combat.js": "be8534bf2e163d2ee1fe15f079b7bc26f9bfba13993a3473276e9909bb63a762",
-    "js/stages.js": "b03aa4d479dfd52e192d5cfd90abd40f7e59ffbe43f801e7e07cf4097b921a6a",
+    "js/stages.js": "8208fc729624c17dda867752442f2ac8bbdbea70b4ece455886f2251d69cfd31",
     "js/ordnance.js": "4a6f76169a06840a1b339054c88d08d15a1209b071b6725b68e545b64b907449",
     "js/entrance.js": "821cb6fb3b7a435381363bffd6abb34931ff43444bbec1360f112ffc45ee4985",
     "js/us-scenes.js": "8fcdbf749e56439d2bdccb5432a4adeb430e17307b783af7c99be8d56a49cd49",
@@ -37,7 +37,7 @@
     "js/trident.js": "3a92361abca25d58956949ba4d396ca6e149b8c1bd9f283958d8b613711a5ce9",
     "js/renderer.js": "67c5470b877dd01d3e537741fb0c5ce9e4851d35b4157f37532441e6d840ffe1",
     "js/portable.js": "0b09de965a9ceb7017a634bbe9bfd917ae24baacb375ab68c9ccd4df768c4a4e",
-    "js/game.js": "e2d96ac6085c425c3f46e6698601e13ef6ddb638c3e66b2aadc0066d002066bd",
+    "js/game.js": "c008b09cfccc54c46364cead27ab8fea67039583caf1fe5f192da2ee0c33f1ea",
     "art/wings.webp": "68cca030952987bfe7a38371128fc33f1a2cae98d470a4d3fbbdde535688bd09",
     "art/ordnance.webp": "a81fe2d75dbdb1e7ac3a0c18a7fb0d6f78cff3e6196f35411049a1590de82a97",
     "art/trident.webp": "0b1de39c9cf00131a019f9cce980825cacff7241829127cbf5aa5e36efbc99d9",
@@ -181,6 +181,7 @@
     "art/sunburst.webp": "1f6460b004da3768bde51fb79a8e32958217fedf2e144ccc603992152efe7065",
     "art/infinity.webp": "d13f36802d8dbb7ed3d91cc70e2857940b8ea8a5ac87d148531a3c2b77b94722",
     "art/flare.webp": "8cdc7d406a94dd01517e2746e15b16db2187f676d9368dd69a919ac1a29afd3c",
+    "art/light-skills.webp": "b5ae76b6a2ad1732d07aa78f723f000fd745fd2de82faebec69b9617877544d1",
     "art/techniques.webp": "69489b681cf84b6368c95809be6a5e295a0c0dbe5abc2ff1cc2ea424cea25def",
     "art/usa_bomb.webp": "629435ff840918538d8730ad87fe799fd3afa9f41158caaab8a731a428bc910e",
     "art/usa_impact.webp": "df92b1350456f15e9e3a85b3e3a0c0bf7076f0caab17cad19be415eee413bd5a",
@@ -223,6 +224,6 @@
     "art/kizaru-flight.webp": "ddb13050ee916cfb1920cd5b785e910ba3c52c651ac0d767d7b9587018a9532b",
     "art/gojo-portrait.webp": "98e7a1778541003c5203d1fada1bcab0048b90503d6154531cc77e608f5ee31a",
     "art/gojo-flight.webp": "3e16be9b00c403a59b450c92965bc0bbe6386a130b76d186ad677b32185bf8b5",
-    "index.html": "16f94eb885abfadd36dca481b80f1fde736ba96ee1c30752df7b88540e887d4c"
+    "index.html": "51a4596a9a94bc8a9ea6323875cbf2c5224aef818ff786e85dc879bcc913a274"
   }
 }

@@ -43,6 +43,12 @@ def verify(browser,html):
     page.tap('#launch')
     play="IronGame.Game.getState().mode==='playing' && document.querySelector('#loading').hidden"
     page.wait_for_function(play,timeout=19000)
+    assert page.evaluate('''()=>{
+        const art=IronGame.Stages.paths.skillArt;
+        const icons=[...document.querySelectorAll('.tech image')];
+        return (!window.RRImages || art.startsWith('data:image/webp;')) && icons.length===4 &&
+          icons.every(node=>node.href.baseVal===art);
+    }''')
     bad=False
     requests.clear()
     online="window.dispatchEvent(new Event('online'))"
