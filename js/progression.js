@@ -7,7 +7,7 @@ window.IronGame.Progression = (function (D) {
 
   // Retired clears share the preceding boss's new destination.
   const retired=[['link_foxhound','usa_ford'],['link_hornet','usa_raptor_mid'],
-    ['usa_fury','usa_raider'],['usa_x37b','iss']];
+    ['usa_fury','usa_raider'],['usa_x37b','iss'],['link_rafale','iss']];
   function load(raw) {
     const s = map(raw);
     const oldFinal=window.IronGame.Portable.newer('12.9.3',s.version);

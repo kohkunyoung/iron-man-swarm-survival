@@ -16,7 +16,6 @@ window.IronGame.Director=(function({Data:D}) {
     ['usa_nighthawk',   2, 94, 13, 'stealth heavy pincer drones stealth hazard wing'],
     ['usa_raider',      2,115, 16, 'stealth hook P hazard split wing stealth pincer'],
     ['iss',             3,116, 27, '', 'orbit'],
-    ['link_rafale',     3,104, 13, 'hook pincer P wing heavy split drones', 'sky'],
     ['link_su57',       3,119, 13, 'stealth hook P sweep drones pincer', 'sky'],
     ['usa_f47',         3,162, 15, 'stealth split drones pincer P hook hazard wing', 'sky'],
     ['trident',         3,149, 15, 'pincer sweep split hazard hook pincer wing', 'sky'],

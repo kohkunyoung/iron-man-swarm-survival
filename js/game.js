@@ -219,7 +219,7 @@ window.IronGame.Game=(function({Data:D,Progression:P,Combat:C,Director,Score,Abi
     set(dom.opponent,def.fusion?'TRIAD → TRIDENT':def.name);
   }
   const waveNo=i=>String(i+1).padStart(2,'0');
-  const waveName=id=>callSigns[id]||({link_maya:'JS MAYA',link_rafale:'RAFALE',
+  const waveName=id=>callSigns[id]||({link_maya:'JS MAYA',
     trident:'TRIAD',usa_f47:'F-47'})[id]||D.BOSSES[id].name;
   function freshSeed(previous){
     const n=Math.floor(Math.random()*900000)+100000;

@@ -132,14 +132,6 @@ window.IronGame.Onslaught=(function({Data:D,Audio:A,Tactics:T}) {
           }});
           break;
         }
-        case 'convoy':
-          // Protect a moving convoy lane. Its gap travels with the formation.
-          for(let j=0;j<3;j++) for(const side of [-1,1]) {
-            const lane=flip(.29+.21*j);
-            mark('intercept',port(side>0?1:0),lane+side*.22,.49+.16*j,
-              1.18+.58*j,52,{bend:-side*57,fragments:j===2?4:0});
-          }
-          break;
         case 'broadside':
           for(let j=0;j<6;j++) {
             const lane=(j%2?.78:.22)+(j%2?-1:1)*Math.floor(j/2)*.078;

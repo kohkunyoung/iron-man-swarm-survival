@@ -17,7 +17,6 @@ window.IronGame.Stages = (function () {
     link_maya:'art/link_maya.webp',
     link_j20:'art/link_j20.webp',
     link_sub:'art/link_sub.webp',link_corvette:'art/link_corvette.webp',link_lander:'art/link_lander.webp',
-    link_rafale:'art/link_rafale.webp',
     usa_zone00:'art/usa_zone00.webp', usa_zone01:'art/usa_zone01.webp',
     usa_zone02:'art/usa_zone02.webp', usa_zone03:'art/usa_zone03.webp',
     usa_zone10:'art/usa_zone10.webp', usa_zone11:'art/usa_zone11.webp',

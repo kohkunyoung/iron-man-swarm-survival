@@ -158,7 +158,7 @@ def verify(browser, url, full, drills):
     page.tap('#train')
     page.wait_for_function(PLAY)
     page.evaluate('steps(79)')
-    assert page.evaluate(STATE+'.round')==16 and page.inner_text('#best')=='UNRANKED'
+    assert page.evaluate(STATE+'.round')==15 and page.inner_text('#best')=='UNRANKED'
     # Exercise the live hull, armor gate and delayed damage in a drill.
     page.evaluate("""()=>{
       const s=IronGame.Game.getState();
@@ -434,7 +434,7 @@ def verify(browser, url, full, drills):
     assert page.is_hidden('#continue')
     page.tap('#prev')
     page.tap('#continue')
-    assert '02/17' in page.inner_text('#loadout')
+    assert '02/16' in page.inner_text('#loadout')
     assert page.evaluate("document.querySelector('#cleared-hull').decode().then(()=>true)")
     page.tap('#deploy')
     page.wait_for_function(PLAY)
@@ -535,9 +535,9 @@ def verify(browser, url, full, drills):
     page.wait_for_function("IronGame.Game.safeLobby()")
     baseline=page.evaluate(KEY)
     page.tap('#waves')
-    assert page.locator('#wave-select option').count()==17
+    assert page.locator('#wave-select option').count()==16
     page.tap('#wave-prev')
-    assert page.input_value('#wave-select')=='16'
+    assert page.input_value('#wave-select')=='15'
     page.tap('#wave-next')
     page.select_option('#wave-power','4')
     page.select_option('#wave-sp','150')
@@ -568,7 +568,7 @@ def verify(browser, url, full, drills):
     page.tap('#pause')
     page.tap('#wave-advance')
     page.wait_for_function(PLAY)
-    assert page.evaluate(STATE+'.round===12')
+    assert page.evaluate(STATE+".round===12 && "+STATE+".waveSeed==='link_su57'")
     page.tap('#pause')
     page.tap('#end')
     assert page.evaluate(KEY)==baseline
@@ -580,29 +580,29 @@ def verify(browser, url, full, drills):
     print('English manual and combat overlays, dev navigation, attack seek, replay and score isolation OK',flush=True)
     print(browser.browser_type.name,'input, audio, settings, loss, retry, records, drill OK',loss,flush=True)
     bot=(ROOT/'tests/arcade.js').read_text()
-    for i in range(17 if drills else 0):
+    for i in range(16 if drills else 0):
         page.reload()
         r=page.evaluate(bot,dict(practice=i,seed=9384+i,drawEvery=120))
         assert not r['failed'] and r['cleared']==1 and r['mode']=='result',r
         assert not errors,errors[:4]
     if drills:
-        print('17 boss drill clears OK',flush=True)
-        for i in range(17):
+        print('16 boss drill clears OK',flush=True)
+        for i in range(16):
             page.reload()
             r=page.evaluate(bot,dict(wave=i,seed=180054+i,drawEvery=60))
             assert not r['failed'] and not r['cleared'] and r['mode']=='result' and r['spawned']>0,r
             assert r['victory'] and page.inner_text('#heading')=='WAVE CLEAR',r
-            assert page.is_disabled('#wave-advance')==(i==16)
+            assert page.is_disabled('#wave-advance')==(i==15)
             assert page.evaluate(KEY)==baseline
             assert not errors,errors[:4]
-        print('17 wave drill clears OK',flush=True)
+        print('16 wave drill clears OK',flush=True)
     for level in full:
         page.reload()
         for _ in range(level):
             page.tap('#next')
         name=page.inner_text('#level')
         r=page.evaluate(bot,dict(seed=9388+level,drawEvery=238))
-        assert not r['failed'] and r['loop']==2 and r['cleared']==17,r
+        assert not r['failed'] and r['loop']==2 and r['cleared']==16,r
         assert {'rear','rage','orbit','ray','blend','triad','fusion','trident'}<=set(r['events']),r
         assert set(r['loot'])=={'P','SP'}
         print(name, {k:r[k] for k in ['score','time','frames','draws','misses','kills','combo','grazes','skills']},
@@ -613,7 +613,7 @@ def verify(browser, url, full, drills):
         page.tap('#close')
         page.reload()
         page.tap('#continue')
-        assert page.locator('#checkpoint option').count()==17
+        assert page.locator('#checkpoint option').count()==16
         assert page.input_value('#checkpoint')=='usa_af1'
         page.tap('#deploy')
         page.wait_for_function(PLAY)

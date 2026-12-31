@@ -135,7 +135,6 @@
     if (def.fusion) return 'trident';
     if (def.id==='link_su57') return 'vortex';
     if (def.id==='link_j20') return 'dragon';
-    if (def.id==='link_rafale') return 'convoy';
     if (def.raid && !def.joint) return def.pattern;
     if (def.id==='usa_af1') return 'eagle';
     if (def.id==='usa_f47') return 'prism';
@@ -154,7 +153,6 @@
   };
   const fullFire={
     trident:'Three-body lock',vortex:'Vector reversal',
-    convoy:'Convoy screen',
     recon:'Mach three exposure', blackout:'Eclipse cascade',
     eagle:'Eagle storm', prism:'Prism lattice', ramSalvo:'Fleet defense', rails:'Triple catapult', trench:'Deep-water rupture',
     flight:'All decks launch', broadside:'Rolling broadside', howitzer:'Siege cannon',flak:'Skyburst',
@@ -187,7 +185,7 @@
     usa_raptor_mid:'Internal missiles · M61A2',
     usa_blackbird:'Recon · F-16 cover',
     usa_nighthawk:'Two internal guided bombs',usa_raider:'Stealth strike · Simulated bays',
-    link_rafale:'Air-to-air missiles · 30 mm',trident:'Triad · Fictional fusion',
+    trident:'Triad · Fictional fusion',
     usa_f47:'Concept · Drone control',usa_af1:'VC-25A · F-16 / F-22 cover'
   };
   const calls={
@@ -199,8 +197,7 @@
       crossfire:'Crossfire',shatter:'Shatter volley',siege:'Siege press',rage:'Capacitor overload'},
     usa_af1:{rage:'Escort surge'},usa_raider:{pincer:'Cross drop',curtain:'Rolling release'},
     link_j20:{veil:'Ghost flight',hounds:'Trail hunt',bank:'Scissor dive',rage:'Dragon storm'},
-    link_maya:{aegis:'Area defense',vls:'Vertical launch',salvo:'Gun and missile salvo'},
-    link_rafale:{bank:'Banked launch',rake:'Cannon pass',hounds:'Crossing volley'}
+    link_maya:{aegis:'Area defense',vls:'Vertical launch',salvo:'Gun and missile salvo'}
   };
   function attackName(def,key) {
     if(calls[def.id]?.[key])return calls[def.id][key];
@@ -506,8 +503,7 @@
   const crossingsInFlight=[
     // branch, hull, operator, name, attack deck, HP
     [1,'maya','JPN','JS Maya',['aegis','vls','salvo'],6800],
-    [1,'j20','CHN','J-20 Mighty Dragon',['veil','hounds','bank'],8650],
-    [3,'rafale','FRA','Rafale M',['bank','rake','hounds'],13300]
+    [1,'j20','CHN','J-20 Mighty Dragon',['veil','hounds','bank'],8650]
   ];
   for(const [branch,call,country,name,moves,hp] of crossingsInFlight) {
     const id='link_'+call, kind=call==='maya'?'destroyer':'jet',pattern=moves[0];
@@ -515,13 +511,13 @@
     D.BOSSES[id]={id,name,hull:id,pattern,moves,arms:arms[pattern],kind,medium:D.medium(kind),branch,
       index:serial++,country,world:true,joint:true,mid:true,raid:true,hp:hp*D.BOSS_SCALE,intro:kind==='jet'?3.35:3.95};
   }
+  serial++; // Retain the later bosses' movement and sound indices.
   D.BOSSES.link_maya.sinking=D.MAYA_FINISH;
   // Local coordinates. Wingtip missile rails, recessed feed mechanisms and
   // the bow gun are measured in the alpha-trimmed sprite, before banking.
   for(const [name,ratio,rail,row,feed,fy,nose] of [
     ['maya',.354,.116,.15,.25,-.174,.371],
-    ['j20',.908,.117,.061,.081,-.41,.025],
-    ['rafale',.869,.305,.107,.104,-.174,.385]
+    ['j20',.908,.117,.061,.081,-.41,.025]
   ]) Object.assign(D.BOSSES['link_'+name],{ratio,ports:[[-rail,row],[rail,row],[-feed,fy],[0,nose]]});
   // Each hardpoint belongs to a moving section of the combined airframe.
   fleet.trident='jet';
