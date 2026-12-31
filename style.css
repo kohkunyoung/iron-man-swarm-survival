@@ -66,6 +66,7 @@ h2{font:italic 7.7cqw var(--head);color:#ffcb60}
 h3{font:5cqw var(--head)}
 .pane{display:grid;gap:1.5cqh}
 .selector{height:25cqh;background:radial-gradient(#527a9b69,transparent 67%)}
+#armament{display:block;color:#9ce5f9;font:600 clamp(11px,3.25vw,14px)/1.4 system-ui;letter-spacing:.035em}
 #target{width:60%;height:100%;object-fit:contain}
 #settings label,.row{display:flex;justify-content:space-between;align-items:center;padding:1cqh 0;border-bottom:1px solid #bfefff29}
 input{accent-color:#5be1ff;margin:0}

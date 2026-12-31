@@ -81,6 +81,7 @@ window.IronGame.Game=(function({Data:D,Progression:P,Combat:C,Director,Score,Abi
       drill: 'drill',
       before: 'before',
       target: 'target',
+      armament: 'armament',
       after: 'after',
       ordinal: 'ordinal',
       opponent: 'opponent',
@@ -191,11 +192,12 @@ window.IronGame.Game=(function({Data:D,Progression:P,Combat:C,Director,Score,Abi
     training=(training+delta+rounds.length)%rounds.length;
     const def=D.BOSSES[rounds[training].id];
     dom.target.src=Stages.paths[def.id==='usa_fury'?def.id:def.hull];
+    set(dom.armament,D.EQUIPMENT[def.id]);
     set(dom.ordinal,'BOSS '+String(training+1).padStart(2,'0')+' / '+rounds.length);
     set(dom.opponent,def.fusion?'TRIAD → TRIDENT':def.name);
   }
   const branches=['ARMY','NAVY','AIR FORCE','FINAL'];
-  const moveTitle=key=>key.replace(/([a-z])([A-Z])/g,'$1 $2').toUpperCase();
+  const moveTitle=key=>(s.boss && !s.boss.trio && D.attackName(s.boss.def,key) || key).replace(/([a-z])([A-Z])/g,'$1 $2').toUpperCase();
   let startStop=0,pace=D.REVIEW_DEFAULT;
   function pickStop(stop){
     startStop=stop;
@@ -355,7 +357,7 @@ window.IronGame.Game=(function({Data:D,Progression:P,Combat:C,Director,Score,Abi
   const callSigns={usa_apache:'APACHE',usa_abrams:'ABRAMS',usa_sub:'VIRGINIA',
     link_j20:'J-20',usa_ford:'USS FORD',link_foxhound:'MiG-31',usa_raptor_mid:'F-22A',
     link_hornet:'CF-18',usa_blackbird:'SR-71',usa_nighthawk:'F-117',usa_raider:'B-21',
-    usa_fury:'FQ-44',usa_af1:'AF ONE'};
+    usa_fury:'YFQ-44A',usa_af1:'AF ONE'};
   let tracked=null,trail=1,trailTime=0;
   function bossMeter(){
     const b=s.boss,box=dom.bossHp;

@@ -395,7 +395,7 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A, Score}) {
         // 파괴한 장비는 본체에도 손상을 남긴다. 코어에 직접 명중해야 격침된다.
         hit(s, core, Math.min(core.max*(t.index>3 ? .04 : .12), Math.max(0,core.hp-1)));
         if (boss.parts.every(p=>p.part==='core' || p.dead)) {
-          notice(s,s.map.code==='USA'?'EXTERNAL WEAPONS DOWN':'WEAPONS DISABLED');
+          notice(s,boss.def.id==='usa_af1'?'ENGINES DAMAGED':boss.def.id==='usa_ford'?'DECK DISABLED':'SYSTEMS DAMAGED');
         }
       }
       return;

@@ -291,6 +291,26 @@ window.IronGame.WorldArt=(function({Data:D, Arsenal, Stages, Combat, Entrance, U
     const hot=b.rage?sat((b.elapsed-b.rage.at)*4)*sat((b.rage.end-b.elapsed)*2):0;
     const t=engine?0:sat((.46-b.timer)/.46);
     const glow=Math.max(hot*(engine?.95:.42),t);
+    if(p.index<2 && !b.def.fusion){
+      // The destroyer's hatch, a flush stealth bay or an exposed rail.
+      g.save();g.translate(x,y);g.rotate(b.bank||0);
+      if(sea){
+        g.fillStyle='#182737';g.fillRect(-5,-10,10,18);
+        for(let j=0;j<3;j++)for(const d of [-1,1]){
+          g.fillStyle='#86929b';g.fillRect(d*2.3-1.8,-9+j*5,3.6,4.1);
+        }
+      }else if(b.def.id==='link_j20'){
+        const gap=.5+3*glow;
+        line(g,0,-12,0,0,2*gap,'#1e2b38');
+        for(const d of [-1,1])line(g,d*gap,-12,d*gap,0,1,'#8b99a4');
+      }else{
+        line(g,0,-14,0,2,5,'#26313b');
+        line(g,0,-14,0,2,3,'#bcc7d0');
+        line(g,0,0,0,2,3,'#e69c48');
+        for(const d of [-1,1])line(g,0,-10,d*3,-14,1.5,'#a8b8c4');
+      }
+      g.restore();
+    }
     if (!glow) return;
     g.save();g.translate(x,y);g.rotate(b.bank||0);
     g.globalAlpha*=glow*(reduced?.52:.8);

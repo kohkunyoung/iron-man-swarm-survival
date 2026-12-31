@@ -5,7 +5,7 @@ window.IronGame.Interceptors=(function({Data:D,Audio:A,Tactics:T,Score}) {
   const specs=[
     {kind:'jet',name:'SU-57',hull:'felon',color:'#ff9764',ratio:549/579,span:120,load:.20,rack:[.19,.144]},
     {kind:'jet',name:'J-20',hull:'link_j20',color:'#5ef9e0',ratio:560/617,span:111,load:.19,rack:[.115,.21]},
-    {kind:'jet',name:'F-22',hull:'usa_raptor',color:'#92c8ff',ratio:592/800,span:96,load:.18,rack:[.075,.243]}
+    {kind:'jet',name:'F-22',hull:'usa_raptor',color:'#92c8ff',ratio:592/800,span:96,load:.18,rack:[.116,.13]}
   ];
   const tau=2*Math.PI,program=['triangulation','vectorFan','canardSalvo','ghostLance'];
   const ease=x=>{x=T.clamp(x,0,1);return x*x*(3-2*x);};
@@ -89,9 +89,9 @@ window.IronGame.Interceptors=(function({Data:D,Audio:A,Tactics:T,Score}) {
   // Lock the launch bearing to the last fix. Only missiles steer in flight.
   function plan(p,v){
     const i=v.step;
-    if(p.index===0)return {sides:[0,1],arc:[0,.145,.29],type:'cross',speed:226,gap:.27,n:v.cross?1:2};
-    if(p.index===1)return {sides:[0,1],arc:[.25],type:'rocket',speed:193,gap:.31,n:v.cross?1:2};
-    return {sides:[i%2],arc:[0],type:'aim',speed:378,gap:.105,n:v.cross?2:4};
+    if(p.index===0)return {sides:[0,1],arc:[.115],type:'rocket',speed:246,gap:.36,n:v.cross?1:2};
+    if(p.index===1)return {sides:[i%2],arc:[.28],type:'rocket',speed:204,gap:.26,n:v.cross?2:4};
+    return {sides:[0],arc:[0],type:'aim',speed:378,gap:.105,n:v.cross?2:4};
   }
   function bearing(p,v,side){
     const o=p.racks[side];
@@ -110,12 +110,12 @@ window.IronGame.Interceptors=(function({Data:D,Audio:A,Tactics:T,Score}) {
       for(const offset of shot.arc){
         const a=angle+(i*2-1)*offset;
         const round=fire(s,o,a,shot.speed,shot.type);
-        if(shot.type==='rocket')round.steer=.52;
+        if(shot.type==='rocket')round.steer=p.index===0?.25:.71;
       }
       o.flash=b.elapsed;
       launched=true;
     }
-    if(launched)A.signature(['pincer','intercept','eject'][p.index]);
+    if(launched)A.signature(['intercept','rocket','chain'][p.index]);
     if(++v.step===shot.n)p.volley=null;
   }
   function update(s,b,dt,fire){

@@ -135,7 +135,7 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
   // own formation, fire clock and target rules, independent of boss dives.
   const seaArt={attackSub:'link_sub',frigate:'link_corvette',tender:'link_lander'};
   const seaReserve={attackSub:'n3',frigate:'n5',tender:'n12'};
-  const unitWidth={blue_angel:62,attackSub:26,frigate:21,tender:26,f117:64,f35c:53,f16:48,a10:67,m113:37,deck:59,stryker:38,bradley:42,burke:26,raptor:51,hornet:50,valkyrie:56,cargo:83};
+  const unitWidth={attackSub:26,frigate:21,tender:26,f117:64,f35c:53,f16:48,a10:67,m113:37,deck:59,stryker:38,bradley:42,burke:26,raptor:51,hornet:50,valkyrie:56,cargo:83};
   // Separate once into small textures. Hit masks are cached per texture too.
   const atlasRects={f35c:[45,29,538,568],a10:[632,27,615,570],
     m113:[143,655,340,560],f16:[668,642,543,591]};
@@ -244,25 +244,11 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
   }
   function drawUnit(e,art,sprite) {
     const w=unitWidth[e.model]*(e.kind==='heavy'?1.56:1), h=w*art.height/art.width;
-    if (e.wake) {
-      g.save();
-      for (let i=1;i<e.wake.length;i++) {
-        const a=e.wake[i-1],b=e.wake[i],k=i/e.wake.length;
-        g.globalAlpha=k*.55;
-        line(a.x,a.y,b.x,b.y,8-5*k,'#ebf6ff');
-      }
-      g.restore();
-    }
     g.save();
     g.translate(round(e.x),round(e.y));
     g.rotate(e.heading??e.bank??0);
     g.imageSmoothingEnabled=true;
-    if (e.model==='blue_angel') {
-      for (const d of [-1,1]) {
-        line(4*d,-17,4*d,-29,3.5,'#ff971d');
-        line(4*d,-17,4*d,-25,1.8,'#fff6bb');
-      }
-    } else if (e.model==='valkyrie') {
+    if (e.model==='valkyrie') {
       const y=-h*.33, burn=9+sin(e.age*35)*2;
       line(0,y,0,y-burn,5,'#ff731eab');
       line(0,y,0,y-burn*.74,2,'#fff0a7');
@@ -341,14 +327,14 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
         line(18*k,2,24*k,-3,4,D.THREAT);
         line(18*k,2,24*k,-3,1,'white');
       }
-      ring(0,0,22+2*sin(s.time*29),D.THREAT,1.5);
+      if(e.lock)ring(0,0,19+2*sin(s.time*12),D.THREAT,1.25);
       g.restore();
     }
   }
   function onDeck(e,s) {
     const {u,t,port}=e.rail;
     const hot=Math.min(1,t/.18), span=20+u*u*27, side=e.side;
-    const sheet=e.role && Stages.hull('flights'), art=unitArt(e.model);
+    const sheet=e.role && !e.model && Stages.hull('flights'), art=unitArt(e.model);
     g.save();
     // The ship's twin gold tracks, a moving shadow and two steam trails.
     g.lineCap='round';
@@ -381,7 +367,7 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
     drawEnemyHull(e,s);
     if (s.map.code!=='USA' || e.exit || e.dead || e.y<0 || e.rail || e.cloak?.type==='deep') return;
     const {unitMuzzle}=window.IronGame.Combat;
-    if(e.snipe!=null && e.fire>0 && e.fire<=.42 && !e.stun)
+    if(e.snipe!=null && !e.burst && e.fire>0 && e.fire<=.42 && !e.stun)
       window.IronGame.Flights.lines(g,unitMuzzle(e),e.snipe,false,e.fire);
     if (e.muzzle && e.age-e.muzzle.at<.13) {
       const {x,y}=unitMuzzle(e);
@@ -406,7 +392,7 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
       return;
     }
     const ghost=e.model==='f117' || e.model==='f35c' || e.model==='raptor' || e.model==='valkyrie' || D.isStealth(e.hull);
-    if (e.role && Stages.hull('flights')) {
+    if (e.role && !e.model && Stages.hull('flights')) {
       const sheet=Stages.hull('flights'), sz=sheet.width/3, fast=e.role==='fast';
       const frame=Math.min(2,Math.floor((fast?e.age:e.lock?.u||0)*(fast?6.7:4.85)));
       g.save();g.translate(e.x,e.y);g.rotate(e.heading??e.bank);
@@ -482,7 +468,7 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
     if (!s.hazards || !s.hazards.length) return;
     for (const h of s.hazards) {
       if (h.ordnance) { US.payload(g,h,s.reduced,s.map.code==='USA',shadow); continue; }
-      if (h.kind==='carrier' || h.signature) continue;
+      if (h.signature) continue;
       if (!h.fired) {
         const pulse=Math.floor(s.time*16)%2;
         const ratio=1-h.warn/h.maxWarn;
@@ -547,6 +533,13 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
     g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
     if (!p.dead) {
       g.fillStyle='#071020ba';g.beginPath();g.ellipse(1,5,24,16,0,0,tau);g.fill();
+      // Outboard canister face. Its centre is the simulation's release point.
+      g.save();g.translate(side*19,-15);
+      rect(-8,-9,16,20,'#111d2f');rect(-7,-8,14,17,'#8997a1');
+      for(const u of [-4,0,4])for(const v of [-5,0,5]){
+        rect(u-1.5,v-1.5,3,4,'#1e293b');rect(u-1.5,v-1.5,3,1,'#bcc9cf');
+      }
+      g.restore();
       g.rotate(-m.turn);
       if (art) {
         // The gimbal pivot is at 49%, 34%. Lens center is 52% farther down.
@@ -1430,7 +1423,13 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
       const y=-w*.53+(top+8*sin(1.15*1.6)+w*.53)*u;
       shadow(ship,cx+7,y+18,span,span,.5);
       g.drawImage(ship,cx-span/2,y-span/2,span,span);
-      US.installed(g,'usa_af1',cx,y,span);
+      // The demonstration flight departs before the intercept starts.
+      const show=Stages.hull('usa_blue_angel'),pass=smooth((t-.33)/1.82);
+      if(show && pass>0 && pass<1)for(const d of [-1,1]){
+        const x=cx+d*W*(.16+.47*pass*pass), dy=H*(pass*1.37-.19);
+        g.save();g.translate(x,dy);g.rotate(-d*pass*.53);
+        g.drawImage(show,-26,-26,52,52);g.restore();
+      }
       const emerge=smooth((t-.92)/.71);
       US.hatch(g,cx,y,span,emerge,0,s.reduced);
       for(const d of [-1,1]) {
@@ -1629,7 +1628,6 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
   }
   function bossAttacks(s) {
     US.signatures(g,s,shadow);
-    for (const h of s.hazards) if (h.kind==='carrier') Light.reactor(g,s,h);
   }
   function renderGame(s) {
     const W=D.WIDTH, H=D.HEIGHT;

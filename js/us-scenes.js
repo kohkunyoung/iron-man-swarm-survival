@@ -536,8 +536,6 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance,Ordnance}) {
         g.clip();g.drawImage(ship,-w/2,-w/2,w,w);
         if (!d && t<burst) {
           hatch(g,0,0,w,1-smooth((t-.26)/.62),b.elapsed+t,reduced,b);
-          const sheet=Stages.hull('usa_mounts');
-          if (sheet) fitting(g,sheet,'usa_af1',1,0,b.parts[3].y-b.y,w*.104);
         }
         if (!d && t<burst && wear) {
           // Keep the scars already visible on the hull through the hit stop.
@@ -555,12 +553,7 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance,Ordnance}) {
       const age=t-chain[i],d=Math.sign(px);
       if (age<0 && i<4 && wear) {
         const part=i%2?pair:order[i];
-        if (!part.dead) {
-          const sheet=Stages.hull('usa_mounts');
-          g.save();moveWing(d);
-          if (sheet) fitting(g,sheet,'usa_af1',0,px,py,w*.084);
-          g.restore();
-        } else {
+        if (part.dead) {
           g.save();moveWing(d);g.translate(px,py);
           breach(g,wear,part.index*2+(d>0?1:0),Math.min(13,part.r*.8),d*.24);
           g.restore();
@@ -2037,39 +2030,6 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance,Ordnance}) {
       circle(g,x,y,r,D.THREAT,2.4);
     }
   }
-  function fordBeam(g,h,t,reduced) {
-    const {x0:x,y0:y,x1:xx,y1:yy,radius:r}=h;
-    const a=h.sighting?Math.PI/2-h.mount.turn:Math.atan2(yy-y,xx-x);
-    const len=Math.hypot(xx-x,yy-y);
-    g.translate(x,y);g.rotate(a);
-    if (!h.fired) {
-      g.fillStyle='#ff144726';g.fillRect(0,-r,len,2*r);
-      g.setLineDash([12,7]);g.lineDashOffset=-t*94;
-      for(const d of [-1,1]) ray(g,0,d*r,len,d*r,1.4,'#ff376b');
-      g.setLineDash([]);
-      ray(g,0,0,len,0,2,'#ff537a');
-      circle(g,0,0,5+3*t,'#ff2066');circle(g,0,0,2+3*t,'white');
-      if (!reduced) for(let i=0;i<9;i++) {
-        const u=(i*.41+t*2)%1, ang=i*2.4+.6*u, dist=38*(1-u);
-        ray(g,dist*Math.cos(ang),dist*Math.sin(ang),dist*.75*Math.cos(ang),dist*.75*Math.sin(ang),1.8,'#ffe0c7');
-      }
-    } else {
-      // A fixed outer envelope marks the actual lethal width. The hot core pulses.
-      const hot=reduced?.6:.5+.5*Math.sin(t*41);
-      const color=g.createLinearGradient(0,-r*1.65,0,r*1.65);
-      for(const [k,c] of [[0,'#ff145400'],[.19,'#ff0053ac'],[.2,'#ff1954'],[.36,'#ff83ba'],[.5,'#fff'],[.64,'#ff83ba'],[.8,'#ff1954'],[.81,'#ff0053ac'],[1,'#ff145400']]) color.addColorStop(k,c);
-      g.fillStyle=color;g.fillRect(0,-r*1.65,len,r*3.3);
-      ray(g,0,0,len,0,r*(.29+.23*hot),'#fffff4');
-      const flare=g.createRadialGradient(0,0,2,0,0,22+hot*5);
-      flare.addColorStop(0,'#fffde7');flare.addColorStop(.28,'#ff90ba');
-      flare.addColorStop(.43,'#ff235aaf');flare.addColorStop(1,'#ff145400');
-      circle(g,0,0,28,flare);circle(g,0,0,4+hot*2,'#fffce0');
-      if(!reduced) for(let i=0;i<20;i++){
-        const d=((seed(i)+t*1.58)%1)*len, y=(i%2?1:-1)*r*(.55+.69*seed(i+8));
-        ray(g,d,y,d+21,y,1.5,'#ffedf2');
-      }
-    }
-  }
   // The ray and its muzzle share one world coordinate. The flash is
   // composited over the gun, below incoming shots and warning markings.
   function muzzle(g,x,y,angle,size,strength,reduced) {
@@ -2088,25 +2048,6 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance,Ordnance}) {
   }
   // Layered collars sit inside the painted turbine intakes. The shutter
   // retracts toward the rim as current builds, revealing the live aperture.
-  function iris(g,x,y,r,charge,spin,core) {
-    g.save();g.translate(x,y);g.scale(1,core?1:.74);
-    const metal=g.createLinearGradient(-r,-r,r,r);
-    ['#0e1d34','#b9ced9','#564328','#fce4a7','#10172a'].forEach((c,i)=>metal.addColorStop(i/4,c));
-    circle(g,0,0,r,'#080e1a');circle(g,0,0,r*.97,metal,r*.14);
-    g.rotate(spin);
-    for (let i=0;i<10;i++) {
-      g.rotate(tau/10);g.beginPath();
-      g.moveTo(-r*.23,-r*.85);g.lineTo(r*.21,-r*.86);
-      g.lineTo(r*.34,-r*(.21+.45*charge));g.lineTo(r*.05,-r*(.16+.45*charge));
-      g.closePath();g.fillStyle=metal;g.fill();
-    }
-    circle(g,0,0,r*(.23+charge*.37),charge>.8?'#ffffdb':'#ffe079');
-    if (charge>.01) {
-      g.globalAlpha*=charge;heat(g,0,0,r*3.4,.75);
-      circle(g,0,0,r*.83,'#fff4a9',1.5);
-    }
-    g.restore();
-  }
   // Each row is a matched equipment pair, not a common turret colour swap.
   // Absolute source bounds, then the painted aperture on the 1280px illustration.
   // The second plate sits directly below the first on the compact webp.
@@ -2119,7 +2060,6 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance,Ordnance}) {
     usa_raider:     [[832,490,411,263,1004,694],[850,508,386,237,1008,728]],
     usa_fury:       [[81,855,278,356,223,1194],[98,847,250,367,224,1075]],
     usa_f47:        [[426,885,402,311,627,1126],[450,862,351,348,628,1140]],
-    usa_af1:        [[891,877,296,320,1040,1117],[866,854,350,335,1044,1020]]
   };
   function fitting(g,sheet,id,slot,x,y,w,angle=0,stretch=1,mirror=false) {
     const [left,top,sw,sh,u,v]=fittings[id][slot], k=w/sw, z=sheet.width/1280;
@@ -2259,19 +2199,34 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance,Ordnance}) {
           case 'usa_abrams':
             if (side) {
               const m=port=C.flankMuzzle(b,p);
-              fitting(g,sheet,id,0,m.x,m.y,298*25/231,-m.turn,m.length/25);
+              // A low-profile pintle and a heavier shielded gun occupy the
+              // two roof hatches. Keep the muzzle tied to the recoiling tube.
+              const d=p.index?1:-1;
+              g.save();g.translate(p.x,p.y);g.rotate(-m.turn);
+              circle(g,0,0,d>0?9:7,'#493825');
+              circle(g,0,-1,d>0?7:5,'#987953');
+              ray(g,0,-5,0,m.length,d>0?4.8:3.2,'#1a1a1c');
+              ray(g,-.6,0,-.6,m.length-2,1,'#9b9e94');
+              g.fillStyle='#2a2927';g.fillRect(-4,-6,8,13);
+              g.fillStyle='#675d49';g.fillRect(-3,-5,6,8);
+              g.fillStyle='#373d2e';g.fillRect(d>0?4:-8,-3,5,8);
+              if(d>0){
+                ray(g,-9,6,-4,8,3,'#c2a16a');ray(g,4,8,9,6,3,'#c2a16a');
+                ray(g,-1,1,-1,6,1.5,'#c7bba0');
+              }
+              g.restore();
               if (p.sweep && !b.dead) charge=Math.max(charge,.58*smooth(1-(p.sweep.start-b.elapsed)/.32));
-            } else draw(1,17,1,right);
+            }
             break;
           case 'usa_apache': draw(0,23);break;
           case 'usa_sub': draw(1,core?27:motor?15:21,.91);break;
-          case 'usa_ford': draw(motor?1:0,b.width*(motor?.061:.094));break;
+          case 'usa_ford': if(motor) draw(1,b.width*.061);break;
           case 'usa_raptor_mid':
-            // Keep the exhaust free. The Raptor attacks from wing bays and chin gun.
-            if (!motor) draw(side?1:0,b.width*(side?.113:.105),.86,right);
+            if (side) draw(1,b.width*.076,.71,right);
+            if (core) ray(g,o.x,o.y-7,o.x,o.y,3,'#192535');
             break;
           case 'usa_raider':
-            draw(core?0:1,b.width*(core?.075:side?.048:.035),.83,right);
+            if(core)draw(0,b.width*.075,.83,right);
             if (core && !b.dead) raiderBay(g,s,b,o,i);
             break;
           case 'usa_fury': draw(side?0:1,b.width*(side?.107:core?.092:.071),.87,right);break;
@@ -2279,64 +2234,13 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance,Ordnance}) {
             // The axial cannon is painted into the nose, from the feed rails to the bore.
             if (!core) draw(motor?1:0,b.width*(motor?.054:.062),.74,right);
             break;
-          case 'usa_af1': {
-            const spin=s.reduced?0:b.elapsed*(right?1:-1)*.49+charge*.41;
-            const width=b.width*(core?.104:.084);
-            draw(core?1:0,width);
-            if (charge) iris(g,o.x,o.y,width*(core?.24:.22),charge,spin,core);
-            break;
-          }
         }
-        if (charge && id!=='usa_af1') {
+        if (charge) {
           heat(g,port.x,port.y,18,.75*charge);
           circle(g,port.x,port.y,1+charge*2.1,'#fff7da');
         }
-        if (kick) muzzle(g,port.x,port.y,angle,id==='usa_af1'?32:21,kick,s.reduced);
+        if (kick) muzzle(g,port.x,port.y,angle,21,kick,s.reduced);
       }
-    }
-  }
-  function commandBeam(g,h,t,s) {
-    const {x0:x,y0:y,x1:tx,y1:ty,radius:r}=h;
-    const length=Math.hypot(tx-x,ty-y),spin=s.reduced?0:s.time;
-    if (h.sweep && !h.fired) sweepLimit(g,h,spin,true);
-    g.translate(x,y);g.rotate(Math.atan2(ty-y,tx-x));
-    if (!h.fired) {
-      ray(g,0,0,length,0,2*r,'#ffb60026');
-      for(const side of [-1,1]) {
-        ray(g,0,r*side,length,r*side,3.2,'#401822b8');
-        ray(g,0,r*side,length,r*side,1.35,'#ffd646');
-      }
-      g.setLineDash([12,11]);g.lineDashOffset=spin*62;
-      ray(g,0,0,length,0,1.7,'#fff7bf');g.setLineDash([]);
-      const charge=smooth(1-h.warn/.61);
-      if (!s.reduced && charge) for(let i=0;i<14;i++) {
-        const v=(seed(i)+spin*1.54)%1,a=tau*seed(i+19),d=r+57*(1-v);
-        ray(g,Math.cos(a)*d,Math.sin(a)*d,Math.cos(a)*(d-9),Math.sin(a)*(d-9),1.7,'#ffea6c');
-      }
-      heat(g,0,0,r*3.7,.49*charge);
-      circle(g,0,0,2+charge*9,'#ffffdb');
-      return;
-    }
-    // The opaque golden band is exactly the diameter of the damage corridor.
-    const grad=g.createLinearGradient(0,-r,0,r);
-    for (const [at,c] of [[0,'#a45104'],[.07,'#ffb405'],[.24,'#ffed39'],[.47,'#fffdda'],[.57,'#fffffa'],[.78,'#ffe21a'],[.97,'#ffc505'],[1,'#823413']]) grad.addColorStop(at,c);
-    ray(g,0,0,length,0,r*3.14,'#ffc61b3d');
-    ray(g,0,0,length,0,r*2,grad);
-    g.lineJoin='round';
-    if (!s.reduced) for (const side of [-1,1]) {
-      g.beginPath();g.moveTo(0,0);
-      for (let j=1;j<=36;j++) {
-        const v=j/36,noise=seed(j+32*side+Math.floor(spin*24)*53);
-        g.lineTo(length*v,r*side*(.85+noise*.64+.12*Math.sin(54*v-spin*29)));
-      }
-      g.strokeStyle='#c9780a';g.lineWidth=3;g.stroke();
-      g.strokeStyle='#ffff89';g.lineWidth=1.7;g.stroke();
-    }
-    heat(g,0,0,r*4.3,.82);
-    circle(g,0,0,r*.92,'#ffffdc');
-    for (let j=0;j<(s.reduced?0:16);j++){
-      const d=((seed(j)+spin*1.93)%1)*length,a=(j%2?1:-1)*r*(.62+seed(j+41)*.82);
-      ray(g,d,a,d+22,a,1.6,'#ffffe4');
     }
   }
   function signatures(g,s,shadow) {
@@ -2345,9 +2249,7 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance,Ordnance}) {
       const {x1:x,y1:y,radius:r}=h;
       const t=sat(h.fired?1-h.life/h.duration:1-h.warn/h.maxWarn);
       g.save();
-      if (s.boss?.def.id==='usa_af1' && h.line) commandBeam(g,h,t,s);
-      else if (h.kind==='ion' && s.boss?.def.id==='usa_ford') fordBeam(g,h,t,s.reduced);
-      else if(h.full) {
+      if(h.full) {
         heavy(g,h,t,s.reduced,s.map.code==='USA',shadow);
       }
       else if (h.sonar) {
@@ -3093,22 +2995,6 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance,Ordnance}) {
         stamp(g,sheet,'surf',0,h*.515,w*.85,h*.59,.82);
         break;
       }
-      case 'usa_ford':
-        for(const p of b.parts.slice(0,2)) {
-          if (p.dead) continue;
-          const d=p.index?1:-1, x=p.x-b.x,y=p.y-b.y;
-          const charge=beat(1.18,.45)+beat(2.13,.45);
-          // Vent briefly from the outboard cooling rail after the pulse.
-          const vent=beat(1.47,.42)+beat(2.45,.5);
-          if (vent) for(let j=0;j<7;j++){
-            const u=(t*1.75+j/7)%1, drift=s.weather==='Rain'?-22:3;
-            mistPuff(g,x+d*(17+u*9)+u*drift,y-2-u*(17+17*seed(j)),4+u*11,
-              vent*.25*Math.sin(u*Math.PI));
-          }
-          const m=window.IronGame.Combat.fordMuzzle(p);
-          stamp(g,sheet,'prism',m.x-b.x,m.y-b.y,71+42*charge,36,.46+.48*charge);
-        }
-        break;
       case 'usa_raptor_mid':
         for (const d of [-1,1]) {
           // A thin sheet over the leading edge dissolves before the canopy.
@@ -3154,28 +3040,16 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance,Ordnance}) {
         break;
       }
       case 'usa_af1': {
-        // Arc between surviving engines and the central command seal.
-        const core=b.parts[3];
-        for(const d of [-1,1]) {
-          const outer=b.parts[d<0?0:1], inner=b.parts[2];
-          const flare=.62+.28*Math.sin(8*t+d);
-          const connect=(a,c,phase)=>{
-            const dx=c.x-a.x,dy=c.y-a.y,len=Math.hypot(dx,dy);
-            const pulse=.51+.29*Math.sin(t*17+phase)+.2*Math.sin(t*31-phase);
-            // The stroke runs from lower left to upper right on the sheet.
-            const angle=.4+.35*pulse;
-            g.save();g.translate(a.x-b.x,a.y-b.y);g.rotate(Math.atan2(dy,dx));
-            g.scale(1,Math.sin(15*t+phase)>0?1:-1);
-            stamp(g,sheet,'arc',0,0,len*Math.cos(angle)/.856,len*Math.sin(angle)/.86,.51+.48*pulse,angle);
-            g.restore();
-          };
-          const nozzle=inner.ports[d<0?0:1];
-          if (!inner.dead) connect(core,nozzle,d*2);
-          if (!outer.dead) connect(inner.dead?core:nozzle,outer,d*5);
-          if (!inner.dead) heat(g,nozzle.x-b.x,nozzle.y-b.y,32,flare);
-          if (!outer.dead) heat(g,outer.x-b.x,outer.y-b.y,28,1-flare*.49);
+        // Alternating navigation flashes and contrails. No targeting beam.
+        for(const d of [-1,1]){
+          const x=d*w*.482,y=-h*.15;
+          const light=.35+.64*beat(1.1,.26);
+          circle(g,x,y,2+light,d<0?'#4effae':'#ff6544');
+          for(let i=0;i<6;i++){
+            const u=(t*1.05+i/6)%1;
+            mistPuff(g,x+d*u*13,y-u*103,3+u*8,.28*Math.sin(u*Math.PI));
+          }
         }
-        heat(g,0,core.y-b.y,54,.58+.36*beat(2.48,.42));
         break;
       }
     }

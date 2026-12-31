@@ -21,12 +21,12 @@ async ({practice=null,seed=9384,drawEvery=300,until=2}={})=>{
     const elapsed=t-impact;
     if (elapsed<-.15 || elapsed>h.life) return 0;
     let distance;
-    if (h.line || h.kind==='carrier') {
+    if (h.line) {
       let x=h.x1;
-      if (h.kind==='carrier' || h.sweep) {
+      if (h.sweep) {
         const u=T.clamp(1-(h.life-elapsed)/h.duration,0,1);
         const shift=u*u*(3-2*u);
-        x=h.sweep?h.base+h.sweep*shift:h.start+(h.end-h.start)*shift;
+        x=h.base+h.sweep*shift;
       }
       distance=IronGame.Arsenal.separation({x:h.x0,y:h.y0},{x,y:h.y1},{x:px,y:py});
     } else distance=Math.hypot(h.x1-px,h.y1-py);

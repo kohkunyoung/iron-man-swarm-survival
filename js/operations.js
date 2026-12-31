@@ -83,7 +83,7 @@ window.IronGame.Operations=(function ({Data:D,Tactics:T,Audio:A,Arsenal,Atlas}) 
     if (def.ports) return def.ports;
     if (mountCache.has(def.hull)) return mountCache.get(def.hull);
     const {kind,medium}=def, air=medium==='air', sea=medium==='sea', sub=kind==='sub';
-    if (def.hull==='usa_raptor') return [[-.244,-.025],[.244,-.025],[-.058,-.366],[0,.425]];
+    if (def.hull==='usa_raptor') return [[-.244,-.025],[.244,-.025],[-.058,-.366],[-.115,.128]];
     if (def.id==='usa_fury') return [[-.252,.012],[.252,.012],[-.108,.115],[0,.402]];
     const mask=Arsenal.hullMask(def.id==='usa_fury'?def.id:def.hull);
     const paint=(x,y)=>!!(mask[y] & (1<<x));
@@ -306,6 +306,39 @@ window.IronGame.Operations=(function ({Data:D,Tactics:T,Audio:A,Arsenal,Atlas}) 
         return;
       }
       if (lead==='breach') { submerge(s,b);return; }
+      if(b.def.joint){
+        const id=b.def.id,ship=id==='link_maya',stealth=id==='link_j20';
+        const long=id==='link_foxhound',mark=T.sight(s);
+        const first=b.def.moves.indexOf(lead);
+        const volley=[1,2,3][first],span=long?.47:ship?.37:.3;
+        // A ship salvo climbs clear of the deck. Interceptors use the
+        // selected rail, then lead the next missile across the old sighting.
+        if(stealth && lead==='veil'){b.cloak={age:0,cancelled:true};A.signature('vanish');}
+        if(!ship)b.turn={time:0,dir:side,cross:lead==='scissors'||lead==='bank'};
+        const rails=sides.length?sides:stealth?[core]:[];
+        for(const p of rails){
+          const d=p.index?1:-1;
+          for(let j=0;j<volley;j++){
+            const delay=(lead==='veil'?3.16:.56)+j*span+(d===side?.22:0);
+            const h=payload(s,ship?'cruise':'intercept',p,delay);
+            const cross=lead==='scissors'||lead==='bank'||lead==='hounds';
+            h.arc=ship?118:0;
+            h.x1=T.clamp(mark.x+d*(cross?-1:1)*(35+69*j),37,D.WIDTH-37);
+            h.y1=T.clamp(mark.y+(j-1)*51+side*d*26,100,D.HEIGHT-36);
+            h.bend=d*(long?21:ship?69:cross?81:43);
+            h.flight=long?.67:ship?1.1:.88;h.radius=long?53:39;
+          }
+        }
+        if(!stealth && (lead!=='vls'||!rails.length)){
+          const count=ship?3:long?4:6;
+          const a=aim(s,core),step=ship?.31:.092;
+          for(let j=0;j<count;j++)queue.push({part:core,delay:.54+j*step,emit:()=>{
+            fire(s,core,a+side*(j-(count-1)/2)*(ship?.14:.058),v+51,'cross');
+            A.signature(ship?'cannon':'chain',false,true);
+          }});
+        }
+        b.timer=lead==='veil'?4.47:2.05+span*volley;A.playEnemyLockOn();return;
+      }
       if (b.def.hull==='usa_raptor') {
         const move=lead,end=move==='echoPass'?3.38:move==='afterburn'?3.04:move==='mirror'?2.93:2.69;
         // Commit the wing stores to the old sighting before breaking
@@ -313,15 +346,8 @@ window.IronGame.Operations=(function ({Data:D,Tactics:T,Audio:A,Arsenal,Atlas}) 
         for (const p of sides) {
           const side=p.index?1:-1;
           const a=aim(s,p);
-          if (move==='echoPass') {
-            const m=fire(s,p,a+side*.46,137,'mine');
-            m.fuse=1.67;m.count=6;m.echo=true;
-          } else if (move==='afterburn') fire(s,p,a,209,'cross');
-          else {
-            const m=fire(s,p,a+side*.48,179,'rocket');
-            m.steer=.82;
-            if (move==='blindside' && p===sides[0]) fire(s,p,a,274,'aim');
-          }
+          const m=fire(s,p,a+side*(move==='echoPass'?.49:.31),move==='afterburn'?246:199,'rocket');
+          m.steer=move==='echoPass'?.85:.43;
           T.effect(s,'muzzle',p.x,p.y,'#ffb845',25,.134,{angle:a});
         }
         b.cloak=b.ambush={type:'raptor',age:0,ox:b.x,oy:b.y,move,end,side:b.x>D.WIDTH/2?-1:1,
@@ -511,29 +537,11 @@ window.IronGame.Operations=(function ({Data:D,Tactics:T,Audio:A,Arsenal,Atlas}) 
           locate(b);
           const j=a.emitted++;
           const heading=p=>Math.atan2(a.y-p.y,a.x-p.x);
-          if (a.move==='echoPass') {
-            // Two actual flare canisters keep transmitting the original
-            // signature while the Raptor turns back across its own track.
-            const p=ports[j%ports.length] || core;
-            if (j===0 || j===5) fan(s,p,3,speed*.76,.155,aim(s,p),'cross');
-            else fire(s,p,heading(p)+(j-2.5)*.145,speed*.98,'cross');
-          } else if (a.move==='blindside') {
-            // Lock the old position: the opening is a lateral escape lane.
-            const p=ports[j%ports.length] || core;
-            fire(s,p,heading(p)+(j-2)*.081,speed+32+j*11,'cross');
-            if (j===4) fan(s,core,7,speed*.72,.21,aim(s,core));
-          } else if (a.move==='mirror') {
-            for (const p of ports.length?ports:[core]) {
-              const m=fire(s,p,heading(p)+(p.x>b.x?-1:1)*(.63-j*.16),speed*.88,'rocket');
-              m.steer=.89;
-            }
-            fan(s,core,3,speed*.69,.225,j===2?aim(s,core):heading(core));
-          } else {
-            // Drop a string of airburst mines from the moving wing.
-            const p=ports[j%ports.length] || core;
-            const m=fire(s,p,Math.PI/2+b.bank*.49,.45*speed,'mine');
-            m.fuse=.64+.1*(j%2);m.count=8;
-            if (j===3) fan(s,core,5,speed*.88,.18,aim(s,core));
+          if(a.move==='mirror' && ports.length) {
+            for(const p of ports)fire(s,p,heading(p)+(p.x>b.x?-1:1)*(.53-j*.16),speed*.88,'rocket').steer=.62;
+          }else{
+            const spread=a.move==='echoPass'?.12:a.move==='afterburn'?-.09:.065;
+            fire(s,core,heading(core)+(j-(n-1)/2)*spread,speed+31+j*8,'cross');
           }
           A.signature(a.move==='echoPass'?'intercept':a.move==='mirror'?'rocket':a.move==='blindside'?'intercept':'emals');
         }

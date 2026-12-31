@@ -50,9 +50,9 @@
     hammer:'Heavy shell salvo', barrage:'Rolling fire', rake:'Crossfire', hounds:'Pursuit missiles',
     helix:'Twin spiral', siege:'Mortar barrage', hunt:'Intercept', escort:'Strike flight', squall:'Drifting mines',
     surf:'Torpedo spread', veil:'Stealth run', relay:'Ripple fire', carpet:'Bombing run', aegis:'Interceptor screen',
-    salvo:'Cluster rockets', emals:'Three launch rails', cannon:'Main gun', carrier:'Reactor beam', sentinel:'Wing pulse',
+    salvo:'Cluster rockets', emals:'Three launch rails', cannon:'Main gun', carrier:'Point defense', sentinel:'Wing pulse',
     recon:'Optical reconnaissance', blackout:'Internal bomb bays',
-    executive:'Command fortress', virginia:'Torpedoes', longbow:'Hellfire missiles', pincer:'Bunker busters'
+    executive:'Fighter escort', virginia:'Torpedoes', longbow:'Hellfire missiles', pincer:'Bunker busters'
   };
   const sea=['sub','patrol','frigate','destroyer','carrier','landing'];
   const air=['spaceplane','jet','prop','rotor','command','transport','bomber','drone'];
@@ -115,18 +115,18 @@
     D.STEALTH[h]={color,cut,period,n};
   });
   const moveNames={
-    hammerhead:'Hammerhead',flechette:'Airburst sabot',mineRun:'Mine trail',
-    deckTrap:'Deck trap',echoPass:'False return',forkBomb:'Split salvo',
+    hammerhead:'Hammerhead',flechette:'Airburst',crossWake:'Crossing wakes',
+    deckTrap:'Air cover',echoPass:'Missile feint',forkBomb:'Split salvo',
     orbit:'Hunter orbit',relayBeam:'Relay lance',diamondBreak:'Diamond break',
-    wingLock:'Wing lock',thunderRun:'Thunder run',lastDirective:'Last directive',
-    honorGuard:'Honor guard',engineWash:'Turbine vortex',redline:'Crossing beams',
-    starfall:'Shifting corridor',skyNet:'Interceptor net',salute:'Twenty-one gun salute',
+    wingLock:'Pincer escort',thunderRun:'Guns sweep',lastDirective:'Last intercept',
+    honorGuard:'Close escort',engineWash:'Scissor strafe',redline:'Crossing patrol',
+    starfall:'Rolling intercept',skyNet:'Missile screen',salute:'Twin gun pass',
     blindside:'Blindside',mirror:'Ghost pincer',afterburn:'Silent pass',
-    flanks:'Sponson sweep',salvoArc:'Ranging shells',canister:'Airburst canister',
-    deckVLS:'Rolling launch',ciws:'Phalanx fire',overwatch:'Combat air patrol',
-    pods:'Wing missiles',carpetRun:'Bomb train',scatter:'Cluster release',twist:'Helical volley',
+    flanks:'Roof guns',salvoArc:'Ranging shells',canister:'Muzzle spread',
+    seaSparrow:'Sea Sparrow',ciws:'Phalanx fire',overwatch:'Combat air patrol',
+    pods:'Glide pair',carpetRun:'Bomb train',scatter:'Fragmentation',twist:'Helical volley',
     tubes:'Bow torpedoes',silos:'Vertical launch',rockets:'Rocket pods',chain:'Chain gun',scissors:'Crossfire',
-    hellfire:'Hellfire',cannon:'Main gun',triple:'Triple traverse',shrapnel:'Canister shot',reactor:'Reactor sweep',
+    hellfire:'Hellfire',cannon:'Main gun',triple:'Triple traverse',shrapnel:'Canister shot',ramSalvo:'RAM salvo',
     catapult:'Deck launch',broadside:'Broadside',ghost:'Stealth run',pincer:'Pincer',curtain:'Wing barrage',
     split:'Split beams',pulse:'Pulse rings',meteor:'Meteor salvo',scramble:'Flight scramble'
   };
@@ -140,7 +140,7 @@
     if (def.id==='usa_fury') return 'swarm';
     if (def.id==='usa_af1') return 'eagle';
     if (def.id==='usa_f47') return 'prism';
-    if (def.id==='usa_ford') return 'reactor';
+    if (def.id==='usa_ford') return 'ramSalvo';
     if (def.pattern==='emals') return 'rails';
     if (def.kind==='sub') return 'trench';
     if (def.kind==='carrier') return 'flight';
@@ -158,7 +158,7 @@
     fence:'Radar barrier', handoff:'Intercept handoff', convoy:'Convoy screen',
     orbiter:'Solar eclipse',
     recon:'Mach three exposure', blackout:'Eclipse cascade',
-    swarm:'Drone relay', eagle:'Eagle storm', prism:'Prism lattice', reactor:'Twin reactor sweep', rails:'Triple catapult', trench:'Deep-water rupture',
+    swarm:'Drone relay', eagle:'Eagle storm', prism:'Prism lattice', ramSalvo:'Fleet defense', rails:'Triple catapult', trench:'Deep-water rupture',
     flight:'All decks launch', broadside:'Rolling broadside', howitzer:'Siege cannon',flak:'Skyburst',
     battery:'Saturation volley',rotor:'Cyclone strike',carpet:'Fire corridor',phantom:'Phantom cross',break:'Sonic break'
   };
@@ -178,9 +178,30 @@
     usa_raider:{offset:'Offset release',glider:'Glide corridor'},
     usa_fury:{bait:'Decoy switch',wolfpack:'Wolf pack'},
     usa_f47:{picket:'Forward picket',wingNet:'Loyal wingmen'},
-    usa_af1:{countermeasures:'Flare curtain',motorcade:'Airborne motorcade'}
+    usa_af1:{countermeasures:'Relief patrol',motorcade:'Airborne motorcade'}
+  };
+  // Public roles and representative stores. Do not infer classified fits.
+  D.EQUIPMENT={
+    usa_apache:'M230 · Hydra 70 · Hellfire',usa_abrams:'120 mm M256 · Roof MGs',
+    link_maya:'127 mm gun · Mk 41 VLS',usa_sub:'Mk 48 · Tomahawk',
+    link_j20:'Internal air-to-air missiles',usa_ford:'RAM · ESSM · CIWS · Air wing',
+    link_foxhound:'Long-range intercept · 23 mm',usa_raptor_mid:'Internal missiles · M61A2',
+    link_hornet:'Air-to-air missiles · M61',usa_blackbird:'Recon · F-16 cover',
+    usa_nighthawk:'Two internal guided bombs',usa_raider:'Stealth strike · Simulated bays',
+    usa_fury:'Concept · Drone formation',usa_x37b:'Fictional armed test vehicle',
+    link_rafale:'Air-to-air missiles · 30 mm',trident:'Triad · Fictional fusion',
+    usa_f47:'Concept · Drone control',usa_af1:'VC-25A · F-16 / F-22 cover'
+  };
+  const calls={
+    usa_af1:{rage:'Escort surge'},usa_raider:{pincer:'Cross drop',curtain:'Rolling release'},
+    link_j20:{veil:'Low signature',hounds:'Paired intercept',bank:'Crossing missiles'},
+    link_maya:{aegis:'Area defense',vls:'Vertical launch',salvo:'Gun and missile salvo'},
+    link_foxhound:{hunt:'Long intercept',rake:'Gun pass',relay:'Staggered pursuit'},
+    link_rafale:{bank:'Banked launch',rake:'Cannon pass',hounds:'Crossing volley'},
+    link_hornet:{scissors:'Scissor turn',hunt:'Intercept',helix:'Ripple launch'}
   };
   function attackName(def,key) {
+    if(calls[def.id]?.[key])return calls[def.id][key];
     if (def.fusion && key!=='rage') return {
       pincers:'Wing clamp',refract:'Optical split',vector:'Vector chase',
       ladder:'Staggered gates',eddy:'Double vortex',salute:'Relay burst'}[key];
@@ -188,7 +209,6 @@
     if (description) return description;
     if (key==='rage' && def.id==='usa_raptor_mid') return 'Rear ambush';
     if (key==='rage') return fullFire[D.rageProfile(def)];
-    if (key==='launch') return 'Nuclear strike';
     if (def.id==='usa_fury' && key!=='orbit') return {escort:'Paired intercept',helix:'Double helix',scissors:'Scissor pass'}[key];
     if(def.pattern==='emals') return {relay:'Launch sequence',scissors:'Crossing flights',scramble:'Flight scramble',lattice:'Parallel launch',stagger:'Alternating launches',gunline:'Sponson fire'}[key];
     if (key==='breach') return D.DIVES[def.hull].name;
@@ -261,7 +281,7 @@
     ['Kyushu Range','a5 a7 w8',['AH-64D Apache Longbow','usa_apache','longbow','usa_apache'],['M1A2 Abrams SEPv3','usa_abrams','cannon','usa_abrams',11000]],
     ['Sasebo Roads','f6 j1 j3',['Virginia-class Submarine','usa_sub','virginia','usa_sub',8000],['USS Gerald R. Ford','usa_ford','carrier','usa_ford',14500]],
     ['Kuril Approach','j0 r14 w0',['F-22A Raptor','usa_raptor','hunt','usa_raptor_mid',12500],['B-21 Raider','usa_raider','pincer','usa_raider',17000]],
-    ['Stratosphere','w0 r14 p0',['FQ-44 Fury','p0','escort','usa_fury',9400],['F-47','usa_f47','sentinel','usa_f47',20500]]);
+    ['Stratosphere','w0 r14 p0',['YFQ-44A Fury','p0','escort','usa_fury',9400],['F-47','usa_f47','sentinel','usa_f47',20500]]);
   register('JPN','Japan','Asia',4,'Type 16 · Mogami · F-2A · P-3C',
     ['Yoshino Gorge','a7 a5 r3',['Type 16 MCV','v2_5','rake'],['Type 10','a3','barrage']],
     ['Tokyo Bay','f4 f0 r2',['JS Maya','v11_14','aegis'],['JS Izumo','v6_7','escort','jpn_izumo']],
@@ -503,7 +523,7 @@
   // the bow gun are measured in the alpha-trimmed sprite, before banking.
   for(const [name,ratio,rail,row,feed,fy,nose] of [
     ['maya',.354,.116,.15,.25,-.174,.371],
-    ['j20',.908,.264,-.062,.108,-.289,.32],
+    ['j20',.908,.119,.043,.108,-.289,.107],
     ['foxhound',.945,.233,.075,.092,-.237,.331],
     ['hornet',.94,.286,.085,.12,-.194,.361],
     ['rafale',.869,.305,.107,.104,-.174,.385]

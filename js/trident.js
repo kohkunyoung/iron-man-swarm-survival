@@ -471,9 +471,20 @@ window.IronGame.Trident=(function({Data:D,Stages,Operations:Ops}){
         light(g,p.x,p.y,p.width*.37,color,.66);
         wave(g,p.x,p.y,p.width*1.18,(t-p.out)/.64);
       }else for(const [i,o] of p.racks.entries()){
-        const dx=sin(p.bank),dy=cos(p.bank);
-        strip(g,o.x+dx*12,o.y-dy*12,o.x,o.y,'#101827',5);
-        strip(g,o.x+dx*10,o.y-dy*10,o.x,o.y,'#c2c5ce',2);
+        if(k===2 && i!==0)continue;
+        // Missile well opens on its own warning clock. The Raptor's
+        // fixed starboard gun only shows a short recessed vent.
+        const lock=p.volley && t>=p.volley.at && plan(p,p.volley).sides.includes(i);
+        const aperture=k===2?0:lock?ease((t-p.volley.at)/.33):0;
+        g.save();g.translate(o.x,o.y);g.rotate(p.bank);
+        g.fillStyle='#101827';g.fillRect(-2-aperture*2,-10,4+aperture*4,11);
+        g.fillStyle='#75889b';
+        for(const d of [-1,1])g.fillRect(d*(2+aperture*2)-.5,-10,1,11);
+        if(aperture){
+          g.globalAlpha*=aperture;g.fillStyle='#e4e6db';
+          g.fillRect(-1.3,-9,2.6,10);g.fillStyle='#e98836';g.fillRect(-1.3,0,2.6,2);
+        }
+        g.restore();
         const heat=Math.max(0,1-(t-(o.flash??-1))/.19);
         light(g,o.x,o.y,5+heat*24,heat?'#ff8d35':color,.78,1+heat);
         if(!p.volley || t<p.volley.at)continue;

@@ -1403,14 +1403,7 @@ window.IronGame = window.IronGame || {};
       playTone('sine',135,42,.31,.24,.03);
       return;
     }
-    if (kind==='reactor') {
-      playTone('sawtooth',58,215,.88,.08,0);
-      playTone('sine',420,1680,.95,.13,0);
-    } else if (kind==='sweep') {
-      playNoise(.87,.26,'bandpass',3500,360,0);
-      playTone('sawtooth',228,43,.89,.14,0);
-      playTone('sine',95,41,.78,.32,0);
-    } else if (kind==='cut') {
+    if (kind==='cut') {
       foley('gust',.32,1.81);
       playNoise(.49,.28,'bandpass',560,8400,0);
       playTone('triangle',2050,210,.44,.18,0);
