@@ -179,7 +179,7 @@ progress{width:100%;accent-color:var(--sun)}
 .armor:after{content:"";background:repeating-linear-gradient(90deg,transparent 0 calc(10% - 1.5px),#11132dcf calc(10% - 1.5px) 10%)}
 .armor .limit{left:43%;width:2px;background:#fffbe5;box-shadow:0 0 0 1px #31192d}
 #boss-hp.exposed{color:#ff6a71;--red:#fa2351;--tip:#ff6751}
-#boss-hp.exposed .limit{display:none}
+#boss-hp.triad .limit,#boss-hp.exposed .limit{display:none}
 #boss-hp.critical{--red:#bc133a;--tip:#ff304b}
 #boss-hp.critical #hp-value,#boss-hp.rage #boss-name{color:#ff6173}
 #boss-hp.rage svg{color:#ff3757;filter:drop-shadow(0 0 3px #ff2048)}

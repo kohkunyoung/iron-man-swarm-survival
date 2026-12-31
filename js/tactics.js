@@ -213,7 +213,7 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A, Score}) {
   // Attribute damage after the armor gate and clamp overkill. A single
   // floating number groups simultaneous rays and area hits on each boss.
   function impact(s,t,damage,where,critical) {
-    const boss=s.boss;
+    const boss=t.part==='ace'?t:s.boss;
     if (damage<=0) return;
     const {x,y}=where;
     const fresh=boss.hit;
@@ -260,7 +260,7 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A, Score}) {
     hit(s,t,critical?damage*D.CRIT_MULTIPLIER:damage,port,point,critical);
     // Direct hits only. Budget by damage so a 250-shot burst cannot farm drops.
     const b=s.boss;
-    if (!t.part || !b || b.dead || s.map.code!=='USA' || t.hp>=before) return;
+    if (!t.part || !b || b.trio || b.dead || s.map.code!=='USA' || t.hp>=before) return;
     b.supplyDamage=(b.supplyDamage||0)+(before-Math.max(0,t.hp))/b.parts[3].max;
     const roll=s.loot;
     b.nextSupply??=.15+roll()*.07;
@@ -314,6 +314,7 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A, Score}) {
         b.roll=Math.sign(Math.abs(lateral)>6?lateral:approach) || (b.bank<0?-1:1);
       }
     }
+    if (t.part==='ace')s.boss.hp=Math.max(0,s.boss.hp-actual);
     if (t.part) impact(s,t,actual,where,critical);
     if (critical && actual>0) {
       s.criticals++;
@@ -329,6 +330,7 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A, Score}) {
     }
     if (t.hp > 0) return;
     t.dead = true;
+    if (t.part==='ace')return window.IronGame.Interceptors.disable(s,t);
     Score.kill(s,t);
     const {x,y} = t;
     const cinematic=s.sector && t.part==='core';

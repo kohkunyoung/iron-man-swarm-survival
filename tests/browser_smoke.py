@@ -405,7 +405,7 @@ def verify(browser, url, full, drills):
         name=page.inner_text('#level')
         r=page.evaluate(bot,dict(seed=9388+level,drawEvery=238))
         assert not r['failed'] and r['loop']==2 and r['cleared']==18,r
-        assert {'rear','rage','orbit','ray','blend'}<=set(r['events']),r
+        assert {'rear','rage','orbit','ray','blend','triad','fusion','trident'}<=set(r['events']),r
         assert set(r['loot'])=={'P','SP'}
         print(name, {k:r[k] for k in ['score','time','frames','draws','misses','kills','combo','grazes','skills']},
               'attacks',len(r['attacks']),flush=True)

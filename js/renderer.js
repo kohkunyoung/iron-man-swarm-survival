@@ -633,6 +633,7 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
   }
   function boss(b,time,reduced,s) {
     if (!b || b.dead) return;
+    if (b.trio) return window.IronGame.Trident.formation(g,s,b,shadow);
     if (b.def.orbital) return Orbit.boss(g,s,b);
     const image=Stages.hull(b.def.id);
     if (!image) {
@@ -1739,7 +1740,7 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
     if (s.hitStop && reversed) pilotHit({...s,hitStop:{...s.hitStop,y:H-s.hitStop.y}});
     else pilotHit(s);
     overlay(s);
-    if (s.boss?.def.fusion && !s.boss.dead) window.IronGame.Trident.hp(g,s.boss);
+    if (s.boss?.def.fusion && !s.boss.trio && !s.boss.dead) window.IronGame.Trident.hp(g,s.boss);
     if (reversed) {g.save();g.translate(0,H);g.scale(1,-1);}
     const response=s.boss?.response;
     if(response && !response.part.dead)window.IronGame.Flights.lines(g,window.IronGame.Flights.socket(s.boss,response.part),response.angle,4,response.remaining);

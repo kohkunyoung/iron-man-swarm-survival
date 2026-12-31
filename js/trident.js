@@ -5,9 +5,8 @@ window.IronGame.Trident=(function({Data:D,Stages,Operations:Ops}){
   const clamp=x=>Math.max(0,Math.min(1,x)), mix=(a,b,u)=>a+(b-a)*u;
   const ease=x=>{const u=clamp(x);return u*u*(3-2*u);};
   const PI=Math.PI,TAU=2*PI,{sin,cos}=Math;
-  const jets=['felon','link_j20','usa_raptor'];
-  const names=['SU-57','J-20','F-22'];
-  const accents=['#ff9764','#5ef9e0','#92c8ff'];
+  const {specs}=window.IronGame.Interceptors;
+  const jets=specs.map(p=>p.hull),names=specs.map(p=>p.name),accents=specs.map(p=>p.color);
   // A single decoded copy per airframe serves the approach, all of
   // its moving panels and the shadow. Keep high detail for close-ups.
   const backings=new WeakMap();
@@ -49,7 +48,7 @@ window.IronGame.Trident=(function({Data:D,Stages,Operations:Ops}){
   function plane(g,a,img,t,k,alpha=1,starts=foldAt){
     g.save();g.globalAlpha*=alpha;g.translate(a.x,a.y);g.rotate(a.r);
     const h=a.w*img.height/img.width;
-    g.save();g.globalAlpha*=1-ease((t-4.94)/.27);
+    g.save();if(starts)g.globalAlpha*=1-ease((t-4.94)/.27);
     for(const d of [-1,1]){
       const x=a.w*d*[.094,.082,.061][k];
       const l=1.08+.05*sin(42*t+k);
@@ -58,7 +57,7 @@ window.IronGame.Trident=(function({Data:D,Stages,Operations:Ops}){
       light(g,x,-h*.47,a.w*.041,accents[k],1,3.7);
     }
     g.restore();
-    if(t<starts[k])g.drawImage(img,-a.w/2,-h/2,a.w,h);
+    if(!starts || t<starts[k])g.drawImage(img,-a.w/2,-h/2,a.w,h);
     g.restore();
   }
   function pose(t,k){
@@ -401,7 +400,7 @@ window.IronGame.Trident=(function({Data:D,Stages,Operations:Ops}){
       plating(g,img,rig,t);
     });
     for(const k of [0,1,2]){
-      if(t<starts[k])continue;
+      if(!starts || t<starts[k])continue;
       const p=jet[k],src=carriage(t,k,p);
       const retract=step(t,[5.26,5.51,7.29][k],[6.46,6.68,8.41][k]);
       if(retract>=1)continue;
@@ -448,13 +447,91 @@ window.IronGame.Trident=(function({Data:D,Stages,Operations:Ops}){
     if(!core.dead) light(g,0,-b.height*.078,13+4*sin(t*6),b.rage?'#ff5523':'#55ffed',.77);
     g.restore();
   }
+  function formation(g,s,b,shadow){
+    const {plan,bearing}=window.IronGame.Interceptors;
+    const W=D.WIDTH,H=D.HEIGHT,t=b.elapsed;
+    const link=b.left?0:ease((t-b.linkAt)/.9);
+    g.save();g.imageSmoothingEnabled=true;
+    for(const p of b.parts){
+      const k=p.index,img=sheet(Stages.hull(jets[k]));
+      if(!img)continue;
+      const color=accents[k],a={x:p.x,y:p.y,r:p.bank,w:p.width};
+      g.save();g.globalAlpha*=mix(p.alpha,1,link);
+      g.save();g.translate(a.x,a.y);g.rotate(a.r);
+      shadow(img,6,13,a.w,p.height,.4*(1-link));
+      g.restore();
+      plane(g,a,img,t,k,1,null);
+      if(p.flash>0){
+        g.save();g.globalCompositeOperation='lighter';g.globalAlpha*=p.flash/D.HIT_TIME*(s.reduced ? .22 : .62);
+        g.translate(p.x,p.y);g.rotate(p.bank);
+        g.drawImage(img,-a.w/2,-p.height/2,a.w,p.height);
+        g.restore();
+      }
+      if(p.dead){
+        light(g,p.x,p.y,p.width*.37,color,.66);
+        wave(g,p.x,p.y,p.width*1.18,(t-p.out)/.64);
+      }else for(const [i,o] of p.racks.entries()){
+        const dx=sin(p.bank),dy=cos(p.bank);
+        strip(g,o.x+dx*12,o.y-dy*12,o.x,o.y,'#101827',5);
+        strip(g,o.x+dx*10,o.y-dy*10,o.x,o.y,'#c2c5ce',2);
+        const heat=Math.max(0,1-(t-(o.flash??-1))/.19);
+        light(g,o.x,o.y,5+heat*24,heat?'#ff8d35':color,.78,1+heat);
+        if(!p.volley || t<p.volley.at)continue;
+        const v=p.volley,q=plan(p,v);
+        if(!q.sides.includes(i))continue;
+        const remaining=v.at+.67+q.gap*v.step-t;
+        const angle=bearing(p,v,i);
+        window.IronGame.Flights.lines(g,o,angle,q.arc.map(d=>d*(i*2-1)),remaining);
+        light(g,o.x,o.y,6+11*ease(1-remaining/.67),'#ff304c',.88);
+      }
+      g.restore();
+    }
+    if(link){
+      for(const p of b.parts){
+        const next=b.parts[(p.index+1)%3];
+        g.save();g.globalAlpha=link*.78;
+        strip(g,p.x,p.y,mix(p.x,next.x,link),mix(p.y,next.y,link),accents[p.index],1.8);
+        g.restore();
+      }
+    }
+    // Each airframe carries its own transponder. Keep the status label
+    // outside the nose and the firing arcs, below the foreground bullets.
+    for(const p of b.parts){
+      const k=p.index,color=accents[k],x=Math.max(42,Math.min(W-42,p.x));
+      const y=Math.max(14,p.y-p.height*.51-16);
+      if(p.dead || p.y<0)continue;
+      g.save();g.translate(x,y);g.globalAlpha*=ease((t-.54)/.52);
+      g.fillStyle='#020c1bec';g.beginPath();g.moveTo(-41,-12);g.lineTo(41,-12);
+      g.lineTo(36,12);g.lineTo(-36,12);g.closePath();g.fill();
+      g.textAlign='center';g.textBaseline='middle';
+      g.font='13px "Russo One",sans-serif';g.fillStyle=color;g.fillText(names[k],0,-3);
+      g.fillStyle='#4b4050';g.fillRect(-33,5,66,4);
+      g.fillStyle=color;g.fillRect(-33,5,66*p.hp/p.max,4);
+      g.restore();
+    }
+    label(g,W/2,H*.595,'TRIAD','#90eaff',ease(t/.18)*ease((1-t)/.24),'SU-57 / J-20 / F-22 RAPTOR');
+    if(link)label(g,W/2,H*.595,'LINK UP','#86ffea',link,'TRIPLE FUSION');
+    g.restore();
+  }
+  // Convert the outgoing pose into the incoming camera's coordinate system.
+  // The last frame in combat and the first frame of the fold coincide.
+  function rendezvous(t,k,from){
+    const target=pose(Math.max(1.7,t),k);
+    if(!from || t>=1.68)return from?target:pose(t,k);
+    const view=Math.min(D.WIDTH/420,D.HEIGHT/636);
+    const u=ease(t/1.68),arc=sin(PI*u);
+    return {x:mix((from.x-D.WIDTH/2)/view,target.x,u)+(k-1)*arc*24,
+      y:mix((from.y-D.HEIGHT*.413)/view,target.y,u),
+      w:mix(from.w/view,target.w,u),r:mix(from.r,target.r,u)+(k-1)*arc*.26};
+  }
   function draw(g,s,player,shadow){
     const W=D.WIDTH,H=D.HEIGHT,t=s.clock,mid=H*.413;
     const frame=sheet(Stages.hull('tridentFrame'));
     const frames=jets.map(k=>sheet(Stages.hull(k))),img=sheet(Stages.hull('trident'));
     const {width:w,top}=Ops.geometry(D.BOSSES.trident);
     const starts=foldAt;
-    const jet=frames.map((_,i)=>pose(Math.min(t,5.04),i));
+    const donors=s.arrival?.donors;
+    const jet=frames.map((_,i)=>rendezvous(Math.min(t,5.04),i,donors?.[i]));
     Stages.draw(g,s);
     player(s);
     if(!img || frames.some(f=>!f))return;
@@ -497,7 +574,7 @@ window.IronGame.Trident=(function({Data:D,Stages,Operations:Ops}){
     g.rotate(roll);g.scale(view,view);g.translate(-cx,-cy);
     if(t<11.79){
       if(t<5.04)for(let k=0;k<3;k++){
-        if(!s.reduced && t<1.74)for(let j=3;j>0;j--)plane(g,pose(t-.026*j,k),frames[k],t,k,.069,starts);
+        if(!s.reduced && t<1.74)for(let j=3;j>0;j--)plane(g,rendezvous(t-.026*j,k,donors?.[k]),frames[k],t,k,.069,starts);
         plane(g,jet[k],frames[k],t,k,1,starts);
         wave(g,jet[k].x,jet[k].y,82,(t-1.28-k*.155)/.98,.62);
       }
@@ -519,11 +596,12 @@ window.IronGame.Trident=(function({Data:D,Stages,Operations:Ops}){
       }
     }
     g.restore();
+    if(donors && t<.58)label(g,W/2,H*.595,'LINK UP','#86ffea',1-ease(t/.58),'TRIPLE FUSION');
     const alpha=ease(t/.5)*ease((14.97-t)/1.11);
     g.fillStyle='#071021';g.fillRect(0,0,W,12*alpha);g.fillRect(0,H-12*alpha,W,12*alpha);
     for(const [u,n,sub,col] of titles)label(g,W/2,H*.76,n,col,u,sub);
     label(g,W/2,H*.765,'TRIDENT','#ffcc74',ease((t-13.09)/.41)*ease((15.37-t)/.68),'TRIPLE FUSION');
     if(t>13.38)hp(g,null,ease((t-13.38)/.58));
   }
-  return {draw,hp,detail,pose,sheet,mechanism};
+  return {draw,hp,detail,pose,sheet,mechanism,formation,rendezvous};
 })(window.IronGame);

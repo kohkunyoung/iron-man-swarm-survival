@@ -3,7 +3,7 @@
 window.IronGame.Abilities = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Roster}) {
   const ULT_COOLDOWN=11;
   function ready(s,index) {
-    if(s.review)return false;
+    if(s.review || (s.boss?.trio && s.boss.age<1))return false;
     const skill=D.actions(s.suit)[index];
     if (!skill || s.boss?.turnCut || s.boss?.breakAway || T.returning(s) || T.charging(s) || s.hitStop?.terminal ||
         s.mode!=='playing' || !['wave','boss'].includes(s.phase) ||
@@ -311,7 +311,7 @@ window.IronGame.Abilities = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, R
       A.lightSound('cleave');
       if (t.part) {
         const usa=s.map.code==='USA';
-        T.strike(s,t,t.part==='core'?(usa?3900:2300):(usa?2020:680),port);
+        T.strike(s,t,t.part==='core'||t.part==='ace'?(usa?3900:2300):(usa?2020:680),port);
       }
       else T.hit(s,t,t.hp);
       T.effect(s,'cut',port.x,port.y,'#ffe76e',42,.29);
@@ -319,7 +319,7 @@ window.IronGame.Abilities = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, R
   }
   // A hull and its mounts are one opponent. Other weapons still target mounts.
   function mirrorTargets(s) {
-    return T.live(s).filter(o=>(!o.part || o.part==='core') &&
+    return T.live(s).filter(o=>(!o.part || o.part==='core' || o.part==='ace') &&
       o.x>=0 && o.x<=D.WIDTH && o.y<=D.HEIGHT);
   }
   const wind=.1, flight=.96, home=.3;
@@ -396,7 +396,7 @@ window.IronGame.Abilities = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, R
       T.strike(s,target,c.damage,target.ports?.[0],hit);
       // Refract from the contact into the closest surviving fitting. The
       // mirror would otherwise forfeit the part breaks earned by auto-fire.
-      if (s.map.code==='USA' && target.part && !s.boss.dead) {
+      if (s.map.code==='USA' && target.part && !s.boss.trio && !s.boss.dead) {
         let pick=null,best=Infinity;
         for (const part of s.boss.parts) if (!part.dead && part!==target) {
           for (const port of part.ports) {

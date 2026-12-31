@@ -192,7 +192,7 @@ window.IronGame.Game=(function({Data:D,Progression:P,Combat:C,Director,Score,Abi
     const def=D.BOSSES[rounds[training].id];
     dom.target.src=Stages.paths[def.id==='usa_fury'?def.id:def.hull];
     set(dom.ordinal,'BOSS '+String(training+1).padStart(2,'0')+' / '+rounds.length);
-    set(dom.opponent,def.name);
+    set(dom.opponent,def.fusion?'TRIAD → TRIDENT':def.name);
   }
   const branches=['ARMY','NAVY','AIR FORCE','FINAL'];
   const moveTitle=key=>key.replace(/([a-z])([A-Z])/g,'$1 $2').toUpperCase();
@@ -232,7 +232,7 @@ window.IronGame.Game=(function({Data:D,Progression:P,Combat:C,Director,Score,Abi
     });
     rounds.forEach((r,i)=>{
       const option=document.createElement('option');
-      option.textContent=String(i+1).padStart(2,'0')+' · '+D.BOSSES[r.id].name;
+      option.textContent=String(i+1).padStart(2,'0')+' · '+(r.id==='trident'?'TRIAD → TRIDENT':D.BOSSES[r.id].name);
       option.value=i;
       dom.encounter.append(option);
     });
@@ -254,14 +254,16 @@ window.IronGame.Game=(function({Data:D,Progression:P,Combat:C,Director,Score,Abi
     readout(dom.best,b?b.round+' / '+b.program.length:'–');
     set(dom.wave,branches[s.encounter]);
     set(dom.combo,'DEV MODE');
-    set(dom.reviewPosition,name);
+    set(dom.reviewPosition,b?.trio?'TRIAD':name);
     const entering=s.phase==='approach'||s.phase==='flyby';
     set(dom.reviewAction,b?moveTitle(b.attack||'Ready'):s.phase==='wave'?'WAVE':entering?'INTRO':'FINISH');
     set(dom.reviewSpeed,s.pace+'×');
     dom.reviewPrev.disabled=stop===0;
     dom.reviewNext.disabled=stop===2*rounds.length-1;
     const progress=s.phase==='wave' ? .5*Math.min(1,s.clock/s.waveLength) :
-      b ? .5+.5*b.round/b.program.length : entering ? .5 : 1;
+      b?.trio ? .5+.2*b.round/b.program.length :
+      b ? 1-(b.def.fusion ? .3 : .5)*(1-b.round/b.program.length) :
+      s.arrival?.donors?.length ? .7 : entering ? .5 : 1;
     fill(dom.rail,(s.round+progress)/rounds.length);
     dom.bonus.hidden=true;
   }
@@ -361,11 +363,12 @@ window.IronGame.Game=(function({Data:D,Progression:P,Combat:C,Director,Score,Abi
       if(tracked){tracked=null;box.hidden=true;dom.wave.hidden=false;}
       return;
     }
-    const core=b.parts[3],hp=T.clamp(core.hp/core.max,0,1);
+    const core=b.trio?b:b.parts[3],hp=T.clamp(core.hp/core.max,0,1);
     if(b!==tracked){
       tracked=b;trail=1;trailTime=b.elapsed;
-      set(dom.bossName,callSigns[b.def.id]||b.def.name.toUpperCase());
-      box.setAttribute('aria-label',b.def.name+' hull HP');
+      set(dom.bossName,b.trio?'TRIAD':callSigns[b.def.id]||b.def.name.toUpperCase());
+      box.classList.toggle('triad',!!b.trio);
+      box.setAttribute('aria-label',b.trio?'Combined interceptor HP':b.def.name+' hull HP');
       box.hidden=false;dom.wave.hidden=true;
     }
     const dt=Math.max(0,b.elapsed-trailTime);
@@ -392,7 +395,9 @@ window.IronGame.Game=(function({Data:D,Progression:P,Combat:C,Director,Score,Abi
     readout(dom.best,s.practice||s.continued?'UNRANKED':fmt(Math.max(best(),s.score)));
     set(dom.wave,s.savedUntil>s.elapsed?'CHECKPOINT':waveLabel({loop:s.loop,index:s.round}));
     const progress=s.phase==='wave'?.5*Math.min(1,s.clock/s.waveLength):
-      s.boss?.parts?.length?1-.5*Math.max(0,s.boss.parts[3].hp/s.boss.parts[3].max):
+      s.boss?.trio ? .7-.2*s.boss.hp/s.boss.max :
+      s.arrival?.donors ? .7 :
+      s.boss?.parts?.length?1-(s.boss.def.fusion ? .3 : .5)*Math.max(0,s.boss.parts[3].hp/s.boss.parts[3].max):
       s.phase==='down'||s.phase==='salvage'?1:.5;
     fill(dom.rail,(s.round+progress)/rounds.length);
     set(dom.combo,s.combo+' ×'+s.mult);fill(dom.combo,s.remain/Score.windowTime);

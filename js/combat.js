@@ -439,7 +439,7 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
     A.setSector(s.sector.title,'normal');
     A.setBgmIntensity('normal');
   }
-  function approach(s) {
+  function approach(s,wing=null) {
     const id=s.waveSeed,def=D.BOSSES[id];
     s.retreat=false;T.clear(s);s.enemies=[];s.shots=[];s.notice=s.ray=null;
     s.effects=[];s.clock=0;s.phase=id==='usa_f47'?'flyby':'approach';
@@ -451,6 +451,15 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
       v:(y+(y<D.HEIGHT/2?dy:-dy))/D.HEIGHT,sheltered:null};
     if(id==='usa_apache')s.arrival.towers=runwayTowers(s.time,s.chart);
     A.setBgmIntensity(id==='usa_af1'?'anthem':'intense',def.mid);
+    if(def.fusion){
+      if(!wing)return window.IronGame.Interceptors.start(s);
+      // Resume the assembly from the three real poses, not the off-screen fly-in.
+      s.arrival.donors=wing.parts.map(window.IronGame.Interceptors.pose);
+      s.boss=null;
+      if(!s.cutIns || s.loop>1)s.entryRate=3;
+      A.approach(id,0,s.entryRate*s.pace);
+      return;
+    }
     // Keep the full telegraph on the Raider's optional shelter challenge.
     if((!s.cutIns || s.loop>1) && id!=='usa_raider') {
       // Compress the dive-plane reveal, never seek into a surfaced submarine.
@@ -490,6 +499,9 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
         }
         if(s.clock>=s.exitAt || !s.enemies.length)approach(s);
       }
+    } else if(s.boss?.trio && !s.boss.left){
+      if(s.boss.elapsed-s.boss.linkAt>=.94 && !s.ultimateTime && !s.skills.length && !T.returning(s))
+        approach(s,s.boss);
     } else if(s.phase==='boss' && s.boss.dead) {
       const b=s.boss;
       s.phase=b.mid?'down':'salvage';s.clock=0;
@@ -1134,7 +1146,7 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
       boss.timer=2.16;
       A.playEnemyLockOn();
     }
-    s.entryMiss=s.misses;
+    if(!s.arrival?.donors)s.entryMiss=s.misses;
     s.player.safe=Math.max(s.player.safe,.88);
     const parts=['left','right','engine','core'];
     if (def.pattern==='emals') parts.push('portGun','starboardGun');
@@ -2390,6 +2402,11 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
     if(old.rear || old.turnCut)s.player.y=D.HEIGHT-118;
     s.player.motion=null;
     s.enemies=[];s.bullets=[];s.effects=[];s.surfaceMarks=[];s.vapor=[];s.notice=null;
+    if(old.trio){
+      s.retreat=false;
+      window.IronGame.Interceptors.start(s,index);
+      return true;
+    }
     const b=spawnBoss(s);
     b.deck=b.program.slice(index);b.round=index;
     b.age=1.15;b.timer=.42;
@@ -2412,6 +2429,7 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
   function bossMotion(s,dt) {
     const b=s.boss;
     if (b.dead) return;
+    if (b.trio)return window.IronGame.Interceptors.update(s,b,dt,fire);
     b.age+=dt;b.elapsed+=dt; b.timer-=dt; b.shed=Math.max(0,b.shed-dt);
     b.shock=Math.max(0,(b.shock||0)-dt);
     if (b.rage && b.elapsed>=b.rage.end) b.rage=null;
@@ -2522,7 +2540,10 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
       for (const e of s.enemies) {
         if (!e.dead && !e.exit && !e.rail && !e.cloak && !e.ground && T.distance(e,p)<e.r*.77+D.CORE) { T.damagePlayer(s); break; }
       }
-      if (s.boss && !s.boss.dead && !s.boss.cloak && s.boss.parts.some(t=>!t.dead && t.ports.some(o=>T.distance(o,p)<t.r+D.CORE))) T.damagePlayer(s);
+      const boss=s.boss;
+      if (boss && !boss.dead && !boss.cloak && boss.parts.some(t=>!t.dead && (boss.trio
+          ? boss.age>=1 && G.hullContact(t,p,p,D.CORE)
+          : t.ports.some(o=>T.distance(o,p)<t.r+D.CORE)))) T.damagePlayer(s);
     }
   }
   function update(s,dt,input) {
@@ -2679,7 +2700,7 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
       }
       if(!s.review){
         Skills.update(s,dt);
-        if (absent || s.wreck || s.phase==='down' || s.phase==='salvage' || s.retreat) G.fly(s,dt); else G.update(s,dt);
+        if (absent || (s.boss?.trio && s.boss.age<1) || s.wreck || s.phase==='down' || s.phase==='salvage' || s.retreat) G.fly(s,dt); else G.update(s,dt);
       }
       if (!frozen && !s.stasis) {
         incoming(s,step);

@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 global.window=global;
 global.document={addEventListener() {}};
-for (const file of ['data','fleet','atlas','progression','audio','director','tactics','arsenal','roster','abilities','operations','onslaught','formations','orbital','flights','combat','entrance']) {
+for (const file of ['data','fleet','atlas','progression','audio','director','tactics','arsenal','roster','abilities','operations','onslaught','formations','orbital','flights','interceptors','combat','entrance']) {
   require('../js/'+file+'.js');
 }
 const {Data:D,Progression:P,Tactics:T,Combat:C,Score,Director:R,Arsenal:G,Abilities:A}=IronGame;
@@ -1476,10 +1476,66 @@ test('합체는 접힘, 동체 체결, 좌우 축 고정, 외장 폐쇄 순이�
   assert.equal(rig(11.79).axisX,180);
 });
 
-test('트라이던트 조립이 끝나면 같은 위치에서 교전한다',()=>{
+test('세 기체가 개별로 조준하고 사격한다. 무력화한 기체는 다시 조준하지 않는다',()=>{
+  const s=C.start(P.load({}),{practice:15,seed:610});
+  const wing=s.boss;
+  assert.ok(wing.trio);
+  assert.equal(A.use(s,1),false);
+  s.fire=s.player.safe=90;
+  C.advance(s,2.55);
+  assert.deepEqual(T.live(s).map(p=>p.def.name),['SU-57','J-20','F-22']);
+  assert.ok(wing.parts.every(p=>p.volley && p.racks.every(o=>Number.isFinite(o.x+o.y))));
+  C.advance(s,.71);
+  assert.deepEqual(new Set(s.bullets.map(o=>o.kind)),new Set(['cross','aim','rocket']));
+  assert.ok(wing.parts.every(p=>p.racks.some(o=>o.flash>0)));
+  const [su,j,raptor]=wing.parts;
+  T.hit(s,su,su.max*2);
+  assert.equal(wing.hp,j.max+raptor.max);
+  assert.deepEqual(T.live(s),[j,raptor]);
+  assert.ok(s.bullets.length);
+  const stamp=su.racks[0].flash;
+  C.advance(s,4);
+  assert.equal(su.racks[0].flash,stamp);
+  assert.equal(su.volley,null);
+  assert.ok(su.width<j.width);
+  T.hit(s,raptor,raptor.max);
+  assert.deepEqual(s.items.map(o=>o.id),['SP']);
+  assert.equal(wing.left,1);
+  assert.equal(s.phase,'boss');
+});
+
+test('야타의 거울은 세 기체를 각각 추적하고 검은 즉사 대신 보스 피해를 준다',()=>{
+  const s=C.start(P.load({}),{practice:15,seed:587});
+  s.fire=s.player.safe=90;
+  C.advance(s,1.6);
+  assert.ok(A.use(s,1));
+  C.advance(s,1.1);
+  assert.ok(s.boss.parts.every(p=>p.hp>0 && p.hp<p.max));
+  assert.ok(A.use(s,2));
+  assert.deepEqual([...s.mirror.initial],s.boss.parts);
+});
+
+test('세 기체의 마지막 위치에서 합체해 트라이던트로 이어진다',()=>{
   const save=P.load({selectedSuit:'kizaru',selectedStage:1});
   const s=C.start(save,{practice:15});
+  s.fire=s.player.safe=90;
+  C.advance(s,1.6);
+  const wing=s.boss;
+  s.misses++;
+  for(const p of wing.parts)T.hit(s,p,p.max);
+  assert.ok(!s.bullets.length && !s.cleared && !s.checkpointPending);
+  assert.equal(A.use(s,3),false);
+  while(s.phase==='boss' && wing.elapsed<4)C.advance(s,1/120);
   assert.equal(s.phase,'approach');
+  const scale=Math.min(D.WIDTH/420,D.HEIGHT/636);
+  s.arrival.donors.forEach((from,k)=>{
+    const pose=IronGame.Trident.rendezvous(0,k,from);
+    const p=wing.parts[k];
+    assert.ok(Math.abs(p.x-D.WIDTH/2-pose.x*scale)<1e-6);
+    assert.ok(Math.abs(p.y-D.HEIGHT*.413-pose.y*scale)<1e-6);
+    assert.equal(p.bank,pose.r);
+    assert.ok(Math.abs(p.width-pose.w*scale)<1e-6);
+  });
   assert.equal(s.waveSeed,'trident');
   assert.equal(s.arrival.duration,15.4);
   const index=s.round;
@@ -1492,6 +1548,7 @@ test('트라이던트 조립이 끝나면 같은 위치에서 교전한다',()=>
   C.advance(s,.042);
   const b=s.boss,geo=IronGame.Operations.geometry(b.def);
   assert.equal(b.def.id,'trident');
+  assert.ok(!b.trio && s.entryMiss<s.misses);
   assert.ok(Math.abs(b.x-D.WIDTH*.5)<1 && Math.abs(b.y-geo.top)<1);
   assert.equal(b.width,geo.width);
   assert.deepEqual(C.patterns(b.def),['pincers','refract','vector','ladder','eddy','salute']);
@@ -1733,18 +1790,21 @@ test('Developer mode plays the full ordered deck, including rage, rear ambush an
   const s=C.start(save,{review:{stop:0},seed:382});
   assert.equal(s.pace,2);
   assert.equal(s.cutIns,true);
-  const seen=R.rounds.map(()=>[]),stops=new Set();
+  const triad=[],seen=R.rounds.map(()=>[]),stops=new Set();
   let rear=false,enemyFire=false;
   for(let i=0;i<13000 && s.mode==='playing';i++){
     stops.add(C.reviewStop(s));
     C.advance(s,.05);
     const b=s.boss;
-    if(b && b.round>seen[s.round].length)seen[s.round].push(b.attack);
+    if(b?.trio){
+      if(b.round>triad.length)triad.push(b.attack);
+    }else if(b && b.round>seen[s.round].length)seen[s.round].push(b.attack);
     rear ||= !!b?.rear;
     enemyFire ||= !!s.bullets.length;
     assert.equal(s.shots.length,0);
     assert.ok(!s.ray);
   }
+  assert.deepEqual(triad,['triangulation','vectorFan','canardSalvo','ghostLance']);
   assert.equal(stops.size,2*R.rounds.length);
   for(const [i,r] of R.rounds.entries()){
     const expected=[...C.patterns(D.BOSSES[r.id]),'rage'];

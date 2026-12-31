@@ -114,6 +114,9 @@ async ({practice=null,seed=9384,drawEvery=300,until=2}={})=>{
     }
     if(s.boss?.attack)attacks.add(s.waveSeed+' '+s.boss.attack);
     if(s.misses>hits.length)hits.push([s.waveSeed,s.phase,s.boss?.attack,s.time.toFixed(1)]);
+    if(s.boss?.trio)events.add('triad');
+    if(s.arrival?.donors)events.add('fusion');
+    if(s.boss?.def.fusion && !s.boss.trio)events.add('trident');
     if(s.boss?.rear)events.add('rear');
     if(s.boss?.rage)events.add('rage');
     if(s.blend)events.add('blend');

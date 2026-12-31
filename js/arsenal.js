@@ -101,6 +101,14 @@ window.IronGame.Arsenal = (function ({Data:D, Audio:A, Tactics:T}) {
     let contact,first=Infinity;
     for (const t of targets) {
       if (t.dead || ignored?.has(t)) continue;
+      if(t.part==='ace'){
+        const point=hullContact(t,a,z,r);
+        if(point && point.u<first){
+          first=point.u;
+          contact={target:t,port:t.ports[0],point};
+        }
+        continue;
+      }
       for (const p of ports(t)) {
         const x=a.x-p.x,y=a.y-p.y,c=x*x+y*y-(r+t.r)**2;
         let u=0;
@@ -124,7 +132,7 @@ window.IronGame.Arsenal = (function ({Data:D, Audio:A, Tactics:T}) {
   function area(s, point, radius, amount, stun=0) {
     let contact=false;
     for (const t of T.live(s)) {
-      if (ports(t).some(p=>T.distance(p,point)<=radius+t.r) ||
+      if ((t.part==='ace'?hullContact(t,point,point,radius):ports(t).some(p=>T.distance(p,point)<=radius+t.r)) ||
           (t.part==='core' && hullContact(s.boss,point,point,radius))) {
         if (!t.part) t.stun = Math.max(t.stun,stun);
         T.strike(s,t,amount);
@@ -138,7 +146,7 @@ window.IronGame.Arsenal = (function ({Data:D, Audio:A, Tactics:T}) {
     let struck=false,contact=false;
     const targets=T.live(s);
     for (const t of targets) {
-      const port=ports(t).find(p=>separation(a,b,p)<=t.r+width/2);
+      const port=t.part==='ace'?hullContact(t,a,b,width/2):ports(t).find(p=>separation(a,b,p)<=t.r+width/2);
       if (port) {
         T.strike(s,t,damage+bonus,port,{x:port.x,y:port.y,vx:b.x-a.x});
         bonus=0;
@@ -321,7 +329,7 @@ window.IronGame.Arsenal = (function ({Data:D, Audio:A, Tactics:T}) {
           // The expanding hemisphere reaches adjacent units ahead of impact.
           // Never double-hit the primary target or a second part of its hull.
           for (const e of targets) {
-            if (e===t || e.dead || (t.part && e.part)) continue;
+            if (e===t || e.dead || (t.part && e.part && e.part!=='ace')) continue;
             if (ports(e).some(o=>o.y<=point.y+e.r && T.distance(o,point)<=r+e.r)) {
               T.strike(s,e,b.amount*.55);
             }
@@ -352,5 +360,5 @@ window.IronGame.Arsenal = (function ({Data:D, Audio:A, Tactics:T}) {
     }
     fly(s,dt);
   }
-  return {near,area,beam,purple,shot,pull,update,fly,guided,separation,hullMask};
+  return {near,area,beam,purple,shot,pull,update,fly,guided,separation,hullContact,hullMask};
 })(window.IronGame);

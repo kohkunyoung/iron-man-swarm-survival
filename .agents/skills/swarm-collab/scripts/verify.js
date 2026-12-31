@@ -14,7 +14,7 @@ const ROOT = path.resolve(__dirname, '../../../..');
 const SCRIPTS = [
   'js/data.js', 'js/fleet.js', 'js/atlas.js', 'js/progression.js', 'js/samples.js', 'js/anthem.js',
   'js/synthesis.js', 'js/audio.js', 'js/director.js', 'js/tactics.js', 'js/arsenal.js', 'js/roster.js',
-  'js/abilities.js', 'js/operations.js', 'js/onslaught.js', 'js/formations.js', 'js/orbital.js', 'js/flights.js',
+  'js/abilities.js', 'js/operations.js', 'js/onslaught.js', 'js/formations.js', 'js/orbital.js', 'js/flights.js', 'js/interceptors.js',
   'js/combat.js', 'js/stages.js', 'js/ordnance.js', 'js/entrance.js', 'js/us-scenes.js', 'js/light.js', 'js/world-art.js',
   'js/roster-art.js', 'js/horizon.js', 'js/orbital-art.js', 'js/trident.js', 'js/renderer.js', 'js/portable.js',
   'js/game.js',
@@ -282,6 +282,13 @@ if (failures.length === 0) {
       assert(D.BOSSES[r.id]?.branch===r.zone && r.span>=6 && r.hp>0,'Invalid schedule '+r.id);
       const s=IG.Combat.start(IG.Progression.load({}),{practice:i,seed:4});
       assert(s.practice && s.waveSeed===r.id,'Drill mismatch '+r.id);
+      if(r.id==='trident'){
+        assert(s.boss?.trio && s.boss.parts.length===3,'Missing interceptor phase');
+        IG.Combat.advance(s,1.7);
+        for(const jet of s.boss.parts)IG.Tactics.hit(s,jet,jet.max);
+        IG.Combat.advance(s,1.05);
+        assert(s.phase==='approach' && s.arrival?.donors.length===3 && !s.cleared,'Cannot assemble Trident');
+      }
       IG.Combat.advance(s,(s.arrival.duration+(s.phase==='flyby'?D.FLYBY_DURATION:0))/s.entryRate+.1);
       assert(s.boss?.def.id===r.id && s.boss.parts.every(p=>p.ports.every(o=>Number.isFinite(o.x+o.y))),'Cannot engage '+r.id);
     }

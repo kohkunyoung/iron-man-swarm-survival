@@ -1,14 +1,16 @@
 # 인수인계 · 로스터 리프트
 
-## 현재 최신 상태 · v12.0.10 Endless Flight
+## 현재 최신 상태 · v12.1.0 Endless Flight
 
-**[Codex]** 기준 커밋 a358289 이후 사용자가 스토리 감상과 작전 선택을 없애고 한 판의 전투와 최고 기록에 집중하도록 요청했다. START는 키자루로 곧바로 출격한다. 18번째 보스를 격파하면 장비·잔기·점수를 이월해 같은 맵에서 다음 바퀴를 시작한다. BOSS DRILL은 보스 한 기를 선택하는 훈련이다. 기존 캐릭터와 예비 기체 자료는 보존한다. 과거 캠페인의 경로와 검사는 복원하지 않는다. 이전 인계는 `git show a358289:HANDOFF.md`에서 볼 수 있다.
+**[Codex]** 기준 커밋 a358289 이후 사용자가 스토리 감상과 작전 선택을 없애고 한 판의 전투와 최고 기록에 집중하도록 요청했다. START는 키자루로 곧바로 출격한다. 18번째 보스를 격파하면 장비·잔기·점수를 이월해 같은 맵에서 다음 바퀴를 시작한다. BOSS DRILL은 보스전을 선택하는 훈련이다. 16번에서는 세 기체를 먼저 상대한다. 기존 캐릭터와 예비 기체 자료는 보존한다. 과거 캠페인의 경로와 검사는 복원하지 않는다. 이전 인계는 `git show a358289:HANDOFF.md`에서 볼 수 있다.
 
 [게임 안내](README.md) · [편성표와 규칙](GDD.md) · [검증 결과와 남은 확인](TODO.md) · [공개판](https://roster-rift.geonyeonggo6.chatgpt.site/)
 
 보스 격파 후 선택한 난이도에서 CONTINUE로 다음 편대를 시작할 수 있다. 아파치 구조물과 잔해는 지형의 날씨와 명암 보정을 공유한다. 해상 3·4번 전투에는 마야의 침몰과 버지니아의 수중 접근 장면이 있다. 보스가 등장하면 상단 체력계가 진행계 자리를 사용한다. 편대와 공격은 Director와 Combat, Flights, Orbital에서 출격 시드에 따라 결정한다.
 
 ## 최근 인계 로그
+
+- **[Codex] v12.1.0 TRIAD → TRIDENT**. 16번의 같은 trident ID에서 합동전, 합체, 본체전을 순서대로 실행한다. 새 js/interceptors.js는 combat.js 전에 로드한다. boss.trio이면 parts는 독립 표적 세 개(part=ace)이며 parts[3]이 없다. 체력계는 세 기체의 hp 합계를 사용한다. Arsenal.hullContact가 기체별 윤곽 판정을 맡는다. 마지막 무력화 후 arrival.donors에 세 자세를 넘겨 Trident.rendezvous로 이어간다. 이때 entryMiss를 초기화하거나 체크포인트를 만들지 않는다. DEV MODE 31번 위치에서 합동전의 네 기술 뒤 본체 패턴을 재생한다. DOM ID, Data 키, 저장 형식 및 로드 이미지 목록은 유지했다.
 
 - **[Codex] v12.0.10 전투 계기판**. 상단의 기록과 콤보 시간, 하단의 SP·잔기·스킬을 재배치했다. DOM ID와 Data·저장 키는 그대로다. #hearts의 하위 요소 세 개를 유지하고 data-lives와 aria-label을 갱신한다. Abilities.ULT_COOLDOWN을 시전과 #r 재충전 표시에 함께 사용한다. 스킬 버튼 위 장식은 터치를 받지 않는다. #field의 9%·78%·13% 비율과 기존 조작 좌표를 유지한다.
 
@@ -36,7 +38,7 @@
 
 ## 연결 계약
 
-- 무빌드 일반 스크립트 32개를 HTML 순서대로 읽는다. `window.IronGame`과 Data, Audio, Renderer, Game을 유지한다. `Data.ARCADE_PILOTS`, `DEFAULT_SUIT`, `DIFFICULTIES`의 standard, overload, apocalypse, `BOSSES`, `FLEETS`가 출격과 등록의 기준이다. 예비 자료와 실제 편성 수는 다르다.
+- 무빌드 일반 스크립트 33개를 HTML 순서대로 읽는다. `window.IronGame`과 Data, Audio, Renderer, Game을 유지한다. `Data.ARCADE_PILOTS`, `DEFAULT_SUIT`, `DIFFICULTIES`의 standard, overload, apocalypse, `BOSSES`, `FLEETS`가 출격과 등록의 기준이다. 예비 자료와 실제 편성 수는 다르다.
 - `Combat.start(save,{practice:null,seed})`는 새 기록전, practice에 0부터 시작하는 정수를 주면 해당 보스 훈련이다. `Combat.advance(s,elapsed,input)`의 elapsed 단위는 초이며 1/120초씩 시뮬레이션한다. `Game.getState()`의 mode는 lobby, loading, playing, paused, result다. phase는 wave → approach 또는 flyby → boss → down 또는 salvage로 흐른다. `Game.safeLobby()` 확인 전에는 자동 업데이트를 적용하지 않는다.
 - `index.html`의 ID 94개는 `js/game.js`의 `cacheDomElements()`와 일치해야 한다. 옛 작전 화면을 제거했다. 출격에는 lobby, level, launch, scores, practice를 사용한다. 전투는 field, game-canvas, score, best, clock, wave, rail, combo, bonus, hearts, power, sp, meter, q, w, e, r을 사용한다. sheet 안의 drill, settings, ranking, stats와 resume, retry, end, close를 공유한다. 전체 목록은 매핑 객체가 기준이다.
 - 이전 클라이언트가 새 파일을 받는 경로는 `release.json`이다. 버전, 쿼리, 한글 폰트 부분집합을 맞추고 배포 파일을 생성한 뒤 해시를 확정한다. GitHub main과 공개 Site는 별도 배포처이므로 두 쪽의 매니페스트와 런타임 자산을 맞춘다.
