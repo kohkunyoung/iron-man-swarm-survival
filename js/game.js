@@ -250,8 +250,8 @@ window.IronGame.Game=(function({Data:D,Progression:P,Combat:C,Director,Score,Abi
   function reviewHud(){
     const b=s.boss,stop=C.reviewStop(s);
     const name=D.BOSSES[s.waveSeed].name;
-    set(dom.score,String(s.round+1).padStart(2,'0')+' / '+rounds.length);
-    set(dom.best,b?b.round+' / '+b.program.length:'–');
+    readout(dom.score,String(s.round+1).padStart(2,'0')+' / '+rounds.length);
+    readout(dom.best,b?b.round+' / '+b.program.length:'–');
     set(dom.wave,branches[s.encounter]);
     set(dom.combo,'DEV MODE');
     set(dom.reviewPosition,name);
@@ -379,12 +379,17 @@ window.IronGame.Game=(function({Data:D,Progression:P,Combat:C,Director,Score,Abi
     box.classList.toggle('critical',hp<=.2);
     box.classList.toggle('rage',!!b.rage);
   }
+  function readout(el,value){
+    if(el.textContent===value)return;
+    el.classList.toggle('compact',value.length>8 || value==='UNRANKED');
+    set(el,value);
+  }
   function hud(){
     bossMeter();
     set(dom.clock,D.clock(s.elapsed));
     if(s.review)return reviewHud();
-    set(dom.score,fmt(s.score));
-    set(dom.best,s.practice||s.continued?'UNRANKED':fmt(Math.max(best(),s.score)));
+    readout(dom.score,fmt(s.score));
+    readout(dom.best,s.practice||s.continued?'UNRANKED':fmt(Math.max(best(),s.score)));
     set(dom.wave,s.savedUntil>s.elapsed?'CHECKPOINT':waveLabel({loop:s.loop,index:s.round}));
     const progress=s.phase==='wave'?.5*Math.min(1,s.clock/s.waveLength):
       s.boss?.parts?.length?1-.5*Math.max(0,s.boss.parts[3].hp/s.boss.parts[3].max):
@@ -393,13 +398,18 @@ window.IronGame.Game=(function({Data:D,Progression:P,Combat:C,Director,Score,Abi
     set(dom.combo,s.combo+' ×'+s.mult);fill(dom.combo,s.remain/Score.windowTime);
     set(dom.power,s.power===s.suit.maxPower?'P MAX':'P '+s.power);
     set(dom.sp,String(s.sp).padStart(3,'0'));fill(dom.meter,s.sp/D.SP_CAP);
-    set(dom.hearts,'♥'.repeat(s.lives)+'♡'.repeat(3-s.lives));
+    if(dom.hearts.getAttribute('data-lives')!==String(s.lives)){
+      dom.hearts.setAttribute('data-lives',s.lives);
+      dom.hearts.setAttribute('aria-label',s.lives+' of 3 lives remaining');
+    }
     buttons.forEach((btn,i)=>{
       const value=String(!!ready||!Abilities.ready(s,i));
       if(btn.getAttribute('aria-disabled')!==value)btn.setAttribute('aria-disabled',value);
     });
     const cooldown=Math.ceil(s.cooldown);
-    set(dom.r.querySelector('span'),cooldown>0?cooldown+'s':40);
+    dom.r.classList.toggle('cooling',cooldown>0);
+    fill(dom.r,1-s.cooldown/Abilities.ULT_COOLDOWN);
+    set(dom.r.querySelector('span'),cooldown>0?cooldown+'s':D.actions(s.suit).at(-1).cost);
     dom.q.classList.toggle('charged',!!s.reflected);
     dom.bonus.hidden=!s.payout;
     dom.bonus.style.bottom=s.player.y>D.HEIGHT*.76 && !D.reversed(s)?'28%':'10%';

@@ -1,6 +1,7 @@
 'use strict';
 /* Only player-triggered techniques consume SP. Timers run on the simulation clock. */
 window.IronGame.Abilities = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Roster}) {
+  const ULT_COOLDOWN=11;
   function ready(s,index) {
     if(s.review)return false;
     const skill=D.actions(s.suit)[index];
@@ -20,7 +21,7 @@ window.IronGame.Abilities = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, R
   }
   function ultimate(s) {
     const span=Math.max(900,Math.hypot(D.WIDTH,D.HEIGHT));
-    s.cooldown=11;
+    s.cooldown=ULT_COOLDOWN;
     s.ultimateTime=s.suit.id==='gojo' ? 4 : 3;
     s.player.safe=Math.max(s.player.safe,s.ultimateTime+.35);
     s.ultimateShots=0; s.ultimateTick=0;
@@ -442,5 +443,5 @@ window.IronGame.Abilities = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, R
       return c.remaining>0;
     });
   }
-  return {ready,use,update,domainPose,lightPose,fingertip,fingerScale,cinema};
+  return {ULT_COOLDOWN,ready,use,update,domainPose,lightPose,fingertip,fingerScale,cinema};
 })(window.IronGame);

@@ -110,6 +110,14 @@ def verify(browser, url, full, drills):
           return r.left>=0 && r.right<=innerWidth && r.bottom<=innerHeight &&
             icon.height>=36 && document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===btn;
         })""")
+        assert page.evaluate("""()=>{
+          const rect=q=>document.querySelector(q).getBoundingClientRect();
+          return rect('.progress').bottom<=rect('canvas').top+.1 &&
+            rect('.stock').top>=rect('canvas').bottom-.1 &&
+            rect('#meter').width>innerWidth*.32 &&
+            rect('#hearts').right<=innerWidth &&
+            document.querySelector('#hearts').dataset.lives==='3';
+        }""")
     # Let the ship die under the normal rules. Skip only canvas painting.
     loss=page.evaluate("""()=>{
       const {Renderer:r,Game:g}=IronGame,draw=r.renderGame;
@@ -145,6 +153,20 @@ def verify(browser, url, full, drills):
       IronGame.Combat.advance(s,1.2);steps(1);
     }""")
     assert page.is_visible('#boss-hp') and page.inner_text('#boss-name')=='AF ONE'
+    # Changing equipment must not stretch the SP gauge. The gold timer
+    # reads the same clock as the action, including reductions from part breaks.
+    assert page.evaluate("""()=>{
+      const s=IronGame.Game.getState(), $=q=>document.querySelector(q);
+      const {power,lives,cooldown,sp}=s,width=()=>$('#meter').getBoundingClientRect().width;
+      const before=width();
+      Object.assign(s,{power:s.suit.maxPower,lives:1,cooldown:5.5,sp:75});steps(1);
+      const pct=q=>parseFloat($(q).style.getPropertyValue('--fill'));
+      const ok=Math.abs(before-width())<.1 && $('#hearts').dataset.lives==='1' &&
+        pct('#meter')===50 && $('#r').classList.contains('cooling') &&
+        Math.abs(pct('#r')-50)<1 && $('#r span').textContent==='6s';
+      Object.assign(s,{power,lives,cooldown,sp});steps(1);
+      return ok && !$('#r').classList.contains('cooling') && $('#r span').textContent==='40';
+    }""")
     # The canvas shows only the aggregated amount, with distinct, flat
     # colors for ordinary and critical hits, even against the screen edge.
     assert page.evaluate("""()=>{
