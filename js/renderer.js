@@ -1479,7 +1479,7 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
       text(label,0,0,15,color,'center',222);
       g.restore();
     }
-    if(s.boss?.rage && !s.boss.dead && !s.boss.dragon) {
+    if(s.boss?.rage && !s.boss.dead && !s.boss.dragon && !s.boss.def.fusion) {
       const a=s.boss.elapsed-s.boss.rage.at;
       const t=Math.min(1,a*7,(1.17-a)*4);
       if (t>0) {
@@ -1612,6 +1612,7 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
         }
       }
     }
+    if(s.boss?.link)window.IronGame.Trident.danger(g,s);
     if (s.space) Orbit.links(g,s);
     // All luminous tails sit behind the projectile layer, even in tight salvos.
     if(!s.reduced)for(const b of s.bullets){

@@ -152,7 +152,7 @@
     return 'break';
   };
   const fullFire={
-    trident:'Three-body lock',vortex:'Vector reversal',
+    trident:'Crown Breaker',vortex:'Vector reversal',
     recon:'Mach three exposure', blackout:'Eclipse cascade',
     eagle:'Eagle storm', prism:'Prism lattice', ramSalvo:'Fleet defense', rails:'Triple catapult', trench:'Deep-water rupture',
     flight:'All decks launch', broadside:'Rolling broadside', howitzer:'Siege cannon',flak:'Skyburst',
@@ -185,7 +185,7 @@
     usa_raptor_mid:'Internal missiles · M61A2',
     usa_blackbird:'Recon · F-16 cover',
     usa_nighthawk:'Two internal guided bombs',usa_raider:'Stealth strike · Simulated bays',
-    trident:'Triad · Fictional fusion',
+    trident:'Vector thrust · Internal bays · Stealth cannon',
     usa_f47:'Concept · Drone control',usa_af1:'VC-25A · F-16 / F-22 cover'
   };
   const calls={
@@ -202,8 +202,8 @@
   function attackName(def,key) {
     if(calls[def.id]?.[key])return calls[def.id][key];
     if (def.fusion && key!=='rage') return {
-      pincers:'Wing clamp',refract:'Optical split',vector:'Vector chase',
-      ladder:'Staggered gates',eddy:'Double vortex',salute:'Relay burst'}[key];
+      pincers:'Su-57 / Twin pincer',refract:'J-20 / Coil strike',vector:'Su-57 / Cobra break',
+      ladder:'J-20 / Trail hunt',eddy:'F-22 / Ghost sweep',salute:'F-22 / Double tap'}[key];
     const description=D.FLIGHT_PLANS[def.id]?.[key];
     if (description) return description;
     if (key==='rage' && def.id==='usa_raptor_mid') return 'Rear ambush';

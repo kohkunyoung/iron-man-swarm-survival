@@ -257,7 +257,7 @@ def verify(browser, url, full, drills):
     page.wait_for_function('IronGame.Game.safeLobby()')
     # Verify what the player sees, including transient text outside the DOM.
     assert page.evaluate(r'''async()=>{
-      const {Combat:C,Renderer,Director,Progression,Stages}=IronGame;
+      const {Combat:C,Renderer,Director,Progression,Stages,Data}=IronGame;
       const g=document.querySelector('#game-canvas').getContext('2d');
       const paint=g.fillText, seen=new Set();
       const battle=id=>{
@@ -308,6 +308,21 @@ def verify(browser, url, full, drills):
             t.clock=time;Renderer.renderGame(t);
           }
         }
+        for(const reduced of [false,true]){
+          for(const move of [...C.patterns(Data.BOSSES.trident),'rage']){
+            const run=C.start(Progression.load({}),{practice:i,seed:443});
+            const b=C.spawnBoss(run);
+            b.age=1.15;C.locate(b);run.reduced=reduced;
+            b.deck=[move];b.exposed=true;run.player.safe=run.fire=10;
+            C.salvo(run,b);
+            const shots=move==='rage'?[.35,1.5,2.2,3.24,4.31,5.6]:[.39,.82,1.37];
+            let last=0;
+            for(const at of shots){
+              C.advance(run,at-last);last=at;Renderer.renderGame(run);
+            }
+          }
+        }
+        if(!['CROWN BREAKER','FOCUS LOCK','CORE DISCHARGE','CORE OPEN  /  ×1.5'].every(k=>seen.has(k)))return false;
         return ['TWIN ENGINES COUPLING','CANARD HINGES DEPLOYING','WING ARMOR LOCKING',
           'ESCORT FIRE','BOMBS AWAY','RADAR CONTACT LOST','TARGET REACQUIRED','CHECK SIX!','STAY UNDER THE SHADOW',
           'DROP BLOCKED  /  12 SP','SCAN EVADED  /  12 SP'].every(k=>seen.has(k)) &&

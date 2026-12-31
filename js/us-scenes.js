@@ -2254,7 +2254,7 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance,Ordnance,Tactics:T}) 
   }
   function signatures(g,s,shadow) {
     for (const h of s.hazards) {
-      if (!h.signature || h.pending || h.orbital) continue;
+      if (!h.signature || h.pending || h.orbital || h.prism) continue;
       if (h.railShot) {window.IronGame.K3.trail(g,s,h);continue;}
       const {x1:x,y1:y,radius:r}=h;
       const t=sat(h.fired?1-h.life/h.duration:1-h.warn/h.maxWarn);

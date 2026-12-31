@@ -924,6 +924,18 @@ window.IronGame = window.IronGame || {};
     if (!canPlay('pattern-'+kind,single?35:100)) return;
     if (bore) return abramsShot();
     switch (kind) {
+      case 'tridentPitch':
+        foley('turbine',.22,.77);foley('gust',.21,1.18,.1);break;
+      case 'tridentFocus':
+        foley('plate',.22,.76);foley('beam',.24,.65,.04);
+        for(const f of [135,178,260])playTone('sine',f,844,1.13,.084,.05);
+        playNoise(.86,.09,'bandpass',480,4100,.15);break;
+      case 'tridentLance':
+        foley('crush',.43,.71);foley('beam',.52,.59,.025);
+        playTone('sine',112,37,.93,.29,0);
+        playNoise(.95,.19,'lowpass',4800,610,.052);break;
+      case 'tridentVent':
+        foley('steel',.16,1.33);playNoise(.68,.12,'highpass',1700,7200,.03);break;
       case 'dragonSplit':
         playNoise(.46,.075,'bandpass',2800,420,0);
         for(let i=0;i<3;i++)playTone('sine',1220-i*190,940-i*190,.14,.055,i*.13);

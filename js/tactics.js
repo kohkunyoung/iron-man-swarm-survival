@@ -61,6 +61,7 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A, Score}) {
       if (s.boss?.cloak) s.boss.cloak.cancelled=true;
       if (s.boss?.ambush) s.boss.ambush.cancelled=true;
       if (s.boss?.queue) {s.boss.queue=[];s.boss.response=null;}
+      if (s.boss?.def.fusion) s.boss.link=null;
       if (s.boss?.def.railgun) s.boss.railCycle=null;
       if (s.boss?.tempo) {
         s.boss.chin=null;
@@ -268,6 +269,7 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A, Score}) {
       else if(b.deployment)damage*=.28;
       else if(b.siegeMode)damage*=point?.wing ? 1.35 : .38;
     }
+    if(t.part==='core' && s.boss?.def.fusion && s.boss.elapsed<s.boss.ventUntil)damage*=1.5;
     const before=t.hp;
     hit(s,t,critical?damage*D.CRIT_MULTIPLIER:damage,port,point,critical);
     // Direct hits only. Budget by damage so a 250-shot burst cannot farm drops.
@@ -307,7 +309,7 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A, Score}) {
       s.boss.shed = .62;
       // Do not overlap a second salvo with live beams or a scheduled
       // flight. Keep a short exit after a partly completed US rage cast.
-      s.boss.timer = s.boss.tempo && s.boss.rage ? Math.max(.42,s.boss.timer) : .42;
+      s.boss.timer = s.boss.link || (s.boss.tempo && s.boss.rage) ? Math.max(.42,s.boss.timer) : .42;
       if (s.boss.tempo) {
         s.boss.overheatAt=s.boss.elapsed;
         if (s.boss.attack==='rage') s.boss.ragedExposed=true;
@@ -370,6 +372,7 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A, Score}) {
       s.hazards=s.hazards.filter(h=>(h.mount!==t && h.source!==t) || (h.launched && !h.line));
       if(s.boss.response?.part===t)s.boss.response=null;
       s.boss.queue=s.boss.queue.filter(q=>q.part!==t);
+      if(s.boss.link)window.IronGame.TridentCombat.sync(s,s.boss);
     }
     if (t.part && s.boss.def.id==='usa_ford' && t.index<2) {
       effect(s,'spark',x,y,'#ffedac',51,.31);

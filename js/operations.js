@@ -141,6 +141,7 @@ window.IronGame.Operations=(function ({Data:D,Tactics:T,Audio:A,Arsenal,Atlas}) 
       }
     }
     specialPose(b);
+    if(b.def.fusion)window.IronGame.TridentCombat.pose(b);
     if(b.dragon)window.IronGame.Dragon.pose(b);
     const mounts=layout(b.def);
     const c=Math.cos(b.bank),s=Math.sin(b.bank);
@@ -269,43 +270,6 @@ window.IronGame.Operations=(function ({Data:D,Tactics:T,Audio:A,Arsenal,Atlas}) 
         }});
       }
       b.timer=gap;
-      if (b.def.fusion) {
-        // Queue each shot on a live store. A broken rail cancels its own
-        // bursts. A surviving optical head can still return fire alone.
-        b.timer=hard?2.12:2.48;
-        const count=hard?7:6;
-        const ping=(p,a,n,v0,d)=>{flash(p);fan(s,p,n,v0,d,a,'cross');};
-        const pair=emit=>barrels.forEach(p=>emit(p,p.index===0?1:p.index===1?-1:side));
-        switch(lead) {
-          case 'pincers':
-            pair((p,d)=>repeat(count,.245,p,i=>ping(p,PI/2+d*(.44-i*.153),3,v,.137)));
-            break;
-          case 'vector':
-            pair((p,d)=>repeat(4,.324,p,i=>{
-              flash(p);missile(p,PI/2+d*(.97-.35*i),178,.8);
-            }));
-            repeat(5,.35,core,j=>ping(core,aim(s,core),j%2?3:1,v*1.2,.3));break;
-          case 'refract':
-            repeat(count,.221,core,j=>{
-              for (const d of [-1,1]) ping(core,PI/2+d*(.14+.116*j),3,v*.83,.123);
-            });
-            pair((p,d)=>repeat(3,.63,p,j=>ping(p,aim(s,p)-d*.07,1,v*1.26,0)));break;
-          case 'ladder':
-            pair((p,d)=>repeat(5,.293,p,j=>{
-              const gate=(j+(d<0?1:0))%3;
-              for(let i=0;i<5;i++) if(i!==gate+1) ping(p,PI/2+(i-2)*.192,1,v*.85,0);
-            }));break;
-          case 'eddy':
-            pair((p,d)=>repeat(12,.126,p,j=>ping(p,PI/2+d*Math.cos(.43*j)*.81,2,v*.85,.193)));
-            break;
-          case 'salute':
-            repeat(4,.399,core,j=>ping(core,aim(s,core),hard?7:5,v*1.09,.175));
-            pair((p,d)=>repeat(4,.361,p,j=>ping(p,PI/2+d*.254*(j-1),2,v*.71,.133)));
-            break;
-        }
-        A.signature(lead==='vector'?'intercept':lead==='refract'?'pulse':'barrage');
-        return;
-      }
       if (lead==='breach') { submerge(s,b);return; }
       if(b.def.id==='link_su57'){
         const split=lead==='splitS',cobra=lead==='cobra',mark=T.sight(s);
@@ -579,7 +543,7 @@ window.IronGame.Operations=(function ({Data:D,Tactics:T,Audio:A,Arsenal,Atlas}) 
         if (old<2.46 && b.cloak.age>=2.46) A.signature('glitch');
         if (b.cloak.age>=3.05) b.cloak=null;
       }
-      if (b.def.country!=='USA') flush(s,b,dt);
+      if (b.def.country!=='USA' && !b.def.fusion) flush(s,b,dt);
     }
     function flush(s,b,dt) {
       if (b.queue?.length) b.queue=b.queue.filter(q=>{

@@ -613,23 +613,229 @@ window.IronGame.Trident=(function({Data:D,Stages,Operations:Ops,Tactics:T}){
     g.save();g.globalAlpha*=a;g.translate(x,10);
     g.fillStyle='#060e1ced';g.fillRect(-8,-5,w+16,27);
     g.fillStyle='#ffdb87';g.font='bold 10px monospace';g.textBaseline='top';
-    g.textAlign='left';g.fillText('TRIDENT  /  HULL',0,0);
+    g.textAlign='left';g.fillText(b?.link?'TRIDENT':'TRIDENT  /  HULL',0,0);
     for(let i=0;i<3;i++){
       g.fillStyle=b?.parts[i]?.dead?'#583b40':'#47ddd5';g.fillRect(w-38+i*14,1,10,5);
     }
     g.fillStyle='#502b3a';g.fillRect(0,11,w,5);
+    if(b?.link)status(g,b,w);
     const core=b?.parts[3],life=core?clamp(core.hp/core.max):1;
     g.fillStyle=life<.33?'#ff694d':'#ffe09b';g.fillRect(0,11,w*life,5);
     g.fillStyle='#160f25';
     for(let i=1;i<12;i++)g.fillRect(i*w/12,10,1,7);
     g.restore();
   }
+  const combat=window.IronGame.TridentCombat;
+  // The donor named on the meter is also the material cue on the hull.
+  // The red threat palette stays independent from the systems lighting.
+  function status(g,b,w){
+    const a=b.link;
+    if(!a)return;
+    const t=combat.age(b),vent=b.elapsed<b.ventUntil;
+    const color=vent?'#80ffdd':accents[a.id]||'#ffb153';
+    const title=a.id<3?D.attackName(b.def,a.move).toUpperCase():
+      vent?'CORE OPEN  /  ×1.5':t>=combat.times.fire?'CORE DISCHARGE':a.focus?'FOCUS LOCK':'CROWN BREAKER';
+    g.fillStyle=color;g.font='bold 11px monospace';g.textAlign='center';
+    g.fillText(title,w*.52,-1,w*.59);
+    const progress=vent?(b.ventUntil-b.elapsed)/(combat.times.end-combat.times.vent):t/a.span;
+    g.fillRect(0,18,w*clamp(progress),1.6);
+  }
+  function cloak(b){
+    if(b.link?.id!==2)return 1;
+    const t=combat.age(b);
+    return 1-.7*step(t,0,.23)*(1-step(t,.48,.76));
+  }
   function detail(g,b,t,reduced){
-    g.save();g.translate(b.x,b.y);g.rotate(b.bank);
-    if(!b.parts[2].dead)exhaust(g,0,-b.height*.456,b.width,.94,t);
-    const core=b.parts[3];
-    if(!core.dead) light(g,0,-b.height*.078,13+4*sin(t*6),b.rage?'#ff5523':'#55ffed',.77);
-    g.restore();
+    const a=b.link,u=a?combat.age(b):0;
+    const core=b.parts[3],hot=a?.id===3,vent=b.elapsed<b.ventUntil;
+    const mode=a?.id,accent=vent?'#72ffe3':accents[mode]||'#ff823d';
+    const glow=a?step(u,0,.22)*(1-step(u,a.span-.42,a.span)):0;
+    const power=hot?step(u,combat.times.lock,combat.times.fire)*(1-step(u,4.85,5.12)):0;
+    scope(g,()=>{
+      g.translate(b.x,b.y);g.rotate(b.bank);
+      if(!b.parts[2].dead){
+        exhaust(g,0,-b.height*.456,b.width,.94,t);
+        if(mode===0 || hot)for(const d of [-1,1])scope(g,()=>{
+          g.translate(b.width*.061*d,-b.height*.447);
+          g.rotate(mode===0?-.83*b.bank:0);
+          light(g,0,-13,17,accent,glow,2.7);
+          const len=glow*(62+5*sin(t*44+d));
+          outline(g,[[-7,0],[7,0],[4,-len*.4],[0,-len],[-4,-len*.4]]);
+          g.fillStyle='#ffecbdac';g.fill();
+        });
+      }
+      if(mode===2 && !reduced && cloak(b)<1){
+        const image=sheet(Stages.hull('trident'));
+        if(image)for(let j=0;j<13;j++)scope(g,()=>{
+          const v=(j*.173+u*1.6)%1;
+          g.globalAlpha*=.43*(1-cloak(b));
+          g.drawImage(image,0,v*(image.height-10),image.width,10,
+            -.5*b.width+sin(j*3+t*28)*13,(v-.5)*b.height,b.width,3);
+        });
+      }
+    });
+    if(core.dead)return;
+    for(const p of b.parts.slice(0,2)){
+      if(p.dead || !a)continue;
+      const d=p.index===0?-1:1;
+      const open=hot?glow:mode===1?step(p.doorUntil-b.elapsed,0,.2):glow;
+      if(!open)continue;
+      if(hot){
+        // Busbars run from the hinge locks into the same lens as in the cut.
+        const mid={x:p.x+(core.x-p.x)*.44,y:p.y-2};
+        for(const [from,to] of [[p,mid],[mid,core]]){
+          strip(g,from.x,from.y,to.x,to.y,'#211e34',5);
+          strip(g,from.x,from.y,to.x,to.y,accent,2);
+          const v=(u*2.6)%1;
+          if(!reduced)light(g,mix(from.x,to.x,v),mix(from.y,to.y,v),8,accent,glow);
+        }
+      }
+      scope(g,()=>{
+        g.translate(p.x,p.y);
+        g.rotate(b.bank);
+        if(hot){
+          lock(g,0,0,13+3*power,d*PI*glow+u*.68,true);
+        }else if(mode===2){
+          if(p.fix)g.rotate(Math.atan2(p.fix.y-p.y,p.fix.x-p.x)-PI/2-b.bank);
+          g.rotate(PI/2);
+          const kick=1-step(b.elapsed-(p.released??-1),0,.07);
+          metal(g,-15,-4,17-kick*3,8);metal(g,-10,-5,4,10,true);
+        }else{
+          g.scale(open,1);
+          g.fillStyle='#0b101b';g.fillRect(-8,-16,16,20);
+          for(const sign of [-1,1]){
+            strip(g,sign*8,-16,sign*8,4,'#b8becf',2);
+            strip(g,sign*3,-13,sign*3,1,accent,2.5);
+          }
+        }
+        light(g,0,0,hot?25:16,accent,open*.8);
+      });
+    }
+    const r=15+glow*6+power*13;
+    light(g,core.x,core.y,r,hot?accent:'#55ffed',.77);
+    if(hot){
+      scope(g,()=>{
+        g.translate(core.x,core.y);g.rotate(u*1.9);
+        for(let i=0;i<3;i++){
+          g.rotate(TAU/3);
+          g.beginPath();g.arc(0,0,r*.84,0,1.55);
+          g.lineWidth=2;g.strokeStyle=vent?'#99ffef':'#ffe5a1';g.stroke();
+          if(vent)strip(g,r*.46,0,r*1.45,0,'#bafff6',2);
+        }
+      });
+      if(vent && !reduced)for(let j=0;j<12;j++){
+        const v=(u*1.7+j*.37)%1,d=j%2?-1:1;
+        light(g,core.x+d*(15+v*34),core.y-55*v,6+13*v,'#a4edff',.43*(1-v)*glow,1.8);
+      }
+    }
+  }
+  // Draw the true beam radius and the shrinking warning rails in local
+  // coordinates. Only the white-hot interior has an active collision line.
+  function beam(g,h,t,reduced){
+    const dx=h.x1-h.x0,dy=h.y1-h.y0,len=Math.hypot(dx,dy);
+    const r=h.radius,main=h.prism==='lance';
+    const charge=clamp(1-h.warn/h.maxWarn);
+    scope(g,()=>{
+      g.translate(h.x0,h.y0);g.rotate(Math.atan2(dy,dx));
+      if(main){
+        // Match the rounded start of the collision capsule at the focus.
+        g.beginPath();g.arc(0,0,r,PI/2,PI*1.5);g.closePath();
+        g.fillStyle=h.fired?'#ff4561':'#ff164728';g.fill();
+        g.strokeStyle='#ff4867';g.lineWidth=1.6;g.stroke();
+      }
+      if(!h.fired){
+        g.fillStyle='rgba(255,31,79,'+(.045+.12*charge)+')';g.fillRect(0,-r,len,r*2);
+        for(const d of [-1,1]){
+          strip(g,0,r*d,len,r*d,'#450822',3.6);
+          strip(g,0,r*d,len,r*d,charge>.8?'#ffebcb':'#ff466e',1.7);
+          if(main)for(let x=26;x<len;x+=39){
+            const y=d*(r+12*(1-charge));
+            strip(g,x,y,x+6,r*d,'#ffd9c5',1.5);
+          }
+        }
+        g.setLineDash([5,10]);g.lineDashOffset=reduced?0:-t*54;
+        strip(g,0,0,len,0,'#ffbccd',1.6);
+        g.setLineDash([]);
+        light(g,0,0,14+18*charge,'#ff295b',charge);
+        return;
+      }
+      const gradient=g.createLinearGradient(0,-r,0,r);
+      for(const [at,c] of [[0,'#ad003e'],[.06,'#ff2564'],[.28,'#ff977e'],[.44,'#fffddb'],[.56,'#ffffff'],[.72,'#ff977e'],[.94,'#ff2564'],[1,'#ad003e']])gradient.addColorStop(at,c);
+      g.fillStyle=gradient;g.fillRect(0,-r,len,2*r);
+      for(const d of [-1,1]){
+        strip(g,0,r*d,len,r*d,'#ff4c8a',2);
+        if(!reduced){
+          g.beginPath();
+          for(let j=0;j<=32;j++){
+            const x=len*j/32,y=d*r*(.58+.14*sin(26*t+j*.9)+.083*cos(31*t+7*j));
+            if(j)g.lineTo(x,y);else g.moveTo(x,y);
+          }
+          g.strokeStyle='#fff7c8ce';g.lineWidth=main?2.3:1.15;g.stroke();
+        }
+      }
+      light(g,0,0,r*1.5+10,'#ff385c',.94);
+    });
+  }
+  function danger(g,s){
+    const b=s.boss,a=b.link;
+    if(!a || b.dead)return;
+    const t=combat.age(b);
+    if(a.id===3){
+      for(const h of s.hazards)if(h.prism){
+        beam(g,h,t,s.reduced);
+        if(h.prism==='fork' && h.mount.index<2 && t<combat.times.close-.28){
+          // Chevron tips point in the direction of the coming sweep.
+          const d=h.mount.index?1:-1;
+          for(const u of [.55,.81]){
+            const x=mix(h.x0,h.x1,u)-d*23,y=mix(h.y0,h.y1,u);
+            for(const sign of [-1,1])strip(g,x,y,x+d*7,y+sign*6,'#ffda94',2.2);
+          }
+        }
+      }
+      if(a.focus && t<combat.times.vent){
+        const {x,y}=a.focus;
+        const q=step(t,combat.times.lock,combat.times.fire);
+        scope(g,()=>{
+          g.translate(x,y);g.rotate(s.reduced?0:t*2);
+          for(let i=0;i<3;i++){
+            g.rotate(TAU/3);
+            g.beginPath();g.arc(0,0,12+26*(1-q),0,1.64);
+            g.strokeStyle='#ffdc8c';g.lineWidth=2.5;g.stroke();
+          }
+          light(g,0,0,16+30*q,'#ff602a',.93);
+          if(t>=combat.times.fire){
+            light(g,0,0,33,'#fff4bb',1);
+            if(!s.reduced)for(let i=0;i<18;i++){
+              const k=(t*1.8+i*.37)%1,r=21+k*53;
+              g.rotate(2.4);strip(g,r,0,r+9*(1-k),0,'#ffddaead',1.6);
+            }
+          }
+        });
+      }
+      return;
+    }
+    if(a.id===1)return; // The actual missile trajectories carry their own cues.
+    for(const p of b.parts){
+      if(p.dead || !p.fix || (a.id===2 && b.elapsed>p.aimEnd) || (a.id===0 && t>1.45))continue;
+      const {x,y}=p.fix;
+      scope(g,()=>{
+        g.globalAlpha*=a.id===2?.9:.54;
+        g.setLineDash([6,7]);g.lineDashOffset=s.reduced?0:-t*40;
+        if(a.id===2 && p.traverse){
+          const angle=Math.atan2(y-p.y,x-p.x),length=Math.hypot(y-p.y,x-p.x);
+          for(const d of [-1,1]){
+            const aim=angle+d*p.traverse;
+            strip(g,p.x,p.y,p.x+cos(aim)*length,p.y+sin(aim)*length,'#ff8f85',1.3);
+          }
+        }else strip(g,p.x,p.y,x,y,'#ff678b',1.45);
+        g.setLineDash([]);
+        const r=9+10*(1-step(t,.24,.74));
+        for(const d of [-1,1]){
+          strip(g,x+d*r,y-4,x+d*r,y+4,'#ffbc92',2);
+          strip(g,x-4,y+d*r,x+4,y+d*r,'#ffbc92',2);
+        }
+      });
+    }
   }
   function formation(g,s,b,shadow){
     const {plan,bearing}=window.IronGame.Interceptors;
@@ -863,5 +1069,5 @@ window.IronGame.Trident=(function({Data:D,Stages,Operations:Ops,Tactics:T}){
     label(g,W/2,H*.765,'TRIDENT','#ffcc74',ease((t-13.09)/.41)*ease((15.37-t)/.68),'TRIPLE FUSION');
     if(t>13.38)hp(g,null,ease((t-13.38)/.58));
   }
-  return {draw,hp,detail,pose,sheet,mechanism,wingPose,contacts,formation,rendezvous};
+  return {draw,hp,detail,cloak,danger,pose,sheet,mechanism,wingPose,contacts,formation,rendezvous};
 })(window.IronGame);

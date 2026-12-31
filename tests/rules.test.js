@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 global.window=global;
 global.document={addEventListener() {}};
-for (const file of ['data','fleet','atlas','progression','audio','director','radar','tactics','arsenal','roster','abilities','operations','onslaught','formations','orbital','flights','interceptors','k3','pursuit','dragon','combat','entrance','portable']) {
+for (const file of ['data','fleet','atlas','progression','audio','director','radar','tactics','arsenal','roster','abilities','operations','onslaught','formations','orbital','flights','interceptors','trident-combat','k3','pursuit','dragon','combat','entrance','portable']) {
   require('../js/'+file+'.js');
 }
 const {Data:D,Progression:P,Tactics:T,Combat:C,Score,Director:R,Arsenal:G,Abilities:A}=IronGame;
@@ -1595,7 +1595,11 @@ test('세 기체의 마지막 위치에서 합체해 트라이던트로 이어�
   assert.equal(b.width,geo.width);
   assert.deepEqual(C.patterns(b.def),['pincers','refract','vector','ladder','eddy','salute']);
   C.advance(s,1.14);
-  assert.ok(s.bullets.length && s.bullets.every(o=>Number.isFinite(o.x+o.y)));
+  // Every opening now telegraphs its strike before a live projectile exists.
+  assert.ok(b.link && !s.bullets.length && !s.hazards.some(h=>h.launched));
+  C.advance(s,.86);
+  assert.ok(s.bullets.length || s.hazards.some(h=>h.launched));
+  assert.ok(s.bullets.every(o=>Number.isFinite(o.x+o.y)));
 });
 
 test('트라이던트의 여섯 기동은 살아 있는 장비에서 발사되고 한쪽 파괴 시 그쪽 협공만 멈춘다',()=>{
@@ -1615,6 +1619,122 @@ test('트라이던트의 여섯 기동은 살아 있는 장비에서 발사되�
   assert.equal(half.length*2,intact.length);
 });
 
+
+function fused(move,hard=false){
+  const s=C.start(P.load({}),{practice:roundIndex('trident'),seed:655});
+  const b=boss(s,'trident');
+  b.exposed=b.ragedExposed=hard;b.nextRage=1e5;
+  s.fire=s.player.safe=90;b.deck=[move];C.salvo(s,b);
+  return {s,b};
+}
+
+test('Trident rotates through all three donor systems, then through their other moves',()=>{
+  const {identity,arrange}=IronGame.TridentCombat;
+  for(const attack of C.patterns(D.BOSSES.trident)){
+    const b={attack,deck:C.patterns(D.BOSSES.trident)};
+    arrange(b);
+    assert.notEqual(identity[attack],identity[b.deck[0]]);
+    assert.equal(new Set(b.deck).size,6);
+    for(const n of [0,3])assert.equal(new Set(b.deck.slice(n,n+3).map(m=>identity[m])).size,3);
+    assert.notEqual(identity[b.deck[2]],identity[b.deck[3]]);
+  }
+});
+
+test('Su-57 releases matched rockets, J-20 staggers locked interceptors, F-22 decloaks before firing',()=>{
+  const su=fused('vector'),j=fused('ladder'),f=fused('eddy');
+  C.advance(su.s,.54);
+  assert.equal(su.s.bullets.length,2);
+  assert.ok(su.s.bullets.every(o=>o.kind==='rocket' && o.steer>0));
+  assert.ok(Math.abs(su.b.bank)>.2);
+  const first=j.s.hazards[0],x=first.x1;
+  j.s.player.x+=92;
+  C.advance(j.s,.44);
+  assert.equal(first.x1,x);
+  assert.ok(j.s.hazards[1].x1>x+75);
+  assert.notEqual(first.source,j.s.hazards[1].source);
+  C.advance(j.s,.24);
+  assert.ok(first.launched);
+  T.hit(j.s,first.source,1e9);
+  assert.ok(j.s.hazards.includes(first));
+  C.advance(j.s,.25);
+  assert.equal(j.s.hazards.filter(h=>h.source===first.source).length,1);
+  C.advance(f.s,.4);
+  assert.ok(IronGame.Trident.cloak(f.b)<.4 && !f.s.bullets.length);
+  assert.ok(f.b.parts[0].fix);
+  T.hit(f.s,f.b.parts[0],1e9);
+  C.advance(f.s,.57);
+  assert.equal(f.s.bullets.length,0);
+  C.advance(f.s,.31);
+  assert.ok(IronGame.Trident.cloak(f.b)===1 && f.s.bullets.every(o=>o.kind==='aim') && f.s.bullets.length>=2);
+});
+
+test('Crown Breaker is reserved for armor break, respects gun recovery and never interrupts a queued burst',ctx=>{
+  baseDamage(ctx);
+  const {s,b}=fused('salute');
+  b.nextRage=0;b.sinceRage=10;
+  C.advance(s,3.1);
+  assert.notEqual(b.attack,'rage');
+  const start=b.elapsed,remaining=b.timer;
+  T.hit(s,b.parts[3],b.parts[3].max*.6);
+  C.advance(s,remaining-.05);
+  assert.ok(!b.rage);
+  C.advance(s,.07);
+  assert.ok(b.rage && b.rage.at>=start+remaining-.01);
+  assert.equal(b.attack,'rage');
+  C.advance(s,5.1);
+  assert.ok(!b.rage && b.elapsed<b.ventUntil && !s.hazards.length);
+  const core=b.parts[3],before=core.hp;
+  T.strike(s,core,100);
+  assert.equal(before-core.hp,150);
+  C.advance(s,1.61);
+  T.strike(s,core,100);
+  assert.equal(before-core.hp,250);
+});
+
+test('Crown Breaker fixes its focus, follows the real mounts, loses power when a wing breaks and clears on death',()=>{
+  const {s,b}=fused('rage',true);
+  const [left,right,,core]=b.parts;
+  assert.equal(s.hazards.length,3);
+  C.advance(s,1.2);
+  assert.ok(s.hazards.every(h=>!h.fired && h.x0===h.mount.x && h.y0===h.mount.y));
+  C.advance(s,.16);
+  assert.ok(s.hazards.every(h=>h.fired));
+  const start=s.hazards[0].x1;
+  C.advance(s,.61);
+  assert.ok(s.hazards[0].x1>start+32);
+  C.advance(s,.92);
+  const beam=s.hazards.find(h=>h.prism==='lance');
+  assert.ok(beam && !beam.fired && beam.radius===51);
+  assert.ok(s.hazards.filter(h=>h.prism==='feed').every(h=>h.x1===beam.x0 && h.y1===beam.y0));
+  const fixed=beam.x1;s.player.x=24;
+  T.hit(s,left,left.hp);
+  C.advance(s,1.12);
+  assert.ok(beam.fired && beam.radius===39 && beam.x1===fixed);
+  T.hit(s,right,right.hp);
+  assert.equal(beam.radius,27);
+  assert.deepEqual(s.hazards.map(h=>h.mount),[core,core]);
+  T.hit(s,core,core.max);
+  assert.ok(b.dead && !s.hazards.length && !b.queue.length && !b.link);
+});
+
+test('Crown Breaker can be escaped on foot from both edges and the center without skills on each difficulty',()=>{
+  for(const difficulty of Object.keys(D.DIFFICULTIES))for(const x of [18,D.WIDTH/2,D.WIDTH-18]){
+    const s=C.start(P.load({difficulty}),{practice:roundIndex('trident'),seed:3});
+    const b=boss(s,'trident');
+    b.exposed=b.ragedExposed=true;b.deck=['rage'];
+    s.player.x=x;s.player.y=D.HEIGHT*.82;s.player.safe=0;s.fire=90;
+    C.salvo(s,b);
+    const edge=x>D.WIDTH/2?D.WIDTH-18:18;
+    for(let i=0;i<353;i++){
+      const target=i<168?edge:D.WIDTH/2,dx=target-s.player.x;
+      C.advance(s,1/60,{x:Math.abs(dx)>4?Math.sign(dx):0,y:0});
+    }
+    assert.ok(s.misses===0 && s.uses===0 && b.ventUntil>b.elapsed,difficulty+' '+x);
+  }
+  const {s}=fused('rage',true);
+  s.player.safe=0;C.advance(s,1.15);assert.equal(s.misses,0);
+  C.advance(s,.18);assert.equal(s.misses,1);
+});
 
 test('이전 저장과 음량을 보존하고 난이도별 5개 기록을 중복 없이 정렬한다',()=>{
   const raw={credits:26,bestTime:50,upgrades:{gun:3},operations:{old:1},muted:true,music:41,selectedSuit:'gojo',

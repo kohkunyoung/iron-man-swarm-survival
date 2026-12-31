@@ -4,6 +4,7 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
   const stepTime=1/120;
   const Hunt=window.IronGame.Pursuit;
   const K3=window.IronGame.K3;
+  const Trident=window.IronGame.TridentCombat;
   const Ops=window.IronGame.Operations;
   const heavy=window.IronGame.Onslaught.create({spawn,fire,fan,aim,signal,tankGun,chainGun,auxiliary,deckRun,chinPass,flankPass,payload,burst,fordShot,fordMissiles,sortie});
   const wings=window.IronGame.Formations.create({spawn,fire,aim,fan});
@@ -483,7 +484,7 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
     // Quicker follow-ups only after the previous weapon cycle is finished.
     // The warm-up, target locks, projectiles and decay of live hazards are immutable.
     if(b.rage||b.run||b.cloak||b.turnCut)return;
-    if(!['usa_abrams','usa_f47','trident'].includes(b.def.id))return;
+    if(!['usa_abrams','usa_f47'].includes(b.def.id))return;
     b.timer*=Math.max(.85,1.09-.19*s.rank);
     if((s.loop===1 && (s.rank<.44 || !b.exposed)) || s.enemies.some(e=>e.flight?.escort && !e.dead))return;
     if(b.round%3===1 && !s.hazards.some(h=>h.signature || h.line || h.ordnance))
@@ -758,6 +759,7 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
     // Do not overwrite them with the array produced by filter().
     const released=[];
     s.hazards=s.hazards.filter(h=>{
+      if (h.prism) return Trident.track(s,h,dt);
       if (h.railShot) return K3.track(s,h,dt,fire,crater);
       if (h.orbital) return O.track(s,h,dt);
       if (h.ordnance) return updatePayload(s,h,dt,released);
@@ -1466,6 +1468,7 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
         const j=b.deck.indexOf('thunderclap');
         [b.deck[1],b.deck[j]]=[b.deck[j],b.deck[1]];
       }
+      if(b.def.fusion)return Trident.arrange(b);
       if (b.deck[0]===b.attack) [b.deck[0],b.deck[1]]=[b.deck[1],b.deck[0]];
     }
   }
@@ -2139,6 +2142,11 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
     b.deck=b.deck.filter(move=>move!=='rage');
   }
   function salvo(s,b) {
+    if(b.def.fusion){
+      const move=nextAttack(b);
+      b.round++;
+      return Trident.launch(s,b,move,fire,payload);
+    }
     if(b.def.id==='link_j20'){
       const move=nextAttack(b);
       b.round++;
@@ -2363,14 +2371,17 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
     if (b.def.id==='usa_abrams') trainFlanks(s,b,dt);
     if (b.def.id==='usa_apache') trainChin(s,b,dt);
     if (b.def.id==='usa_ford') trainFord(s,b,dt);
-    if (b.def.country==='USA') field.flush(s,b,dt);
+    if (b.def.country==='USA' || b.def.fusion) field.flush(s,b,dt);
+    if (b.def.fusion) Trident.sync(s,b);
     if (b.def.pattern==='emals') launchDeck(s,b,dt);
     if(s.review)return reviewBoss(s,b);
     if (!b.breakAway && !b.dragon && !b.railCycle && b.timer<=0 && !b.hold && !b.ambush && !b.cloak && !b.run && !b.queue.length && !b.launches?.length) {
       const phaseChange=b.exposed && !b.ragedExposed;
       const due=phaseChange || b.elapsed>=(b.nextRage??(b.mid?9:12));
       const order=b.def.id==='usa_af1' && commandOrder(b);
-      if (b.def.id==='link_j20' && phaseChange)b.deck.unshift('rage');
+      if (b.def.fusion){
+        if(phaseChange || (b.exposed && due && b.sinceRage>=3))b.deck.unshift('rage');
+      }else if (b.def.id==='link_j20' && phaseChange)b.deck.unshift('rage');
       else if (order) b.deck.unshift(order);
       else if (due && !(b.launch<7) &&
           (((b.tempo || b.def.railgun) && phaseChange && b.attack!=='rage') || b.sinceRage>=(phaseChange?2:b.exposed?3:4)))

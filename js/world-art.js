@@ -500,6 +500,7 @@ window.IronGame.WorldArt=(function({Data:D, Arsenal, Stages, Combat, Entrance, U
       return;
     }
     g.save();g.translate(x,y);g.rotate(b.bank||0);
+    if(def.fusion)g.globalAlpha*=window.IronGame.Trident.cloak(b);
     shadow(image,air?12:6,air?37:9,w,h,sea?.38:.52);
     if (sea) wake(g,w,h,time,true,reduced);
     else if (!air) tracks(g,w,h,time,reduced);
@@ -531,7 +532,7 @@ window.IronGame.WorldArt=(function({Data:D, Arsenal, Stages, Combat, Entrance, U
         else scorch(g,x,y,Math.min(15,p.r),time,reduced);
         continue;
       }
-      if (def.country==='USA') continue;
+      if (def.country==='USA' || def.fusion) continue;
       if (def.joint) {station(g,b,p,x,y,time,reduced);continue;}
       if(core) {
         const r=13+2*sin(5*time),c=b.exposed?'#ff7646':'#ffdc69';
