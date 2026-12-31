@@ -710,9 +710,8 @@ window.IronGame = window.IronGame || {};
     }
     if (def.orbital) {
       stopApproach();
-      const cues=def.station?[[0,'beam',.29,.38],[.61,'plate',.21,.64],[1.18,'plate',.21,.82],
-        [1.92,'beam',.23,1.18],[2.48,'beam',.17,1.48]]:
-        [[0,'beam',.34,.57],[.62,'gust',.27,.66],[1.32,'plate',.26,.82],[1.44,'plate',.18,1.15],[2.09,'beam',.21,1.77]];
+      const cues=[[0,'beam',.29,.38],[.61,'plate',.21,.64],[1.18,'plate',.21,.82],
+        [1.92,'beam',.23,1.18],[2.48,'beam',.17,1.48]];
       for (const [at,key,gain,pitch] of cues) {
         const time=at-offset;
         foley(key,gain,pitch*pace,Math.max(0,time/pace),Math.max(0,-time*pitch),'approach');

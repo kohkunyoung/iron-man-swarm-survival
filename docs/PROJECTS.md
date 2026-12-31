@@ -1,6 +1,6 @@
 # 예비 기체와 공개 사업 자료
 
-장비 설계용으로 보관한 43개 프로필의 출처다. 현행 연속 전투에 출현하는 18개 보스는 [게임 규칙](../GDD.md)에 따로 정리했다.
+장비 설계용으로 보관한 43개 프로필의 출처다. 현행 연속 전투에 출현하는 17개 보스는 [게임 규칙](../GDD.md)에 따로 정리했다.
 
 ## 읽는 법
 
@@ -12,7 +12,7 @@
 | 자료 분류 | 중간보스와 근거 | 보스와 근거 | 반영한 내용 |
 |---|---|---|---|
 | 한국 (KOR) | [KSS-III Batch II](<https://www.navaltoday.com/2021/12/31/dsme-kicks-off-construction-of-new-kss-iii-submarine-for-rok-navy/>) · 국내 건조 · navaltoday.com | [KDDX Destroyer](<https://www.janes.com/defence-intelligence-insights/defence-news/industry/south-korea-selects-full-electric-propulsion-for-kddx-destroyers>) · 국내 개발 · janes.com | 장보고-III 배치 II 잠수함의 건조 착수와 한국형 차기 구축함 KDDX의 전기 추진 설계가 근거다. |
-| 미국 (USA) | [FQ-44 Fury](<https://breakingdefense.com/2026/06/air-force-cca-drone-wingman-anduril-general-atomics-selection/>) · 무인기 도입 · breakingdefense.com | [F-47](<https://www.bbc.com/news/articles/cp3y04vxe48o>) · 차세대 개발 · bbc.com | 미 공군의 협동 전투기 사업에 선정된 안두릴 기체와 보잉의 F-47 개발 계약을 골랐다. F-47 형상은 추정이다. |
+| 미국 (USA) | [ISS](<https://www.nasa.gov/international-space-station/>) · 국제우주정거장 · NASA | [F-47](<https://www.bbc.com/news/articles/cp3y04vxe48o>) · 차세대 개발 · bbc.com | ISS의 방어 장비는 게임 속 설정이다. F-47 형상은 추정이다. |
 | 일본 (JPN) | [Aegis System Equipped Vessel](<https://www.overtdefense.com/2022/09/01/japanese-defense-budget-expansion-includes-two-20000-ton-cruisers/>) · 함정 건조 · overtdefense.com | [GCAP Fighter](<https://www.bbc.com/news/uk-63908284>) · 공동 개발 · bbc.com | 이지스 시스템 탑재함 ASEV와 일본·영국·이탈리아의 GCAP를 택했다. GCAP의 전투기 이름은 게임에서 맡은 역할을 나타낸다. |
 | 중국 (CHN) | [Shenyang J-XDS](<https://www.twz.com/air/chinas-mysterious-tailless-stealth-fighter-has-swiveling-wingtips>) · 시험기 관측 · twz.com | [Chengdu J-36](<https://www.janes.com/osint-insights/defence-news/defence/front-view-of-chinese-tailless-stealth-aircraft-hints-at-long-range-strike-role>) · 시험기 관측 · janes.com | 선양과 청두의 무미익 시험기에 관한 공개 사진이 근거다. J-XDS와 J-36은 보도상의 가칭이며 제식명과 배치 일정은 확인되지 않았다. J-20은 공군 보스다. |
 | 러시아 (RUS) | [Su-75 Checkmate](<https://www.forbes.com/sites/davidaxe/2021/07/18/russias-new-fighter-breaks-cover-its-got-stealth-written-all-over-it/>) · 개발 발표 · forbes.com | [Tupolev PAK DA](<https://www.flightglobal.com/fixed-wing/russia-starts-building-first-stealth-bomber-state-media/138569.article>) · 개발 보도 · flightglobal.com | 수호이의 공개 모형과 차세대 폭격기 시제기 관련 보도가 근거다. 실전 배치나 양산 일정은 단정하지 않는다. |

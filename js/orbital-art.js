@@ -1,9 +1,9 @@
 'use strict';
 // The relay pass, combat and gravity turn share a continuous Earth plate.
 // Every lens uses the transform used by the emitter in orbital.js.
-window.IronGame.OrbitalArt=(function({Data:D,Orbital:O,Tactics:T,Stages,Horizon,Entrance,USScenes:US}) {
+window.IronGame.OrbitalArt=(function({Data:D,Orbital:O,Tactics:T,Stages,Horizon,Entrance}) {
   const {light,photo}=Horizon;
-  const {sin,cos,PI}=Math;
+  const {sin,cos}=Math;
   const sat=v=>Math.max(0,Math.min(1,v)),ease=v=>sat(v)**2*(3-2*sat(v));
   const heat='#ff7242',ice='#50eaff';
   function line(g,x,y,a,b,c,n) {
@@ -93,53 +93,6 @@ window.IronGame.OrbitalArt=(function({Data:D,Orbital:O,Tactics:T,Stages,Horizon,
     line(g,-r*.28,r*.43,r*.17,r*.08,'#996b52',1.3);
     g.restore();
   }
-  function hull(g,s,b,t,burn,charge) {
-    const img=Stages.hull('usa_x37b'),w=b.width;
-    if (!img) return;
-    g.save();g.translate(b.x,b.y);g.rotate(b.bank);
-    if (burn>0) {
-      const len=w*burn*.35;
-      const trail=g.createLinearGradient(0,-w*.45,0,-w*.45-len);
-      trail.addColorStop(0,'#fbffff');trail.addColorStop(.35,'#4acfffad');trail.addColorStop(1,'#616bff00');
-      g.fillStyle=trail;g.beginPath();g.moveTo(-w*.042,-w*.454);
-      g.lineTo(-w*.023,-w*.46-len);g.lineTo(w*.023,-w*.46-len);
-      g.lineTo(w*.042,-w*.454);g.closePath();g.fill();
-    }
-    g.drawImage(img,-w/2,-w/2,w,w);
-    Stages.hitTint(g,img,T.hitAlpha(s,b),-w/2,-w/2,w,w);
-    if (burn>0) light(g,0,-w*.457,w*.108,ice,burn,.8);
-    const active=b.parts?US.deployment(b,s.reduced):0,hot=active?heat:ice;
-    if (b.wear) {
-      for (const [x,y,r] of [[.218,-.014,.043],[-.09,.182,.046],[.064,-.26,.037]].slice(0,b.wear))
-        casing(g,x*w,y*w,r*w);
-    }
-    if (active) {
-      const a=active*(s.reduced?.67:.71+.24*sin(t*7));
-      for(const side of [-1,1]) {
-        light(g,side*.05*w,-w*.102,w*.09,heat,a,2.12);
-        light(g,side*.034*w,.012*w,w*.043,heat,active*.58,1.5);
-      }
-      if (b.rage) {
-        const u=active;
-        light(g,0,-w*.038,w*.31,heat,u*.52);
-        light(g,0,-w*.038,w*.61,'#ffc368',u*.8,.046);
-      }
-    }
-    for (let i=0;i<4;i++) {
-      const [dx,dy]=O.slots[i],x=w*dx,y=w*dy,p=b.parts?.[i];
-      if (p?.dead) {casing(g,x,y,w*.056);continue;}
-      const prompt=p && b.queue.find(q=>q.part===p && q.delay<.29);
-      const fired=1-sat((t-(p?.ports[0].shot?.at??-1))/.135);
-      const glow=prompt?1-prompt.delay/.29:i===3?charge:0;
-      light(g,x,y,w*(.054+glow*.054),i<2?'#ff8224':hot,.16+glow*.83);
-      if (fired) {
-        light(g,x,y,w*.142,'#ff7842',fired);
-        light(g,x,y,w*.17,'#ffd68a',fired,.095);
-      }
-      if (p?.flash>0) light(g,x,y,w*.31,'#ffe2bd',sat(p.flash*7));
-    }
-    g.restore();
-  }
   function station(g,s,b,t,offline=false){
     const img=Stages.hull('iss'),w=b.width;
     if(!img)return;
@@ -162,27 +115,15 @@ window.IronGame.OrbitalArt=(function({Data:D,Orbital:O,Tactics:T,Stages,Horizon,
     g.restore();
   }
   function boss(g,s,b) {
-    if(b.def.station)return station(g,s,b,b.elapsed);
-    hull(g,s,b,b.elapsed,s.reduced?.14:.18+.12*sin(4*b.travel),.26);
+    station(g,s,b,b.elapsed);
   }
   function approach(g,s) {
     sky(g,s);
-    const t=s.clock,u=ease(t/2.74),f=ease((t-.59)/2.78),b=O.pose(0);
-    const w=D.WIDTH,h=D.HEIGHT;
-    if(s.waveSeed==='iss'){
-      const ship=O.pose(0,true),k=1-ease(t/3.14);
-      ship.y-=(ship.y+ship.width*.41)*k;
-      ship.x-=w*.24*k;ship.bank=-.39*k;ship.width*=1-.26*k;
-      station(g,s,ship,t);
-      Entrance.nameplate(g,s,w,h*.55,ease((t-.77)/.43));
-      return;
-    }
-    b.x+=w*.27*(1-u);b.y-=h*.28*(1-u);
-    b.width*=.105+.895*u;b.bank=.82*(1-u);
-    if (!s.reduced) light(g,b.x,b.y,b.width*.89,ice,1-u,.54);
-    hull(g,s,b,t,(1-u)*.91+.18,.55*f);
-    const glint=ease(t/.54)*(1-ease((t-.71)/.87));
-    if (!s.reduced) light(g,b.x,b.y,b.width*1.53,'#fff8cc',glint,.047);
+    const t=s.clock,w=D.WIDTH,h=D.HEIGHT;
+    const ship=O.pose(0),k=1-ease(t/3.14);
+    ship.y-=(ship.y+ship.width*.41)*k;
+    ship.x-=w*.24*k;ship.bank=-.39*k;ship.width*=1-.26*k;
+    station(g,s,ship,t);
     Entrance.nameplate(g,s,w,h*.55,ease((t-.77)/.43));
   }
   function fragments(g,x,y,r,u,reduced) {
@@ -199,35 +140,13 @@ window.IronGame.OrbitalArt=(function({Data:D,Orbital:O,Tactics:T,Stages,Horizon,
     g.restore();
   }
   function fall(g,s,b,t) {
-    if(b.def.station){
-      // The disabled truss tumbles out of the flight path. Only the four
-      // defense modules rupture, with no atmospheric fire trail.
-      const k=ease(t/1.48),w=b.width;
-      g.save();g.translate(b.x,b.y-k*(b.y+w*.47));g.rotate(b.bank+(s.reduced?0:.33*k));
-      station(g,s,{...b,x:0,y:0,bank:0},t,true);
-      O.truss.forEach(([x,y],i)=>fragments(g,x*w,y*w,w*(i===3?.57:.32),(t-i*.19)/.68,s.reduced));
-      g.restore();return;
-    }
-    const img=Stages.hull('usa_x37b'),w=b.width,k=ease((t-.12)/1.22),roll=s.reduced?0:k*.66*(b.roll||1);
-    if (!img) return;
-    g.save();g.translate(b.x+roll*w*.19,b.y+k*62);g.rotate(b.bank+roll);
-    const split=ease((t-.53)/.88);
-    // Two wings shear outward from the bay before the chassis breaks up.
-    for (const side of [-1,0,1]) {
-      g.save();g.globalAlpha=1-ease((t-.86)/.52);
-      g.translate(side*w*.32*split,side===0?0:w*.17*split);g.rotate(side*.78*split);
-      const edge=w*.124;
-      g.beginPath();g.rect(side===1?edge:side===0?-edge:-w/2,-w/2,side===0?2*edge:w/2-edge,w);g.clip();
-      g.drawImage(img,-w/2,-w/2,w,w);
-      for (const p of b.parts) if (p.dead && p.index<3) {
-        const [x,y]=O.slots[p.index];casing(g,x*w,y*w,w*.056);
-      }
-      g.restore();
-    }
-    for (const [x,y,r,start] of [[0,-.04,.38,0],[-.155,.045,.32,.25],[.155,.045,.39,.43],[0,-.15,.54,.62],[0,0,.93,.88]])
-      fragments(g,x*w,y*w,r*w,(t-start)/.6,s.reduced);
+    // The disabled truss tumbles out of the flight path. Only the four
+    // defense modules rupture, with no atmospheric fire trail.
+    const k=ease(t/1.48),w=b.width;
+    g.save();g.translate(b.x,b.y-k*(b.y+w*.47));g.rotate(b.bank+(s.reduced?0:.33*k));
+    station(g,s,{...b,x:0,y:0,bank:0},t,true);
+    O.truss.forEach(([x,y],i)=>fragments(g,x*w,y*w,w*(i===3?.57:.32),(t-i*.19)/.68,s.reduced));
     g.restore();
-    Horizon.breakup(g,s,b,t);
   }
   return {sky,approach,satellite,links,boss,fall,fragments};
 })(window.IronGame);

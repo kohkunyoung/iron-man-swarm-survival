@@ -5,7 +5,7 @@
 (function (D) {
   const titles=['ARMY','NAVY','AIR FORCE','FINAL'];
   const fleet={
-    usa_x37b:'spaceplane',
+    iss:'spaceplane',
     // Single images inherited from the original game.
     kor_aegis:'destroyer', jpn_izumo:'carrier', jpn_asev:'destroyer', chn_sichuan:'carrier',
     chn_fujian:'carrier', rus_nakhimov:'destroyer', eur_pang:'carrier', isr_saar:'destroyer',
@@ -43,7 +43,7 @@
   sheet('v16_','jet jet jet jet jet jet jet jet jet jet jet jet jet jet jet jet');
   sheet('v17_','jet jet jet jet jet jet jet jet jet jet jet jet jet jet jet jet');
   const arms={
-    orbiter:'Optical payload bay',
+    station:'Truss optics · CubeSat bay',
     bracer:'Staggered cannons',flak:'Airburst shells',salvos:'Ripple rockets',scout:'Flanking patrol',
     sonar:'Sonar mines',wake:'Wake torpedoes',vls:'Bow launch',squadron:'Flying wedge',
     bank:'Banking pass',rotary:'Rotor sweep',cluster:'Cluster bombs',scissors:'Scissor turn',
@@ -117,7 +117,7 @@
   const moveNames={
     hammerhead:'Hammerhead',flechette:'Airburst',crossWake:'Crossing wakes',
     deckTrap:'Air cover',echoPass:'Missile feint',forkBomb:'Split salvo',
-    orbit:'Hunter orbit',relayBeam:'Relay lance',diamondBreak:'Diamond break',
+    relayBeam:'Relay lance',diamondBreak:'Diamond break',
     wingLock:'Pincer escort',thunderRun:'Guns sweep',lastDirective:'Last intercept',
     honorGuard:'Close escort',engineWash:'Scissor strafe',redline:'Crossing patrol',
     starfall:'Rolling intercept',skyNet:'Missile screen',salute:'Twin gun pass',
@@ -137,7 +137,6 @@
     if (def.id==='link_j20') return 'dragon';
     if (def.id==='link_rafale') return 'convoy';
     if (def.raid && !def.joint) return def.pattern;
-    if (def.id==='usa_fury') return 'swarm';
     if (def.id==='usa_af1') return 'eagle';
     if (def.id==='usa_f47') return 'prism';
     if (def.id==='usa_ford') return 'ramSalvo';
@@ -156,9 +155,8 @@
   const fullFire={
     trident:'Three-body lock',vortex:'Vector reversal',
     convoy:'Convoy screen',
-    orbiter:'Solar eclipse',
     recon:'Mach three exposure', blackout:'Eclipse cascade',
-    swarm:'Drone relay', eagle:'Eagle storm', prism:'Prism lattice', ramSalvo:'Fleet defense', rails:'Triple catapult', trench:'Deep-water rupture',
+    eagle:'Eagle storm', prism:'Prism lattice', ramSalvo:'Fleet defense', rails:'Triple catapult', trench:'Deep-water rupture',
     flight:'All decks launch', broadside:'Rolling broadside', howitzer:'Siege cannon',flak:'Skyburst',
     battery:'Saturation volley',rotor:'Cyclone strike',carpet:'Fire corridor',phantom:'Phantom cross',break:'Sonic break'
   };
@@ -166,8 +164,6 @@
   D.FLIGHT_PLANS={
     iss:{curtain:'Twin light curtains',relay:'Relay cascade',deployment:'Satellite deployment',
       parallax:'Parallax sweep',equinox:'Equinox crossing'},
-    usa_x37b:{iris:'Rotating aperture',shear:'Crossed vectors',scan:'Ground track',
-      seed:'CubeSat train',gate:'Narrow pass',pulse:'Pulse echo'},
     usa_blackbird:{snapshots:'Double exposure',parallax:'Parallax',sideLook:'Side-looking radar',
       lineScan:'Strip mapping',sunRun:'Mach dash',doublePrint:'Ghost image'},
     usa_nighthawk:{paveway:'Paveway',scissorsDrop:'Crossing shadows',skipBomb:'Stepping stones',
@@ -178,7 +174,6 @@
     usa_ford:{cyclic:'Cyclic operations',pointDefense:'Point defense'},
     usa_raptor_mid:{crank:'Crank and drag',tailChase:'High-alpha break'},
     usa_raider:{offset:'Offset release',glider:'Glide corridor'},
-    usa_fury:{bait:'Decoy switch',wolfpack:'Wolf pack'},
     usa_f47:{picket:'Forward picket',wingNet:'Loyal wingmen'},
     usa_af1:{countermeasures:'Relief patrol',motorcade:'Airborne motorcade'}
   };
@@ -192,7 +187,6 @@
     usa_raptor_mid:'Internal missiles · M61A2',
     usa_blackbird:'Recon · F-16 cover',
     usa_nighthawk:'Two internal guided bombs',usa_raider:'Stealth strike · Simulated bays',
-    usa_fury:'Concept · Drone formation',usa_x37b:'Fictional armed test vehicle',
     link_rafale:'Air-to-air missiles · 30 mm',trident:'Triad · Fictional fusion',
     usa_f47:'Concept · Drone control',usa_af1:'VC-25A · F-16 / F-22 cover'
   };
@@ -217,7 +211,6 @@
     if (description) return description;
     if (key==='rage' && def.id==='usa_raptor_mid') return 'Rear ambush';
     if (key==='rage') return fullFire[D.rageProfile(def)];
-    if (def.id==='usa_fury' && key!=='orbit') return {escort:'Paired intercept',helix:'Double helix',scissors:'Scissor pass'}[key];
     if(def.pattern==='emals') return {relay:'Launch sequence',scissors:'Crossing flights',scramble:'Flight scramble',lattice:'Parallel launch',stagger:'Alternating launches',gunline:'Sponson fire'}[key];
     if (key==='breach') return D.DIVES[def.hull].name;
     if(def.world && key==='scissors') return 'Scissor turn';
@@ -256,7 +249,7 @@
         const id=ref || oldArt[hull] || art+'_'+['army','navy','air','final'][i]+(isMid?'_mid':'');
         const kind=fleet[hull], medium=D.medium(kind);
         const baseHP=hp || (isMid?[5800,7100,8150,9950]:[8000,11100,13800,18500])[i];
-        const special=us && !['usa_raptor','p0'].includes(hull);
+        const special=us && hull!=='usa_raptor';
         const def=D.BOSSES[id]={id,name:label,hull,pattern,kind,medium,index:serial++,branch:i,mid:isMid,
           hp:baseHP*D.BOSS_SCALE,arms:arms[pattern],country:code,world:!special && pattern!=='emals'};
         if (!kind || !def.arms) throw Error('Invalid weapon data for '+id);
@@ -265,7 +258,7 @@
       const midboss=build(mid,true), boss=build(main,false);
       map.bosses.push(boss);
       const intro=us?[3.2,4,5.5,0][i]:[3.15,3.7,3.28,4.15][i];
-      const midIntro=us?[3.2,4.6,2.9,3.2][i]:[2.6,3.05,2.68,3][i];
+      const midIntro=us?[3.2,4.6,2.9,3.8][i]:[2.6,3.05,2.68,3][i];
       D.BOSSES[midboss].intro=midIntro;
       D.BOSSES[boss].intro=intro;
       const crossing=crossings[code]?.includes(i);
@@ -289,7 +282,7 @@
     ['Kyushu Range','a5 a7 w8',['AH-64D Apache Longbow','usa_apache','longbow','usa_apache'],['M1A2 Abrams SEPv3','usa_abrams','cannon','usa_abrams',11000]],
     ['Sasebo Roads','f6 j1 j3',['Virginia-class Submarine','usa_sub','virginia','usa_sub',8000],['USS Gerald R. Ford','usa_ford','carrier','usa_ford',14500]],
     ['Kuril Approach','j0 r14 w0',['F-22A Raptor','usa_raptor','hunt','usa_raptor_mid',12500],['B-21 Raider','usa_raider','pincer','usa_raider',17000]],
-    ['Stratosphere','w0 r14 p0',['YFQ-44A Fury','p0','escort','usa_fury',9400],['F-47','usa_f47','sentinel','usa_f47',20500]]);
+    ['Stratosphere','w0 r14 usa_valkyrie',['ISS','iss','station','iss'],['F-47','usa_f47','sentinel','usa_f47',20500]]);
   register('JPN','Japan','Asia',4,'Type 16 · Mogami · F-2A · P-3C',
     ['Yoshino Gorge','a7 a5 r3',['Type 16 MCV','v2_5','rake'],['Type 10','a3','barrage']],
     ['Tokyo Bay','f4 f0 r2',['JS Maya','v11_14','aegis'],['JS Izumo','v6_7','escort','jpn_izumo']],
@@ -507,9 +500,7 @@
     D.BOSSES[id]={id,name,hull:id,pattern,arms:arms[pattern],kind:fleet[id],medium:'air',branch:2,
       index:serial++,country:'USA',world:false,mid:true,raid:true,hp:hp*D.BOSS_SCALE,intro};
   }
-  D.BOSSES.usa_x37b={id:'usa_x37b',name:'X-37B',hull:'usa_x37b',
-    pattern:'orbiter',arms:arms.orbiter,kind:'spaceplane',medium:'air',branch:3,
-    index:serial++,country:'USA',world:false,mid:true,raid:true,orbital:true,hp:18700*D.BOSS_SCALE,intro:3.6};
+  serial++; // Keep later hull indices stable across the retired orbital slot.
   // The historic USA save slot is the continuous flight. Do not mutate the
   // reserve rosters to stage an encounter, or change their saved indices.
   const crossingsInFlight=[
@@ -546,9 +537,8 @@
     mid:false,raid:true,railgun:true,hp:54000,intro:3.45,
     moves:['railShot','bracketFire','crossLock','splitDart','doubleTap','outrider','thunderclap'],
     siegeMoves:['crossfire','shatter','siege']};
-  fleet.iss='spaceplane';
-  D.BOSSES.iss={...D.BOSSES.usa_x37b,id:'iss',name:'ISS',hull:'iss',station:true,
-    index:serial++,hp:116000,intro:3.8,arms:'Truss optics · CubeSat bay'};
+  // Preserve the station's original movement and audio seed.
+  Object.assign(D.BOSSES.iss,{station:true,raid:true,orbital:true,index:serial++,hp:116000,intro:3.8});
   fleet.felon='jet';
   D.BOSSES.link_su57={id:'link_su57',name:'Su-57 Felon',hull:'felon',kind:'jet',medium:'air',
     pattern:'hunt',arms:arms.hunt,moves:['cobra','crank','splitS'],

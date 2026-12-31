@@ -18,13 +18,12 @@ window.IronGame.Stages = (function () {
     link_j20:'art/link_j20.webp',
     link_sub:'art/link_sub.webp',link_corvette:'art/link_corvette.webp',link_lander:'art/link_lander.webp',
     link_rafale:'art/link_rafale.webp',
-    usa_fury:'art/usa_fury.webp',
     usa_zone00:'art/usa_zone00.webp', usa_zone01:'art/usa_zone01.webp',
     usa_zone02:'art/usa_zone02.webp', usa_zone03:'art/usa_zone03.webp',
     usa_zone10:'art/usa_zone10.webp', usa_zone11:'art/usa_zone11.webp',
     usa_zone12:'art/usa_zone12.webp', usa_shores:'art/usa_shores.webp',
      usa_cape:'art/usa_cape.webp', usa_estuary:'art/usa_estuary.webp',
-    usa_terminator:'art/usa_terminator.webp',iss:'art/iss.webp',usa_x37b:'art/usa_x37b.webp',usa_orbitals:'art/usa_orbitals.webp',
+    usa_terminator:'art/usa_terminator.webp',iss:'art/iss.webp',usa_orbitals:'art/usa_orbitals.webp',
     usa_dawn:'art/usa_dawn.webp', usa_orbit:'art/usa_orbit.webp',
     titleA:'art/title-a.webp', titleB:'art/title-b.webp', titleC:'art/title-c.webp',
     akainuPortrait:'art/roster/akainu-portrait.webp',
@@ -167,7 +166,7 @@ window.IronGame.Stages = (function () {
     ['usa_shores','usa_clouds'],
     ['usa_clouds'],
     ['usa_clouds','usa_cape','usa_towers','usa_estuary'],
-    ['usa_cape','usa_clouds','usa_terminator','usa_orbitals','usa_x37b']
+    ['usa_cape','usa_clouds','usa_terminator','usa_orbitals']
   ];
   const usAssets=[
     ['k3Wing','usa_units','usa_stryker','usa_bradley','usa_af1','usa_raptor'],
@@ -176,7 +175,7 @@ window.IronGame.Stages = (function () {
     ['usa_units','usa_raptor','usa_valkyrie','usa_f117','usa_f47_escort','usa_af1','usa_clouds','usa_hatch','usa_blue_angel']
   ];
   function fileFor(id) {
-    const key=id==='usa_fury'?id:D.BOSSES[id]?.hull || id;
+    const key=D.BOSSES[id]?.hull || id;
     const entry=window.IronGame.Atlas?.[key];
     return charts.get(key)?.sheet || (entry?'sheet_'+entry.sheet:key);
   }
@@ -251,7 +250,7 @@ window.IronGame.Stages = (function () {
     if(index===3)for(const key of ['usa_orbit','usa_zone03','usa_dawn','usa_sky','usa_terminator'])keys.add(key);
     if(first==='trident')for(const key of ['tridentFrame','felon','link_j20','usa_raptor'])keys.add(key);
     if(first==='usa_f47')keys.add(suit+'Reaction');
-    if(first==='usa_x37b'||first==='iss')keys.add('usa_orbitals');
+    if(first==='iss')keys.add('usa_orbitals');
     if(first)keys.add(fileFor(first));
     const total=keys.size+1;
     let done=0;
@@ -276,7 +275,7 @@ window.IronGame.Stages = (function () {
     prepare(map,sector,suit,chart);
     const reserve=decoded('usa_reserve').catch(()=>{
       if (signal.aborted) throw Error('Cancelled');
-      return Promise.all([...usAssets[index],...(index===3?['usa_x37b','usa_orbitals']:[]),'usa_cargo', sector.midboss,sector.boss]
+      return Promise.all([...usAssets[index],'usa_cargo', sector.midboss,sector.boss]
         .map(fileFor).filter(k=>!keys.has(k)).map(decoded));
     });
     const imagesReady=[...keys].map(decoded).concat(reserve);
@@ -361,11 +360,11 @@ window.IronGame.Stages = (function () {
     usa_f117:[360,352],usa_valkyrie:[360,350],usa_raptor:[592,800],usa_f47_escort:[448,303],
     flights:[864,576],battery:[1536,1024],fordGun:[384,384],
     usa_apache:[512,768],usa_abrams:[254,393],usa_sub:[300,630],usa_ford:[1561,1008],
-    usa_raider:[895,240],usa_fury:[398,507],usa_f47:[1180,590],usa_af1:[820,820],
+    usa_raider:[895,240],usa_f47:[1180,590],usa_af1:[820,820],
     n3:[114,347],n5:[108,338],n12:[118,357],usa_towers:[768,384],
     usa_blue_angel:[360,360],usa_mounts:[648,1296],usa_blackbird:[480,720],usa_nighthawk:[576,576],
     usa_hatch:[512,512],usa_liveries:[576,576],usa_motion:[640,640],
-    usa_orbitals:[960,960],iss:[1000,500],usa_x37b:[760,760]
+    usa_orbitals:[960,960],iss:[1000,500]
   };
   const reserveKeys=Object.keys(reserveSizes);
   function reserve(key) {
@@ -382,7 +381,7 @@ window.IronGame.Stages = (function () {
     return tile;
   }
   function hull(id) {
-    const key=id==='usa_fury'?id:D.BOSSES[id]?.hull || id;
+    const key=D.BOSSES[id]?.hull || id;
     if (sprites.has(key)) return sprites.get(key);
     const chart=charts.get(key);
     if (chart) {

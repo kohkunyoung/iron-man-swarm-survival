@@ -4,7 +4,7 @@
 window.IronGame.Radar=(function({Data:D,Audio:A}){
   const tiers={
     felon:1, usa_valkyrie:1, valkyrie:1, f35c:1, f117:1,
-    link_j20:2, usa_nighthawk:2, raptor:2, usa_fury:2,
+    link_j20:2, usa_nighthawk:2, raptor:2,
     usa_raptor:3, usa_f47:3, usa_raider:3
   };
   const dwell=[0,8,6,5], interval=.42;

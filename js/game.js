@@ -160,7 +160,7 @@ window.IronGame.Game=(function({Data:D,Progression:P,Combat:C,Director,Score,Abi
   function selectedPoint(){return save.checkpoints[save.difficulty][dom.checkpoint.value];}
   function previewPoint(){
     const point=selectedPoint(),def=D.BOSSES[point.after];
-    dom.clearedHull.src=Stages.paths[def.railgun?'k3Preview':def.id==='usa_fury'?def.id:def.hull];
+    dom.clearedHull.src=Stages.paths[def.railgun?'k3Preview':def.hull];
     dom.loadout.replaceChildren(table([
       [D.DIFFICULTIES[save.difficulty].name,waveLabel(P.destination(point))],
       ['Loadout','P '+point.power+'  /  '+point.sp+' SP']
@@ -213,13 +213,13 @@ window.IronGame.Game=(function({Data:D,Progression:P,Combat:C,Director,Score,Abi
     if(delta)A.scroll();
     training=(training+delta+rounds.length)%rounds.length;
     const def=D.BOSSES[rounds[training].id];
-    dom.target.src=Stages.paths[def.railgun?'k3Preview':def.id==='usa_fury'?def.id:def.hull];
+    dom.target.src=Stages.paths[def.railgun?'k3Preview':def.hull];
     set(dom.armament,D.EQUIPMENT[def.id]);
     set(dom.ordinal,'BOSS '+String(training+1).padStart(2,'0')+' / '+rounds.length);
     set(dom.opponent,def.fusion?'TRIAD → TRIDENT':def.name);
   }
   const waveNo=i=>String(i+1).padStart(2,'0');
-  const waveName=id=>callSigns[id]||({link_maya:'JS MAYA',usa_x37b:'X-37B',link_rafale:'RAFALE',
+  const waveName=id=>callSigns[id]||({link_maya:'JS MAYA',link_rafale:'RAFALE',
     trident:'TRIAD',usa_f47:'F-47'})[id]||D.BOSSES[id].name;
   function freshSeed(previous){
     const n=Math.floor(Math.random()*900000)+100000;
@@ -482,7 +482,7 @@ window.IronGame.Game=(function({Data:D,Progression:P,Combat:C,Director,Score,Abi
   const callSigns={link_su57:"Su-57",iss:"ISS",kor_k3:'K3',usa_apache:'APACHE',usa_abrams:'ABRAMS',usa_sub:'VIRGINIA',
     link_j20:'J-20',usa_ford:'USS FORD',usa_raptor_mid:'F-22A',
     usa_blackbird:'SR-71',usa_nighthawk:'F-117',usa_raider:'B-21',
-    usa_fury:'YFQ-44A',usa_af1:'AF ONE'};
+    usa_af1:'AF ONE'};
   let tracked=null,trail=1,trailTime=0;
   function bossMeter(){
     const b=s.boss,box=dom.bossHp;

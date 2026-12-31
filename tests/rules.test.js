@@ -1199,10 +1199,10 @@ test('미국에서 키자루가 사라지면 마지막 목격 위치를 향해 �
   assert.ok(s.hitStop?.fall && e.age>.31 && e.muzzle && s.bullets.length>0);
 });
 
-test('미국 신규 공격 9종은 각기 다른 무장·기동과 명중 규칙을 사용한다',()=>{
+test('미국 신규 공격 8종은 각기 다른 무장·기동과 명중 규칙을 사용한다',()=>{
   const ids=R.rounds.map(r=>r.id);
-  const moves=['hammerhead','flechette','crossWake','deckTrap','echoPass','forkBomb','orbit','relayBeam','diamondBreak'];
-  assert.equal(new Set(ids).size,19);
+  const moves=['hammerhead','flechette','crossWake','deckTrap','echoPass','forkBomb','relayBeam','diamondBreak'];
+  assert.equal(new Set(ids).size,17);
   for (const [i,id] of ids.filter(id=>!D.BOSSES[id].raid).entries()) {
     const s=fresh('kizaru',1), b=boss(s,id),move=moves[i];
     s.fire=s.player.safe=30;b.deck=[move];
@@ -1254,15 +1254,6 @@ test('미국 신규 공격 9종은 각기 다른 무장·기동과 명중 규칙
         assert.ok(s.hazards.some(h=>h.fired && h.child));
         assert.ok(s.effects.some(f=>f.kind==='raidImpact'));
         break;
-      case 'orbit': {
-        C.advance(s,.95);
-        const pair=s.enemies.filter(e=>e.orbit);
-        assert.equal(pair.length,2);
-        const sign=Math.sign(pair[0].x-pair[1].x);
-        C.advance(s,1.05);
-        assert.equal(Math.sign(pair[0].x-pair[1].x),-sign);
-        break;
-      }
       case 'relayBeam': {
         C.advance(s,Math.max(...s.hazards.filter(h=>h.reflector).map(h=>h.warn))+.08);
         const [a,b]=s.hazards.filter(h=>h.reflector);
@@ -1624,9 +1615,9 @@ test('이전 저장과 음량을 보존하고 난이도별 5개 기록을 중복
   assert.deepEqual(loaded.arcade.overload,[]);
 });
 
-test('19개 훈련은 축약 등장에서도 실제 부위와 공격 목록을 가진다. 점수는 기록하지 않는다',()=>{
+test('17개 훈련은 축약 등장에서도 실제 부위와 공격 목록을 가진다. 점수는 기록하지 않는다',()=>{
   const save=P.load({cutIns:false});
-  assert.equal(new Set(R.rounds.map(r=>r.id)).size,19);
+  assert.equal(new Set(R.rounds.map(r=>r.id)).size,17);
   for (let practice=0;practice<R.rounds.length;practice++) {
     const s=C.start(save,{practice,seed:127});
     assert.equal(s.sp,150);
@@ -2001,7 +1992,7 @@ test('Every boss opens the next wave, including orbit and loop rollover',()=>{
     assert.deepEqual([t.round,t.loop,t.sortie,t.phase,t.practice,t.continued],[next,next?1:2,next?11:0,'wave',false,true]);
     assert.deepEqual([t.lives,t.power,t.sp,t.elapsed,t.score,t.cleared],[3,8,77,0,0,0]);
     if(t.waveSeed==='usa_nighthawk')assert.equal(t.night,1);
-    if(t.waveSeed==='usa_x37b')assert.ok(t.space);
+    if(t.waveSeed==='iss')assert.ok(t.space);
     C.advance(t,.15);
     assert.ok(t.elapsed>0);
   }
@@ -2097,7 +2088,7 @@ test('Virginia always starts submerged, even with short intros, in review or on 
 });
 
 test('실전 보스 전부의 장비를 표시하고 실존 기체는 일반전과 광폭에서 빔을 쓰지 않는다',()=>{
-  const concepts=new Set(['usa_fury','usa_f47','usa_x37b','iss','trident']);
+  const concepts=new Set(['usa_f47','iss','trident']);
   for(const {id} of R.rounds){
     assert.ok(D.EQUIPMENT[id],id);
     if(concepts.has(id))continue;
@@ -2724,22 +2715,43 @@ test('Su-57 단독전은 내부 무장 두 곳에서 경로를 예고하고 광�
   assert.equal(b.queue.length,9);
 });
 
-test('ISS에서 X-37B로 넘어갈 때 궤도 배경 시계는 이어지고 새 편대가 출현한다',()=>{
-  const s=C.start(P.load({}),{checkpoint:{after:'usa_fury',power:8,loop:1,sp:20,sortie:1}});
+test('B-21 → ISS → Rafale keeps the orbital wave and blends into dawn after the station falls',()=>{
+  assert.deepEqual(R.rounds.slice(10,13).map(r=>r.id),['usa_raider','iss','link_rafale']);
+  const s=C.start(P.load({}),{checkpoint:{after:'usa_raider',power:8,loop:1,sp:20,sortie:1}});
   s.fire=s.player.safe=80;
   assert.equal(s.waveSeed,'iss');
+  assert.equal(s.space.passes.length,15);
   C.advance(s,32);
   const {time,origin}=s.space;
   assert.equal(s.boss.def.id,'iss');
   T.hit(s,s.boss.parts[3],1e7);T.hit(s,s.boss.parts[3],1e7);
   C.advance(s,2.41);
-  assert.equal(s.waveSeed,'usa_x37b');
-  assert.equal(s.space.origin,origin);
-  assert.ok(s.space.time>time && s.space.age<1 && s.space.cursor>0);
-  assert.ok(!s.blend && s.enemies.some(e=>e.orbital==='elytra'));
+  assert.equal(s.waveSeed,'link_rafale');
+  assert.equal(s.blend.old.space.origin,origin);
+  assert.ok(s.blend.old.space.exit>=time && !s.space && s.aloft);
+  C.advance(s,3.26);
+  assert.ok(!s.blend && s.enemies.length);
 });
 
-test('wave drills play the real formations, including both orbital passes, then stop before the boss',()=>{
+test('Retired Fury and X-37B checkpoints recover the next playable wave with the latest gear',()=>{
+  for(const [id,after,next] of [['usa_fury','usa_raider','iss'],['usa_x37b','iss','link_rafale']]){
+    assert.ok(!D.BOSSES[id] && !D.FLIGHT_PLANS[id] && !D.EQUIPMENT[id]);
+    for(const difficulty of Object.keys(D.DIFFICULTIES)){
+      const retired={after:id,loop:2,sortie:5,power:8,sp:82};
+      for(const loop of [1,2,3]){
+        const prior={...retired,after,loop,power:5,sp:43};
+        const save=P.load({version:'12.9.3',difficulty,checkpoints:{[difficulty]:{[id]:retired,[after]:prior}}});
+        const points=P.unlocked(save),gear=loop>2?prior:retired;
+        assert.deepEqual(points,[{...gear,after}]);
+        assert.deepEqual(P.unlocked(P.load(JSON.parse(JSON.stringify(save)))),points);
+        const s=C.start(save,{checkpoint:points[0]});
+        assert.deepEqual([s.waveSeed,s.loop,s.power,s.sp,s.sortie],[next,gear.loop,gear.power,gear.sp,gear.sortie]);
+      }
+    }
+  }
+});
+
+test('wave drills play the real formations, including the ISS orbital pass, then stop before the boss',()=>{
   for(const difficulty of Object.keys(D.DIFFICULTIES)){
     const save=P.load({difficulty}),snapshot=JSON.stringify(save);
     for(const [practice,round] of R.rounds.entries()){
@@ -2908,12 +2920,12 @@ test('호넷 격파 기록은 랩터 다음 SR-71 추격전으로 이어지고 �
   }
 });
 
-test('17 F-47 flyby precedes 18 Triad and 19 Air Force One in drills and continuous flight',()=>{
+test('15 F-47 flyby precedes 16 Triad and 17 Air Force One in drills and continuous flight',()=>{
   const ids=['usa_f47','trident','usa_af1'];
-  assert.deepEqual(R.rounds.slice(16).map(r=>r.id),ids);
+  assert.deepEqual(R.rounds.slice(14).map(r=>r.id),ids);
   const save=P.load({});
   for(const [n,id] of ids.entries()){
-    const practice=n+16;
+    const practice=n+14;
     for(const opts of [{practice},{review:{stop:practice*2+1,single:true}},
       {practice,waveDrill:{seed:12345,power:9,sp:20}}]){
       const s=C.start(save,opts);

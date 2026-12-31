@@ -11,7 +11,7 @@ window.IronGame.Onslaught=(function({Data:D,Audio:A,Tactics:T}) {
     [[.12,.73],[.27,.61],[.42,.49],[.58,.86],[.73,.74],[.88,.62]],
     [[.5,.46],[.85,.54],[.85,.8],[.5,.91],[.15,.8],[.15,.54]]
   ];
-  function create({spawn,fire,fan,aim,signal,tankGun,chainGun,auxiliary,furyLaunch,deckRun,chinPass,flankPass,payload,burst,fordShot,fordMissiles,sortie}) {
+  function create({spawn,fire,fan,aim,signal,tankGun,chainGun,auxiliary,deckRun,chinPass,flankPass,payload,burst,fordShot,fordMissiles,sortie}) {
     function start(s,b,type,port,x,y,warn,r,extras) {
       const line=['light','ion'].includes(type), duration=line?.44:type==='shell'?.37:.29;
       const heavy=type==='shell', from=heavy && b.def.id==='usa_abrams'?tankGun(b):extras?.origin || port;
@@ -163,20 +163,6 @@ window.IronGame.Onslaught=(function({Data:D,Audio:A,Tactics:T}) {
             mark('rocket',port(j),flip(u),.55+.28*Math.sin(u*Math.PI),1.09+j*.226,55,{bend:dir*62});
           }
           break;
-        case 'swarm': {
-          // A formation of interceptable remotes replaces the generic
-          // six-marker airstrike. Hot rails are vulnerable during launch.
-          for (const p of mounts) for (let j=0;j<2;j++)
-            b.queue.push({part:p,delay:.26+j*.73+p.index*.14,emit:()=>furyLaunch(s,p,j,true)});
-          for (let j=0;j<3;j++) {
-            mark('intercept',core,flip(.23+j*.27),j===1?py:.7,1.25+.59*j,51,{bend:dir*(j-1)*74});
-            b.queue.push({part:core,delay:.55+j*.82,emit:()=>{
-              fan(s,core,mounts.length?5:9,195,.154,aim(s,core),'cross');
-              A.signature('barrage');
-            }});
-          }
-          break;
-        }
         case 'phantom':
           for(let j=0;j<3;j++)for(let k=0;k<2;k++)
             mark('intercept',port(k),k?.85-j*.31:.15+j*.31,.5+j*.176,1.06+.53*j+.09*k,59,{bend:k?-58:58});
@@ -242,15 +228,6 @@ window.IronGame.Onslaught=(function({Data:D,Audio:A,Tactics:T}) {
             fan(s,core,hard?7:5,242,.119,aim(s,core),'cross');
             A.signature('intercept');
           });
-          break;
-        case 'swarm':
-          // The remotes fly out as the inboard rails braid inward.
-          for (let j=0;j<(hard?8:6);j++) for (const [i,o] of inner.ports.entries())
-            volley(inner,o,1.47+.136*j,()=>{
-              const a=down+(i?1:-1)*dir*.63*Math.cos(j*.56);
-              fire(s,o,a,187+5*j,'cross');
-              if (!i && j%3===0) A.signature('pulse');
-            });
           break;
         case 'prism':
           // The outboard emitters are still on their own charge clock.
@@ -468,24 +445,6 @@ window.IronGame.Onslaught=(function({Data:D,Audio:A,Tactics:T}) {
             if (hard && i===rows-1 && d===dir || drift && !i) h.fragments=10;
           }
           b.timer=3.76;A.playEnemyLockOn();break;
-        }
-        case 'bait':
-        case 'wolfpack': {
-          const split=move==='bait';
-          b.turn={time:0,dir,cross:split};
-          for (const [i,p] of sides.entries()) {
-            at(p,.23+i*(split?.83:.18),()=>furyLaunch(s,p,i,split));
-            if (!split || hard) at(p,1.55+i*.24,()=>furyLaunch(s,p,1-i,true));
-          }
-          burst(b,core,split?4:5,.406,j=>{
-            if (split && j%2) {
-              for(const d of [-1,1]) rocket(core,aim(s,core)+d*.67,207,.72);
-            } else {
-              fan(s,core,hard?7:5,238,.14,aim(s,core)+(split?0:dir*(.46-.21*j)),'cross');
-              A.signature('pulse');
-            }
-          },.4);
-          b.timer=3.85;break;
         }
         case 'picket':
         case 'wingNet': {

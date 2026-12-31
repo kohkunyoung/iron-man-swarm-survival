@@ -2056,7 +2056,6 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance,Ordnance,Tactics:T}) 
     usa_ford:       [[74,469,301,294,223,727],[56,483,337,279,224,644]],
     usa_raptor_mid: [[461,464,333,320,627,752],[476,443,302,350,605,714]],
     usa_raider:     [[832,490,411,263,1004,694],[850,508,386,237,1008,728]],
-    usa_fury:       [[81,855,278,356,223,1194],[98,847,250,367,224,1075]],
     usa_f47:        [[426,885,402,311,627,1126],[450,862,351,348,628,1140]],
   };
   function fitting(g,sheet,id,slot,x,y,w,angle=0,stretch=1,mirror=false) {
@@ -2240,7 +2239,6 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance,Ordnance,Tactics:T}) 
             if(core)draw(0,b.width*.075,.83,right);
             if (core && !b.dead) raiderBay(g,s,b,o,i);
             break;
-          case 'usa_fury': draw(side?0:1,b.width*(side?.107:core?.092:.071),.87,right);break;
           case 'usa_f47':
             // The axial cannon is painted into the nose, from the feed rails to the bore.
             if (!core) draw(motor?1:0,b.width*(motor?.054:.062),.74,right);
@@ -2810,7 +2808,6 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance,Ordnance,Tactics:T}) 
     usa_ford:[[-.17,-.09,24],[.23,.095,28],[-.115,.235,23]],
     usa_raptor_mid:[[-.29,-.123,17],[.115,.013,21],[-.07,-.315,15]],
     usa_raider:[[-.312,-.17,15],[.148,-.06,20],[-.089,.017,15]],
-    usa_fury:[[.209,-.051,15],[-.107,.064,15],[.025,-.166,14]],
     usa_af1:[[-.29,.02,17],[.143,.071,19],[-.031,-.175,25]],
     usa_f47:[[-.205,-.017,17],[.13,.055,22],[-.063,-.17,18]]
   };
@@ -2953,7 +2950,6 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance,Ordnance,Tactics:T}) 
     usa_ford:      ['#365e9a','#638cbc','#122254',.78],
     usa_raptor_mid:['#324754','#aed8dd','#242841',.84],
     usa_raider:    ['#100f21','#291927','#7a2020',.95],
-    usa_fury:      ['#761021','#401328','#ef361e',.91],
     usa_f47:       ['#370360','#72518f','#052756',.87],
     usa_af1:       ['#fff2d4','#17223d','#090d23',.93]
   };
@@ -3046,11 +3042,6 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance,Ordnance,Tactics:T}) 
           c.restore();
           pool(.27,.58,.22,.16,'#f6291181');
           pool(.145,.743,.052,.081,'#ff4517ee');
-          break;
-        case 'usa_fury':
-          edge('#ff4925b0',[[.06,.52],[.48,.43],[.42,.64],[.12,.78]]);
-          pool(.212,.214,.047,.22,'#ff6927ff');
-          pool(.37,.565,.17,.17,'#ff1f008c');
           break;
         case 'usa_f47':
           pool(.16,.45,.156,.4,sign<0?'#af41ecbb':'#2196ffc9');
@@ -3230,16 +3221,6 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance,Ordnance,Tactics:T}) 
           g.restore();
         }
         break;
-      case 'usa_fury':
-        // Repeated silhouettes are a fading slipstream, not extra targets.
-        for (let j=0;j<3;j++) {
-          const u=(t*.95+j/3)%1;
-          g.save();g.globalAlpha*=.34*(1-u);
-          g.drawImage(Stages.hull(id),-w*.5,-h*(.5+u*.38),w,h);
-          g.restore();
-        }
-        if (!b.parts[2].dead) stamp(g,sheet,'jet',0,-h*.31,w*.25,h*(.66+.08*Math.sin(t*28)),1);
-        break;
       case 'usa_f47':
         for (const d of [-1,1]) {
           if (!b.parts[2].dead) stamp(g,sheet,'prism',d*w*.122,-h*.293,w*.43,h*.27,.79,Math.PI/2);
@@ -3330,13 +3311,6 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance,Ordnance,Tactics:T}) 
           edge.addColorStop(.09+u*.82,'#ffad4fc9');
           edge.addColorStop(1,'#fc5e2600');
           ray(g,w*.115,h*.323,w*.46,-h*.125,1.5,edge);g.restore();
-        }
-        break;
-      case 'usa_fury':
-        for(const d of [-1,1]) {
-          if (b.parts[d<0?0:1].dead) continue;
-          const surge=beat(1.06+(d>0?.09:0),.25)+beat(1.59+(d>0?.09:0),.25)+beat(2.12+(d>0?.09:0),.25);
-          stamp(g,sheet,'jet',w*.45*d,h*.003,d*w*.079,h*(.42+.11*surge),.79,d*.07);
         }
         break;
       case 'usa_f47': {

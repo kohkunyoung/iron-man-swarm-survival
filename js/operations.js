@@ -35,7 +35,6 @@ window.IronGame.Operations=(function ({Data:D,Tactics:T,Audio:A,Arsenal,Atlas}) 
     ARE:'scissors',PRK:'vls',ZAF:'rotary',EGY:'rotary',CAN:'vls',ARG:'bank',CHL:'scout'
   };
   function deck(def) {
-    if (def.id==='usa_fury') return ['escort','helix','scissors'];
     if (def.hull==='usa_raptor') return ['blindside','mirror','afterburn'];
     const extra=roles[def.kind].filter(k=>k!==def.pattern);
     const final=def.branch===3 && !def.mid;
@@ -84,8 +83,7 @@ window.IronGame.Operations=(function ({Data:D,Tactics:T,Audio:A,Arsenal,Atlas}) 
     if (mountCache.has(def.hull)) return mountCache.get(def.hull);
     const {kind,medium}=def, air=medium==='air', sea=medium==='sea', sub=kind==='sub';
     if (def.hull==='usa_raptor') return [[-.244,-.025],[.244,-.025],[-.058,-.366],[-.115,.128]];
-    if (def.id==='usa_fury') return [[-.252,.012],[.252,.012],[-.108,.115],[0,.402]];
-    const mask=Arsenal.hullMask(def.id==='usa_fury'?def.id:def.hull);
+    const mask=Arsenal.hullMask(def.hull);
     const paint=(x,y)=>!!(mask[y] & (1<<x));
     function pair(u,v,min,max) {
       const col=Math.floor(16+u*32), row=Math.floor(16+v*32);

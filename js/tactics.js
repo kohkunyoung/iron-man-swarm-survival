@@ -388,10 +388,6 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A, Score}) {
             for (const satellite of s.enemies) if (!satellite.dead) detonate(s,satellite);
             s.enemies=[];
           }
-          if (boss.def.id==='usa_fury') {
-            for (const drone of s.enemies) if (drone.relay || drone.orbit) effect(s,'burst',drone.x,drone.y,'#ffb948',30,.32);
-            s.enemies=s.enemies.filter(e=>!e.relay && !e.orbit);
-          }
           if (boss.def.raid) {
             for (const e of s.enemies) if (e.interceptor) {
               e.interceptor.rounds=[];

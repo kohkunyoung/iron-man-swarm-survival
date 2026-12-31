@@ -274,8 +274,8 @@ if (failures.length === 0) {
     const assets=IG.Stages.paths;
     const roster=Object.values(D.BOSSES);
     const route=IG.Director.rounds;
-    assert(route.length>=19 && new Set(route.map(r=>r.id)).size===route.length,'Missing or duplicated bosses');
-    assert(roster.length>=354 && D.FLEETS.length===43, 'Reserve profiles changed');
+    assert(route.length>=17 && new Set(route.map(r=>r.id)).size===route.length,'Missing or duplicated bosses');
+    assert(roster.length>=353 && D.FLEETS.length===43, 'Reserve profiles changed');
     assert(new Set(roster.map(b=>b.hull)).size===roster.length,'Dedicated hulls required');
     for(const b of roster){
       assert(b.name && b.arms && D.HULLS[b.hull] && (IG.Atlas[b.hull]||assets[b.hull]),'Missing hull or profile '+b.id);

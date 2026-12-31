@@ -5,7 +5,7 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
   const Hunt=window.IronGame.Pursuit;
   const K3=window.IronGame.K3;
   const Ops=window.IronGame.Operations;
-  const heavy=window.IronGame.Onslaught.create({spawn,fire,fan,aim,signal,tankGun,chainGun,auxiliary,furyLaunch,deckRun,chinPass,flankPass,payload,burst,fordShot,fordMissiles,sortie});
+  const heavy=window.IronGame.Onslaught.create({spawn,fire,fan,aim,signal,tankGun,chainGun,auxiliary,deckRun,chinPass,flankPass,payload,burst,fordShot,fordMissiles,sortie});
   const wings=window.IronGame.Formations.create({spawn,fire,aim,fan});
   const O=window.IronGame.Orbital;
   const orbital=O.create({spawn,fire,fan,aim});
@@ -426,17 +426,12 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
     s.boss=s.falling=s.arrival=s.ray=null;
     s.nextDrop={P:0,SP:0};s.issuedPower=false;s.hazards=[];s.midDefeated=false;
     s.backdrop=r.sky||r.zone;
-    if(prior==='orbit' && s.backdrop==='orbit'){
-      const {time,origin}=s.space;
-      s.space=O.begin(s,null,{orbit:origin},false);
-      s.space.time=time;
-    }
     if(prior!==s.backdrop){
       s.rain=s.rand()<.28 && !r.sky;
       Object.assign(s,usRoute(s.sortie,s.encounter,s.sector,s.rain,r.sky==='sky'));
       s.estuary=0;s.harborStart=s.scroll;s.surfaceMarks=[];s.vapor=[];
       const bossOnly=s.review ? s.review.stop===index*2+1 : s.practice && !s.waveDrill;
-      s.space=r.sky==='orbit'?O.begin(s,null,null,bossOnly):null;
+      s.space=r.sky==='orbit'?O.begin(s,bossOnly):null;
       if(prev.space)prev.space.exit=prev.space.time;
       if(prior!==undefined)s.blend={old:prev,age:0,duration:3.25};
       window.IronGame.Stages?.prepare(s.map,s.sector,s.suit.id,s.chart);
@@ -445,7 +440,6 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
       sunlight(s,s.airAge);
       if(s.waveSeed==='usa_sub' || (s.waveDrill && s.encounter===1 && R.rounds[index-1]?.zone===1))
         s.harborStart=s.scroll-16*s.map.speed;
-      if(s.waveDrill && s.space && R.rounds[index-1]?.sky==='orbit')s.space.time=R.rounds[index-1].span;
     }
     A.setSector(s.sector.title,'normal');
     A.setBgmIntensity('normal');
@@ -489,7 +483,7 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
     // Quicker follow-ups only after the previous weapon cycle is finished.
     // The warm-up, target locks, projectiles and decay of live hazards are immutable.
     if(b.rage||b.run||b.cloak||b.turnCut)return;
-    if(!['usa_abrams','usa_f47','usa_fury','trident'].includes(b.def.id))return;
+    if(!['usa_abrams','usa_f47','trident'].includes(b.def.id))return;
     b.timer*=Math.max(.85,1.09-.19*s.rank);
     if((s.loop===1 && (s.rank<.44 || !b.exposed)) || s.enemies.some(e=>e.flight?.escort && !e.dead))return;
     if(b.round%3===1 && !s.hazards.some(h=>h.signature || h.line || h.ordnance))
@@ -974,13 +968,7 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
       if (out>.84) e.dead=true;
       return;
     }
-    if (e.orbit) {
-      const a=e.orbit,u=ease(t/.58), angle=Math.PI*T.clamp((t-.58)/1.79,0,1);
-      const depart=Math.max(0,t-2.37);
-      // Offset altitudes keep the remotes from colliding on the crossing.
-      e.x=a.x+(W*(.5+side*.37*Math.cos(angle))-a.x)*u;
-      e.y=a.y+(H*(.387+(.086+side*.099)*Math.sin(angle))-a.y)*u+327*depart*depart;
-    } else if (e.deckRun) {
+    if (e.deckRun) {
       const u=ease(t/1.27);
       e.x=e.startX-side*W*.53*u;
       e.y=e.startY+t*202+65*t*t;
@@ -997,11 +985,6 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
         A.signature('intercept');
       }
       e.fire=Infinity;
-    } else {
-      const o=unitMuzzle(e);
-      fan(s,e,2,212,.187,aim(s,o),'cross');
-      A.signature('intercept');
-      e.fire=e.orbit && t<1.81?.61:99;
     }
   }
   function enemies(s,dt,groundStep) {
@@ -1042,7 +1025,7 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
       if (e.interceptor) {heavy.intercept(s,e,dt);continue;}
       if (e.rail) { catapult(s,e,dt);continue; }
       if (e.role) { navalFlight(s,e,dt);continue; }
-      if (e.deckRun || e.prism || e.orbit) {wingPass(s,e,dt);continue;}
+      if (e.deckRun || e.prism) {wingPass(s,e,dt);continue;}
       if (e.emals) {
         // Leave the bow straight, then bank to the lane marked on deck.
         const u=T.clamp(e.age/.72,0,1);
@@ -1065,7 +1048,6 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
         }
         continue;
       }
-      if (e.relay) {flyRelay(s,e,dt);continue;}
       if (e.sortie) {
         e.x+=dt*e.side*126*Math.cos(e.age*1.85);e.y+=dt*215;
         e.bank=-e.side*.42*Math.cos(e.age*1.85);
@@ -1134,7 +1116,7 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
   }
   // The Raider's paired bays feed a shared hull. Never shoot from the glass.
   function weaponPorts(id,index) {
-    if (id==='usa_x37b'||id==='iss') return [{}];
+    if (id==='iss') return [{}];
     return index===2 || (id==='usa_raider' && index===3) ? [{},{}] : [{}];
   }
   // [기체 폭, 높이/폭, 바깥 부위 X·Y, 안쪽 부위 X·Y, 코어 Y]. 좌표는 그림 중심 기준 폭 비율.
@@ -1448,7 +1430,7 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
   const specials={
     usa_apache:'hammerhead',usa_abrams:'flechette',usa_sub:'crossWake',
     usa_ford:'deckTrap',usa_raptor_mid:'echoPass',usa_raider:'forkBomb',
-    usa_fury:'orbit',usa_f47:'relayBeam',usa_af1:'diamondBreak'
+    usa_f47:'relayBeam',usa_af1:'diamondBreak'
   };
   function patterns(def) {
     const moves=def.railgun || def.joint?def.moves.slice():def.raid?[]:def.world?Ops.deck(def):repertoires[def.pattern].slice();
@@ -1727,22 +1709,6 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
         }
         b.timer=3.71;A.playEnemyLockOn();break;
       }
-      case 'orbit': {
-        // The wingmen take the two halves of a banked oval and separate
-        // before the next pass. Both are vulnerable from rail release.
-        for (const p of sides) b.queue.push({part:p,delay:.23,emit:()=>{
-          const side=p===left?-1:1;
-          spawn(s,'fighter',p.x,p.y,{hull:'p0',side,sortie:true,bank:0,
-            orbit:{x:p.x,y:p.y},fire:.88,hp:162*s.difficulty.hp});
-          T.effect(s,'muzzle',p.x,p.y,'#93ecff',25,.17,{angle:down});
-          A.signature('drone');
-        }});
-        burst(b,core,3,.61,j=>{
-          fan(s,core,sides.length?3:9,230,.15,aim(s,core)+sign*(1-j)*.32);
-          A.signature('pulse');
-        },.58);
-        b.timer=3.63;break;
-      }
       case 'relayBeam': {
         // The axial beam is split at the airborne mirrors. The pilot can
         // shoot either reflector to open its lane, even during discharge.
@@ -1880,88 +1846,6 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
       b.nextDirective=b.round+(unlocked===3?3:4);
       b.rotation=((b.rotation??-1)+1)%unlocked;
       return directives[b.rotation];
-    }
-  }
-  // Fury launches physical, shootable wingmen. Once detached a wingman
-  // banks out, paints its own firing lane, rakes it and exits in a dive.
-  // The carrier's destroyed rail never spawns another drone.
-  function furyLaunch(s,rail,row,relay=false) {
-    if (rail.dead) return;
-    const side=rail.index?1:-1, flank=side;
-    const lane=D.WIDTH*(.5+flank*(row%2?.229:relay?.396:.355));
-    const y=D.HEIGHT*(.34+.103*(row%2));
-    spawn(s,'fighter',rail.x,rail.y,{hull:'p0',side,sortie:true,bank:0,
-      relay:{x0:rail.x,y0:rail.y,lane,y,flank,hot:relay || row===0},fire:row%2?.99:.78,
-      hp:(relay?204:138)*s.difficulty.hp});
-    T.effect(s,'muzzle',rail.x,rail.y,'#ffc34c',25,.16,{angle:Math.atan2(y-rail.y,lane-rail.x)});
-    A.signature('drone');
-  }
-  function flyRelay(s,e,dt) {
-    const a=e.relay, u=T.clamp(e.age/.74,0,1), t=u*u*(3-2*u);
-    const age=e.age-.74;
-    if (age<0) {
-      e.x=a.x0+(a.lane-a.x0)*t;
-      e.y=a.y0+(a.y-a.y0)*t+Math.sin(u*Math.PI)**2*28;
-      e.bank=-a.flank*.93*Math.sin(Math.PI*u);
-    } else {
-      // Launch velocity falls to zero. Start the departing bank at zero
-      // too, so neither slope nor position jumps on the handover.
-      const clock=Math.max(0,age-.47);
-      e.x+=dt*(-a.flank)*186*Math.sin(Math.min(clock*3,Math.PI/2));
-      e.y+=dt*(Math.min(age,.25)*65+Math.min(clock/.69,1)*310);
-      e.bank=a.flank*Math.min(clock*1.5,.59);
-    }
-    // A side entry must be visible for the entire wind-up. Keep the
-    // warning on screen even for the slowest approach on a tall phone.
-    if(e.lateral && (e.x<8 || e.x>D.WIDTH-8))e.fire=Math.max(.43,e.fire-dt);
-    else e.fire-=dt;
-    lineUp(s,e);
-    if (e.fire<=0) {
-      const heading=aim(s,unitMuzzle(e));
-      if (T.lost(s) || e.y<T.sight(s).y-52) {
-        if (a.hot) fan(s,e,3,225,.166,heading,'cross');
-        else fire(s,e,heading,284);
-        A.signature('intercept');
-      }
-      e.fire=99;
-    }
-  }
-  function fury(s,b) {
-    const [left,right,mid,core]=b.parts, ports=[left,right].filter(p=>!p.dead);
-    const move=nextAttack(b), sign=b.round++%2?1:-1, hard=b.exposed;
-    const down=Math.PI/2;
-    if (move==='orbit') return specialty(s,b,move,sign);
-    if (move==='escort') {
-      for (const p of ports) burst(b,p,2,.51,j=>furyLaunch(s,p,j),.14);
-      burst(b,core,2,.67,j=>{
-        fan(s,core,ports.length?3:7,227,.172,aim(s,core)+(j-1)*sign*.23);
-        A.signature('barrage');
-      },.32);
-      b.timer=3.14;
-    } else if (move==='helix') {
-      // Inner rails braid a pair of ribbons. The nose re-acquires
-      // separately, making holding one edge less effective.
-      const source=mid.dead?core:mid;
-      burst(b,source,hard?12:10,.128,j=>{
-        for(const dir of [-1,1]) {
-          const p=source.ports[source===mid&&dir>0?1:0];
-          const a=down+dir*.72*Math.sin(j*.61)*sign;
-          fire(s,p,a,201+j*2,'cross');
-        }
-        if (!(j%4)) A.signature('pulse');
-      },.17);
-      burst(b,core,2,.99,()=>fire(s,core,aim(s,core),271),.42);
-      b.timer=3.04;
-    } else {
-      b.turn={time:0,dir:sign,cross:true};
-      for (const [i,p] of ports.entries()) burst(b,p,4,.264,j=>{
-        const side=p.index?1:-1;
-        const a=Math.atan2(D.HEIGHT*.85-p.y,D.WIDTH*(.5-side*(.38-.142*j))-p.x);
-        fan(s,p,2,226+j*13,.159,a,'cross');
-        if (!i || ports[0].dead) A.signature('intercept');
-      },.32+.13*i);
-      burst(b,core,2,.97,()=>fire(s,core,aim(s,core),260),.29);
-      b.timer=2.87;
     }
   }
   function bomberPass(s,b,move,sign){
@@ -2306,7 +2190,6 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
       else if (b.def.raid && !b.def.joint) heavy.raid(s,b,move,sign);
       else heavy.maneuver(s,b,move,sign);
     } else if (b.def.pattern==='emals') deckSalvo(s,b);
-    else if (b.def.id==='usa_fury') fury(s,b);
     else if (b.def.world) field.salvo(s,b);
     else salvoUSA(s,b);
     // Leave the complete cloak and attack animation intact. Shorter gaps
