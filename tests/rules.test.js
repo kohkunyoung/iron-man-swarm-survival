@@ -19,9 +19,10 @@ function fresh(id='kizaru'){
   s.suit=D.SUITS[id];
   return s;
 }
+const roundIndex=id=>R.rounds.findIndex(r=>r.id===id);
 function usaEncounter(branch,cutIns=true){
   const s=fresh();
-  R.configure(s,[1,6,12,19][branch]);
+  R.configure(s,roundIndex(['usa_abrams','usa_ford','usa_raider','usa_f47'][branch]));
   s.cutIns=cutIns;
   return s;
 }
@@ -272,7 +273,7 @@ test('포드의 RAM은 예고 후 이탈하고 정지·궁극기·회피 규칙�
 
 test('B-21 원형 엄폐는 코어 바깥 테두리까지 포함하면 보너스를 준다',()=>{
   for (const offset of [0,1]) {
-    const s=C.start(P.load({}),{practice:12,seed:123});
+    const s=C.start(P.load({}),{practice:roundIndex('usa_raider'),seed:123});
     s.player.safe=60;
     const {x,y,r}=D.cover(s.arrival);
     const d=r-D.CORE+offset;
@@ -344,7 +345,7 @@ test('보스 피격 시 선체는 한 번 점멸하고 편대는 피격 기체�
   C.advance(s,.18);
   T.hit(s,b.parts[1],1);
   assert.ok(T.hitAlpha(s,b)>0);
-  const triad=C.start(P.load({}),{practice:18,seed:54});
+  const triad=C.start(P.load({}),{practice:roundIndex('trident'),seed:54});
   const [a,j,f]=triad.boss.parts;
   C.advance(triad,1.4);acquire(triad);
   T.hit(triad,j,1);
@@ -1201,7 +1202,7 @@ test('미국에서 키자루가 사라지면 마지막 목격 위치를 향해 �
 test('미국 신규 공격 9종은 각기 다른 무장·기동과 명중 규칙을 사용한다',()=>{
   const ids=R.rounds.map(r=>r.id);
   const moves=['hammerhead','flechette','crossWake','deckTrap','echoPass','forkBomb','orbit','relayBeam','diamondBreak'];
-  assert.equal(new Set(ids).size,21);
+  assert.equal(new Set(ids).size,20);
   for (const [i,id] of ids.filter(id=>!D.BOSSES[id].raid).entries()) {
     const s=fresh('kizaru',1), b=boss(s,id),move=moves[i];
     s.fire=s.player.safe=30;b.deck=[move];
@@ -1506,7 +1507,7 @@ test('트라이던트 주익은 운반대에서 분리되지 않고 좌우 잠�
 });
 
 test('세 기체가 개별로 조준하고 사격한다. 무력화한 기체는 다시 조준하지 않는다',()=>{
-  const s=C.start(P.load({}),{practice:18,seed:610});
+  const s=C.start(P.load({}),{practice:roundIndex('trident'),seed:610});
   const wing=s.boss;
   assert.ok(wing.trio);
   assert.equal(A.use(s,1),false);
@@ -1536,7 +1537,7 @@ test('세 기체가 개별로 조준하고 사격한다. 무력화한 기체는 
 });
 
 test('야타의 거울은 세 기체를 각각 추적하고 검은 즉사 대신 보스 피해를 준다',()=>{
-  const s=C.start(P.load({}),{practice:18,seed:587});
+  const s=C.start(P.load({}),{practice:roundIndex('trident'),seed:587});
   s.fire=s.player.safe=90;
   C.advance(s,1.6);acquire(s);
   assert.ok(A.use(s,1));
@@ -1548,7 +1549,7 @@ test('야타의 거울은 세 기체를 각각 추적하고 검은 즉사 대신
 
 test('세 기체의 마지막 위치에서 합체해 트라이던트로 이어진다',()=>{
   const save=P.load({selectedSuit:'kizaru',selectedStage:1});
-  const s=C.start(save,{practice:18});
+  const s=C.start(save,{practice:roundIndex('trident')});
   s.fire=s.player.safe=90;
   C.advance(s,1.6);
   const wing=s.boss;
@@ -1624,9 +1625,9 @@ test('이전 저장과 음량을 보존하고 난이도별 5개 기록을 중복
   assert.deepEqual(loaded.arcade.overload,[]);
 });
 
-test('21개 훈련은 축약 등장에서도 실제 부위와 공격 목록을 가진다. 점수는 기록하지 않는다',()=>{
+test('20개 훈련은 축약 등장에서도 실제 부위와 공격 목록을 가진다. 점수는 기록하지 않는다',()=>{
   const save=P.load({cutIns:false});
-  assert.equal(new Set(R.rounds.map(r=>r.id)).size,21);
+  assert.equal(new Set(R.rounds.map(r=>r.id)).size,20);
   for (let practice=0;practice<R.rounds.length;practice++) {
     const s=C.start(save,{practice,seed:127});
     assert.equal(s.sp,150);
@@ -1739,7 +1740,7 @@ test('P5에서 P6로 강화해도 이미 입힌 피해를 회복시키지 않고
 });
 
 test('F-47 축약 등장도 폭격기가 아닌 플라이바이 감속 기동으로 바로 연결한다',()=>{
-  const s=C.start(P.load({cutIns:false}),{practice:19});
+  const s=C.start(P.load({cutIns:false}),{practice:roundIndex('usa_f47')});
   assert.equal(s.phase,'flyby');
   assert.ok(s.clock>=3.66 && s.clock<4);
   C.advance(s,2.6);
@@ -1854,7 +1855,7 @@ test('Developer mode plays the full ordered deck, including rage, rear ambush an
 
 test('Review entry, single encounter, invulnerability, attack seek and drill isolation',()=>{
   const save=P.load({});
-  assert.throws(()=>C.start(save,{review:{stop:42}}),RangeError);
+  assert.throws(()=>C.start(save,{review:{stop:2*R.rounds.length}}),RangeError);
   const s=C.start(save,{review:{stop:1,single:true,pace:6}});
   assert.equal(s.pace,6);
   assert.equal(s.phase,'approach');
@@ -1880,9 +1881,10 @@ test('Review entry, single encounter, invulnerability, attack seek and drill iso
   assert.ok(drill.shots.length>0);
   drill.mode='paused';
   assert.equal(C.seekAttack(drill,2),false);
-  for(const stop of [28,29]){
+  const iss=2*roundIndex('iss');
+  for(const stop of [iss,iss+1]){
     const orbit=C.start(save,{review:{stop}});
-    assert.equal(orbit.space.time,stop===28?0:27);
+    assert.equal(orbit.space.time,stop===iss?0:27);
   }
 });
 
@@ -1901,7 +1903,7 @@ test('첫 출몰과 순서가 바뀌며 같은 시드에서는 출현과 좌우 
       assert.ok(s.plan.at(-1).at<=round.span-3);
       for(let k=1;k<s.plan.length;k++)assert.ok(s.plan[k].at-s.plan[k-1].at>.7);
     }
-    const orbit=C.start(P.load({}),{review:{stop:28},seed}).space.passes;
+    const orbit=C.start(P.load({}),{review:{stop:2*roundIndex('iss')},seed}).space.passes;
     assert.equal(orbit.length,15);
     assert.ok(orbit.every(([at,,u],j)=>u>=.14 && u<=.86 && (!j || at>orbit[j-1][0])));
     passes.add(orbit[0][2]);
@@ -2432,7 +2434,7 @@ test('SR-71 can be intercepted with directional input only, without scripted dam
   assert.ok(s.victory && s.cleared===1 && !s.defeat);
 });
 test('SR-71 DEV missile demonstration and pattern seek both preserve the pursuit heading',()=>{
-  const s=C.start(P.load({}),{review:{stop:21,single:true,pace:1},seed:22});
+  const s=C.start(P.load({}),{review:{stop:2*roundIndex('usa_blackbird')+1,single:true,pace:1},seed:22});
   C.advance(s,15);
   assert.equal(s.boss.pursuit.phase,'chase');
   assert.equal(s.lives,3);
@@ -2856,4 +2858,28 @@ test('J-20 all four attacks allow ordinary lateral evasion without radar, invuln
     assert.equal(seen.size,move==='rage'?3:2);
     assert.deepEqual([s.misses,s.hazards.length],[0,0],difficulty+' '+move);
   }
+});
+
+test('포드함 다음은 F-22 편대와 보스이며 구형 MiG-31 기록은 장비를 유지한다',()=>{
+  const ids=R.rounds.map(r=>r.id);
+  assert.deepEqual(ids.slice(6,9),['usa_ford','usa_raptor_mid','link_hornet']);
+  assert.ok(!ids.includes('link_foxhound') && !D.BOSSES.link_foxhound);
+  const old={after:'link_foxhound',loop:2,sortie:4,power:9,sp:72};
+  const ford={...old,after:'usa_ford',power:7,sp:42};
+  for (const difficulty of Object.keys(D.DIFFICULTIES)){
+    const save=P.load({difficulty,checkpoints:{[difficulty]:{usa_ford:ford,link_foxhound:old}}});
+    const points=P.unlocked(save);
+    assert.deepEqual(points,[{...old,after:'usa_ford'}]);
+    assert.deepEqual(P.unlocked(P.load(JSON.parse(JSON.stringify(save)))),points);
+    const s=C.start(save,{checkpoint:points[0]});
+    assert.deepEqual([s.waveSeed,s.phase,s.loop,s.sortie,s.power,s.sp],['usa_raptor_mid','wave',2,4,9,72]);
+    s.player.safe=s.fire=40;
+    C.advance(s,s.waveLength+1);
+    assert.equal(s.phase,'approach');
+    C.advance(s,s.arrival.duration);
+    assert.equal(s.boss.def.id,'usa_raptor_mid');
+  }
+  const read=legacy=>P.unlocked(P.load({checkpoints:{standard:{usa_ford:ford,link_foxhound:legacy}}}));
+  assert.deepEqual(read({...old,loop:1}),[ford]);
+  assert.deepEqual(read({...old,sp:151}),[ford]);
 });

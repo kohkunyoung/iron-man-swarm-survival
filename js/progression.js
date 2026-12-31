@@ -40,8 +40,17 @@ window.IronGame.Progression = (function (D) {
     s.arcade={};
     for(const level of Object.keys(D.DIFFICULTIES)){
       const points=s.checkpoints[level]={};
-      for(const [id,p] of Object.entries(map(slots[level]))){
+      const saved=map(slots[level]);
+      for(const [id,p] of Object.entries(saved)){
         if(p?.after===id && destination(p))points[id]=snapshot(p);
+      }
+      // Both clears now lead to the Raptor. Prefer the latest lap,
+      // then the farther of the two original checkpoints on that lap.
+      const legacy=saved.link_foxhound;
+      if(legacy?.after==='link_foxhound'){
+        const next=snapshot({...legacy,after:'usa_ford'});
+        if(destination(next) && (!points.usa_ford || next.loop>=points.usa_ford.loop))
+          points.usa_ford=next;
       }
       s.arcade[level]=(Array.isArray(tables[level])?tables[level]:[])
         .filter(r=>r && typeof r==='object' && integer(r.score)>0)

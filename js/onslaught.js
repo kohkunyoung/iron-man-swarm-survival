@@ -132,14 +132,6 @@ window.IronGame.Onslaught=(function({Data:D,Audio:A,Tactics:T}) {
           }});
           break;
         }
-        case 'fence':
-          // Long-range pairs bracket the incoming contact at two depths.
-          for(let j=0;j<3;j++) for (const side of [-1,1]) {
-            const p=port(side>0?1:0);
-            mark('intercept',p,.5+side*(.37-j*.119),j%2?.8:.57,
-              1.14+.56*j+.12*(side>0),48,{bend:side*82});
-          }
-          break;
         case 'handoff':
           // The first wing marks an interception. Its partner trails the sighting.
           for(let j=0;j<3;j++) {

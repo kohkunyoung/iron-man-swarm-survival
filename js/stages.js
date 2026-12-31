@@ -16,7 +16,6 @@ window.IronGame.Stages = (function () {
     kor_k3:'art/k3-parts.webp',k3Preview:'art/k3.webp',k3Wing:'art/k3-outrigger.webp',
     link_maya:'art/link_maya.webp',
     link_j20:'art/link_j20.webp',
-    link_foxhound:'art/link_foxhound.webp',
     link_hornet:'art/link_hornet.webp',
     link_sub:'art/link_sub.webp',link_corvette:'art/link_corvette.webp',link_lander:'art/link_lander.webp',
     link_rafale:'art/link_rafale.webp',

@@ -480,7 +480,7 @@ window.IronGame.Game=(function({Data:D,Progression:P,Combat:C,Director,Score,Abi
   // Track only actual hull damage. Weapon HP and scripted drill timing
   // must never subtract from the bar. Sample the delayed trail on game time.
   const callSigns={link_su57:"Su-57",iss:"ISS",kor_k3:'K3',usa_apache:'APACHE',usa_abrams:'ABRAMS',usa_sub:'VIRGINIA',
-    link_j20:'J-20',usa_ford:'USS FORD',link_foxhound:'MiG-31',usa_raptor_mid:'F-22A',
+    link_j20:'J-20',usa_ford:'USS FORD',usa_raptor_mid:'F-22A',
     link_hornet:'CF-18',usa_blackbird:'SR-71',usa_nighthawk:'F-117',usa_raider:'B-21',
     usa_fury:'YFQ-44A',usa_af1:'AF ONE'};
   let tracked=null,trail=1,trailTime=0;

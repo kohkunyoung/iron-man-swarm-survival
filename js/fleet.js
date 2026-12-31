@@ -135,7 +135,6 @@
     if (def.fusion) return 'trident';
     if (def.id==='link_su57') return 'vortex';
     if (def.id==='link_j20') return 'dragon';
-    if (def.id==='link_foxhound') return 'fence';
     if (def.id==='link_hornet') return 'handoff';
     if (def.id==='link_rafale') return 'convoy';
     if (def.raid && !def.joint) return def.pattern;
@@ -157,7 +156,7 @@
   };
   const fullFire={
     trident:'Three-body lock',vortex:'Vector reversal',
-    fence:'Radar barrier', handoff:'Intercept handoff', convoy:'Convoy screen',
+    handoff:'Intercept handoff', convoy:'Convoy screen',
     orbiter:'Solar eclipse',
     recon:'Mach three exposure', blackout:'Eclipse cascade',
     swarm:'Drone relay', eagle:'Eagle storm', prism:'Prism lattice', ramSalvo:'Fleet defense', rails:'Triple catapult', trench:'Deep-water rupture',
@@ -191,7 +190,7 @@
     kor_k3:'Concept · Deployable railguns',
     link_maya:'127 mm gun · Mk 41 VLS',usa_sub:'Mk 48 · Tomahawk',
     link_j20:'Internal missiles · Scan twice to break the decoys',usa_ford:'RAM · ESSM · CIWS · Air wing',
-    link_foxhound:'Long-range intercept · 23 mm',usa_raptor_mid:'Internal missiles · M61A2',
+    usa_raptor_mid:'Internal missiles · M61A2',
     link_hornet:'Air-to-air missiles · M61',usa_blackbird:'Recon · F-16 cover',
     usa_nighthawk:'Two internal guided bombs',usa_raider:'Stealth strike · Simulated bays',
     usa_fury:'Concept · Drone formation',usa_x37b:'Fictional armed test vehicle',
@@ -208,7 +207,6 @@
     usa_af1:{rage:'Escort surge'},usa_raider:{pincer:'Cross drop',curtain:'Rolling release'},
     link_j20:{veil:'Ghost flight',hounds:'Trail hunt',bank:'Scissor dive',rage:'Dragon storm'},
     link_maya:{aegis:'Area defense',vls:'Vertical launch',salvo:'Gun and missile salvo'},
-    link_foxhound:{hunt:'Long intercept',rake:'Gun pass',relay:'Staggered pursuit'},
     link_rafale:{bank:'Banked launch',rake:'Cannon pass',hounds:'Crossing volley'},
     link_hornet:{scissors:'Scissor turn',hunt:'Intercept',helix:'Ripple launch'}
   };
@@ -520,7 +518,6 @@
     // branch, hull, operator, name, attack deck, HP
     [1,'maya','JPN','JS Maya',['aegis','vls','salvo'],6800],
     [1,'j20','CHN','J-20 Mighty Dragon',['veil','hounds','bank'],8650],
-    [2,'foxhound','RUS','MiG-31 Foxhound',['hunt','rake','relay'],9350],
     [2,'hornet','CAN','CF-18 Hornet',['scissors','hunt','helix'],9800],
     [3,'rafale','FRA','Rafale M',['bank','rake','hounds'],13300]
   ];
@@ -536,7 +533,6 @@
   for(const [name,ratio,rail,row,feed,fy,nose] of [
     ['maya',.354,.116,.15,.25,-.174,.371],
     ['j20',.908,.117,.061,.081,-.41,.025],
-    ['foxhound',.945,.233,.075,.092,-.237,.331],
     ['hornet',.94,.286,.085,.12,-.194,.361],
     ['rafale',.869,.305,.107,.104,-.174,.385]
   ]) Object.assign(D.BOSSES['link_'+name],{ratio,ports:[[-rail,row],[rail,row],[-feed,fy],[0,nose]]});

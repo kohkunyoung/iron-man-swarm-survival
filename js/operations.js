@@ -140,8 +140,6 @@ window.IronGame.Operations=(function ({Data:D,Tactics:T,Audio:A,Arsenal,Atlas}) 
           b.x+=amp*.46*b.turn.dir*Math.sin(2*PI*u)*lift;
           if(b.attack==='cobra')b.y-=D.HEIGHT*.18*lift;
         }
-      } else if (b.def.id==='link_foxhound') {
-        b.bank+=.09*sweep;b.y+=17*arc;
       } else if (b.def.id==='link_hornet') b.bank+=.17*sweep;
       else if (b.def.id==='link_rafale') {
         b.x+=.12*amp*sweep;b.bank-=.22*arc;
@@ -337,9 +335,9 @@ window.IronGame.Operations=(function ({Data:D,Tactics:T,Audio:A,Arsenal,Atlas}) 
       }
       if(b.def.joint){
         const id=b.def.id,ship=id==='link_maya';
-        const long=id==='link_foxhound',mark=T.sight(s);
+        const mark=T.sight(s);
         const first=b.def.moves.indexOf(lead);
-        const volley=[1,2,3][first],span=long?.47:ship?.37:.3;
+        const volley=[1,2,3][first],span=ship?.37:.3;
         // A ship salvo climbs clear of the deck. Interceptors use the
         // selected rail, then lead the next missile across the old sighting.
         if(!ship)b.turn={time:0,dir:side,cross:lead==='scissors'||lead==='bank'};
@@ -352,12 +350,12 @@ window.IronGame.Operations=(function ({Data:D,Tactics:T,Audio:A,Arsenal,Atlas}) 
             h.arc=ship?118:0;
             h.x1=T.clamp(mark.x+d*(cross?-1:1)*(35+69*j),37,D.WIDTH-37);
             h.y1=T.clamp(mark.y+(j-1)*51+side*d*26,100,D.HEIGHT-36);
-            h.bend=d*(long?21:ship?69:cross?81:43);
-            h.flight=long?.67:ship?1.1:.88;h.radius=long?53:39;
+            h.bend=d*(ship?69:cross?81:43);
+            h.flight=ship?1.1:.88;h.radius=39;
           }
         }
         if(lead!=='vls'||!sides.length){
-          const count=ship?3:long?4:6;
+          const count=ship?3:6;
           const a=aim(s,core),step=ship?.31:.092;
           for(let j=0;j<count;j++)queue.push({part:core,delay:.54+j*step,emit:()=>{
             fire(s,core,a+side*(j-(count-1)/2)*(ship?.14:.058),v+51,'cross');

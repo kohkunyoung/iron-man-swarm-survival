@@ -11,7 +11,6 @@ window.IronGame.Director=(function({Data:D}) {
     ['usa_sub',         1, 55, 16, 'subs ships airWing hazard subs P heavy'],
     ['link_j20',        1, 59, 12, 'airWing P wing ships hook screen'],
     ['usa_ford',        1, 74, 17, 'ships subs airWing heavy hazard wing airWing hook'],
-    ['link_foxhound',   2, 60, 13, 'sweep drones P hook heavy split'],
     ['usa_raptor_mid',  2, 76, 14, 'drones hook P hazard split sweep wing'],
     ['link_hornet',     2, 76, 13, 'hook wing heavy P split drones hazard'],
     ['usa_blackbird',   2, 91, 14, 'split drones sweep pincer hazard wing heavy'],
@@ -73,7 +72,8 @@ window.IronGame.Director=(function({Data:D}) {
     s.waveSeed=round.id;
     s.encounter=round.zone;
     s.sector=s.map.sectors[round.zone];
-    s.airAge=round.zone===2?5.7*rounds.slice(0,index).filter(r=>r.zone===2).length:0;
+    // Start the shorter air leg at dusk so the Nighthawk still arrives at night.
+    s.airAge=round.zone===2?5.7*(1+rounds.slice(0,index).filter(r=>r.zone===2).length):0;
     s.index=D.BOSSES[round.id].index;
     const tier=Object.keys(D.DIFFICULTIES).indexOf(s.level);
     const progress=index/Math.max(1,rounds.length-1);
