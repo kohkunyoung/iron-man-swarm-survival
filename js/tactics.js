@@ -319,7 +319,7 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A, Score}) {
       s.criticals++;
       if (!s.lastCrit || s.time-s.lastCrit>.09) {
         s.lastCrit=s.time;
-        effect(s,'critical',where.x,where.y,'#ffee75',t.part?86:59,.28);
+        effect(s,'critical',where.x,where.y,'#ffee75',t.part?50:36,.19);
         A.critical();
         if (!t.part && (!s.mobBadge || s.time-s.mobBadge>.36)) {
           s.mobBadge=s.time;

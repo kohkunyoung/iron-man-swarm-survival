@@ -122,7 +122,7 @@ window.IronGame.Stages = (function () {
     techniques:'art/techniques.webp', usa_bomb:'art/usa_bomb.webp', usa_impact:'art/usa_impact.webp',
     usa_sub:'art/usa_sub.webp', usa_deck:'art/usa_deck.webp',
     flights:'art/naval-flights.webp',wreck:'art/destruction.webp',
-    elements:'art/elements.webp',combat:'art/combat-strip.webp',badges:'art/impact-badges.webp',
+    elements:'art/elements.webp',combat:'art/combat-strip.webp',
     outlet:'art/usa_outlet.webp',
     orbit:'art/world/orbit.webp',title: 'art/title.webp', yasakani:'art/yasakani.webp', usa_ocean:'art/usa_ocean.webp',
     usa: 'art/usa.webp',
@@ -203,7 +203,7 @@ window.IronGame.Stages = (function () {
       add(sector.art); add('heavyFX');
       if (D.SUITS[suit]?.tech) { add(suit+'Action');add('tricks');add('rush'); }
       else add('pilots');
-      add('battery');add('combat');add('elements');add('badges');add('wreck');
+      add('battery');add('combat');add('elements');add('wreck');
       if (!us && branchNeedsGun(map,sector)) add(map.gunHull);
       const branch=map.sectors.indexOf(sector);
       if (us) {
@@ -245,7 +245,7 @@ window.IronGame.Stages = (function () {
 
   async function preload(map,index,chart,suit,first,signal,progress){
     const sector=map.sectors[index];
-    const keys=new Set([chart,'ordnance',suit+'Flight','combat','blast','flare','badges','wings','techniques','sunburst','yasakani']);
+    const keys=new Set([chart,'ordnance',suit+'Flight','combat','blast','flare','wings','techniques','sunburst','yasakani']);
     if(index===1)for(const key of ['usa_ocean','outlet','foam','link_sub','link_corvette','link_lander'])keys.add(key);
     if(index===2)keys.add('usa_estuary');
     if(index===3)for(const key of ['usa_orbit','usa_zone03','usa_dawn','usa_sky','usa_terminator'])keys.add(key);

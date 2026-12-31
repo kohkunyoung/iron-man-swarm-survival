@@ -288,8 +288,13 @@ if (failures.length === 0) {
     await elements.launch.onclick();
     const s=IG.Game.getState();
     assert(s.phase==='wave' && s.mode==='playing' && s.lives===3,'Cannot start ranked play');
-    for(let i=0;i<105;i++)rafCb(nowMs+=1000/60);
-    assert(s.enemies.length && s.shots.length && elements.score.textContent===String(s.score).padStart(8,'0'),'First wave or score unavailable');
+    // A randomized first squad can be destroyed before frame 105.
+    let sawContact=false;
+    for(let i=0;i<105;i++){
+      rafCb(nowMs+=1000/60);
+      if(s.enemies.length && s.shots.length)sawContact=true;
+    }
+    assert(sawContact && (s.enemies.length || s.kills) && elements.score.textContent===String(s.score).padStart(8,'0'),'First wave or score unavailable');
     elements.pause.onclick();
     assert(s.mode==='paused','Pause failed');
     elements.resume.onclick();

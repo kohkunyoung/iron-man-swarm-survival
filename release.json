@@ -1,9 +1,9 @@
 {
-  "version": "12.0.5",
+  "version": "12.0.6",
   "files": {
     "fonts/arcade.css": "24139d6048a247254806077c5de529db9729310c20617abfd0c568bee6abf087",
     "style.css": "40812208c41cb9037ea75f7725bec1d64c2692c8bed298a7f1a9a2f0d1e1fe5e",
-    "js/data.js": "7a3c3f4ed2065cb6b871ca83c8a696161684148cfdc7adcca9875748fb8418d9",
+    "js/data.js": "d47cc16da8f01c142eb49004858f486d3677ad1c640db2154af9bd8d8f1ccb26",
     "js/fleet.js": "a39bc67cba80f1bf20232f5fa608ac9db24d199b46da82d3fe0525e75fd16050",
     "js/atlas.js": "bc6a175fd84dd7e1433bac1f37a59f6bcdb45a17033b817cdd9d80add18d3253",
     "js/progression.js": "34065afdebf173659bdb625a91ec65a2c453c319a4e1c4ed9344f50f07b3c8dd",
@@ -12,7 +12,7 @@
     "js/synthesis.js": "b4152aea8c1e4003b167226c07816ca055a80e76550c768b162f7ab2758f578c",
     "js/audio.js": "a3f5247723560cf018782228f972465e3b5db5014feb542ce55a0cdf947db71f",
     "js/director.js": "2ec9ffa25c6dcb9eca242dc39ae94e925e60461b90fa5f1f04aa75e20a9041f8",
-    "js/tactics.js": "18331be506325444757e5885e1728315152be48de6897a304d56c91febf56755",
+    "js/tactics.js": "f0743f0a9902d2aabfbcb5bdde8c019e7cb84698f54618bca0558faf81530d66",
     "js/arsenal.js": "8ace4c61eb915b8383179a4aed7075130b06cc4d87b625461b596d36ff6b86ed",
     "js/roster.js": "beba200e13fd415873f51717fb0c8c51f00d9187c0ce0a0b82ec5ded88c67876",
     "js/abilities.js": "5975e6abbb1cb2950d66ba0dd7e055e9323bde3f5639e5ac69d6a9f5a1e522ff",
@@ -22,7 +22,7 @@
     "js/orbital.js": "119ac8a35d68d2b88ed94f04a40a4ea57756813a58c48e2c9a51b9abf6ef0f1d",
     "js/flights.js": "837ab6758104010286658ef01009d9daaea5a61126de657dac184deee7382114",
     "js/combat.js": "5ae47a4294a6c12a680b1870aec67c7412984d816f4d73f7277e3b4da2b5e8ff",
-    "js/stages.js": "656a580770d3921a44b7f3eb45f51d2450a43b530263141d235e47b37180f0fc",
+    "js/stages.js": "e548753d1d3baf1709bc6454c1cd0cd3a282e9586a422204f60e87422d206a39",
     "js/ordnance.js": "f5d39d6264c9b3e67a081c117f174a76a133d1db364a8d37c41d373e65097fe4",
     "js/entrance.js": "04d0e02f99396be914f9329a5e43f7fa30661d1bff83ff329c15a9764b2a5bf6",
     "js/us-scenes.js": "299cf7647c723723ef7555e5582fecf325e1870c16b8637935dfe416eb6ddfdd",
@@ -32,7 +32,7 @@
     "js/horizon.js": "f3dc60c7d9a9339e999ccf95821ed19e6c890a02c257f7d30410422356114863",
     "js/orbital-art.js": "d69ef4c857e08c3d42a81c01c9ecb6fcf624a48c7a8fc8debfc225676df97da1",
     "js/trident.js": "45dd7bb13bf7cf8559f00e1a673c9b00fc83c65a7006703c000da6a58bea3a83",
-    "js/renderer.js": "ce6d3b3378faec7fd526365f66e428534864cb9d8104b612bc013daae87a298f",
+    "js/renderer.js": "e328f34773f782ed2f30ec3113778fc07dad08ab85a37f92b8135fba889fe64b",
     "js/portable.js": "0b09de965a9ceb7017a634bbe9bfd917ae24baacb375ab68c9ccd4df768c4a4e",
     "js/game.js": "57c860a44ab4e3c43bcb3f811d4c8089a4131a85e167bab08ea811a666f2e726",
     "art/wings.webp": "68cca030952987bfe7a38371128fc33f1a2cae98d470a4d3fbbdde535688bd09",
@@ -184,7 +184,6 @@
     "art/destruction.webp": "7b2e7ed274c219b62b038117baaa8ff987b420d9bacf2784e1c00e1a5f964370",
     "art/elements.webp": "58877690673dc34e5f819ac2302856dc2c53afba67dd08d151e89f53922f3fc7",
     "art/combat-strip.webp": "a7ab842e1a7c3b71b0ade100e42f7794aedae53482993e1a8be85a27562fca04",
-    "art/impact-badges.webp": "b2588d99b591b5665e4b4779d31e58d8e6dbf2fd91c8b9a47a21df360609f8ec",
     "art/usa_outlet.webp": "d88ff41083bdb83d197a7b4138779af738c3c36aa3796702cca5d103aa6994c0",
     "art/world/orbit.webp": "83f38f184d234275695774f37bd15e501ce56c486d2adc3f36ac14c5ffb5b508",
     "art/title.webp": "98e16f5d1bacfb6a3e092ff9356e5ce21594b2ab290ccebbaf441dac2b0b0bca",
@@ -218,6 +217,6 @@
     "art/kizaru-flight.webp": "ddb13050ee916cfb1920cd5b785e910ba3c52c651ac0d767d7b9587018a9532b",
     "art/gojo-portrait.webp": "98e7a1778541003c5203d1fada1bcab0048b90503d6154531cc77e608f5ee31a",
     "art/gojo-flight.webp": "3e16be9b00c403a59b450c92965bc0bbe6386a130b76d186ad677b32185bf8b5",
-    "index.html": "80aa09a88aa471b002845e4ef72af78eee573ddf8274a26b2fc3fed8c60ba2f1"
+    "index.html": "3b0df3d6ce5fa8aa93ee1635e641626bf2cb99f3fb6f7271aa84a20e0a5d7e40"
   }
 }

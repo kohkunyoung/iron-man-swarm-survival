@@ -145,6 +145,29 @@ def verify(browser, url, full, drills):
       IronGame.Combat.advance(s,1.2);steps(1);
     }""")
     assert page.is_visible('#boss-hp') and page.inner_text('#boss-name')=='AF ONE'
+    # The canvas shows only the aggregated amount, with distinct, flat
+    # colors for ordinary and critical hits, even against the screen edge.
+    assert page.evaluate("""()=>{
+      const {Game,Renderer,Tactics,Data}=IronGame,s=Game.getState();
+      const g=document.querySelector('canvas').getContext('2d'),draw=g.fillText;
+      const calls=[];
+      g.fillText=function(label,x,y,...args){
+        const at=g.getTransform().transformPoint({x,y}),half=this.measureText(label).width/2;
+        calls.push([label,this.fillStyle,at.x-half,at.x+half]);
+        draw.call(this,label,x,y,...args);
+      };
+      try {
+        for(const critical of [false,true]){
+          const x=critical?Data.WIDTH-2:2;
+          Tactics.effect(s,'damage',x,120,'',18,.68,{amount:123456,hits:8,critical});
+          Renderer.renderGame(s);s.effects.pop();
+        }
+      }finally{g.fillText=draw}
+      const digits=calls.filter(([label])=>label==='123,456');
+      return digits.length===2 && digits[0][1]!==digits[1][1] &&
+        digits.every(([,color,l,r])=>typeof color==='string' && l>=0 && r<=Data.WIDTH) &&
+        !calls.some(([label])=>/CRITICAL| HITS/.test(label));
+    }""")
     assert page.evaluate("""()=>{
       const b=IronGame.Game.getState().boss,core=b.parts[3];
       const hit=hp=>{IronGame.Tactics.hit(IronGame.Game.getState(),core,core.hp-core.max*hp);steps(1)};

@@ -1210,27 +1210,21 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
       return;
     }
     if (f.kind==='damage') {
+      // One quiet, upright readout per volley. Only the amount changes
+      // while hits accumulate, with no bounce or repeated flash.
       const sign=f.side || (x>D.WIDTH*.5?-1:1);
-      const big=f.amount>=500, crit=f.critical;
-      const sheet=Stages.hull('badges'), col=crit?1:0, row=big && !crit?1:0;
-      const w=f.small?85:crit?133:big?118:102,h=w*.59;
-      const pad=w*.57, ax=T.clamp(x+sign*56,pad,D.WIDTH-pad);
-      const ay=T.clamp(y-34-(s.reduced?0:35*t*t),43,D.HEIGHT-40);
-      const size=f.small?15:crit?24:big?22:19;
-      g.save();g.translate(ax,ay);
-      const z=s.reduced?1:1+.11*Math.exp(-12*t)*sin(t*24);
-      g.scale(z,z);g.rotate(-.067);
-      if (sheet) {
-        const sw=sheet.width/2,sh=sheet.height/2;
-        g.drawImage(sheet,col*sw,row*sh,sw,sh,-w*.5,-h*.5,w,h);
-      }
-      const main=round(f.amount).toLocaleString('en-US');
-      const tint=g.createLinearGradient(0,-size*.43,0,size*.43);
-      tint.addColorStop(0,'#fff');tint.addColorStop(.45,crit?'#fffcb4':'#fff');
-      tint.addColorStop(1,crit?'#ffb20b':big?'#ffda61':'#8bf7ff');
-      text(main,0,2,size,tint);
-      if (crit) text('CRITICAL',0,-h*.29,f.small?11:15,'#ffed52');
-      if (f.hits>=2) text(f.hits+' HITS',0,h*.31,12,'#fff2b3');
+      const amount=round(f.amount).toLocaleString('en-US');
+      const size=r+(f.critical && !f.small?2:0);
+      g.save();
+      g.font='400 '+size+'px "Russo One", sans-serif';
+      g.textAlign='center';g.textBaseline='middle';g.lineJoin='round';
+      const pad=Math.ceil(g.measureText(amount).width/2)+5;
+      const ax=round(T.clamp(x+sign*(f.small?25:42),pad,D.WIDTH-pad));
+      const ay=round(T.clamp(y-(f.small?17:24)-(s.reduced?0:10*t),size,D.HEIGHT-size));
+      g.lineWidth=2.6;g.strokeStyle='#071020ed';
+      g.strokeText(amount,ax,ay);
+      g.fillStyle=f.critical?'#ffd27a':'#f1f6fc';
+      g.fillText(amount,ax,ay);
       g.restore();return;
     }
     if (f.kind==='recoil') {
