@@ -296,6 +296,54 @@ test('피격은 적과 실제 명중한 포트에서 점멸하고 광탄의 확�
   }
 });
 
+test('단발은 즉시 밝아지고 연속 피해는 원래 색으로 돌아오는 구간을 보존한다',()=>{
+  const s=fresh(),e=target(s);
+  assert.equal(T.hitAlpha(s,e),0);
+  T.hit(s,e,1);
+  const peak=T.hitAlpha(s,e);
+  assert.ok(peak>0);
+  s.reduced=true;
+  assert.ok(T.hitAlpha(s,e)>0 && T.hitAlpha(s,e)<peak);
+  s.reduced=false;
+  s.elapsed=.11;
+  T.hit(s,e,1);
+  assert.ok(T.hitAlpha(s,e)>0 && T.hitAlpha(s,e)<peak);
+  for(let i=18;i<34;i++){
+    s.elapsed=i/100;
+    T.hit(s,e,1);
+    assert.equal(T.hitAlpha(s,e),0);
+  }
+  s.elapsed=.35;
+  T.hit(s,e,1);
+  assert.equal(T.hitAlpha(s,e),peak);
+  s.elapsed=.71;
+  e.cloak={};T.hit(s,e,1);e.cloak=null;
+  T.hit(s,e,0);
+  assert.equal(T.hitAlpha(s,e),0);
+  assert.equal(e.hp,100000-19);
+});
+
+test('보스 피격 시 선체는 한 번 점멸하고 편대는 피격 기체만 표시한다',()=>{
+  const s=fresh(),b=boss(s,'usa_apache');
+  s.fire=100;
+  T.hit(s,b.parts[0],1);
+  C.advance(s,.075);
+  assert.ok(b.parts[0].flash>0 && b.parts[0].flash<D.HIT_TIME);
+  C.advance(s,.12);
+  T.hit(s,b.parts[3],1);
+  assert.equal(T.hitAlpha(s,b),0);
+  C.advance(s,.18);
+  T.hit(s,b.parts[1],1);
+  assert.ok(T.hitAlpha(s,b)>0);
+  const triad=C.start(P.load({}),{practice:16,seed:54});
+  const [a,j,f]=triad.boss.parts;
+  T.hit(triad,j,1);
+  assert.ok(T.hitAlpha(triad,j)>0);
+  for(const p of [a,f,triad.boss])assert.equal(T.hitAlpha(triad,p),0);
+  T.hit(triad,j,j.hp);
+  assert.equal(T.hitAlpha(triad,j),0);
+});
+
 test('키자루 P10은 끊김 없는 한 줄로 표적을 재탐색하고 피격 시 사라진다',ctx=>{
   baseDamage(ctx);
   const s=fresh();s.power=10;

@@ -196,7 +196,7 @@ window.IronGame.K3=(function({Data:D,Tactics:T,Audio:A}){
     const m=mount(b),u=ease((fall-.39)/.61);
     const dx=m.x-b.x,dy=m.y-b.y;
     g.save();g.translate(b.x,b.y);
-    if(flash){g.globalCompositeOperation='lighter';g.globalAlpha*=flash;}
+    if(flash)g.globalAlpha*=flash;
     g.drawImage(img,110,10,670,990,-334*scale,-519*scale,670*scale,990*scale);
     g.translate(dx+u*91,dy-92*Math.sin(u*Math.PI)+u*86);
     g.rotate(-m.a+u*2.15);
@@ -225,8 +225,8 @@ window.IronGame.K3=(function({Data:D,Tactics:T,Audio:A}){
     }
     g.save();g.translate(3,6);g.globalAlpha*=.82;g.globalCompositeOperation='multiply';paint(g,img,b,fall,0);g.restore();
     paint(g,img,b,fall,0);
-    const flash=b.parts?Math.max(...b.parts.map(p=>p.flash)):0;
-    if(flash>0 && !fall)paint(g,img,b,0,(s.reduced?.08:.26)*sat(flash/D.HIT_TIME));
+    const blink=!fall && T.hitAlpha(s,b);
+    if(blink)paint(g,window.IronGame.Stages.warmMask(img),b,0,blink);
     if(b.parts)for(const part of b.parts.slice(0,3)){
       if(part.dead)us.brokenMount(g,b,part,part,s.time,s.reduced);
       else if(part.index<2){

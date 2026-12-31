@@ -102,11 +102,13 @@ window.IronGame.Flights=(function({Data:D,Audio:A,Tactics:T}) {
     }
     g.fillStyle='#fff3aa';g.beginPath();g.arc(0,0,3+2*Math.sin(life*22),0,7);g.fill();g.restore();
   }
-  function paint(g,e,art){
+  function paint(g,e,art,blink=0){
     const f=e.flight;
     if(art) {
       g.save();g.translate(e.x,e.y);g.rotate(e.bank);g.imageSmoothingEnabled=true;
-      g.drawImage(art,...cells[f.cell],-23,-24,46,48);g.restore();
+      g.drawImage(art,...cells[f.cell],-23,-24,46,48);
+      if(blink)window.IronGame.Stages.hitTint(g,art,blink,...cells[f.cell],-23,-24,46,48);
+      g.restore();
     }
     if(!e.exit && e.fire>0 && e.fire<.44 && e.lockAngle!=null)
       lines(g,port(e),e.lockAngle,sights[f.cell],e.fire);

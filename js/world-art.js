@@ -327,7 +327,7 @@ window.IronGame.WorldArt=(function({Data:D, Arsenal, Stages, Combat, Entrance, U
     } else sparkle(g,0,0,width*(1+t),'#ffc665');
     g.restore();
   }
-  function hull(g,b,image,time,reduced,shadow,intro=false,open=0) {
+  function hull(g,b,image,time,reduced,shadow,intro=false,open=0,blink=0,base=image) {
     const {x,y,width:w,height:h,def}=b;
     const air=def.medium==='air', sea=def.medium==='sea';
     const motor=def.kind==='jet'||def.kind==='bomber'||def.kind==='drone';
@@ -343,6 +343,7 @@ window.IronGame.WorldArt=(function({Data:D, Arsenal, Stages, Combat, Entrance, U
     else if (!air) tracks(g,w,h,time,reduced);
     else if (motor && !def.fusion && !open && !b.parts[2]?.dead) turbines(g,w,h,time,true,def.kind!=='drone',def.hull);
     g.drawImage(image,-w/2,-h/2,w,h);
+    Stages.hitTint(g,base,blink,-w/2,-h/2,w,h);
     if (def.kind==='rotor') blades(g,w,h,time,true);
     if (def.joint && !intro && b.rage) {
       const t=sat((b.elapsed-b.rage.at)*3)*sat((b.rage.end-b.elapsed)*2);

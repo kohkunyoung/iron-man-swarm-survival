@@ -274,12 +274,21 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A, Score}) {
     const threshold=(b.mid?[.55]:[.42,.73])[b.supplyCount-1];
     b.nextSupply=threshold===undefined?Infinity:threshold+roll()*.09;
   }
+  // Keep the local impact sparks independent of the slower hull pulse.
+  // A beam can hit every few frames. Let the skin return to its normal
+  // colour before another pulse, even when damage alternates between ports.
+  function hitAlpha(s,target) {
+    if (target.hitAt==null || target.dead || target.cloak) return 0;
+    const age=s.elapsed-target.hitAt;
+    if (age<0 || age>=.17) return 0;
+    const fade=clamp((age-.046)/.124,0,1);
+    const peak=target.parts ? .43 : .68;
+    return peak*(s.reduced ? .32 : 1)*(1-fade*fade*(3-2*fade));
+  }
   function hit(s,t,damage,port,point,critical=false) {
     if (damage<=0 || !t || t.civilian || t.dead || t.cloak || (t.part && (!s.boss || s.boss.dead || s.boss.turnCut || s.boss.cloak))) return;
     const before=t.hp;
     t.hp -= damage;
-    t.flash = D.HIT_TIME;
-    if (t.part) t.hitPort=port;
     if (t.part === 'core' && !s.boss.exposed && t.hp <= t.max*.43) {
       s.boss.exposed = true;
       s.boss.shed = .62;
@@ -302,6 +311,12 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A, Score}) {
       t.hp=Math.max(t.hp,Math.min(before,t.max*.30));
     }
     const actual=before-Math.max(0,t.hp), where=point || port || t;
+    if (actual>0) {
+      t.flash=D.HIT_TIME;
+      if (t.part) t.hitPort=port;
+      const hull=t.part && t.part!=='ace'?s.boss:t;
+      if (hull.hitAt==null || s.elapsed-hull.hitAt>=.34) hull.hitAt=s.elapsed;
+    }
     if (t.part==='core' && actual>0 && s.boss.def.country==='USA') {
       const b=s.boss;
       const stage=Number(t.hp<=t.max*.72)+Number(t.hp<=t.max*.43)+Number(t.hp<=t.max*.2);
@@ -419,5 +434,5 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A, Score}) {
     } else if (t.cargo || t.ground) reward(s,t.cargo || 'SP',x,y+25);
   }
   return {charging,returning,lost,sight,cuttable,lightCancel,revive,clamp, distance, move, effect, label, notice, clear, drop, pickup,
-    drift, graze, damagePlayer, live, hit, strike, reinforce};
+    drift, graze, damagePlayer, live, hitAlpha, hit, strike, reinforce};
 })(window.IronGame);

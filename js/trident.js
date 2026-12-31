@@ -1,7 +1,7 @@
 /* Three unmanned aircraft. Each hinge has a painted outside and a separate
    docking face. The shot clock is in simulation seconds, never wall time. */
 'use strict';
-window.IronGame.Trident=(function({Data:D,Stages,Operations:Ops}){
+window.IronGame.Trident=(function({Data:D,Stages,Operations:Ops,Tactics:T}){
   const clamp=x=>Math.max(0,Math.min(1,x)), mix=(a,b,u)=>a+(b-a)*u;
   const ease=x=>{const u=clamp(x);return u*u*(3-2*u);};
   const PI=Math.PI,TAU=2*PI,{sin,cos}=Math;
@@ -570,10 +570,10 @@ window.IronGame.Trident=(function({Data:D,Stages,Operations:Ops}){
       shadow(img,6,13,a.w,p.height,.4*(1-link));
       g.restore();
       plane(g,a,img,t,k,1,null);
-      if(p.flash>0){
-        g.save();g.globalCompositeOperation='lighter';g.globalAlpha*=p.flash/D.HIT_TIME*(s.reduced ? .22 : .62);
-        g.translate(p.x,p.y);g.rotate(p.bank);
-        g.drawImage(img,-a.w/2,-p.height/2,a.w,p.height);
+      const blink=T.hitAlpha(s,p);
+      if(blink){
+        g.save();g.translate(a.x,a.y);g.rotate(a.r);
+        Stages.hitTint(g,img,blink,-a.w/2,-p.height/2,a.w,p.height);
         g.restore();
       }
       if(p.dead){

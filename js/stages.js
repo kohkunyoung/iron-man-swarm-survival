@@ -791,5 +791,27 @@ window.IronGame.Stages = (function () {
       g.drawImage(clouds,-w*.36+w*.19*u,y-reach,w*1.46,2*reach);g.restore();
     }
   }
-  return {draw,hull,onArtReady,preload,prepare,primePassage,paths,strip};
+  // Reuse a tinted alpha silhouette per decoded sprite or atlas. The
+  // original crop and transform also apply to the hit highlight.
+  const masks=new WeakMap();
+  function warmMask(art) {
+    let mask=masks.get(art);
+    if (!mask) {
+      mask=document.createElement('canvas');
+      mask.width=art.width; mask.height=art.height;
+      const c=mask.getContext('2d');
+      c.drawImage(art,0,0);
+      c.globalCompositeOperation='source-in';
+      c.fillStyle='#fff5cd'; c.fillRect(0,0,mask.width,mask.height);
+      masks.set(art,mask);
+    }
+    return mask;
+  }
+  function hitTint(g,art,alpha,...rect) {
+    if(!alpha)return;
+    g.save();g.globalAlpha*=alpha;
+    g.drawImage(warmMask(art),...rect);
+    g.restore();
+  }
+  return {draw,warmMask,hitTint,hull,onArtReady,preload,prepare,primePassage,paths,strip};
 })();

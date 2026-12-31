@@ -1,7 +1,7 @@
 'use strict';
 // US intermissions. Pose and particles are functions of elapsed time, so a
 // paused frame is stable and drawing never changes combat state or its RNG.
-window.IronGame.USScenes=(function({Data:D,Stages,Entrance,Ordnance}) {
+window.IronGame.USScenes=(function({Data:D,Stages,Entrance,Ordnance,Tactics:T}) {
   const sat=x=>Math.max(0,Math.min(1,x));
   const smooth=x=>sat(x)**2*(3-2*sat(x));
   const seed=i=>Math.abs(Math.sin(i*143.67+7.72)*1372.4)%1;
@@ -1159,6 +1159,7 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance,Ordnance}) {
     if (recon && !b.parts[2].dead) intake(g,w,h,t,intensity+amount*.61,s.reduced);
     if (!recon) g.globalAlpha*=nightVisibility(r,s.reduced);
     g.drawImage(ship,-w/2,-h/2,w,h);
+    Stages.hitTint(g,Stages.hull(b.def.id),T.hitAlpha(s,b),-w/2,-h/2,w,h);
     if (recon && r && !s.reduced) {
       sequence(g,2,(r.age-.29)/1.12,0,h*.03,w*1.24,0,.48);
     }
@@ -1381,7 +1382,7 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance,Ordnance}) {
       materialize(g,ship,b.x,b.y-(1-u)*22,b.width,b.height,u,reduced);
     }
   }
-  function apache(g,b,ship,t,reduced,fall=0,s) {
+  function apache(g,b,ship,t,reduced,fall=0,s,base=ship) {
     const {x,y,width:w,height:h}=b, u=sat(fall/1.38);
     if (u>=1) return;
     const rise=sat(b.age/1.16);
@@ -1403,15 +1404,22 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance,Ordnance}) {
       }
       g.restore();
     }
+    const blink=!fall && s && T.hitAlpha(s,b);
     if (!fall && b.chinTurn!=null) {
       const gun=window.IronGame.Combat.chainGun(b);
       // Re-articulate the painted nose, including the reserve atlas version.
       g.drawImage(ship,0,0,ship.width,ship.height*.899,-w/2,-h/2,w,h*.899);
+      Stages.hitTint(g,base,blink,0,0,ship.width,ship.height*.899,-w/2,-h/2,w,h*.899);
       g.save();g.translate(0,gun.pivot-y);g.rotate(-gun.turn);
       g.drawImage(ship,ship.width*.449,ship.height*.888,ship.width*.102,ship.height*.112,
         -w*.051,-h*.011,w*.102,gun.length+h*.027);
+      Stages.hitTint(g,base,blink,ship.width*.449,ship.height*.888,ship.width*.102,ship.height*.112,
+        -w*.051,-h*.011,w*.102,gun.length+h*.027);
       g.restore();
-    } else g.drawImage(ship,-w/2,-h/2,w,h);
+    } else {
+      g.drawImage(ship,-w/2,-h/2,w,h);
+      Stages.hitTint(g,base,blink,-w/2,-h/2,w,h);
+    }
     if (fall) wreckFittings(g,b);
     const open=fall?0:deployment(b,reduced);
     // Register the rotor on the Longbow radar cap, 34.9% down the new hull.
@@ -1845,7 +1853,7 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance,Ordnance}) {
     }
     g.restore();
   }
-  function submarine(g,b,ship,time,reduced,fall=0) {
+  function submarine(g,b,ship,time,reduced,fall=0,blink=0,base=ship) {
     const {x,y,width:w,height:h}=b, u=sat(fall/1.48), rise=smooth(b.age/1.1);
     const surface=rise*(1-smooth((u-.16)/.8));
     g.save();
@@ -1864,6 +1872,7 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance,Ordnance}) {
     g.beginPath();g.ellipse(0,6,w*.33,h*.51,0,0,tau);g.fill();
     g.globalAlpha=surface;
     g.drawImage(ship,-w/2,-h/2,w,h);
+    Stages.hitTint(g,base,blink,-w/2,-h/2,w,h);
     if (fall) wreckFittings(g,b);
     for (let i=0;i<(reduced?20:96);i++) {
       const v=(time*.75+seed(i))%1;

@@ -2369,7 +2369,6 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
       }
     }
     for (const p of b.parts) p.flash=Math.max(0,p.flash-dt);
-    for (const p of b.parts) p.flash=Math.max(0,p.flash-dt);
     if (b.def.railgun) K3.move(b,s,dt);
     if (b.def.world) field.update(s,b,dt);
     else if (b.def.country!=='USA') field.flush(s,b,dt);

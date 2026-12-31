@@ -1,7 +1,7 @@
 'use strict';
 // The relay pass, combat and gravity turn share a continuous Earth plate.
 // Every lens uses the transform used by the emitter in orbital.js.
-window.IronGame.OrbitalArt=(function({Data:D,Orbital:O,Stages,Horizon,Entrance,USScenes:US}) {
+window.IronGame.OrbitalArt=(function({Data:D,Orbital:O,Tactics:T,Stages,Horizon,Entrance,USScenes:US}) {
   const {light,photo}=Horizon;
   const {sin,cos,PI}=Math;
   const sat=v=>Math.max(0,Math.min(1,v)),ease=v=>sat(v)**2*(3-2*sat(v));
@@ -43,7 +43,7 @@ window.IronGame.OrbitalArt=(function({Data:D,Orbital:O,Stages,Horizon,Entrance,U
       }
     }
     g.drawImage(img,cell%2*a,(cell>>1)*a,a,a,-size/2,-size/2,size,size);
-    if (e.flash>0) light(g,0,0,size*.54,'#fff5bc',sat(e.flash*9));
+    Stages.hitTint(g,img,T.hitAlpha(s,e),cell%2*a,(cell>>1)*a,a,a,-size/2,-size/2,size,size);
     g.restore();
     const power=1-sat((e.age-(e.emit??-1))/.22);
     if (power>0 || e.charge>0) for (const side of (cell===1?[-1,1]:[0])) {
@@ -106,6 +106,7 @@ window.IronGame.OrbitalArt=(function({Data:D,Orbital:O,Stages,Horizon,Entrance,U
       g.lineTo(w*.042,-w*.454);g.closePath();g.fill();
     }
     g.drawImage(img,-w/2,-w/2,w,w);
+    Stages.hitTint(g,img,T.hitAlpha(s,b),-w/2,-w/2,w,w);
     if (burn>0) light(g,0,-w*.457,w*.108,ice,burn,.8);
     const active=b.parts?US.deployment(b,s.reduced):0,hot=active?heat:ice;
     if (b.wear) {
