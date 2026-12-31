@@ -258,7 +258,7 @@ window.IronGame.Game=(function({Data:D,Progression:P,Combat:C,Director,Score,Abi
     set(dom.combo,'DEV MODE');
     set(dom.reviewPosition,b?.trio?'TRIAD':name);
     const entering=s.phase==='approach'||s.phase==='flyby';
-    set(dom.reviewAction,b?moveTitle(b.attack||'Ready'):s.phase==='wave'?'WAVE':entering?'INTRO':'FINISH');
+    set(dom.reviewAction,b?moveTitle(b.attack||b.pursuit?.phase||'Ready'):s.phase==='wave'?'WAVE':entering?'INTRO':'FINISH');
     set(dom.reviewSpeed,s.pace+'×');
     dom.reviewPrev.disabled=stop===0;
     dom.reviewNext.disabled=stop===2*rounds.length-1;
@@ -346,7 +346,7 @@ window.IronGame.Game=(function({Data:D,Progression:P,Combat:C,Director,Score,Abi
     set(dom.retry,s.continued?'START OVER':'RETRY');
     P.record(save,s);if(!s.practice)persist();
     if(s.newBest)A.rankUp(9);
-    sheet(s.defeat==='nuclear'?'NUCLEAR STRIKE':s.practice?(s.victory?'DRILL CLEAR':'DRILL OVER'):s.newBest?'NEW RECORD':retired?'RUN ENDED':'GAME OVER',dom.stats);
+    sheet(s.defeat==='escaped'?'SR-71 ESCAPED':s.defeat==='nuclear'?'NUCLEAR STRIKE':s.practice?(s.victory?'DRILL CLEAR':'DRILL OVER'):s.newBest?'NEW RECORD':retired?'RUN ENDED':'GAME OVER',dom.stats);
     const points=document.createElement('h3');
     points.textContent=fmt(s.score);
     const record=s.continued?'CONTINUE · Unranked':s.practice?'Unranked':s.difficulty.name+(s.place?'  #'+s.place:'');
@@ -361,7 +361,7 @@ window.IronGame.Game=(function({Data:D,Progression:P,Combat:C,Director,Score,Abi
   let tracked=null,trail=1,trailTime=0;
   function bossMeter(){
     const b=s.boss,box=dom.bossHp;
-    if(!b || b.dead || s.strike || s.phase!=='boss'){
+    if(!b || b.dead || s.strike || (b.pursuit && b.pursuit.phase!=='chase') || s.phase!=='boss'){
       if(tracked){tracked=null;box.hidden=true;dom.wave.hidden=false;}
       return;
     }

@@ -1,14 +1,16 @@
 # 인수인계 · 로스터 리프트
 
-## 현재 최신 상태 · v12.3.4 Endless Flight
+## 현재 최신 상태 · v12.4.0 Endless Flight
 
 **[Codex]** 기준 커밋 a358289 이후 사용자가 스토리 감상과 작전 선택을 없애고 한 판의 전투와 최고 기록에 집중하도록 요청했다. START는 키자루로 곧바로 출격한다. 19번째 보스를 격파하면 장비·잔기·점수를 이월해 같은 맵에서 다음 바퀴를 시작한다. BOSS DRILL은 보스전을 선택하는 훈련이다. 17번에서는 세 기체를 먼저 상대한다. 기존 캐릭터와 예비 기체 자료는 보존한다. 과거 캠페인의 경로와 검사는 복원하지 않는다. 이전 인계는 `git show a358289:HANDOFF.md`에서 볼 수 있다.
 
 [게임 안내](README.md) · [편성표와 규칙](GDD.md) · [검증 결과와 남은 확인](TODO.md) · [공개판](https://roster-rift.geonyeonggo6.chatgpt.site/)
 
-보스 격파 후 선택한 난이도에서 CONTINUE로 다음 편대를 시작할 수 있다. 아파치 구조물과 잔해는 지형의 날씨와 명암 보정을 공유한다. 해상 4·5번 전투에는 마야의 침몰과 버지니아의 수중 접근 장면이 있다. 보스가 등장하면 상단 체력계가 진행계 자리를 사용한다. 편대와 공격은 Director와 Combat, Flights, Orbital에서 출격 시드에 따라 결정한다.
+보스 격파 후 선택한 난이도에서 CONTINUE로 다음 편대를 시작할 수 있다. 아파치 구조물과 잔해는 지형의 날씨와 명암 보정을 공유한다. 해상 4·5번 전투에는 마야의 침몰과 버지니아의 수중 접근 장면이 있다. 보스가 등장하면 상단 체력계가 진행계 자리를 사용한다. SR-71은 추월 후부터 표시한다. 편대와 공격은 Director와 Combat, Flights, Orbital에서 출격 시드에 따라 결정한다.
 
 ## 최근 인계 로그
+
+- **[Codex] v12.4.0 SR-71 추격전**. 기존 usa_blackbird의 실제 등장 직후 Pursuit.start로 촬영 회피, 호위기 탐지탄, 추월, 역추격, 이탈을 관리한다. js/pursuit.js는 combat.js 직전에 읽는다. Pursuit.lane이 거리 판정과 비행운을 함께 계산한다. Tactics와 Abilities 모두 pursuit.range를 확인한다. s.defeat가 escaped면 격파 처리 없이 종료한다. DEV 패턴 선택은 역추격으로 진입한다. 새 DOM ID, 저장 키, Data 필드 없음.
 
 - **[Codex] v12.3.4 적 피격 점멸**. 피해가 들어오면 Tactics.hit에서 기체별 hitAt을 기록한다. Tactics.hitAlpha는 s.elapsed로 밝기를 계산한다. Stages.warmMask와 hitTint에는 고정 원화를 사용한다. 광폭 전환용 가변 캔버스는 기체마다 재사용되므로 캐시 키로 쓰지 않는다. 보스의 포트 피격 타이머가 중복 차감되던 부분도 수정했다. DOM ID, Data 키, 저장 형식과 전투 수치는 그대로다.
 
@@ -52,7 +54,7 @@
 
 ## 연결 계약
 
-- 무빌드 일반 스크립트 34개를 HTML 순서대로 읽는다. `window.IronGame`과 Data, Audio, Renderer, Game을 유지한다. `Data.ARCADE_PILOTS`, `DEFAULT_SUIT`, `DIFFICULTIES`의 standard, overload, apocalypse, `BOSSES`, `FLEETS`가 출격과 등록의 기준이다. 예비 자료와 실제 편성 수는 다르다.
+- 무빌드 일반 스크립트 35개를 HTML 순서대로 읽는다. `window.IronGame`과 Data, Audio, Renderer, Game을 유지한다. `Data.ARCADE_PILOTS`, `DEFAULT_SUIT`, `DIFFICULTIES`의 standard, overload, apocalypse, `BOSSES`, `FLEETS`가 출격과 등록의 기준이다. 예비 자료와 실제 편성 수는 다르다.
 - `Combat.start(save,{practice:null,seed})`는 새 기록전, practice에 0부터 시작하는 정수를 주면 해당 보스 훈련이다. `Combat.advance(s,elapsed,input)`의 elapsed 단위는 초이며 1/120초씩 시뮬레이션한다. `Game.getState()`의 mode는 lobby, loading, playing, paused, result다. phase는 wave → approach 또는 flyby → boss → down 또는 salvage로 흐른다. `Game.safeLobby()` 확인 전에는 자동 업데이트를 적용하지 않는다.
 - `index.html`의 ID 95개는 `js/game.js`의 `cacheDomElements()`와 일치해야 한다. 옛 작전 화면을 제거했다. 출격에는 lobby, level, launch, scores, practice를 사용한다. 전투는 field, game-canvas, score, best, clock, wave, rail, combo, bonus, hearts, power, sp, meter, q, w, e, r을 사용한다. sheet 안의 drill, settings, ranking, stats와 resume, retry, end, close를 공유한다. 전체 목록은 매핑 객체가 기준이다.
 - 이전 클라이언트가 새 파일을 받는 경로는 `release.json`이다. 버전과 리소스 쿼리를 맞추고 배포 파일을 생성한 뒤 해시를 확정한다. GitHub main과 공개 Site는 별도 배포처이므로 두 쪽의 매니페스트와 런타임 자산을 맞춘다.

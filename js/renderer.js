@@ -77,6 +77,7 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
     if (state?.player && (oldW!==D.WIDTH || oldH!==D.HEIGHT)) {
       state.player.x=T.clamp(state.player.x*D.WIDTH/oldW,12,D.WIDTH-12);
       state.player.y=T.clamp(state.player.y*D.HEIGHT/oldH,24,D.HEIGHT-23);
+      if(state.boss?.pursuit)state.boss.pursuit.target*=D.WIDTH/oldW;
       if (state.mirror) {
         state.mirror.origin={x:state.player.x,y:state.player.y};
       }
@@ -1452,7 +1453,8 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
       const u=s.boss.cloak.age;
       text(u<(s.boss.def.world?2.46:2.84)?'RADAR CONTACT LOST':'TARGET REACQUIRED',cx,43,15,'#85faff');
     }
-    if (s.boss?.run && !s.boss.dead) {
+    if (s.boss?.pursuit && !s.boss.dead) window.IronGame.Pursuit.overlay(g,s,text);
+    else if (s.boss?.run && !s.boss.dead) {
       const r=s.boss.run,won=r.success!=null;
       const released=!r.recon && !s.hazards.some(h=>h.night===r && !h.launched);
       const focus=r.recon?r.frames[r.photos]-r.age<.45:r.lock>0;
@@ -1698,6 +1700,7 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
       g.save();g.translate(k*Math.sin(s.time*82),k*Math.cos(s.time*67));
     }
     Stages.draw(g,s,s.boss?.ruins && US.runwayDamage);
+    if(s.boss?.pursuit && !s.boss.dead)window.IronGame.Pursuit.draw(g,s,unitArt('f16'));
     if (s.boss?.run || s.falling?.run) US.interceptSky(g,s);
     escortShadow(s);
     if (s.surfaceMarks?.length) US.terrainScars(g,s);

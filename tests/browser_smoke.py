@@ -241,6 +241,14 @@ def verify(browser, url, full, drills):
         Renderer.renderGame(f);
         for(const [id,attack] of [['usa_blackbird','snapshots'],['usa_nighthawk','paveway']]){
           const r=battle(id);
+          if(id==='usa_blackbird'){
+            Renderer.renderGame(r);
+            for(let i=0;i<16*60 && r.boss.pursuit.phase!=='chase';i++){
+              const q=r.boss.pursuit;
+              C.advance(r,1/60,{x:q.fixed?(q.target>210?-1:1):0,y:0});
+            }
+            if(r.boss.pursuit.phase!=='chase')throw Error('SR-71 overtake');
+          }
           r.boss.deck=[attack];C.salvo(r,r.boss);
           C.advance(r,.2);Renderer.renderGame(r);
           const run=r.boss.run;

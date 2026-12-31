@@ -3,7 +3,7 @@
 window.IronGame.Abilities = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Roster}) {
   const ULT_COOLDOWN=11;
   function ready(s,index) {
-    if(s.review || s.strike || (s.boss?.trio && s.boss.age<1))return false;
+    if((s.boss?.pursuit && !s.boss.pursuit.range) || s.review || s.strike || (s.boss?.trio && s.boss.age<1))return false;
     const skill=D.actions(s.suit)[index];
     if (!skill || s.boss?.turnCut || s.boss?.breakAway || T.returning(s) || T.charging(s) || s.hitStop?.terminal ||
         s.mode!=='playing' || !['wave','boss'].includes(s.phase) ||

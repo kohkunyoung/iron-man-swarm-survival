@@ -2,6 +2,7 @@
 /* Single flight. Branch numbers index background and music transitions. */
 window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abilities:Skills, Director:R, Score}) {
   const stepTime=1/120;
+  const Hunt=window.IronGame.Pursuit;
   const K3=window.IronGame.K3;
   const Ops=window.IronGame.Operations;
   const heavy=window.IronGame.Onslaught.create({spawn,fire,fan,aim,signal,tankGun,chainGun,auxiliary,furyLaunch,deckRun,chinPass,flankPass,payload,burst,fordShot,fordMissiles,sortie});
@@ -456,8 +457,8 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
     }
     // Keep the full telegraph on the Raider's optional shelter challenge.
     if((!s.cutIns || s.loop>1) && id!=='usa_raider') {
-      // Compress the dive-plane reveal, never seek into a surfaced submarine.
-      if(id==='usa_sub')s.entryRate=1.85;
+      // Compress continuous entries without skipping their opening pose.
+      if(id==='usa_sub' || id==='usa_blackbird')s.entryRate=1.85;
       else {
         s.entryRate=1.4;
         // Join the F-47 at its braking pass, never the Raider's bomb run.
@@ -1169,7 +1170,8 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
   function locateUSA(b) {
     const W=D.WIDTH, pattern=b.def.pattern;
     const [,,outer,oy,inner,iy,cy]=mounts[pattern];
-    const {width:w,height,top,entryY}=geometry(pattern);
+    const {width,height,top,entryY}=geometry(pattern);
+    let w=width;
     b.width=w; b.height=height;
     const t=b.age, tank=pattern==='cannon', jet=pattern==='sentinel';
     const span=Math.min((W-w)*.48, tank ? 68 : b.mid?115:196);
@@ -1192,7 +1194,8 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
       b.y+=depth*v;
       if (u===1) b.offset=null;
     }
-    heavy.interceptPose(b,span);
+    if(b.pursuit){Hunt.pose(b);w=b.width;}
+    else heavy.interceptPose(b,span);
     const dx=[-outer,outer,-inner,pattern==='pincer'?-.142:0], dy=[oy,oy,iy,cy];
     b.parts.forEach((p,i)=>{
       p.x=b.x+w*dx[i]; p.y=b.y+w*dy[i];
@@ -2290,6 +2293,7 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
       return true;
     }
     const b=spawnBoss(s);
+    if(b.def.id==='usa_blackbird')Hunt.start(s,b,true);
     b.deck=b.program.slice(index);b.round=index;
     b.age=1.15;b.timer=.42;
     locate(b);
@@ -2412,6 +2416,11 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
       if (!b.hold) b.travel+=dt*(damaged?.36:1.02);
     }
     locate(b);
+    if(b.pursuit){
+      Hunt.chase(s,b,dt);
+      if(!b.pursuit.range && !s.enemies.length)s.ray=null;
+      if(b.pursuit.phase==='escape')return;
+    }
     // Refresh the live locks after motion. No changes to trajectories past release.
     if (b.def.country==='USA' || b.def.joint || b.def.railgun) for (const h of s.hazards) {
       if (h.ordnance && h.source.part && !h.bore && !h.launched) {
@@ -2595,6 +2604,11 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
       s.clock+=dt;
       s.scroll+=s.map.speed*dt*.45;
       const a=s.arrival;
+      if(s.waveSeed==='usa_blackbird'){
+        // Keep horizontal steering available as the camera eases ahead of the pursuer.
+        const u=T.clamp(s.clock/(a.duration*.7),0,1);
+        p.y=Math.min(p.y,D.HEIGHT*(1-.55*u*u*(3-2*u)));
+      }
       if (a.towers) for (const tower of a.towers)
         if (s.clock-dt<tower.at && s.clock>=tower.at) A.lightSound('mast',tower.kind,s.pace);
       if (s.waveSeed==='usa_raider' && s.clock>=2 && a.sheltered===null) {
@@ -2606,11 +2620,18 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
       if (s.clock>=a.duration) {
         const b=spawnBoss(s);
         b.age=1.15;
+        if(s.waveSeed==='usa_blackbird')Hunt.start(s,b);
         if (a.towers) b.ruins={towers:a.towers,scroll:s.scroll,duration:a.duration};
         if(!s.screen)b.timer=1.04;
         locate(b);
         s.arrival=null;
       }
+      return;
+    }
+    if(duel?.pursuit && duel.pursuit.phase!=='chase'){
+      s.clock+=dt;s.scroll+=s.map.speed*dt;
+      Hunt.scramble(s,duel,dt);
+      locate(duel);
       return;
     }
     const frozen=s.stasis>0;
@@ -2635,11 +2656,11 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
         if (s.boss) bossMotion(s,step);
         // Track both live lenses after their motion, ahead of collision.
         if (s.space) updateHazards(s,step);
-        if(s.strike || s.boss?.turnCut)return;
+        if(s.strike || s.boss?.turnCut || s.boss?.pursuit?.phase==='escape')return;
       }
       if(!s.review){
         Skills.update(s,dt);
-        if (absent || (s.boss?.trio && s.boss.age<1) || s.wreck || s.phase==='down' || s.phase==='salvage' || s.retreat) G.fly(s,dt); else G.update(s,dt);
+        if (absent || (s.boss?.pursuit && !s.boss.pursuit.range && !s.enemies.length) || (s.boss?.trio && s.boss.age<1) || s.wreck || s.phase==='down' || s.phase==='salvage' || s.retreat) G.fly(s,dt); else G.update(s,dt);
       }
       if (!frozen && !s.stasis) {
         incoming(s,step);

@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 global.window=global;
 global.document={addEventListener() {}};
-for (const file of ['data','fleet','atlas','progression','audio','director','tactics','arsenal','roster','abilities','operations','onslaught','formations','orbital','flights','interceptors','k3','combat','entrance']) {
+for (const file of ['data','fleet','atlas','progression','audio','director','tactics','arsenal','roster','abilities','operations','onslaught','formations','orbital','flights','interceptors','k3','pursuit','combat','entrance']) {
   require('../js/'+file+'.js');
 }
 const {Data:D,Progression:P,Tactics:T,Combat:C,Score,Director:R,Arsenal:G,Abilities:A}=IronGame;
@@ -2340,4 +2340,85 @@ test('Virginia DEV MODE launch is seekable and can be replayed or left mid-blast
   jump(7);C.advance(s,19);
   assert.ok(s.mode==='result' && s.victory && !s.defeat && !s.strike && !s.falling);
   assert.equal(s.kills,0);
+});
+
+function blackbird(level='standard',cutIns=true){
+  const index=R.rounds.findIndex(r=>r.id==='usa_blackbird');
+  const s=C.start({...P.load({}),difficulty:level,cutIns},{practice:index,seed:9384});
+  C.advance(s,s.arrival.duration/s.entryRate+.02);
+  return s;
+}
+function evadePhotos(s){
+  const q=s.boss.pursuit;
+  for(let i=0;i<60*16 && q.phase!=='chase';i++){
+    C.advance(s,1/60,{x:q.fixed?(q.target>D.WIDTH*.5?-1:1):0,y:0});
+  }
+  assert.equal(q.phase,'chase');
+  assert.deepEqual([q.seen,q.count,s.lives],[0,7,3]);
+}
+test('SR-71 commits an escort missile at threshold and resets only after the impact',()=>{
+  for(const level of Object.keys(D.DIFFICULTIES)){
+    const s=blackbird(level),b=s.boss,q=b.pursuit;
+    assert.equal(q.limit,level==='apocalypse'?2:3);
+    assert.ok(b.y>s.player.y && b.bank>3 && !T.live(s).length);
+    assert.ok(!A.ready(s,3));
+    T.hit(s,b.parts[3],1e7);
+    assert.equal(b.parts[3].hp,b.parts[3].max);
+    while(q.phase==='evade' && s.time<12)C.advance(s,1/60);
+    assert.deepEqual([q.phase,q.seen,s.lives],['lock',q.limit,3]);
+    const t=q.fired;
+    s.mode='paused';C.advance(s,5);assert.equal(q.fired,t);
+    s.mode='playing';C.advance(s,1.04);
+    assert.equal(s.lives,3);
+    C.advance(s,.12);
+    assert.deepEqual([s.lives,s.misses,q.seen,q.count],[2,1,0,0]);
+    assert.ok(T.returning(s));
+    C.advance(s,1.7);
+    assert.ok(!T.returning(s) && s.player.y<D.HEIGHT*.58);
+    C.advance(s,17);
+    assert.deepEqual([s.mode,s.lives,s.misses,s.cleared],['result',0,3,0]);
+  }
+});
+test('SR-71 seven strips can be dodged on each difficulty even with short intros',()=>{
+  for(const level of Object.keys(D.DIFFICULTIES))for(const full of [true,false]){
+    const s=blackbird(level,full);
+    evadePhotos(s);
+    assert.ok(!s.boss.pursuit.range && !A.ready(s,3) && !s.ray);
+    assert.ok(s.boss.y<s.player.y && s.boss.bank>3);
+    C.advance(s,.86);
+    assert.ok(s.boss.pursuit.range && T.live(s).includes(s.boss.parts[3]) && A.ready(s,3));
+    const oldGap=s.boss.pursuit.gap;
+    C.advance(s,.25,{x:-1,y:0});
+    assert.ok(s.boss.pursuit.range && s.boss.pursuit.gap<oldGap+.05);
+  }
+});
+test('SR-71 loss of contact ends a full flight even with lives left, no checkpoint',()=>{
+  const s=blackbird();
+  s.practice=false;
+  evadePhotos(s);
+  C.advance(s,6,{x:1,y:0});
+  assert.equal(s.defeat,'escaped');
+  assert.equal(s.mode,'result');
+  assert.ok(!s.victory && s.lives>0 && !s.cleared && !s.checkpointPending);
+  assert.ok(s.boss.y<0 && !s.bullets.length && !s.ray);
+});
+test('SR-71 can be intercepted with directional input only, without scripted damage',()=>{
+  const s=blackbird();
+  evadePhotos(s);
+  for(let i=0;i<60*60 && s.mode==='playing';i++){
+    const dx=s.boss?IronGame.Pursuit.lane(s.boss,s.player.y)-s.player.x:0;
+    C.advance(s,1/60,{x:Math.abs(dx)>4?Math.sign(dx):0,y:0});
+  }
+  assert.ok(s.victory && s.cleared===1 && !s.defeat);
+});
+test('SR-71 DEV missile demonstration and pattern seek both preserve the pursuit heading',()=>{
+  const s=C.start(P.load({}),{review:{stop:21,single:true,pace:1},seed:22});
+  C.advance(s,15);
+  assert.equal(s.boss.pursuit.phase,'chase');
+  assert.equal(s.lives,3);
+  s.mode='paused';assert.ok(C.seekAttack(s,1));s.mode='playing';
+  C.advance(s,.74);
+  assert.ok(s.boss.pursuit.range && s.boss.bank>2.7 && s.boss.run);
+  C.advance(s,80);
+  assert.ok(s.mode==='result' && s.cleared===1 && !s.defeat);
 });

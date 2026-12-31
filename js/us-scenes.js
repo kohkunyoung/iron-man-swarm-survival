@@ -1039,17 +1039,12 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance,Ordnance,Tactics:T}) 
     const recon=s.waveSeed==='usa_blackbird', quiet=s.reduced;
     Stages.draw(g,s);
     if (!ship) return;
-    if (recon && !quiet) {
-      const pass=smooth((t-.07)/.98), speed=1.46-.28*pass;
-      const y=pass*(H+h*speed*1.3)-h*speed*.62;
-      if (pass>0 && pass<1) {
-        g.save();g.translate(x+(pass-.5)*.24*W,y);g.rotate(-.10);g.scale(speed,speed);
-        shadow(ship,13,29,w,h,.54);
-        intake(g,w,h,t,1,false);g.drawImage(ship,-w/2,-h/2,w,h);
-        g.restore();
-      }
-      sequence(g,2,(t-.47)/1.11,x,H*.63,W*1.23,-.10,.64);
-    } else if (!recon) {
+    if(recon){
+      window.IronGame.Pursuit.arrival(g,s,ship,intake);
+      Entrance.nameplate(g,s,W,H*.25,smooth((t-1.17)/.33));
+      return;
+    }
+    {
       const d=smooth(t/.84)*(1-smooth((t-2.05)/1.75));
       // The local districts below are already losing power. Leave the
       // river and moonlit shore visible throughout the Nighthawk's turn.
@@ -1057,17 +1052,13 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance,Ordnance,Tactics:T}) 
       // Slivers of reflected moonlight trace a single pass over the facets.
       g.restore();
     }
-    const u=smooth(recon?(t-(quiet?.23:.86))/(quiet?2.74:2.31):(t-.08)/3.25);
-    const scale=recon?.42+.58*u:.81+.19*u;
-    const x0=x+(recon?-.18:.33)*W*(1-u);
-    const y=recon?end*u-h*.29*(1-u):end-(1-u)*h*.5;
-    const a=(recon?-.21:.37)*(1-u);
+    const u=smooth((t-.08)/3.25),scale=.81+.19*u;
+    const x0=x+.33*W*(1-u),y=end-(1-u)*h*.5,a=.37*(1-u);
     g.save();g.translate(x0,y);g.rotate(a);g.scale(scale,scale);
-    g.globalAlpha=recon?smooth(u/.18):smooth(t/.84)*(.1+.90*smooth((t-1.27)/1.61));
+    g.globalAlpha=smooth(t/.84)*(.1+.90*smooth((t-1.27)/1.61));
     shadow(ship,8,15,w,h,.39);
-    if (recon) intake(g,w,h,t,1-u,quiet);
     g.drawImage(ship,-w/2,-h/2,w,h);
-    if (!recon && !quiet) {
+    if (!quiet) {
       const z=(t-.25)/2.03;
       g.globalAlpha=smooth(z/.35)*(1-smooth((z-.74)/.27));
       g.save();g.translate(w*(z*1.6-.8),0);g.rotate(.35);
@@ -1160,9 +1151,6 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance,Ordnance,Tactics:T}) 
     if (!recon) g.globalAlpha*=nightVisibility(r,s.reduced);
     g.drawImage(ship,-w/2,-h/2,w,h);
     Stages.hitTint(g,Stages.hull(b.def.id),T.hitAlpha(s,b),-w/2,-h/2,w,h);
-    if (recon && r && !s.reduced) {
-      sequence(g,2,(r.age-.29)/1.12,0,h*.03,w*1.24,0,.48);
-    }
     g.restore();
     for (const p of b.parts) {
       if (p.dead) {

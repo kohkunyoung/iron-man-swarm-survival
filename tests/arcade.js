@@ -138,6 +138,13 @@ async ({practice=null,seed=9384,drawEvery=300,until=2}={})=>{
     let x=loot?.x??s.boss?.x??mark?.x??(D.WIDTH/2+115*Math.sin(s.time*1.3));
     let y=loot?.y??(D.HEIGHT-165);
     if(s.phase==='approach' && s.waveSeed==='usa_raider')({x,y}=D.cover(s.arrival));
+    const q=s.boss?.pursuit;
+    if(q?.phase==='evade'){
+      x=q.fixed?q.target+(q.target>D.WIDTH/2?-110:110):p.x;
+      y=D.HEIGHT*.42;
+    }else if(q?.phase==='chase'){
+      x=s.boss.x*.45+IronGame.Pursuit.lane(s.boss,y)*.55;
+    }
     if(s.boss?.age>1.1 && !s.boss.cloak && !s.ultimateTime && !s.skills.length) {
       if(s.sp>=40)tap(3);
       else if(s.sp>=30)tap(2);

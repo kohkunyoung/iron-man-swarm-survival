@@ -635,6 +635,14 @@ window.IronGame = window.IronGame || {};
   }
   function approach(id,offset,pace=1) {
     if (!ctx || !unlocked || !bgmActive) return;
+    if(id==='usa_blackbird'){
+      stopApproach();
+      for(const [at,key,gain,pitch] of [[.12,'gust',.13,.7],[.91,'turbine',.16,.68],[1.65,'gust',.23,.92],[2.36,'turbine',.25,.88],[2.92,'gust',.26,1.06]]){
+        const t=at-offset;
+        foley(key,gain,pitch*pace,Math.max(0,t/pace),Math.max(0,-t*pitch),'approach');
+      }
+      return;
+    }
     if (id==='usa_apache') {
       // The loop continues into combat. Pause/resume restores the approach pitch.
       rotor(true);
@@ -720,10 +728,6 @@ window.IronGame = window.IronGame || {};
         const delay=phase*span-offset;
         foley(key,gain,pitch*pace,Math.max(0,delay/pace),Math.max(0,-delay*pitch),'approach');
       }
-    }
-    if (id==='usa_blackbird' && offset<.58) {
-      foley('gust',.67,1.57*pace,(.42-Math.min(.42,offset))/pace,0,'approach');
-      foley('rupture',.57,.89*pace,(.58-offset)/pace,0,'approach');
     }
     if (id==='usa_nighthawk' && offset<1.56) {
       for (let j=0;j<5;j++) {

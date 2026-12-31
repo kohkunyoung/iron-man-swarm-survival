@@ -36,8 +36,10 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A, Score}) {
   function move(s, dx, dy) {
     const p = s.player;
     if (s.mode !== 'playing' || s.strike || s.boss?.turnCut || s.falling?.rear || returning(s) || charging(s) || s.hitStop?.terminal || s.phase==='flyby' || s.wreck?.age<.10) return;
+    const pursuit=s.boss?.pursuit?.phase;
+    if(pursuit && pursuit!=='evade' && pursuit!=='chase')return;
     const x=clamp(p.x+dx,12,D.WIDTH-12);
-    const y=clamp(p.y+(D.reversed(s)?-dy:dy),24,D.HEIGHT-23);
+    const y=clamp(p.y+(D.reversed(s)?-dy:dy),24,pursuit==='evade'?D.HEIGHT*.58:D.HEIGHT-23);
     turnTrail(s,p,x-p.x,y-p.y);
     p.x=x;p.y=y;
   }
@@ -205,7 +207,7 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A, Score}) {
   }
   function live(s) {
     const b=s.boss;
-    const active=b && !b.dead && !b.cloak && !b.turnCut && b.age>=1;
+    const active=b && (!b.pursuit || b.pursuit.range) && !b.dead && !b.cloak && !b.turnCut && b.age>=1;
     const targets=active?s.enemies.concat(b.parts):s.enemies;
     return targets.filter(e => !e.dead && !e.breakOff && !e.rail && !e.cloak && e.y>0 &&
       (!e.lateral || (e.x>=8 && e.x<=D.WIDTH-8)));
@@ -253,6 +255,7 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A, Score}) {
   // Isolate combat rolls from route/formation randomness. Scripted collapse,
   // equipment break damage and executions call hit() directly and never roll.
   function strike(s,t,damage,port,point) {
+    if(t?.part && s.boss?.pursuit && !s.boss.pursuit.range)return;
     if (damage<=0 || !t || t.civilian || t.dead || t.cloak || (t.part && (s.boss?.dead || s.boss?.turnCut || s.boss?.cloak))) return;
     s.critSeed=(Math.imul(s.critSeed,1664525)+1013904223)>>>0;
     const focus=s.suit.id==='shanks' && s.skills.some(c=>c.id==='haki' && c.elapsed>=.24);
@@ -286,6 +289,7 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A, Score}) {
     return peak*(s.reduced ? .32 : 1)*(1-fade*fade*(3-2*fade));
   }
   function hit(s,t,damage,port,point,critical=false) {
+    if(t?.part && s.boss?.pursuit && !s.boss.pursuit.range)return;
     if (damage<=0 || !t || t.civilian || t.dead || t.cloak || (t.part && (!s.boss || s.boss.dead || s.boss.turnCut || s.boss.cloak))) return;
     const before=t.hp;
     t.hp -= damage;
