@@ -92,6 +92,21 @@ def verify(browser, url, full, drills):
     page.reload()
     page.tap('#launch')
     page.wait_for_function(PLAY)
+    # The bitmap, input and playfield share a scale, even on short portrait screens.
+    for width,height in [(320,568),(375,812),(768,1024),(360,800),(390,844)]:
+        page.set_viewport_size(dict(width=width,height=height))
+        page.wait_for_function("""w=>{
+          const c=document.querySelector('canvas'),r=c.getBoundingClientRect();
+          const {WIDTH,HEIGHT}=IronGame.Data;
+          return innerWidth===w && Math.abs(r.left)<.1 && Math.abs(r.right-w)<.1 &&
+            c.width===WIDTH && c.height===HEIGHT &&
+            Math.abs(r.width/r.height-WIDTH/HEIGHT)<.002;
+        }""",arg=width)
+        assert page.evaluate("""()=>[...document.querySelectorAll('.tech')].every(btn=>{
+          const r=btn.getBoundingClientRect(),icon=btn.querySelector('svg').getBoundingClientRect();
+          return r.left>=0 && r.right<=innerWidth && r.bottom<=innerHeight &&
+            icon.height>=36 && document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===btn;
+        })""")
     # Let the ship die under the normal rules. Skip only canvas painting.
     loss=page.evaluate("""()=>{
       const {Renderer:r,Game:g}=IronGame,draw=r.renderGame;

@@ -94,22 +94,43 @@ progress{width:100%;accent-color:var(--sun)}
 #meter:after,#rail:after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(6.6667% - 2px),#041125 calc(6.6667% - 2px) 6.6667%)}
 #rail:after{background:repeating-linear-gradient(90deg,transparent 0 calc(var(--unit) - 2px),#041125 calc(var(--unit) - 2px) var(--unit))}
 #combo{color:#ffe397;background:linear-gradient(to right,#75501eca var(--fill,0%),transparent 0);min-width:14cqw;text-align:center}
-.well{position:relative;overflow:hidden;display:grid;place-items:center;background:repeating-linear-gradient(125deg,#091522 0 7px,#0d1f30 7px 10px)}
-canvas{display:block;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);height:100%;width:auto;max-width:100%;object-fit:contain;touch-action:none}
+/* Use the whole portrait viewport. Keep the lobby and landscape cabinet framed. */
+@media (orientation:portrait){
+  .machine:has(#field:not([hidden])){width:100%;max-height:none}
+}
+.well{position:relative;overflow:hidden;display:grid;place-items:center;background:#050e1a}
+canvas{position:absolute;inset:0;display:block;width:100%;height:100%;touch-action:none}
 #bonus{pointer-events:none;position:absolute;bottom:11%;background:linear-gradient(90deg,transparent,#071629ed 23% 77%,transparent);width:84%;text-align:center;color:var(--sun);font:italic 5.8cqw var(--head);padding:.55cqh 0;text-shadow:2px 3px #10091e}
 .deck{border-top:1px solid #476382;grid-template-rows:27% 73%;gap:.35cqh}
 .stock{color:#bfeeff;justify-content:space-between;font-size:min(4cqw,2cqh)}
 #power{color:#ffce55}
 #hearts{color:#ff4964;letter-spacing:.08em;font:bold min(5cqw,2.5cqh) Arial}
-.controls{display:flex;gap:2cqw;align-items:center}
-.tech{--tone:#55e6ff;color:var(--tone);background:radial-gradient(ellipse at top,color-mix(in srgb,var(--tone) 26%,#112138),#0d1526 80%);width:18.6%;height:94%;border-color:var(--tone);box-shadow:inset 0 -3px 1px #0007,inset 0 2px 2px #c7ffff44,0 0 10px color-mix(in srgb,var(--tone) 20%,transparent);border-radius:2.35cqw}
-#w{--tone:#cb9cff}#e{--tone:#64f5bd}#r{--tone:#ffbd3f;width:22%}
-.tech svg{fill:currentColor;stroke:none;height:63%;filter:drop-shadow(0 0 4px currentColor)}
-.tech strong,.tech span{position:absolute;font:3.35cqw var(--head);color:#fff}
-.tech strong{top:5%;left:8%}.tech span{right:6%;bottom:4%}
-.tech[aria-disabled=true]{filter:grayscale(.62) brightness(.56);box-shadow:none}
-.tech.charged{box-shadow:inset 0 0 14px #ffb72a;border:2px solid #fff18c}
-.grip{display:flex;gap:1cqw;transform:skew(-16deg);margin:auto}
-.grip i{background:#24354a;width:1.3cqw;height:4.7cqh}
+.controls{display:flex;gap:1.75cqw;align-items:center}
+.tech{
+  --tone:#55e6ff;--glow:#067cc6;
+  color:var(--tone);width:20%;height:94%;isolation:isolate;overflow:hidden;
+  border-radius:min(2.35cqw,1.15cqh);border-color:var(--tone);
+  background:radial-gradient(ellipse at 53% 53%,var(--glow),transparent 72%),
+    repeating-linear-gradient(-35deg,#122239 0 2px,#0b1428 2px 6px);
+  box-shadow:inset 0 2px 1px #fff4,inset 0 -3px 1px #0008,0 2px 4px #000b;
+}
+#w{--tone:#cb9cff;--glow:#6443c9}
+#e{--tone:#64f5bd;--glow:#088d76}
+#r{--tone:#ffbd3f;--glow:#e8470c;width:24%}
+.tech svg{width:100%;height:100%;stroke:none;fill:none;pointer-events:none;filter:drop-shadow(0 0 3px var(--glow))}
+.tech strong,.tech span{
+  position:absolute;z-index:1;padding:.12em .4em;line-height:1.04;
+  font-family:var(--head);font-size:min(3.4cqw,1.83cqh);
+  letter-spacing:0;background:#061121ed;color:#fff;pointer-events:none
+}
+.tech strong{top:0;left:0;color:var(--tone);border-bottom-right-radius:.5em}
+.tech span{right:0;bottom:0;border-top-left-radius:.5em}
+.tech[aria-disabled=true]{border-color:#516680;box-shadow:inset 0 1px #aaceff26;background:#091427}
+.tech[aria-disabled=true] svg{opacity:.61;filter:saturate(.64)}
+.tech[aria-disabled=true] strong,.tech[aria-disabled=true] span{color:#b2bfd3}
+.tech.charged{box-shadow:inset 0 0 14px #ffb72a;border-color:#fff18c}
+.tech.charged strong{color:#231304;background:#fff18c}
+.grip{display:flex;gap:.62cqw;transform:skew(-16deg);margin:auto}
+.grip i{background:#24354a;width:.8cqw;height:3.5cqh}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 @media(max-aspect-ratio:1/2){.machine{width:100vw}}

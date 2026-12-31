@@ -166,9 +166,12 @@ window.IronGame.Game=(function({Data:D,Progression:P,Combat:C,Director,Score,Abi
     }
     if(job.signal.aborted)return;
     loader=null;ready=0;keys.clear();last=null;drag=null;
+    // Resolve the playfield before placing the player or creating drill attack anchors.
+    dom.field.hidden=false;
+    Renderer.resize(dom.gameCanvas);
     s=C.start(save,{practice});
     if(!s.practice){save.sortie=((Math.abs(save.sortie|0)%12)+1)%12;persist();}
-    dom.loading.hidden=true;dom.field.hidden=false;
+    dom.loading.hidden=true;
     A.startBgm();hud();Renderer.renderGame(s);
     if(document.hidden)pause();
   }
@@ -281,12 +284,12 @@ window.IronGame.Game=(function({Data:D,Progression:P,Combat:C,Director,Score,Abi
     area.onpointerdown=e=>{
       if(drag||ready||s.mode!=='playing'||e.button!==0)return;
       const rect=dom.gameCanvas.getBoundingClientRect();
-      drag={id:e.pointerId,x:e.clientX,y:e.clientY,scale:D.TRACKING/Math.min(rect.width/D.WIDTH,rect.height/D.HEIGHT)};
+      drag={id:e.pointerId,x:e.clientX,y:e.clientY,sx:D.TRACKING*D.WIDTH/rect.width,sy:D.TRACKING*D.HEIGHT/rect.height};
       area.setPointerCapture(e.pointerId);
     };
     area.onpointermove=e=>{
       if(!drag||e.pointerId!==drag.id||ready)return;
-      T.move(s,(e.clientX-drag.x)*drag.scale,(e.clientY-drag.y)*drag.scale);
+      T.move(s,(e.clientX-drag.x)*drag.sx,(e.clientY-drag.y)*drag.sy);
       drag.x=e.clientX;drag.y=e.clientY;
     };
     area.onpointerup=area.onpointercancel=area.onlostpointercapture=e=>{if(e.pointerId===drag?.id)drag=null;};
@@ -316,6 +319,17 @@ window.IronGame.Game=(function({Data:D,Progression:P,Combat:C,Director,Score,Abi
       }
     });
     document.addEventListener('keyup',e=>keys.delete(e.code));
+    function fitField(){
+      if(dom.field.hidden || !s.player)return;
+      const w=D.WIDTH,h=D.HEIGHT;
+      Renderer.resize(dom.gameCanvas,s);
+      if(D.WIDTH!==w || D.HEIGHT!==h){
+        drag=null;
+        Renderer.renderGame(s);
+      }
+    }
+    if(window.ResizeObserver)new ResizeObserver(fitField).observe(area);
+    else window.addEventListener('resize',fitField);
     window.addEventListener('blur',pause);
     document.addEventListener('visibilitychange',()=>{if(document.hidden)pause();});
   }
