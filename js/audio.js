@@ -713,6 +713,12 @@ window.IronGame = window.IronGame || {};
     }
     const key='entry_'+family+'_'+span;
     stopApproach();
+    if (id==='usa_sub') {
+      for(const [phase,key,gain,pitch] of [[.19,'depth',.28,.83],[.38,'groan',.24,1.16],[.54,'spray',.47,.89],[.69,'spray',.25,1.15]]){
+        const delay=phase*span-offset;
+        foley(key,gain,pitch*pace,Math.max(0,delay/pace),Math.max(0,-delay*pitch),'approach');
+      }
+    }
     if (id==='usa_blackbird' && offset<.58) {
       foley('gust',.67,1.57*pace,(.42-Math.min(.42,offset))/pace,0,'approach');
       foley('rupture',.57,.89*pace,(.58-offset)/pace,0,'approach');
@@ -753,7 +759,7 @@ window.IronGame = window.IronGame || {};
   function defeat(id,offset=0,pace=1) {
     const def=window.IronGame.Data.BOSSES[id];
     const finale=id==='usa_af1'?window.IronGame.Data.COMMAND_FINISH:null;
-    if (!ctx || !def || !unlocked || !bgmActive || offset>=(finale?.end??(def.mid?1.48:2.24))) return;
+    if (!ctx || !def || !unlocked || !bgmActive || offset>=(finale?.end??def.sinking?.end??(def.mid?1.48:2.24))) return;
     stopDefeat();
     const {kind,medium,mid}=def, water=medium==='sea', air=medium==='air';
     const last=def.country==='USA'?window.IronGame.Data.finishAt(def):mid?.91:1.54, shape=.96+(def.index%7)*.014;
@@ -774,6 +780,14 @@ window.IronGame = window.IronGame || {};
       layer(last+.095,water?'depth':air?'dive':'gravel',.32,.81);
     }
     layer(.016,contact[kind]?.[0]||'plate',.47,.86);
+    if (def.sinking) {
+      const at=def.sinking.burst;
+      layer(.04,'burst',.39,1.23); layer(.22,'groan',.42,.81);
+      layer(.48,'rupture',.37,1.18); layer(at,'collapse',.86,.92);
+      layer(at+.08,'depth',.47,.75); layer(at+.24,'spray',.56,.86);
+      layer(at+.73,'steel',.18,.68); layer(at+.91,'spray',.31,1.13);
+      return;
+    }
     if (def.orbital) {
       layer(.13,'beam',.46,.69);
       layer(.39,'rupture',.41,1.54);

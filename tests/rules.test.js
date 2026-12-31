@@ -1951,3 +1951,53 @@ test('Invalid checkpoints are ignored, earlier laps cannot erase later ones',()=
   assert.equal(s.lastCheckpoint.loop,1);
   assert.deepEqual(P.unlocked(save),[a]);
 });
+
+test('JS Maya keeps her last pose and destroyed mounts through the magazine burst and flooding',()=>{
+  for(const reducedEffects of [false,true]){
+    const s=C.start(P.load({reducedEffects}),{practice:2,seed:420});
+    s.practice=false;s.player.safe=s.fire=50;
+    C.advance(s,4.45);
+    const b=s.boss;
+    assert.equal(b.def.id,'link_maya');
+    const {x,y,bank}=b;
+    T.hit(s,b.parts[0],1e7);
+    T.hit(s,b.parts[3],1e7);
+    T.hit(s,b.parts[3],1e7);
+    assert.equal(s.checkpointPending.after,'link_maya');
+    C.advance(s,.84);
+    assert.equal(s.phase,'down');assert.equal(s.falling,b);
+    assert.deepEqual([b.x,b.y,b.bank,b.parts[0].dead],[x,y,bank,true]);
+    const at=s.time;
+    C.advance(s,.15);
+    assert.ok(s.time-at<.05);
+    C.advance(s,1.32);
+    assert.equal(s.phase,'down');
+    assert.equal(s.cleared,1);
+    C.advance(s,.15);
+    assert.deepEqual([s.phase,s.falling,s.waveSeed],['wave',null,'usa_sub']);
+  }
+});
+
+test('Virginia always starts submerged, even with short intros, in review or on lap two',()=>{
+  for(const cutIns of [true,false]){
+    for(const options of [{practice:3},{review:{stop:7,pace:2}},{checkpoint:{loop:2,after:'link_maya',sp:32,power:5,sortie:2}}]){
+      const s=C.start(P.load({cutIns}),options);
+      if(options.checkpoint){
+        s.fire=s.player.safe=50;
+        for(let i=0;i<2200 && s.phase==='wave';i++)C.advance(s,1/120);
+      }
+      assert.deepEqual([s.phase,s.waveSeed,s.clock,s.boss],['approach','usa_sub',0,null]);
+      const span=s.arrival.duration/s.entryRate;
+      assert.ok(span>=2.4);
+      assert.ok((s.scroll-s.harborStart)/s.map.speed>14);
+      C.advance(s,(span-.05)/s.pace);
+      assert.equal(s.boss,null);
+      const pose={def:D.BOSSES.usa_sub,age:1.15,travel:0,parts:[]};
+      C.locate(pose);
+      C.advance(s,.07/s.pace);
+      assert.equal(s.phase,'boss');
+      assert.ok(Math.hypot(s.boss.x-pose.x,s.boss.y-pose.y)<2);
+      assert.equal(s.boss.round,0);
+    }
+  }
+});

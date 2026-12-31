@@ -329,7 +329,7 @@ window.IronGame.Game=(function({Data:D,Progression:P,Combat:C,Director,Score,Abi
     if(s.phase==='approach' && s.waveSeed!=='usa_af1')A.approach(s.waveSeed,s.clock,s.entryRate*s.pace);
     if(s.phase==='flyby')A.flyby(s.clock,s.entryRate*s.pace);
     if(s.wreck)A.defeat(s.wreck.boss.def.id,s.wreck.age,s.pace);
-    if(s.falling&&!s.falling.def.joint)A.defeat(s.falling.def.id,s.clock,s.pace);
+    if(s.falling && (!s.falling.def.joint || s.falling.def.sinking))A.defeat(s.falling.def.id,s.clock,s.pace);
   }
   function result(retired=false){
     A.stopBgm();keys.clear();drag=null;s.mode='result';

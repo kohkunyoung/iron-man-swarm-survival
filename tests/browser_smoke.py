@@ -281,6 +281,56 @@ def verify(browser, url, full, drills):
     page.tap('#close')
     page.evaluate("v=>localStorage.setItem('ironman_swarm_save_v1_edit',JSON.stringify(v))",before)
     page.reload()
+    # Sample the entire maritime handoff through the actual frame loop.
+    page.evaluate('''()=>{
+      const r=IronGame.Renderer,draw=r.renderGame;
+      window.sample=n=>{
+        let i=0;
+        r.renderGame=s=>{if(++i===n || i%12===1)draw(s)};
+        try{steps(n)}finally{r.renderGame=draw}
+      };
+    }''')
+    page.tap('#practice')
+    page.tap('#after')
+    page.tap('#after')
+    page.tap('#train')
+    page.wait_for_function(PLAY)
+    page.evaluate('''()=>{
+      const s=IronGame.Game.getState();
+      s.fire=s.player.safe=100;
+      IronGame.Combat.advance(s,4.4);
+      for(const i of [0,3,3])IronGame.Tactics.hit(s,s.boss.parts[i],1e7);
+      sample(66)
+    }''')
+    assert page.evaluate(STATE+".falling.def.id==='link_maya'")
+    assert page.is_hidden('#boss-hp')
+    page.tap('#pause')
+    page.tap('#resume')
+    page.evaluate('sample(112)')
+    assert page.evaluate(STATE+".phase==='down'")
+    page.evaluate('sample(48)')
+    assert page.inner_text('#heading')=='DRILL CLEAR'
+    page.tap('#close')
+    page.tap('#setup')
+    if page.is_checked('#intros'):
+        page.tap('#intros')
+    page.tap('#close')
+    page.tap('#practice')
+    page.tap('#after')
+    page.tap('#train')
+    page.wait_for_function(PLAY)
+    assert page.evaluate(STATE+'.clock')==0
+    page.evaluate('sample(96)')
+    assert page.evaluate(STATE+".phase==='approach'")
+    assert page.is_hidden('#boss-hp')
+    page.evaluate('sample(65)')
+    assert page.is_visible('#boss-hp')
+    assert page.inner_text('#boss-name')=='VIRGINIA'
+    page.tap('#pause')
+    page.tap('#end')
+    page.evaluate("v=>localStorage.setItem('ironman_swarm_save_v1_edit',JSON.stringify(v))",before)
+    page.reload()
+    print('Maya sinking, pause, Virginia short approach and combat handoff OK',flush=True)
     print('Boss checkpoint, reload, continue, restart, difficulty and score isolation OK',flush=True)
     print('English manual, dev navigation, attack seek, replay and score isolation OK',flush=True)
     print(browser.browser_type.name,'input, audio, settings, loss, retry, records, drill OK',loss,flush=True)

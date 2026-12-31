@@ -370,12 +370,171 @@ window.IronGame.WorldArt=(function({Data:D, Arsenal, Stages, Combat, Entrance, U
       if (b.timer<.27 && p.index!==2) sparkle(g,x,y,9+sin(time*24)*3,'#ffc631');
     }
   }
-  // The first pair of pings reveals a submerged silhouette. The bow breaks
-  // through, shedding sheets of water before the portrait hands off to combat.
+  // Hull-local waterline. Use the same travelling swell for the dry deck
+  // mask and for the broken white crest at the point of displacement.
+  function waterline(g,w,y,time) {
+    g.beginPath();
+    for(let i=-16;i<=16;i++){
+      const x=i*w/30;
+      g.lineTo(x,y+3*sin(.1*x+time*7)+1.7*cos(x*.29-time*5));
+    }
+  }
+  function wash(g,w,h,y,t,amount,reduced) {
+    if(!amount)return;
+    g.save();
+    g.globalAlpha*=amount;
+    waterline(g,w,y,t);
+    g.strokeStyle='#6ecde37a';g.lineWidth=8;g.stroke();
+    g.strokeStyle='#e1ffffca';g.lineWidth=1.7;g.stroke();
+    for(let i=0;i<(reduced?12:54);i++){
+      const v=(t*1.7+dot(i+9))%1,side=i%2?1:-1;
+      const x=side*w*(dot(i)*.42+v*(.12+.46*dot(i+3)));
+      const height=sin(v*PI)*(7+h*.119*dot(i+23));
+      const dy=y-height+v*15;
+      g.globalAlpha=amount*(1-v);
+      ellipse(g,x,dy,1+dot(i)*1.4,1+height*.086,i%4?'#efffff':'#83e0ff');
+    }
+    g.restore();
+  }
+  function virginia(g,s,b,ship,shadow,u) {
+    const {width:w,height:h}=b;
+    const depth=1-ease((u-.04)/.79),dry=ease((u-.32)/.47);
+    const reveal=ease(u/.31),foam=Stages.hull('foam');
+    const x=b.x-24*depth,y=b.y-92*depth;
+    const wakeStrength=ease((u-.18)/.35)*(1-ease((u-.59)/.39));
+    g.save();g.translate(x,y);g.rotate(-.135*depth);
+    g.scale(1-.2*depth,1-.15*depth);
+    shadow(ship,0,0,w,h,.69*reveal*(1-dry));
+    g.save();
+    g.globalAlpha=.16*reveal*(1-dry);
+    g.drawImage(ship,-w/2,-h/2,w,h);
+    g.restore();
+    // Three reflected pressure ripples follow the approaching bow.
+    for(const at of [.03,.21,.39]){
+      const v=(u-at)/.42;
+      if(v<0 || v>1)continue;
+      g.save();g.globalAlpha=(s.reduced?.22:.45)*sin(v*PI)*(1-v);
+      ellipse(g,0,h*(.19-.24*v),w*(.11+v*.92),h*(.17+.45*v),'#acefff',2.2);
+      g.restore();
+    }
+    if(foam && wakeStrength){
+      const span=w*(.93+1.47*ease((u-.21)/.64));
+      g.save();g.globalAlpha=(s.reduced?.32:.58)*wakeStrength;
+      g.drawImage(foam,-span/2,-h*.87,span,h*1.46);g.restore();
+    }
+    const lineY=h*(.55-1.11*dry);
+    if(dry>0){
+      g.save();
+      if(dry<1){
+        waterline(g,w,lineY,s.time);
+        g.lineTo(w*.55,h);g.lineTo(-w*.55,h);g.closePath();g.clip();
+      }
+      // Render the actual combat pose under the reveal, including tube fittings.
+      US.submarine(g,{...b,x:0,y:0},ship,s.time,s.reduced);
+      US.installed(g,b.def.id,0,0,w);
+      g.restore();
+    }
+    wash(g,w*.63,h,lineY,s.time,dry<1?sin(PI*dry):0,s.reduced);
+    for(const sign of [-1,1]){
+      const p=(u-.36)/.53;
+      if(p<=0 || p>=1)continue;
+      g.save();g.globalAlpha=(s.reduced?.28:.72)*sin(p*PI);
+      Stages.strip(g,1,p,sign*w*(.21+p*.34),lineY*.56,w*1.13,h*.65,sign*.26,'heavyFX');
+      g.restore();
+    }
+    g.restore();
+  }
+
+  // A destroyer's forward magazine flashes first. Its bow floods while
+  // the aft deck rises and lists, then the last crest closes over the stern.
+  function sink(g,s,b,ship,age,shadow) {
+    if(!ship)return;
+    const {width:w,height:h}=b,{burst,end}=b.def.sinking;
+    const list=ease((age-.22)/1.63),flood=ease((age-.66)/1.38);
+    const drift=1-Math.exp(-2.6*age);
+    const side=b.bank<0?-1:1, fade=1-ease((age-end+.55)/.55);
+    const x=b.x+side*(list*21+drift*5),y=b.y+drift*21+flood*28;
+    const lineY=h*(.56-flood*1.14);
+    g.save();g.translate(x,y);g.rotate((b.bank||0)+side*list*.27);
+    g.save();g.globalAlpha=1-ease(age/.85);
+    wake(g,w,h,s.time,true,s.reduced);g.restore();
+    g.scale(1-.43*list,1-.09*list);
+    shadow(ship,6,9,w,h,(.38+.19*list)*(1-ease((age-1.35)/.78)));
+    if(flood<1){
+      g.save();
+      if(flood>0){
+        waterline(g,w,lineY,s.time);
+        g.lineTo(w,-h);g.lineTo(-w,-h);g.closePath();g.clip();
+      }
+      g.drawImage(ship,-w/2,-h/2,w,h);
+      for(const p of b.parts)if(p.dead){
+        const [px,py]=b.def.ports[p.index];
+        for(let j=0;j<p.ports.length;j++)
+          scorch(g,(j?-px:px)*w,py*h,Math.min(15,p.r),s.time,s.reduced);
+      }
+      for(const [start,dx,dy,size] of [[0,0,.371,.92],[.22,-.116,.15,.73],[.48,.116,.15,.95],[.67,-.25,-.174,.73],[burst,0,-.056,1.92],[1.21,.25,-.174,.88]]){
+        const t=(age-start)/(start===burst?.94:.71);
+        if(t<0 || t>=1)continue;
+        const r=w*size;
+        if(!s.reduced){
+          const glow=g.createRadialGradient(dx*w,dy*h,0,dx*w,dy*h,r*.89);
+          glow.addColorStop(0,'#fffbd6');glow.addColorStop(.34,'#ff7226a8');glow.addColorStop(1,'#ff460000');
+          g.save();g.globalCompositeOperation='screen';g.globalAlpha=(1-t)**2;
+          g.fillStyle=glow;g.fillRect(-w,dy*h-r,2*w,2*r);g.restore();
+        }
+        fire(g,dx*w,h*dy-t*22,r,t);
+      }
+      g.restore();
+    }
+    const crest=flood<1?sin(PI*flood):0;
+    wash(g,w,h,lineY,s.time,crest,s.reduced);
+    g.restore();
+    const peak=age-burst;
+    if(peak>0 && peak<1.24){
+      const p=peak/1.24,v=1-(1-p)**3;
+      g.save();g.globalAlpha=(1-p)**2*(s.reduced?.32:.9);
+      ellipse(g,x,y,w*(.3+1.58*v),h*(.13+.51*v),'#b8f8ff',4-3*v);
+      g.restore();
+    }
+    for(const sign of [-1,1]){
+      const p=(age-.84-(sign+1)*.06)/1.3;
+      if(p<=0 || p>=1)continue;
+      g.save();g.globalAlpha=(s.reduced?.45:.88)*sin(PI*p);
+      Stages.strip(g,1,p,x+sign*w*(.34+p*.55),y+lineY*.49,w*1.47,h*.83,sign*.25,'heavyFX');
+      g.restore();
+    }
+    // Converging curtains of white water collapse into turbulent patches.
+    if(age>burst && age<end){
+      const foam=Stages.hull('foam'),collapse=ease((age-1.09)/.94);
+      g.save();g.translate(x,y);
+      if(foam){
+        const span=w*(1.62-.96*collapse);
+        g.globalAlpha=(s.reduced?.19:.36)*ease(peak/.47)*fade;
+        g.rotate(.21*side);
+        g.drawImage(foam,-span/2,-h*.64,span,h*(1.08-.31*collapse));
+      }
+      for(let i=0;i<(s.reduced?14:62);i++){
+        const t=sat((peak-dot(i)*.77)/1.01);
+        if(t<=0 || t>=1)continue;
+        const dx=(i%2?1:-1)*w*(.04+dot(i+42)*.73)*Math.sqrt(t);
+        const dy=h*(dot(i+23)-.52)*.7+41*t;
+        g.globalAlpha=fade*sin(PI*t);
+        const r=1+dot(i+3)*4;
+        if(i%6===0 && !s.reduced){
+          g.save();g.translate(dx,dy-44*sin(PI*t));g.rotate(i+6*t);
+          g.fillStyle='#122335';g.fillRect(-r,-2,r*2,5);
+          g.fillStyle='#deae73';g.fillRect(-r,-2,r*2,1);g.restore();
+        }else{
+          ellipse(g,dx,dy,r*(1+2*t),r*(.66+t),'#c2edff97',1.25);
+          ellipse(g,dx,dy-2,r*.64,r*.4,'#e7ffff');
+        }
+      }
+      g.restore();
+    }
+  }
   function surface(g,s,b,ship,shadow,u) {
     const {x,y,width:w,height:h}=b;
     const rise=ease((u-.27)/.48), depth=1-rise, center=y+depth*39;
-    const sonar=(!s.reduced && b.def.pattern==='virginia');
     shadow(ship,x,center,w*(.82+.18*rise),h,.62*ease(u/.35));
     const foam=Stages.hull('foam');
     if (foam && !s.reduced) {
@@ -387,33 +546,10 @@ window.IronGame.WorldArt=(function({Data:D, Arsenal, Stages, Combat, Entrance, U
       g.drawImage(foam,-span/2,-height/2,span,height);
       g.restore();
     }
-    if(sonar) {
-      g.save();g.translate(x,center);
-      g.globalAlpha=sat(1-depth*.12)*(1-ease((u-.54)/.32));
-      for(let i=0;i<3;i++) {
-        const t=sat((u-.18*i)*1.94);
-        if (!t || t===1) continue;
-        g.save();g.globalAlpha*=1-t;
-        ellipse(g,0,0,286*t,235*t,'#8cfff0',3);
-        ellipse(g,0,0,286*t+7,235*t+5,'#a4ffff',1);
-        g.restore();
-      }
-      g.rotate(u*PI*5);
-      const light=g.createLinearGradient(0,0,207,0);
-      light.addColorStop(0,'#93fffbb0');light.addColorStop(1,'#37f3d500');
-      g.fillStyle=light;g.beginPath();g.moveTo(0,0);g.arc(0,0,212,-.27,0);g.fill();
-      line(g,0,0,214,0,1.5,'#b6fffa');g.restore();
-    }
     if (rise) {
-      if (b.def.pattern==='virginia') {
-        US.submarine(g,{...b,y:center,age:1.15*rise},ship,s.time,s.reduced);
-        g.save();g.globalAlpha*=ease((rise-.61)/.39);
-        US.installed(g,b.def.id,x,center,w);g.restore();
-      } else {
-        g.save();g.globalAlpha=rise;
-        g.drawImage(ship,x-w/2,center-h/2,w,h);
-        wakeAround(g,x,center,w,h,s);g.restore();
-      }
+      g.save();g.globalAlpha=rise;
+      g.drawImage(ship,x-w/2,center-h/2,w,h);
+      wakeAround(g,x,center,w,h,s);g.restore();
     }
     if (u<.18 || u>=.96) return;
     g.save();
@@ -450,7 +586,8 @@ window.IronGame.WorldArt=(function({Data:D, Arsenal, Stages, Combat, Entrance, U
     }
     Stages.draw(g,s);
     if(ship) {
-      if (def.kind==='sub' || def.pattern==='virginia') surface(g,s,b,ship,shadow,u);
+      if (def.pattern==='virginia') virginia(g,s,b,ship,shadow,u);
+      else if (def.kind==='sub') surface(g,s,b,ship,shadow,u);
       else {
         const dir=def.index%2?-1:1;
         const rotor=def.kind==='rotor', armor=def.kind==='tank' || def.kind==='gun';
@@ -573,5 +710,5 @@ window.IronGame.WorldArt=(function({Data:D, Arsenal, Stages, Combat, Entrance, U
     }
     g.restore();
   }
-  return {withdraw,weather,wake,unit,hull,interference,approach,detonation,dive,raptor};
+  return {sink,withdraw,weather,wake,unit,hull,interference,approach,detonation,dive,raptor};
 })(window.IronGame);

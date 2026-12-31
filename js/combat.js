@@ -432,7 +432,10 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
       if(prior!==undefined)s.blend={old:prev,age:0,duration:3.25};
       window.IronGame.Stages?.prepare(s.map,s.sector,s.suit.id,s.chart);
     }
-    if(s.practice)sunlight(s,s.airAge);
+    if(s.practice){
+      sunlight(s,s.airAge);
+      if(s.waveSeed==='usa_sub')s.harborStart=s.scroll-16*s.map.speed;
+    }
     A.setSector(s.sector.title,'normal');
     A.setBgmIntensity('normal');
   }
@@ -450,9 +453,13 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
     A.setBgmIntensity(id==='usa_af1'?'anthem':'intense',def.mid);
     // Keep the full telegraph on the Raider's optional shelter challenge.
     if((!s.cutIns || s.loop>1) && id!=='usa_raider') {
-      s.entryRate=1.4;
-      // Join the F-47 at its braking pass, never the Raider's bomb run.
-      s.clock=s.phase==='flyby'?3.68:Math.max(0,s.arrival.duration-1.35);
+      // Compress the dive-plane reveal, never seek into a surfaced submarine.
+      if(id==='usa_sub')s.entryRate=1.85;
+      else {
+        s.entryRate=1.4;
+        // Join the F-47 at its braking pass, never the Raider's bomb run.
+        s.clock=s.phase==='flyby'?3.68:Math.max(0,s.arrival.duration-1.35);
+      }
     }
     if(s.phase==='flyby')A.flyby(s.clock,s.entryRate*s.pace);
     else if(id==='usa_af1')A.signature('command');
@@ -467,8 +474,9 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
     if(b.round%3===1 && !s.hazards.some(h=>h.signature || h.line || h.ordnance))
       flights.counter(s,b);
   }
+  function timedFall(b){return b.def.country==='USA' || b.def.sinking;}
   function flow(s,dt) {
-    if(s.phase!=='down'||s.falling.def.country!=='USA')s.clock+=dt;
+    if(s.phase!=='down' || !timedFall(s.falling))s.clock+=dt;
     if(s.phase==='wave') {
       const fraction=Math.min(1,s.clock/s.waveLength);
       sunlight(s,s.airAge+fraction*5.7);
@@ -490,7 +498,7 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
       s.shots=[];s.boss=s.ray=s.notice=null;
       for(const e of s.enemies)if(!e.dead && !e.breakOff)T.effect(s,'burst',e.x,e.y,'#ffc04e',30,.35);
       s.enemies=s.enemies.filter(e=>e.breakOff);T.clear(s);
-    } else if((s.phase==='down' && s.clock>=1.48 && (!s.falling.rear || s.falling.returnAge>=.68)
+    } else if((s.phase==='down' && s.clock>=(s.falling.def.sinking?.end??1.48) && (!s.falling.rear || s.falling.returnAge>=.68)
         || s.phase==='salvage' && !s.wreck && s.clock>=1.08)
         && !s.ultimateTime && !T.returning(s) && !s.mirror) {
       if(s.falling?.rear) {
@@ -2569,7 +2577,7 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
       }
       if (s.clock<trigger && s.clock+dt>=trigger) A.breach(D.branch(s.waveSeed),s.entryRate*s.pace);
     }
-    if (s.phase==='down' && s.falling?.def.country==='USA') {
+    if (s.phase==='down' && timedFall(s.falling)) {
       s.clock+=dt;
       const fall=s.falling;
       if (fall.rear && !s.ultimateTime && s.clock>=.80) {
@@ -2578,8 +2586,12 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
         const v=fall.returnAge/.68,y=fall.returnY*D.HEIGHT;
         s.player.y=y+(118-y)*v*v*(3-2*v);
       }
+      const sink=fall.def.sinking;
+      // A second slowdown on magazine rupture, with the water still moving.
       const u=T.clamp((s.clock-.94)/.54,0,1);
-      const rate=s.clock<.075?0:.28+.72*u*u*(3-2*u);
+      const rate=s.clock<.075?0:sink?
+        .74-.56*Math.exp(-(((s.clock-sink.burst)/.35)**2))+.26*u:
+        .28+.72*u*u*(3-2*u);
       dt*=rate;
     }
     // Each death sequence has a real-time clock. The salvage window,

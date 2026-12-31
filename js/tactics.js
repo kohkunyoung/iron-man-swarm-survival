@@ -371,7 +371,7 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A, Score}) {
           s.player.safe=Math.max(s.player.safe,1.6);
           drop(s,'SP',x,y);
           if (boss.def.pattern==='longbow') A.rotor(false);
-          if (boss.def.joint) A.signature('echoFound');
+          if (boss.def.joint && !boss.def.sinking) A.signature('echoFound');
           else A.defeat(boss.def.id,0,s.pace);
           return;
         }

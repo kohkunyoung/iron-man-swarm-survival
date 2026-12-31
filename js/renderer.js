@@ -1644,6 +1644,12 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
       return;
     }
     if (s.wreck) { g.save(); US.shake(g,s); }
+    const sink=s.falling?.def.sinking;
+    if(sink && !s.reduced){
+      const k=5*Math.exp(-9*Math.abs(s.clock-sink.burst))+2*Math.exp(-14*s.clock);
+      g.save();g.translate(k*(sin(88*s.clock)-1),k*(cos(69*s.clock)-1));
+      g.scale(1+2*k/W,1+2*k/H);
+    }
     const shake=s.boss?.shock && !s.reduced;
     if (shake) {
       const k=s.boss.shock*14;
@@ -1668,6 +1674,7 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
     if (fallen) {
       const b=fallen,hull=Stages.hull(b.def.id),age=s.falling?s.clock:0;
       if (b.def.orbital) Orbit.fall(g,s,b,age);
+      else if (b.def.sinking) WorldArt.sink(g,s,b,hull,age,shadow);
       else if (b.def.joint) WorldArt.withdraw(g,b,hull,age,s.reduced);
       else if (b.def.world || b.def.raid) US.remains(g,b,age/1.48,s.reduced);
       else if (hull) (b.def.pattern==='virginia'?US.submarine:US.apache)(g,b,hull,s.time,s.reduced,age);
@@ -1682,6 +1689,7 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
     drawHazards(s);
     flightLayer(s,reversed,domain);
     if (shake) g.restore();
+    if (sink && !s.reduced)g.restore();
     if (s.wreck) g.restore();
   }
   // Keep enemy fire readable above the skill layers.

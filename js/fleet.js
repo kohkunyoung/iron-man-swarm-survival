@@ -237,7 +237,7 @@
       const midboss=build(mid,true), boss=build(main,false);
       map.bosses.push(boss);
       const intro=us?[3.2,4,5.5,0][i]:[3.15,3.7,3.28,4.15][i];
-      const midIntro=us?[3.2,3.65,2.9,3.2][i]:[2.6,3.05,2.68,3][i];
+      const midIntro=us?[3.2,4.6,2.9,3.2][i]:[2.6,3.05,2.68,3][i];
       D.BOSSES[midboss].intro=midIntro;
       D.BOSSES[boss].intro=intro;
       const crossing=crossings[code]?.includes(i);
@@ -498,6 +498,7 @@
     D.BOSSES[id]={id,name,hull:id,pattern,moves,arms:arms[pattern],kind,medium:D.medium(kind),branch,
       index:serial++,country,world:true,joint:true,mid:true,raid:true,hp:hp*D.BOSS_SCALE,intro:kind==='jet'?3.35:3.95};
   }
+  D.BOSSES.link_maya.sinking=D.MAYA_FINISH;
   // Local coordinates. Wingtip missile rails, recessed feed mechanisms and
   // the bow gun are measured in the alpha-trimmed sprite, before banking.
   for(const [name,ratio,rail,row,feed,fy,nose] of [
