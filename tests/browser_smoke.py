@@ -48,11 +48,13 @@ def verify(browser, url, full, drills):
     page.wait_for_function("IronGame.Game.safeLobby() && document.querySelector('.poster').naturalWidth>0")
     for width,height in [(320,568),(390,844),(430,932),(768,1024)]:
         page.set_viewport_size(dict(width=width,height=height))
-        assert page.evaluate("""()=>['launch','level','record','scores','sound','guide','practice'].every(k=>{
+        assert page.evaluate("""()=>['launch','level','record','scores','sound','guide','practice','dev'].every(k=>{
           const r=document.getElementById(k).getBoundingClientRect();
           return r.x>=0 && r.right<=innerWidth+.1 && r.y>=0 && r.bottom<=innerHeight+.1 && r.width>0;
         })"""),(width,height)
     page.set_viewport_size(dict(width=390,height=844))
+    page.wait_for_function('innerWidth===390 && innerHeight===844')
+    page.evaluate('new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done(true))))')
     page.tap('#next')
     assert page.inner_text('#level')=='OVERLOAD'
     page.tap('#next')
@@ -141,6 +143,59 @@ def verify(browser, url, full, drills):
     page.tap('#intros')
     page.tap('#reduced')
     page.tap('#close')
+    page.tap('#guide')
+    assert page.is_visible('#manual') and page.inner_text('#heading')=='HOW TO PLAY'
+    assert page.evaluate("""()=>{const m=document.querySelector('#manual');
+      return m.closest('[lang]').lang==='en-US' && !/[가-힣]/.test(m.textContent) &&
+        ['3.25','P10','150','50%','ULT','Shift'].every(k=>m.textContent.includes(k))}""")
+    page.tap('#close')
+    stored=page.evaluate(KEY)
+    page.tap('#dev')
+    assert page.inner_text('#pace')=='2×'
+    for area,start in [('NAVY','2'),('AIR FORCE','6'),('FINAL','12'),('ARMY','0')]:
+        page.tap('#branches button:text-is("'+area+'")')
+        assert page.input_value('#encounter')==start
+    page.tap('#single')
+    page.tap('#segments button:last-child')
+    page.tap('#watch')
+    page.wait_for_function(PLAY)
+    assert page.is_visible('#review-deck') and not page.is_visible('#q')
+    page.tap('#review-prev')
+    page.wait_for_function(PLAY)
+    assert page.evaluate(STATE+".phase==='wave'") and page.is_disabled('#review-prev')
+    page.tap('#review-next')
+    page.wait_for_function(PLAY)
+    page.tap('#review-replay')
+    page.wait_for_function(PLAY)
+    assert page.evaluate(STATE+".phase==='approach'")
+    page.tap('#review-speed')
+    assert page.inner_text('#review-speed')=='4×'
+    page.evaluate("IronGame.Combat.advance(IronGame.Game.getState(),1.5);steps(1)")
+    page.tap('#pause')
+    page.select_option('#attack','2')
+    page.evaluate('steps(76)')
+    assert page.inner_text('#review-action')=='HELLFIRE'
+    page.keyboard.press('KeyQ')
+    assert page.evaluate(STATE+'.uses')==0
+    page.evaluate("""()=>{
+      const r=IronGame.Renderer,paint=r.renderGame;
+      r.renderGame=()=>{};
+      try {steps(600)} finally {r.renderGame=paint}
+    }""")
+    assert page.inner_text('#heading')=='REVIEW COMPLETE'
+    page.tap('#retry')
+    page.wait_for_function(PLAY)
+    page.tap('#pause')
+    page.tap('#end')
+    assert page.evaluate(KEY)==stored
+    page.tap('#launch')
+    page.wait_for_function(PLAY)
+    assert page.is_visible('#q') and page.is_hidden('#review-deck')
+    assert page.evaluate(STATE+'.pace')==1
+    page.tap('#pause')
+    page.tap('#end')
+    page.tap('#close')
+    print('English manual, dev navigation, attack seek, replay and score isolation OK',flush=True)
     print(browser.browser_type.name,'input, audio, settings, loss, retry, records, drill OK',loss,flush=True)
     bot=(ROOT/'tests/arcade.js').read_text()
     for i in range(18 if drills else 0):

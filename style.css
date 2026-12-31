@@ -65,7 +65,37 @@ input{accent-color:#5be1ff;margin:0}
 input[type=checkbox]{height:5cqw;width:5cqw}
 input[type=range]{width:48%}
 small,.pane p,.row span{color:#b7cde3}
-#manual{text-align:left;font:3.65cqw/1.6 "Rift Hangul",sans-serif;word-break:keep-all}
+.box:has(#manual:not([hidden])){gap:1.25cqh;padding-block:2.5cqh}
+@container (max-height:680px){
+  .box:has(#manual:not([hidden])){width:94%;padding-inline:4cqw}
+  .box:has(#manual:not([hidden])) .cap{display:none}
+  .box #manual{line-height:1.24;gap:1cqh}
+}
+#manual{max-height:72cqh;overflow-y:auto;overscroll-behavior:contain}
+#manual{text-align:left;gap:1.2cqh;font:500 max(14px,3.7cqw)/1.35 system-ui,sans-serif}
+#manual small{font-size:.9em;line-height:1.35;color:#eef4fd}
+.skill-list{display:grid;grid-template-columns:auto 1fr;gap:.65cqh 2.5cqw;border-block:1px solid #bfefff29;padding-block:1.5cqh}
+#manual .skill-list b:nth-of-type(2){color:#cb9cff}
+#manual .skill-list b:nth-of-type(3){color:#64f5bd}
+#manual .skill-list b:last-of-type{color:var(--sun)}
+#dev{height:10cqw;padding:0 2.5cqw;gap:1cqw;background:#081631cf;color:var(--ice);font-size:3.65cqw}
+#dev svg{height:4.8cqw}
+#branches,#segments,.transport{display:flex;gap:1cqw}
+#branches button,#segments button,.transport button,#pace{flex:1;min-height:5.8cqh;font-size:3.65cqw}
+#branches button[aria-pressed=true],#segments button[aria-pressed=true]{border-color:var(--ice);background:#12506b;color:#defaff;box-shadow:inset 0 -3px var(--ice)}
+.pick{display:grid;text-align:left;gap:.6cqh;color:var(--ice)}
+.pick select{width:100%;padding:1.25cqh 2cqw;background:#0c1d33;border:1px solid #527394;border-radius:1.5cqw;font:inherit;color:white}
+#review p{font:500 max(14px,3.6cqw)/1.4 system-ui,sans-serif;text-align:left}
+#review .primary{font-size:6cqw}
+#pace{flex:0 0 22%;color:var(--sun)}
+#review-position{color:var(--ice);white-space:nowrap}
+#review-deck .stock{font-size:min(3.65cqw,1.95cqh);letter-spacing:0}
+#review-action{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.transport{align-items:center;gap:2cqw}
+.transport button{height:82%;font: min(3.4cqw,2cqh) var(--head)}
+.transport button:disabled{opacity:.4}
+#review-speed{color:var(--sun);border-color:#cc9737}
+#field:has(#review-deck:not([hidden])) #combo{background:none;color:var(--ice)}
 #manual b,.row b,a,#ordinal{color:var(--ice)}
 a{text-underline-offset:.2em}
 #stats h3{font-size:8cqw}

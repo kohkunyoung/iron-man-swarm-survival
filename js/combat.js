@@ -324,10 +324,14 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
   }
 
   const flights=window.IronGame.Flights.create({spawn,aim,fire,fan});
-  function start(save,{practice=null,seed=Math.floor(Math.random()*4294967296)}={}) {
-    const training=Number.isInteger(practice) && !!R.rounds[practice];
+  function start(save,{practice=null,review=null,seed=Math.floor(Math.random()*4294967296)}={}) {
+    // A review stop is a wave (even) or its boss entrance (odd).
+    // Use the same route, spawners and enemy physics as a ranked flight.
+    if(review && (!Number.isInteger(review.stop) || review.stop<0 || review.stop>=2*R.rounds.length))
+      throw new RangeError('Invalid review stop');
+    const training=!review && Number.isInteger(practice) && !!R.rounds[practice];
     const s={
-      mode:'playing',practice:training,level:save.difficulty,difficulty:D.DIFFICULTIES[save.difficulty],
+      mode:'playing',practice:training||!!review,review,level:save.difficulty,difficulty:D.DIFFICULTIES[save.difficulty],
       suit:D.SUITS[D.DEFAULT_SUIT],map:D.FLEETS.find(m=>m.code==='USA'),
       seed,rand:R.random(seed),loot:R.random(seed^91281),critSeed:seed,criticals:0,
       sortie:Math.abs(save.sortie|0)%12,rain:false,pace:1,cutIns:save.cutIns,
@@ -341,6 +345,13 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
       groundIndex:0,supportIndex:0,groups:0
     };
     Score.init(s);
+    if(review){
+      s.cutIns=true;
+      s.pace=D.REVIEW_SPEEDS.includes(review.pace)?review.pace:D.REVIEW_DEFAULT;
+      begin(s,Math.floor(review.stop/2));
+      if(review.stop%2)approach(s);
+      return s;
+    }
     begin(s,training?practice:0);
     if(training)approach(s);
     return s;
@@ -359,7 +370,8 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
       s.rain=s.rand()<.28 && !r.sky;
       Object.assign(s,usRoute(s.sortie,s.encounter,s.sector,s.rain,r.sky==='sky'));
       s.estuary=0;s.harborStart=s.scroll;s.surfaceMarks=[];s.vapor=[];
-      s.space=r.sky==='orbit'?O.begin(s,null,null,s.practice):null;
+      const bossOnly=s.review ? s.review.stop===index*2+1 : s.practice;
+      s.space=r.sky==='orbit'?O.begin(s,null,null,bossOnly):null;
       if(prev.space)prev.space.exit=prev.space.time;
       if(prior!==undefined)s.blend={old:prev,age:0,duration:3.25};
       window.IronGame.Stages?.prepare(s.map,s.sector,s.suit.id,s.chart);
@@ -386,9 +398,9 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
       // Join the F-47 at its braking pass, never the Raider's bomb run.
       s.clock=s.phase==='flyby'?3.68:Math.max(0,s.arrival.duration-1.35);
     }
-    if(s.phase==='flyby')A.flyby(s.clock,s.entryRate);
+    if(s.phase==='flyby')A.flyby(s.clock,s.entryRate*s.pace);
     else if(id==='usa_af1')A.signature('command');
-    else A.approach(id,s.clock,s.entryRate);
+    else A.approach(id,s.clock,s.entryRate*s.pace);
   }
   function bossRhythm(s,b) {
     // Quicker follow-ups only after the previous weapon cycle is finished.
@@ -430,7 +442,7 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
         s.player.y=D.HEIGHT-118;s.player.motion=null;
         s.shots=[];s.effects=[];s.ray=null;
       }
-      if(s.practice){s.victory=true;s.mode='result';return;}
+      if(s.practice && (!s.review || s.review.single || s.round===R.rounds.length-1)){s.victory=true;s.mode='result';return;}
       let index=s.round+1;
       if(index===R.rounds.length) {
         s.loop++;index=0;s.sortie=(s.sortie+1)%12;
@@ -1044,6 +1056,12 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
     const boss=s.boss={def,mid,deck:[],barrel:0,x:W/2,y:-130,age:0,exposed:false,shed:0,timer:1.35,round:0,travel:0,queue:[],elapsed:0};
     if (def.country==='USA') boss.tempo=D.US_TEMPO[id==='usa_af1'?4:def.branch];
     Object.assign(boss,{rand:s.rand,supportKills:0,skims:0});
+    if(s.review){
+      const deck=patterns(def);
+      boss.program=deck.concat('rage',id==='usa_af1'?directives:[]);
+      boss.deck=boss.program.slice();
+      boss.exposeAt=Math.ceil(deck.length/2);
+    }
     if(s.screen) {
       flights.deploy(s,{kind:s.screen,escort:true});
       boss.timer=2.16;
@@ -1060,7 +1078,7 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
         ports:weaponPorts(id,index)};
     });
     s.stage.spawned++;
-    if (!s.practice) window.IronGame.Stages?.primePassage(s);
+    if (!s.practice || s.review) window.IronGame.Stages?.primePassage(s);
     return boss;
   }
   // The Raider's paired bays feed a shared hull. Never shoot from the glass.
@@ -2292,6 +2310,35 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
     }
 
   }
+  function reviewStop(s) {
+    return 2*s.round+Number(s.phase!=='wave');
+  }
+  function seekAttack(s,index) {
+    const old=s.boss;
+    if(!s.review || s.mode!=='paused' || !old || old.dead || !Number.isInteger(index) ||
+        index<0 || index>=old.program.length)return false;
+    if(old.rear || old.turnCut)s.player.y=D.HEIGHT-118;
+    s.player.motion=null;
+    s.enemies=[];s.bullets=[];s.effects=[];s.surfaceMarks=[];s.vapor=[];s.notice=null;
+    const b=spawnBoss(s);
+    b.deck=b.program.slice(index);b.round=index;
+    b.age=1.15;b.timer=.42;
+    locate(b);
+    return true;
+  }
+  // Run each authored move once. Don't cut a dive, salvo or the Raptor's
+  // reverse pass short. The final scripted hit uses the normal wreck path.
+  function reviewBoss(s,b) {
+    if(b.timer>0 || b.hold || b.ambush || b.cloak || b.run || b.queue.length || b.launches?.length)return;
+    if(b.round>=b.exposeAt)b.exposed=true;
+    if(b.deck.length){
+      salvo(s,b);
+      return;
+    }
+    if(b.rage || s.hazards.length)return;
+    b.exitAt??=b.elapsed+1.05;
+    if(b.elapsed>=b.exitAt)T.hit(s,b.parts[3],b.parts[3].max);
+  }
   function bossMotion(s,dt) {
     const b=s.boss;
     if (b.dead) return;
@@ -2357,6 +2404,7 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
     if (b.def.country==='USA') field.flush(s,b,dt);
     if (b.def.id==='usa_af1' && b.deck[0]!=='diamondBreak') blueAngels(s,b);
     if (b.def.pattern==='emals') launchDeck(s,b,dt);
+    if(s.review)return reviewBoss(s,b);
     if (!b.breakAway && b.timer<=0 && !b.hold && !b.ambush && !b.cloak && !b.run && !b.queue.length && !b.launches?.length) {
       const phaseChange=b.exposed && !b.ragedExposed;
       const due=phaseChange || b.elapsed>=(b.nextRage??(b.mid?9:12));
@@ -2380,13 +2428,13 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
       const step=dt*(1-D.INFINITY_SLOW*b.slow);
       if (b.steer || b.fuse) field.guide(s,b,step);
       b.x+=b.vx*step; b.y+=b.vy*step;
-      if (s.mirror || b.spent || p.safe>0 || T.returning(s)) continue;
+      if (s.review || s.mirror || b.spent || p.safe>0 || T.returning(s)) continue;
       const d=G.separation(from,b,p)-b.r;
       if (d<=D.CORE) { T.damagePlayer(s); break; }
       if (d<D.GRAZE && T.distance(b,p)>=T.distance(from,p)) T.graze(s,b);
     }
     s.bullets=s.bullets.filter(b=>!b.spent && b.x>-15 && b.x<W+15 && b.y>-15 && b.y<H+15);
-    if (!s.mirror && !T.returning(s) && p.safe<=0 && s.mode==='playing') {
+    if (!s.review && !s.mirror && !T.returning(s) && p.safe<=0 && s.mode==='playing') {
       for (const h of s.hazards) {
         if (D.flightContact(h) && h.launched && !h.fired &&
             G.separation({x:h.lastX,y:h.lastY},h,p)<D.CORE+D.CONTACT_RADIUS) {
@@ -2455,9 +2503,9 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
       const trigger=D.plateStart(s)+.06;
       if (s.waveSeed==='usa_f47') {
         const onset=s.phase==='flyby'?5:.035;
-        if (s.clock<onset && s.clock+dt>=onset) A.identify(s.entryRate);
+        if (s.clock<onset && s.clock+dt>=onset) A.identify(s.entryRate*s.pace);
       }
-      if (s.clock<trigger && s.clock+dt>=trigger) A.breach(D.branch(s.waveSeed),s.entryRate);
+      if (s.clock<trigger && s.clock+dt>=trigger) A.breach(D.branch(s.waveSeed),s.entryRate*s.pace);
     }
     if (s.phase==='down' && s.falling?.def.country==='USA') {
       s.clock+=dt;
@@ -2491,7 +2539,7 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
     if (s.phase==='flyby') {
       s.scroll+=s.map.speed*dt*.45;
       s.clock+=dt;
-      if (s.clock<D.FLYBY_DURATION) { A.flyby(s.clock,s.entryRate); return; }
+      if (s.clock<D.FLYBY_DURATION) { A.flyby(s.clock,s.entryRate*s.pace); return; }
       A.stopFlyby();
       p.x=D.WIDTH/2; p.y=D.HEIGHT*.845; p.safe=Math.max(p.safe,1.35);
       spawnBoss(s);
@@ -2555,7 +2603,7 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
         if (s.space) updateHazards(s,step);
         if(s.boss?.turnCut)return;
       }
-      {
+      if(!s.review){
         Skills.update(s,dt);
         if (absent || s.wreck || s.phase==='down' || s.phase==='salvage' || s.retreat) G.fly(s,dt); else G.update(s,dt);
       }
@@ -2573,5 +2621,5 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
       update(s,stepTime,input);
     }
   }
-  return {incoming,geometry,chainGun,unitMuzzle,fordMuzzle,flankMuzzle,auxiliary,longbowPose,usRoute,patterns,tankGun,start,advance,spawnBoss,locate,weaponPorts,spawn,fire,salvo,launchHazard};
+  return {reviewStop,seekAttack,incoming,geometry,chainGun,unitMuzzle,fordMuzzle,flankMuzzle,auxiliary,longbowPose,usRoute,patterns,tankGun,start,advance,spawnBoss,locate,weaponPorts,spawn,fire,salvo,launchHazard};
 })(window.IronGame);

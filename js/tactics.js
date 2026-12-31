@@ -171,6 +171,7 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A, Score}) {
     Object.assign(p,{x:D.WIDTH/2,y:D.HEIGHT-118,entry:0,safe:D.SHIELD_TIME,descent:D.RETURN_TIME,shield:0});
   }
   function damagePlayer(s) {
+    if(s.review)return;
     const p = s.player;
     if (!['wave','boss'].includes(s.phase) || s.boss?.dead || s.boss?.turnCut || s.mirror || returning(s) || s.stasis>0 || s.hitStop?.terminal || s.mode !== 'playing' || p.safe>0) return;
     s.lives=Math.max(0,s.lives-1);

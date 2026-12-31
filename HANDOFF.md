@@ -1,12 +1,14 @@
 # 인수인계 · 로스터 리프트
 
-## 현재 최신 상태 · v12.0.2 Endless Flight
+## 현재 최신 상태 · v12.0.3 Endless Flight
 
 **[Codex]** 기준 커밋 a358289 이후 사용자가 스토리 감상과 작전 선택을 없애고 한 판의 전투와 최고 기록에 집중하도록 요청했다. START는 키자루로 곧바로 출격한다. 18번째 보스를 격파하면 장비·잔기·점수를 이월해 같은 맵에서 다음 바퀴를 시작한다. BOSS DRILL은 보스 한 기를 선택하는 훈련이다. 기존 캐릭터와 예비 기체 자료는 보존한다. 과거 캠페인의 경로와 검사는 복원하지 않는다. 이전 인계는 `git show a358289:HANDOFF.md`에서 볼 수 있다.
 
 [게임 안내](README.md) · [편성표와 규칙](GDD.md) · [검증 결과와 남은 확인](TODO.md) · [공개판](https://roster-rift.geonyeonggo6.chatgpt.site/)
 
 ## 최근 인계 로그
+
+- **[Codex] v12.0.3 개발자 모드 복원과 영어 도움말**. 타이틀 상단 DEV MODE에서 실전과 같은 Director 편성표를 사용한다. Combat.start의 review 옵션은 {stop,pace,single}이다. 0부터 짝수는 편대, 홀수는 보스 등장이다. review는 순위 제외용 practice도 참이며 BOSS DRILL과 구분할 때는 review를 먼저 검사한다. Combat.reviewStop(s)과 일시정지 중 Combat.seekAttack(s,index), Data.REVIEW_SPEEDS와 REVIEW_DEFAULT를 추가했다. DOM에 dev, review, branches, encounter, segments, single, pace, watch, jump, attack, review-deck, review-position, review-action, review-prev, review-replay, review-next, review-speed, flight-deck, score-label을 추가했다. manual은 문서의 en-US를 상속한다. 저장 키 변경은 없다.
 
 - **[Codex] v12.0.2 적탄 원화**. `tools/ordnance.svg`의 5열 3행을 1280×1152 투명 무손실 WebP로 출력해 `art/ordnance.webp`로 사용한다. `Stages`가 공통 적재하고 `js/ordnance.js`에서 한 번 축소해 캐시한다. 비행 공격의 예고와 후류는 us-scenes.js, 접촉 탄체와 중심은 renderer.js 전경에서 그린다. `Combat.fire`가 소형 로켓에 skin을 고정하며 `Data.CONTACT_RADIUS`는 기존 비행 중 판정 반경 6을 표시와 공유한다. 기존 DOM ID와 저장 형식은 유지한다.
 
@@ -20,7 +22,7 @@
 
 - 무빌드 일반 스크립트 32개를 HTML 순서대로 읽는다. `window.IronGame`과 Data, Audio, Renderer, Game을 유지한다. `Data.ARCADE_PILOTS`, `DEFAULT_SUIT`, `DIFFICULTIES`의 standard, overload, apocalypse, `BOSSES`, `FLEETS`가 출격과 등록의 기준이다. 예비 자료와 실제 편성 수는 다르다.
 - `Combat.start(save,{practice:null,seed})`는 새 기록전, practice에 0부터 시작하는 정수를 주면 해당 보스 훈련이다. `Combat.advance(s,elapsed,input)`의 elapsed 단위는 초이며 1/120초씩 시뮬레이션한다. `Game.getState()`의 mode는 lobby, loading, playing, paused, result다. phase는 wave → approach 또는 flyby → boss → down 또는 salvage로 흐른다. `Game.safeLobby()` 확인 전에는 자동 업데이트를 적용하지 않는다.
-- `index.html`의 ID 62개는 `js/game.js`의 `cacheDomElements()`와 일치해야 한다. 옛 작전 화면을 제거했다. 출격에는 lobby, level, launch, scores, practice를 사용한다. 전투는 field, game-canvas, score, best, clock, wave, rail, combo, bonus, hearts, power, sp, meter, q, w, e, r을 사용한다. sheet 안의 drill, settings, ranking, stats와 resume, retry, end, close를 공유한다. 전체 목록은 매핑 객체가 기준이다.
+- `index.html`의 ID 81개는 `js/game.js`의 `cacheDomElements()`와 일치해야 한다. 옛 작전 화면을 제거했다. 출격에는 lobby, level, launch, scores, practice를 사용한다. 전투는 field, game-canvas, score, best, clock, wave, rail, combo, bonus, hearts, power, sp, meter, q, w, e, r을 사용한다. sheet 안의 drill, settings, ranking, stats와 resume, retry, end, close를 공유한다. 전체 목록은 매핑 객체가 기준이다.
 - 이전 클라이언트가 새 파일을 받는 경로는 `release.json`이다. 버전, 쿼리, 한글 폰트 부분집합을 맞추고 배포 파일을 생성한 뒤 해시를 확정한다. GitHub main과 공개 Site는 별도 배포처이므로 두 쪽의 매니페스트와 런타임 자산을 맞춘다.
 
 ## 검증과 배포 순서

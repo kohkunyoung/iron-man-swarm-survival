@@ -2,6 +2,7 @@
 /* Only player-triggered techniques consume SP. Timers run on the simulation clock. */
 window.IronGame.Abilities = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Roster}) {
   function ready(s,index) {
+    if(s.review)return false;
     const skill=D.actions(s.suit)[index];
     if (!skill || s.boss?.turnCut || s.boss?.breakAway || T.returning(s) || T.charging(s) || s.hitStop?.terminal ||
         s.mode!=='playing' || !['wave','boss'].includes(s.phase) ||

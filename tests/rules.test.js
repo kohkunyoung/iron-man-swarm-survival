@@ -1708,3 +1708,68 @@ test('헬파이어는 밝은 중심의 반경 6을 따라 움직이고 꼬리와
     assert.equal(s.lives,offset>0?3:2);
   }
 });
+
+test('Developer mode plays the full ordered deck, including rage, rear ambush and directives, without a score entry',()=>{
+  const save=P.load({cutIns:false}),before=JSON.stringify(save);
+  const s=C.start(save,{review:{stop:0},seed:382});
+  assert.equal(s.pace,2);
+  assert.equal(s.cutIns,true);
+  const seen=R.rounds.map(()=>[]),stops=new Set();
+  let rear=false,enemyFire=false;
+  for(let i=0;i<13000 && s.mode==='playing';i++){
+    stops.add(C.reviewStop(s));
+    C.advance(s,.05);
+    const b=s.boss;
+    if(b && b.round>seen[s.round].length)seen[s.round].push(b.attack);
+    rear ||= !!b?.rear;
+    enemyFire ||= !!s.bullets.length;
+    assert.equal(s.shots.length,0);
+    assert.ok(!s.ray);
+  }
+  assert.equal(stops.size,2*R.rounds.length);
+  for(const [i,r] of R.rounds.entries()){
+    const expected=[...C.patterns(D.BOSSES[r.id]),'rage'];
+    if(r.id==='usa_af1')expected.push('wingLock','thunderRun','lastDirective');
+    assert.deepEqual(seen[i],expected,r.id);
+  }
+  assert.ok(rear && enemyFire && s.victory);
+  assert.equal(s.mode,'result');
+  assert.equal(s.misses,0);
+  assert.equal(s.cleared,R.rounds.length);
+  P.record(save,s);
+  assert.equal(JSON.stringify(save),before);
+});
+
+test('Review entry, single encounter, invulnerability, attack seek and drill isolation',()=>{
+  const save=P.load({});
+  assert.throws(()=>C.start(save,{review:{stop:36}}),RangeError);
+  const s=C.start(save,{review:{stop:1,single:true,pace:6}});
+  assert.equal(s.pace,6);
+  assert.equal(s.phase,'approach');
+  C.advance(s,1);
+  s.sp=150;
+  for(let i=0;i<4;i++)assert.equal(A.use(s,i),false);
+  s.player.safe=0;
+  T.damagePlayer(s);
+  assert.equal(s.lives,3);
+  assert.equal(C.seekAttack(s,2),false);
+  s.mode='paused';
+  assert.equal(C.seekAttack(s,99),false);
+  assert.equal(C.seekAttack(s,2),true);
+  assert.equal(s.hazards.length+s.bullets.length,0);
+  s.mode='playing';C.advance(s,.13);
+  assert.equal(s.boss.attack,'hellfire');
+  C.advance(s,10);
+  assert.equal(s.mode,'result');
+  assert.equal(s.cleared,1);
+  const drill=C.start(save,{practice:0});
+  C.advance(drill,5);
+  assert.equal(drill.pace,1);
+  assert.ok(drill.shots.length>0);
+  drill.mode='paused';
+  assert.equal(C.seekAttack(drill,2),false);
+  for(const stop of [26,27]){
+    const orbit=C.start(save,{review:{stop}});
+    assert.equal(orbit.space.time,stop===26?0:27);
+  }
+});

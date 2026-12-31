@@ -77,7 +77,7 @@ window.IronGame.Data = (function () {
       {shot:1.18,  pause:.87},   // Final
       {shot:1.23,  pause:.83}    // Command aircraft
     ],
-    BOSS_SCALE:10, BOSS_WARNING:.89, BOSS_SHOT:1.07, SOLAR_RADIUS:54, SPEEDS:[1,1.25,1.5,2],
+    BOSS_SCALE:10, BOSS_WARNING:.89, BOSS_SHOT:1.07, SOLAR_RADIUS:54, SPEEDS:[1,1.25,1.5,2], REVIEW_SPEEDS:[1,2,4,6], REVIEW_DEFAULT:2,
     clock(seconds,fine=false) {
       const cs=Math.floor(seconds*100+1e-6);
       const pad=n=>String(n).padStart(2,'0');
@@ -97,7 +97,7 @@ window.IronGame.Data = (function () {
       const y=Math.max(r+40,Math.min(this.HEIGHT-r-12,a.v*this.HEIGHT));
       return {x,y,r};
     },
-    META: {title: 'ROSTER RIFT', version: '12.0.2'}, CONFIG: {saveKey:'ironman_swarm_save_v1'},
+    META: {title: 'ROSTER RIFT', version: '12.0.3'}, CONFIG: {saveKey:'ironman_swarm_save_v1'},
     AUDIO: {master: .80, music: .84, sfx: .82},
     BASE_WIDTH: 420, BASE_HEIGHT: 740, WIDTH: 420, HEIGHT: 740, CORE: 5.5, GRAZE: 24, TRACKING: 1.15,
     COMMAND_FINISH:{hold:.18,slow:.09,chain:[.22,.78,1.37,1.95,2.44,2.91],burst:3.48,recover:4.12,end:5.45},

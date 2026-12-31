@@ -24,6 +24,25 @@ window.IronGame.Game=(function({Data:D,Progression:P,Combat:C,Director,Score,Abi
       launch: 'launch',
       practice: 'practice',
       guide: 'guide',
+      dev: 'dev',
+      review: 'review',
+      branches: 'branches',
+      encounter: 'encounter',
+      segments: 'segments',
+      single: 'single',
+      pace: 'pace',
+      watch: 'watch',
+      jump: 'jump',
+      attack: 'attack',
+      reviewDeck: 'review-deck',
+      reviewPosition: 'review-position',
+      reviewAction: 'review-action',
+      reviewPrev: 'review-prev',
+      reviewReplay: 'review-replay',
+      reviewNext: 'review-next',
+      reviewSpeed: 'review-speed',
+      flightDeck: 'flight-deck',
+      scoreLabel: 'score-label',
       field: 'field',
       score: 'score',
       bestBox: 'best-box',
@@ -115,14 +134,16 @@ window.IronGame.Game=(function({Data:D,Progression:P,Combat:C,Director,Score,Abi
   function sheet(title,pane){
     dom.sheet.hidden=!title;
     dom.lobby.inert=dom.field.inert=!!title;
-    for(const el of [dom.settings,dom.manual,dom.ranking,dom.drill,dom.stats])el.hidden=el!==pane;
+    for(const el of [dom.settings,dom.manual,dom.ranking,dom.drill,dom.review,dom.stats])el.hidden=el!==pane;
     const result=s.mode==='result',paused=s.mode==='paused';
+    dom.jump.hidden=true;
     dom.end.hidden=dom.resume.hidden=!paused;
     dom.retry.hidden=!result;
     dom.close.hidden=paused;
     set(dom.close,result?'MAIN MENU':'BACK');
     set(dom.heading,title||'');
     if(title)dom.sheet.querySelector('.box').scrollTop=0;
+    if(pane===dom.manual)dom.manual.scrollTop=0;
   }
   function menu(){
     loader?.abort();loader=null;
@@ -143,15 +164,86 @@ window.IronGame.Game=(function({Data:D,Progression:P,Combat:C,Director,Score,Abi
     set(dom.ordinal,'BOSS '+String(training+1).padStart(2,'0')+' / '+rounds.length);
     set(dom.opponent,def.name);
   }
-  async function launch(practice=null){
+  const branches=['ARMY','NAVY','AIR FORCE','FINAL'];
+  const moveTitle=key=>key.replace(/([a-z])([A-Z])/g,'$1 $2').toUpperCase();
+  let startStop=0,pace=D.REVIEW_DEFAULT;
+  function pickStop(stop){
+    startStop=stop;
+    const index=Math.floor(stop/2),zone=rounds[index].zone;
+    [...dom.branches.children].forEach((b,i)=>b.setAttribute('aria-pressed',String(i===zone)));
+    [...dom.segments.children].forEach((b,i)=>b.setAttribute('aria-pressed',String(i===stop%2)));
+    dom.encounter.value=index;
+    set(dom.pace,pace+'×');
+  }
+  function cycleSpeed(){
+    const speeds=D.REVIEW_SPEEDS;
+    pace=speeds[(speeds.indexOf(pace)+1)%speeds.length];
+    set(dom.pace,pace+'×');
+    if(s.review && s.mode==='playing'){
+      s.pace=pace;
+      if(!ready && ['approach','flyby','down','salvage'].includes(s.phase)){
+        A.stopBgm();restartAudio();
+      }
+      reviewHud();
+    }
+  }
+  function watch(stop){
+    if(loader || suspended)return;
+    pickStop(stop);
+    launch(null,{stop,pace,single:dom.single.checked});
+  }
+  function reviewControls(){
+    dom.dev.onclick=()=>{pickStop(startStop);sheet('DEV MODE',dom.review);};
+    branches.forEach((name,zone)=>{
+      const button=document.createElement('button');
+      button.textContent=name;
+      button.onclick=()=>pickStop(2*rounds.findIndex(r=>r.zone===zone)+startStop%2);
+      dom.branches.append(button);
+    });
+    rounds.forEach((r,i)=>{
+      const option=document.createElement('option');
+      option.textContent=String(i+1).padStart(2,'0')+' · '+D.BOSSES[r.id].name;
+      option.value=i;
+      dom.encounter.append(option);
+    });
+    dom.encounter.onchange=()=>pickStop(2*Number(dom.encounter.value)+startStop%2);
+    [...dom.segments.children].forEach((b,i)=>b.onclick=()=>pickStop(startStop-startStop%2+i));
+    dom.pace.onclick=dom.reviewSpeed.onclick=cycleSpeed;
+    dom.watch.onclick=()=>watch(startStop);
+    dom.reviewPrev.onclick=()=>watch(C.reviewStop(s)-1);
+    dom.reviewReplay.onclick=()=>watch(C.reviewStop(s));
+    dom.reviewNext.onclick=()=>watch(C.reviewStop(s)+1);
+    dom.attack.onchange=()=>{
+      if(dom.attack.value!=='' && C.seekAttack(s,Number(dom.attack.value)))resume();
+    };
+  }
+  function reviewHud(){
+    const b=s.boss,stop=C.reviewStop(s);
+    const name=D.BOSSES[s.waveSeed].name;
+    set(dom.score,String(s.round+1).padStart(2,'0')+' / '+rounds.length);
+    set(dom.best,b?b.round+' / '+b.program.length:'–');
+    set(dom.wave,branches[s.encounter]);
+    set(dom.combo,'DEV MODE');
+    set(dom.reviewPosition,name);
+    const entering=s.phase==='approach'||s.phase==='flyby';
+    set(dom.reviewAction,b?moveTitle(b.attack||'Ready'):s.phase==='wave'?'WAVE':entering?'INTRO':'FINISH');
+    set(dom.reviewSpeed,s.pace+'×');
+    dom.reviewPrev.disabled=stop===0;
+    dom.reviewNext.disabled=stop===2*rounds.length-1;
+    const progress=s.phase==='wave' ? .5*Math.min(1,s.clock/s.waveLength) :
+      b ? .5+.5*b.round/b.program.length : entering ? .5 : 1;
+    fill(dom.rail,(s.round+progress)/rounds.length);
+    dom.bonus.hidden=true;
+  }
+  async function launch(practice=null,review=null){
     if(loader||suspended)return;
     A.unlock();A.title(false);A.stopBgm();sheet();
     dom.lobby.hidden=dom.field.hidden=true;
     s={mode:'loading'};
     const job=loader=new AbortController();
     dom.loading.hidden=false;dom.btnLoadBack.hidden=false;dom.btnLoadRetry.hidden=true;
-    set(dom.loadTitle,'LAUNCH');set(dom.loadStatus,'Loading flight systems');
-    const map=D.FLEETS.find(m=>m.code==='USA'),r=rounds[practice??0];
+    set(dom.loadTitle,review?'DEV MODE':'LAUNCH');set(dom.loadStatus,'Loading flight systems');
+    const map=D.FLEETS.find(m=>m.code==='USA'),r=rounds[review?Math.floor(review.stop/2):practice??0];
     const chart=C.usRoute(Math.abs(save.sortie|0)%12,r.zone,map.sectors[r.zone],false,r.sky==='sky').chart;
     try{
       await Stages.preload(map,r.zone,chart,D.DEFAULT_SUIT,r.id,job.signal,(n,total)=>{
@@ -161,24 +253,37 @@ window.IronGame.Game=(function({Data:D,Progression:P,Combat:C,Director,Score,Abi
     }catch(err){
       if(job.signal.aborted)return;
       loader=null;set(dom.loadStatus,'Art unavailable. Check your files.');
-      dom.btnLoadRetry.hidden=false;dom.btnLoadRetry.onclick=()=>launch(practice);
+      dom.btnLoadRetry.hidden=false;dom.btnLoadRetry.onclick=()=>launch(practice,review);
       return;
     }
     if(job.signal.aborted)return;
     loader=null;ready=0;keys.clear();last=null;drag=null;
     // Resolve the playfield before placing the player or creating drill attack anchors.
+    dom.flightDeck.hidden=!!review;dom.reviewDeck.hidden=!review;
+    set(dom.scoreLabel,review?'ENCOUNTER':'SCORE');
+    set(dom.bestLabel,review?'ATTACK':practice===null?'BEST':'DRILL');
     dom.field.hidden=false;
     Renderer.resize(dom.gameCanvas);
-    s=C.start(save,{practice});
+    s=C.start(save,{practice,review});
     if(!s.practice){save.sortie=((Math.abs(save.sortie|0)%12)+1)%12;persist();}
     dom.loading.hidden=true;
-    A.startBgm();hud();Renderer.renderGame(s);
+    restartAudio();hud();Renderer.renderGame(s);
     if(document.hidden)pause();
   }
   function pause(){
     if(s.mode!=='playing')return;
     s.mode='paused';A.stopBgm();keys.clear();drag=null;
     sheet('PAUSED',dom.stats);
+    if(s.review){
+      dom.stats.replaceChildren(table([['DEV MODE',s.pace+'×'],['Encounter',D.BOSSES[s.waveSeed].name]]));
+      set(dom.end,'EXIT DEV MODE');
+      if(s.boss && !s.boss.dead){
+        dom.jump.hidden=false;
+        dom.attack.replaceChildren(new Option('Choose an attack…',''));
+        s.boss.program.forEach((move,i)=>dom.attack.add(new Option((i+1)+' · '+moveTitle(move),i)));
+      }
+      return;
+    }
     dom.stats.replaceChildren(table([['Flight',s.practice?'BOSS DRILL':s.difficulty.name],
       ['Score',fmt(s.score)],['Time',D.clock(s.elapsed)],['Bosses',s.cleared],['Best chain',s.bestCombo]]));
     set(dom.end,s.practice?'EXIT DRILL':'END RUN');
@@ -190,13 +295,20 @@ window.IronGame.Game=(function({Data:D,Progression:P,Combat:C,Director,Score,Abi
   function restartAudio(){
     A.startBgm();
     if(s.boss?.def.id==='usa_apache'&&!s.boss.dead)A.rotor(true);
-    if(s.phase==='approach' && s.waveSeed!=='usa_af1')A.approach(s.waveSeed,s.clock,s.entryRate);
-    if(s.phase==='flyby')A.flyby(s.clock,s.entryRate);
+    if(s.phase==='approach' && s.waveSeed!=='usa_af1')A.approach(s.waveSeed,s.clock,s.entryRate*s.pace);
+    if(s.phase==='flyby')A.flyby(s.clock,s.entryRate*s.pace);
     if(s.wreck)A.defeat(s.wreck.boss.def.id,s.wreck.age,s.pace);
     if(s.falling&&!s.falling.def.joint)A.defeat(s.falling.def.id,s.clock,s.pace);
   }
   function result(retired=false){
     A.stopBgm();keys.clear();drag=null;s.mode='result';
+    if(s.review){
+      sheet('REVIEW COMPLETE',dom.stats);
+      dom.stats.replaceChildren(table([['Mode','DEV MODE'],['Bosses',s.cleared],['Time',D.clock(s.elapsed)],['High scores','Unranked']]));
+      set(dom.retry,'REPLAY');
+      return;
+    }
+    set(dom.retry,'RETRY');
     P.record(save,s);if(!s.practice)persist();
     if(s.newBest)A.rankUp(9);
     sheet(s.practice?(s.victory?'DRILL CLEAR':'DRILL OVER'):s.newBest?'NEW RECORD':retired?'RUN ENDED':'GAME OVER',dom.stats);
@@ -206,8 +318,9 @@ window.IronGame.Game=(function({Data:D,Progression:P,Combat:C,Director,Score,Abi
     dom.stats.replaceChildren(points,table([['Flight',record],['Time',D.clock(s.elapsed,true)],['Bosses',s.cleared],['Kills',s.kills],['Grazes',s.grazes],['Best chain',s.bestCombo]]));
   }
   function hud(){
-    set(dom.score,fmt(s.score));set(dom.clock,D.clock(s.elapsed));
-    set(dom.bestLabel,s.practice?'DRILL':'BEST');
+    set(dom.clock,D.clock(s.elapsed));
+    if(s.review)return reviewHud();
+    set(dom.score,fmt(s.score));
     set(dom.best,s.practice?'UNRANKED':fmt(Math.max(best(),s.score)));
     set(dom.wave,'L'+s.loop+'  •  '+String(s.round+1).padStart(2,'0')+'/'+rounds.length);
     const progress=s.phase==='wave'?.5*Math.min(1,s.clock/s.waveLength):
@@ -250,6 +363,7 @@ window.IronGame.Game=(function({Data:D,Progression:P,Combat:C,Director,Score,Abi
       if(e.target.closest('button:not(.tech)'))A.playUiClick();
     },true);
     document.addEventListener('pointerover',e=>{if(e.pointerType==='mouse'&&e.target.matches('button'))A.hover();});
+    reviewControls();
     dom.setup.onclick=()=>sheet('SETTINGS',dom.settings);
     dom.guide.onclick=()=>sheet('HOW TO PLAY',dom.manual);
     dom.scores.onclick=()=>{
@@ -278,7 +392,7 @@ window.IronGame.Game=(function({Data:D,Progression:P,Combat:C,Director,Score,Abi
     dom.close.onclick=()=>s.mode==='result'?menu():(sheet(),applyUpdate());
     dom.pause.onclick=pause;dom.resume.onclick=resume;
     dom.end.onclick=()=>s.practice?menu():result(true);
-    dom.retry.onclick=()=>launch(s.practice?training:null);
+    dom.retry.onclick=()=>s.review?watch(s.review.stop):launch(s.practice?training:null);
     dom.btnLoadBack.onclick=menu;
     const area=dom.gameCanvas.parentElement;
     area.onpointerdown=e=>{
@@ -300,12 +414,13 @@ window.IronGame.Game=(function({Data:D,Progression:P,Combat:C,Director,Score,Abi
     document.addEventListener('keydown',e=>{
       if(suspended||e.ctrlKey||e.metaKey||e.altKey)return;
       const k=e.code;
+      if(e.target.closest?.('select'))return;
       if(k==='Escape'&&!e.repeat){
         if(s.mode==='paused')resume();else if(s.mode==='playing')pause();else if(s.mode==='lobby'){sheet();applyUpdate();}
         return;
       }
       if(s.mode!=='playing'){
-        if(k==='Enter' && !e.repeat && !e.target.closest?.('button,input,a')){
+        if(k==='Enter' && !e.repeat && !e.target.closest?.('button,input,a,select')){
           if(safeLobby())launch();else if(s.mode==='paused')resume();else if(s.mode==='result')dom.retry.click();
         }
         return;
