@@ -1,9 +1,9 @@
 {
-  "version": "12.6.0",
+  "version": "12.6.1",
   "files": {
     "fonts/arcade.css": "b3ade9b47818977e99d0944b1b457b8fa73efaf5a5ca954b3cee688e6e4ffc0f",
     "style.css": "5e6a9c18af63054cf83da1a5317d7e1852d5215f36d202f788e6825bc2f46116",
-    "js/data.js": "b6418eadcc99121fde6bcf09fc5889cb6c4c514fd066e585c9dc2d9f517c1a41",
+    "js/data.js": "9149297e39457c50222182219920d740a50929e9d45c0ca6839f6f65cc78bc56",
     "js/fleet.js": "174736e9f8b4b6ca23f237bdcfad4a75f2e0e4917ea61b0643004d9fcaf9a97c",
     "js/atlas.js": "bc6a175fd84dd7e1433bac1f37a59f6bcdb45a17033b817cdd9d80add18d3253",
     "js/progression.js": "712d54afaabedd2f478d46ec8aa9b27d000602383a28e6a3f3560ea742bc2336",
@@ -25,10 +25,10 @@
     "js/k3.js": "78f843c73b3b9e189b8e3322bf0edba546a0ccbc786997c72a6f8f00cb8bc176",
     "js/pursuit.js": "acb87392027166d35491f1940401a6c11a4fdda5921eaf821a2364e937b453b1",
     "js/combat.js": "c0b2eb90414b7e775976bb0c49973235c8048ca2e4d02270e04b8b1e6654c340",
-    "js/stages.js": "117fb48f24d45ca0d1d1a9a49063b45e17defc29a35bc3e4646c3fd720750169",
+    "js/stages.js": "73e1ef332e518578fe843eea1fa63d68fcc16bac5f11102750191a1ace06e395",
     "js/ordnance.js": "4a6f76169a06840a1b339054c88d08d15a1209b071b6725b68e545b64b907449",
     "js/entrance.js": "821cb6fb3b7a435381363bffd6abb34931ff43444bbec1360f112ffc45ee4985",
-    "js/us-scenes.js": "8fcdbf749e56439d2bdccb5432a4adeb430e17307b783af7c99be8d56a49cd49",
+    "js/us-scenes.js": "d41347bc2863a9d73c3bff5709a13ccde48785b85f6ed21b4292b442147f7e5d",
     "js/light.js": "edbfca61975d8b91ebd395cf6bc8fbcacb95a45b2602527b86882c6731945021",
     "js/world-art.js": "e848469cf7e31050231e73b0764aab40873bc2159c1309571e307e0edb5d058a",
     "js/roster-art.js": "cb3c8ecea7174c690492ec4af646cf1aa4300f89b3d858311f7b452fa4f3d227",
@@ -225,6 +225,6 @@
     "art/kizaru-flight.webp": "ddb13050ee916cfb1920cd5b785e910ba3c52c651ac0d767d7b9587018a9532b",
     "art/gojo-portrait.webp": "98e7a1778541003c5203d1fada1bcab0048b90503d6154531cc77e608f5ee31a",
     "art/gojo-flight.webp": "3e16be9b00c403a59b450c92965bc0bbe6386a130b76d186ad677b32185bf8b5",
-    "index.html": "b40710f416c35f65b2cd982f8b5c61ed4fb1bb18f663400ab6a8fe35b852254b"
+    "index.html": "36b1c83acdedd75152019fcc1fac0a0c874dcf1cdf1d3daf743fceba567ab6e9"
   }
 }

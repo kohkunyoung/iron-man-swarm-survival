@@ -1421,10 +1421,10 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance,Ordnance,Tactics:T}) 
       const len=w*.91;
       if (!reduced) for (let j=1;j<=5*(1-spin/.63);j++) {
         g.beginPath();g.arc(0,0,len*.91,-j*.106,-j*.106+.105);
-        g.strokeStyle='rgba(194,206,185,'+(.15-j*.023)+')';g.lineWidth=17;g.stroke();
+        g.strokeStyle='rgba(196,196,211,'+(.15-j*.023)+')';g.lineWidth=17;g.stroke();
       }
       ray(g,0,0,len,-4,7,'#0e1428ba');
-      ray(g,0,-2,len,-6,2,'#91a48fd0');
+      ray(g,0,-2,len,-6,2,'#9b9baed0');
       ray(g,len*.92,-3,len,-4,4,'#ffcc46');
       if (open) {
         ray(g,len*(1-.38*open),-4,len,-4,4,'#ff470b');

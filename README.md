@@ -1,6 +1,6 @@
 # ROSTER RIFT · Endless Flight
 
-한 번 출격해 얼마나 오래 버티고 얼마나 높은 배율을 유지할 수 있을까요? 활주로에서 시작해 해상과 밤하늘, 저궤도를 지나 새벽으로 돌아오는 종스크롤 슈팅 게임입니다. v12.6.0에서는 전투 중 임무 선택이나 대화 없이 이어집니다.
+한 번 출격해 얼마나 오래 버티고 얼마나 높은 배율을 유지할 수 있을까요? 활주로에서 시작해 해상과 밤하늘, 저궤도를 지나 새벽으로 돌아오는 종스크롤 슈팅 게임입니다. v12.6.1에서는 전투 중 임무 선택이나 대화 없이 이어집니다.
 
 [바로 플레이](https://roster-rift.geonyeonggo6.chatgpt.site/) · [전체 소스 내려받기](https://codeload.github.com/kohkunyoung/iron-man-swarm-survival/zip/refs/heads/main)
 

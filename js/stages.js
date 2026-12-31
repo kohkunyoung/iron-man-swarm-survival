@@ -327,8 +327,8 @@ window.IronGame.Stages = (function () {
     return tile;
   }
 
-  // Match the helicopter's grey finish and the pale flying wing without
-  // applying a canvas filter to every live draw. Both plates share one crop.
+  // Finish both atlas plates once, including the offline reserve. Replace
+  // the Apache racks' olive chroma while retaining the painted metal relief.
   function mountFinish(image,key) {
     const tile=document.createElement('canvas');
     const w=tile.width=image.width;
@@ -340,10 +340,15 @@ window.IronGame.Stages = (function () {
       c.rect(60,offset+48,330,348);
       c.rect(823,offset+445,438,346);
     }
-    c.clip();c.globalCompositeOperation='saturation';
-    c.fillStyle='#808080';c.globalAlpha=.85;c.fillRect(0,0,1280,2560);
+    c.clip();
+    c.globalCompositeOperation='color';
+    c.fillStyle='#686879';c.fillRect(0,0,420,2560);
+    c.globalCompositeOperation='multiply';
+    c.fillStyle='#d6d5e2';c.fillRect(0,0,420,2560);
+
+    c.globalCompositeOperation='saturation';
+    c.fillStyle='#808080';c.globalAlpha=.85;c.fillRect(823,0,450,2560);
     c.globalCompositeOperation='screen';
-    c.globalAlpha=.42;c.fillStyle='#57769a';c.fillRect(0,0,420,2560);
     c.globalAlpha=.58;c.fillStyle='#dde9ff';c.fillRect(823,0,450,2560);
     c.restore();
     c.globalCompositeOperation='destination-in';c.drawImage(image,0,0);
