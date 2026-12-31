@@ -1,6 +1,6 @@
-# FINAL 공개 사업 대조표
+# 예비 기체와 공개 사업 자료
 
-마지막 전장에는 43개 작전의 중간보스와 보스가 등장한다. 장비 이름을 누르면 해당 국가가 추진한 사업의 근거가 된 정부·제작사 발표나 보도 자료를 볼 수 있다.
+장비 설계용으로 보관한 43개 프로필의 출처다. 현행 연속 전투에 출현하는 18개 보스는 [게임 규칙](../GDD.md)에 따로 정리했다.
 
 ## 읽는 법
 
@@ -9,7 +9,7 @@
 - **명칭**은 화면용 약칭을 포함한다. 같은 공동 사업이 여러 나라에 등장할 수 있다. 중국의 시험기처럼 제식명이 알려지지 않은 경우에는 공개 보도의 가칭을 사용했다.
 - 출처 링크는 문서 열람용이다. 게임을 실행할 때 해당 웹사이트에 연결하지 않는다.
 
-| 작전 | 중간보스와 근거 | 보스와 근거 | 반영한 내용 |
+| 자료 분류 | 중간보스와 근거 | 보스와 근거 | 반영한 내용 |
 |---|---|---|---|
 | 한국 (KOR) | [KSS-III Batch II](<https://www.navaltoday.com/2021/12/31/dsme-kicks-off-construction-of-new-kss-iii-submarine-for-rok-navy/>) · 국내 건조 · navaltoday.com | [KDDX Destroyer](<https://www.janes.com/defence-intelligence-insights/defence-news/industry/south-korea-selects-full-electric-propulsion-for-kddx-destroyers>) · 국내 개발 · janes.com | 장보고-III 배치 II 잠수함의 건조 착수와 한국형 차기 구축함 KDDX의 전기 추진 설계가 근거다. |
 | 미국 (USA) | [FQ-44 Fury](<https://breakingdefense.com/2026/06/air-force-cca-drone-wingman-anduril-general-atomics-selection/>) · 무인기 도입 · breakingdefense.com | [F-47](<https://www.bbc.com/news/articles/cp3y04vxe48o>) · 차세대 개발 · bbc.com | 미 공군의 협동 전투기 사업에 선정된 안두릴 기체와 보잉의 F-47 개발 계약을 골랐다. F-47 형상은 추정이다. |

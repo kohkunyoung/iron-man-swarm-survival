@@ -212,61 +212,17 @@ window.IronGame.Arsenal = (function ({Data:D, Audio:A, Tactics:T}) {
     return {x:T.clamp(s.player.x+(D.reversed(s)?-52:52)*scale,2,D.WIDTH-2),
       y:Math.max(1,s.player.y-120*scale)};
   }
-  // For populated corridors the displayed cutter and its damage sweep must
-  // make the same detour. Test the full segments including their round edges.
-  function clearLane(crew,a,b,r) {
-    for(const c of crew) {
-      if(c.depart===1)continue;
-      const rr=c.r+r;
-      if(c.y-(c.half||0)-rr>Math.max(a.y,b.y)||c.y+(c.half||0)+rr<Math.min(a.y,b.y)||
-        c.x-rr>Math.max(a.x,b.x)||c.x+rr<Math.min(a.x,b.x))continue;
-      if(c.half){
-        // Distance between an upright hull capsule and the weapon segment.
-        const low={x:c.x,y:c.y-c.half},high={x:c.x,y:c.y+c.half};
-        const u=b.x!==a.x?(c.x-a.x)/(b.x-a.x):-1;
-        if(u>=0 && u<=1 && Math.abs(a.y+u*(b.y-a.y)-c.y)<=c.half)return false;
-        if(Math.min(separation(a,b,low),separation(a,b,high),separation(low,high,a),separation(low,high,b))<rr)return false;
-      } else if(separation(a,b,c)<rr)return false;
-    }
-    return true;
-  }
-  function rescuePath(crew,tip,end,padding) {
-    // A vertical tangent at the fingertip, then bank around either side
-    // of the cradle. No safe path means no shot. Try a different target.
-    if (!clearLane(crew,tip,tip,padding)||!clearLane(crew,end,end,padding))return;
-    const sign=end.x<tip.x?-1:1;
-    for(const bend of [0,46,-46,111,-111,173,-173]) {
-      const points=[tip];
-      for(let i=1;i<=18;i++) {
-        const u=i/18,v=u*(1-u);
-        const x=tip.x+(end.x-tip.x)*(3-2*u)*u*u+16*v*v*bend*sign;
-        if(x<1||x>D.WIDTH-1)break;
-        const next={x,y:tip.y+(end.y-tip.y)*u};
-        if(!clearLane(crew,points[i-1],next,padding))break;
-        points.push(next);
-      }
-      if(points.length===19)return points;
-    }
-  }
-  // One curved light column. Damage samples the displayed centerline each firing tick.
   function guided(s,fire) {
     const x=s.player.x,y=s.player.y-23, targets=T.live(s);
     const tip=s.map.code==='USA'?flightTip(s):{x,y};
-    const salvage=s.earth && s.id==='brace',width=salvage?10:23;
-    const crew=s.earth && s.protected.length?s.protected:null;
+    const width=23;
     let best=Infinity, lock=null, port=null,points;
     for (const t of targets) for (const o of ports(t)) {
       if (o.y>=y-15 || o.y<0 || o.x<0 || o.x>D.WIDTH) continue;
       const price=Math.hypot(o.x-x,(y-o.y)*.62)-(t===s.ray?.lock?67:0);
       if (price>=best)continue;
-      if(crew) {
-        const path=rescuePath(crew,tip,o,width*.9);
-        if(!path)continue;
-        points=path;
-      }
       best=price;lock=t;port=o;
     }
-    if(crew && !lock){s.ray=null;return;}
     if(!points){
       const tx=port?.x??tip.x,ty=port?.y??-15;
       points=[tip];
@@ -285,7 +241,7 @@ window.IronGame.Arsenal = (function ({Data:D, Audio:A, Tactics:T}) {
         break;
       }
     }
-    s.ray={points,lock:crew && contact?contact.target:lock,port:contact?.point,width};
+    s.ray={points,lock:lock,port:contact?.point,width};
     if (!fire) return;
     if (contact) {
       const {target,point,port}=contact;
@@ -337,7 +293,6 @@ window.IronGame.Arsenal = (function ({Data:D, Audio:A, Tactics:T}) {
       const last={x:b.x,y:b.y};
       b.x+=b.vx*dt; b.y+=b.vy*dt;
 
-      if (s.earth && s.protected.length && !clearLane(s.protected,last,b,b.r+3))return false;
       const contact=firstContact(s,targets,last,b,b.r,b.hit);
       if (contact) {
         const {target:t,port,point}=contact;
@@ -383,8 +338,7 @@ window.IronGame.Arsenal = (function ({Data:D, Audio:A, Tactics:T}) {
     });
   }
   function update(s,dt) {
-    if (s.review) return;
-    if (s.story?.link?.active && s.phase==='boss') {s.ray=null;fly(s,dt);return;}
+
     if (T.charging(s) || ((s.suit.tech || s.suit.id==='kizaru') && s.ultimateTime)) { fly(s,dt);return; }
     s.fire-=dt;
     const fire=s.fire<=0;

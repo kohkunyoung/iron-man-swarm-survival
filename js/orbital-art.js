@@ -11,7 +11,7 @@ window.IronGame.OrbitalArt=(function({Data:D,Orbital:O,Stages,Horizon,Entrance,U
   }
   function sky(g,s) {
     const w=D.WIDTH,h=D.HEIGHT,q=s.space,t=q.time;
-    const descent=s.phase==='reentry'?ease(s.clock/s.passage.seconds):0;
+    const descent=0;
     const dawn=ease(t/13),drift=s.reduced?0:.033*sin(.064*t);
     g.save();
     if (dawn<1 || !Stages.hull('usa_terminator')) {

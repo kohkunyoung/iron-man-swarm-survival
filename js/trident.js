@@ -61,17 +61,7 @@ window.IronGame.Trident=(function({Data:D,Stages,Operations:Ops}){
     if(t<starts[k])g.drawImage(img,-a.w/2,-h/2,a.w,h);
     g.restore();
   }
-  function pose(t,k,story=false){
-    if(story) {
-      // Two approaches from above. The third aircraft pitches up from
-      // below, rolls around the formation, and matches their ground speed.
-      const u=step(t,k===0?.05:k===2?.2:0,k===0?1.58:k===2?1.63:1.31);
-      const arc=sin(PI*u),drift=sin(t*1.93+k)*3*u;
-      return {x:mix([-179,67,303][k],(k-1)*112,u)+drift-arc*[59,-29,-36][k],
-        y:mix([513,-489,-359][k],[-59,76,-60][k],u)+drift,
-        r:mix([-PI,.19,.83][k],(k-1)*.078,u)+.027*sin(t*3+k),
-        w:mix(76,[126,124,108][k],u)};
-    }
+  function pose(t,k){
     const x=[-343,70,384][k],y=[-395,-536,465][k];
     const u=ease((t-k*.18)/1.32),drift=sin(t*1.93+k)*3*ease(u);
     const dy=[-60,76,-60][k];
@@ -84,10 +74,9 @@ window.IronGame.Trident=(function({Data:D,Stages,Operations:Ops}){
   const WING=180, AXLE=-10, SEAT=-112;
   const step=(t,a,b)=>ease((t-a)/(b-a));
   const foldAt=[2.04,3.16,4.28];
-  const unisonFolds=[4.29,3.23,1.91];
   function openHatch(t,k,rig){
     const at=rig.starts[k];
-    return rig.starts===unisonFolds?step(t,at+.12,at+.72):step(t,at+.36,at+1.19);
+    return step(t,at+.36,at+1.19);
   }
   function mechanism(t,starts=foldAt){
     const spread=step(t,8.04,9.36), latch=step(t,9.38,9.86);
@@ -99,7 +88,7 @@ window.IronGame.Trident=(function({Data:D,Stages,Operations:Ops}){
       slide,deploy,axisX:(WING+slide)*step(t,7.18,8.26),axisY:AXLE-461*(1-deploy),
       pin:step(t,8.96,9.47),
       sweep:.81*(1-spread)-.032*sin(PI*step(t,9.36,9.64)),
-      cover:step(t,10.02,10.94),seal:step(t,10.75,11.75)
+      cover:step(t,10.02,10.94),seal:step(t,11.51,11.774)
     };
   }
   function scope(g,fn){g.save();fn();g.restore();}
@@ -175,7 +164,7 @@ window.IronGame.Trident=(function({Data:D,Stages,Operations:Ops}){
   // Folding is about a fixed root, never about the wing's centre.
   // Project the sweep and dihedral separately so the leading edge
   // travels back while the wing tip rises towards the camera.
-  function donor(g,k,img,frame,fold,open,stow,detail){
+  function donor(g,k,img,frame,fold,open,stow){
     const h=img.height/img.width,root=[.162,.144,.17][k],row=[-.16,-.18,-.106][k]*h;
     const span=.5-root;
     if(!fold){g.drawImage(img,-.5,-h/2,1,h);return;}
@@ -197,11 +186,13 @@ window.IronGame.Trident=(function({Data:D,Stages,Operations:Ops}){
       });
       // The front plane folds on a second crank before the main wing
       // turns edge-on. Its spar disappears inside the fuselage, not behind it.
-      if(k===1 && detail){
+      if(k===1 && fold>0){
         const sweep=step(fold,0,.74);
         g.save();g.translate(root*.68,h*.217);g.rotate(-1.32*sweep);
         const chord=.149*(1-.69*sweep);
-        detail(g,1,chord*.45,0,chord,.096,0,1-stow,true);
+        g.globalAlpha*=Math.min(1,fold*7)*(1-stow);
+        g.drawImage(img,img.width*.58,img.height*.655,img.width*.18,img.height*.092,0,-.044,chord,.096);
+        strip(g,0,.023,chord*.9,-.009,'#9fcbdc',.004);
         g.scale(.001,.001);lock(g,0,0,12,sweep*PI,false);g.restore();
       }
       g.translate(root,row);
@@ -219,9 +210,9 @@ window.IronGame.Trident=(function({Data:D,Stages,Operations:Ops}){
         lock(g,0,0,31*depth,theta*1.7,false);
       }
     });
-    if(detail && k===2 && open>.01){
+    if(k===2 && open>.01){
       const q=open*(1-stow);
-      detail(g,7,0,-.014,.305*q,.305*q,open*1.21,q);
+      lock(g,0,-.014,.084*q,open*1.21,q>.7);
       light(g,0,-.014,.091,'#b5feff',q*.78);
     }
   }
@@ -308,9 +299,9 @@ window.IronGame.Trident=(function({Data:D,Stages,Operations:Ops}){
     const deploy=rig.deploy;
     if(!deploy)return;
     for(const d of [-1,1]){
-      const side=rig.starts===unisonFolds && d>0?.149:0;
+      const side=d>0?.149:0;
       const {sweep,pin,latch,spread,axisX:x,axisY:y}=side?mechanism(t-side,rig.starts):rig;
-      const shock=rig.starts===unisonFolds?.015*sin((t-9.86-side)*62)*Math.exp(-9*Math.max(0,t-9.86-side))*+(t>9.86+side):0;
+      const shock=!reduced?.015*sin((t-9.86-side)*62)*Math.exp(-9*Math.max(0,t-9.86-side))*+(t>9.86+side):0;
       const lift=1-.64*(1-spread);
       scope(g,()=>{
         g.translate(x*d,y);
@@ -376,7 +367,7 @@ window.IronGame.Trident=(function({Data:D,Stages,Operations:Ops}){
       leaf(g,img,d,53,-180,48,216);
     });
   }
-  function assembly(g,t,img,frame,frames,jet,w,reduced,starts,detail){
+  function assembly(g,t,img,frame,frames,jet,w,reduced,starts){
     const rig=mechanism(t,starts);
     scope(g,()=>{
       g.scale(w/1050,w/1050);
@@ -394,7 +385,7 @@ window.IronGame.Trident=(function({Data:D,Stages,Operations:Ops}){
       }
       wings(g,frame,t,rig,reduced);
       // The last transverse bolt stays cocked until the third key.
-      if(detail && t>10.02 && t<11.79) {
+      if(t>10.02 && t<11.79) {
         const travel=step(t,10.02,10.79)*.58+.42*step(t,11.49,11.72);
         const halt=t>10.79 && t<11.5;
         scope(g,()=>{
@@ -407,7 +398,7 @@ window.IronGame.Trident=(function({Data:D,Stages,Operations:Ops}){
           if(travel>.98)burst(g,0,0,t-11.69,reduced);
         });
       }
-      plating(g,img,detail?{...rig,seal:step(t,11.51,11.774)}:rig,t);
+      plating(g,img,rig,t);
     });
     for(const k of [0,1,2]){
       if(t<starts[k])continue;
@@ -420,7 +411,7 @@ window.IronGame.Trident=(function({Data:D,Stages,Operations:Ops}){
         g.rotate(src.r);g.scale(p.w,p.w);
         // The casings telescope lengthwise onto the exposed modules.
         g.scale(1+.35*retract,1-retract);
-        donor(g,k,frames[k],frame,fold,openHatch(t,k,rig),retract,detail);
+        donor(g,k,frames[k],frame,fold,openHatch(t,k,rig),retract);
       });
     }
   }
@@ -457,14 +448,14 @@ window.IronGame.Trident=(function({Data:D,Stages,Operations:Ops}){
     if(!core.dead) light(g,0,-b.height*.078,13+4*sin(t*6),b.rage?'#ff5523':'#55ffed',.77);
     g.restore();
   }
-  function draw(g,s,player,shadow,story){
+  function draw(g,s,player,shadow){
     const W=D.WIDTH,H=D.HEIGHT,t=s.clock,mid=H*.413;
     const frame=sheet(Stages.hull('tridentFrame'));
     const frames=jets.map(k=>sheet(Stages.hull(k))),img=sheet(Stages.hull('trident'));
     const {width:w,top}=Ops.geometry(D.BOSSES.trident);
-    const starts=story?unisonFolds:foldAt;
-    const jet=frames.map((_,i)=>pose(Math.min(t,5.04),i,!!story));
-    if(!s.earth) Stages.draw(g,s);
+    const starts=foldAt;
+    const jet=frames.map((_,i)=>pose(Math.min(t,5.04),i));
+    Stages.draw(g,s);
     player(s);
     if(!img || frames.some(f=>!f))return;
 
@@ -477,9 +468,8 @@ window.IronGame.Trident=(function({Data:D,Stages,Operations:Ops}){
     let cx=0,cy=0,roll=0;
     const titles=[];
     for(let i=0;i<3;i++){
-      const phase=t-(starts[i]-(story?.22:.33));
-      const u=story?step(phase,0,.36)*(1-step(phase,i===2?1:.84,i===2?1.48:1.25)):
-        ease(phase/.39)*ease((1.32-phase)/.5);
+      const phase=t-(starts[i]-.33);
+      const u=ease(phase/.39)*ease((1.32-phase)/.5);
       const factor=s.reduced?.29:1;
       view+=u*factor*1.38;cx+=jet[i].x*u*factor;cy+=(jet[i].y-6)*u*factor;
       roll+=u*[-.135,.11,.124][i]*factor;
@@ -494,29 +484,28 @@ window.IronGame.Trident=(function({Data:D,Stages,Operations:Ops}){
     cy-=pan*close*33;
     cx+=pan*pin*57;
     roll+=pan*(close*.105-pin*.08);
-    if(story){
+    {
       // Return to the last bolt before the recoil and wide reveal.
       const hold=step(t,10.04,10.92)*(1-step(t,11.54,12.58));
       view+=pan*hold*1.55;
       cy-=pan*hold*17;
     }
     const elapsed=Math.max(0,t-11.697);
-    const kick=story && !s.reduced?19*sin(elapsed*14)*Math.exp(-6.2*elapsed):0;
-    const width=mix(312,w,zoomOut),base=mix(mid,top+(story?45:0),zoomOut)+kick;
+    const kick=!s.reduced?19*sin(elapsed*14)*Math.exp(-6.2*elapsed):0;
+    const width=mix(312,w,zoomOut),base=mix(mid,top,zoomOut)+kick;
     g.save();g.translate(W/2+shudder*sin(t*147),base+shudder*cos(t*126));
     g.rotate(roll);g.scale(view,view);g.translate(-cx,-cy);
     if(t<11.79){
       if(t<5.04)for(let k=0;k<3;k++){
-        if(!s.reduced && t<1.74)for(let j=3;j>0;j--)plane(g,pose(t-.026*j,k,!!story),frames[k],t,k,.069,starts);
+        if(!s.reduced && t<1.74)for(let j=3;j>0;j--)plane(g,pose(t-.026*j,k),frames[k],t,k,.069,starts);
         plane(g,jet[k],frames[k],t,k,1,starts);
         wave(g,jet[k].x,jet[k].y,82,(t-1.28-k*.155)/.98,.62);
       }
-      assembly(g,t,img,frame||img,frames,jet,width,s.reduced,starts,story?.link);
+      assembly(g,t,img,frame||img,frames,jet,width,s.reduced,starts);
     } else {
       const height=width/1.4;
       shadow(img,12,37,width,height,.52*ease((t-11.79)/1.62));
       g.drawImage(img,-width/2,-height/2,width,height);
-      if(story)story.fitted(g,width,height,t);
       exhaust(g,0,-height*.456,width,.94*ease((t-11.79)/.52),s.time);
       const a=ease((t-11.96)/.77),r=ease((t-12.74)/.97);
       wave(g,0,-height*.078,380,r);
@@ -532,9 +521,8 @@ window.IronGame.Trident=(function({Data:D,Stages,Operations:Ops}){
     g.restore();
     const alpha=ease(t/.5)*ease((14.97-t)/1.11);
     g.fillStyle='#071021';g.fillRect(0,0,W,12*alpha);g.fillRect(0,H-12*alpha,W,12*alpha);
-    if(s.earth)return;
     for(const [u,n,sub,col] of titles)label(g,W/2,H*.76,n,col,u,sub);
-    label(g,W/2,H*.765,'TRIDENT','#ffcc74',ease((t-13.09)/.41)*ease((15.37-t)/.68),'공동 구조 채널 장악');
+    label(g,W/2,H*.765,'TRIDENT','#ffcc74',ease((t-13.09)/.41)*ease((15.37-t)/.68),'TRIPLE FUSION');
     if(t>13.38)hp(g,null,ease((t-13.38)/.58));
   }
   return {draw,hp,detail,pose,sheet,mechanism};

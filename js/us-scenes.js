@@ -7,74 +7,6 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
   const seed=i=>Math.abs(Math.sin(i*143.67+7.72)*1372.4)%1;
   const tau=2*Math.PI;
 
-  function fade(g,a) {
-    g.fillStyle='rgba(0,2,8,'+smooth(a)+')';
-    g.fillRect(0,0,D.WIDTH,D.HEIGHT);
-  }
-  function title(g,s) {
-    const t=s.clock, inTime=s.encounter ? .12 : 0;
-    const rise=smooth((t-inTime)/.26), fall=smooth((t-1)/.44);
-    const size=Math.min(65,D.WIDTH*.115);
-    const heading=s.story?s.sector.route.toUpperCase():s.sector.title;
-    g.save();
-    g.translate(D.WIDTH/2,D.HEIGHT/2);
-    g.globalAlpha=rise*(1-fall);
-    const zoom=s.reduced ? 1 : .8+.2*rise+.04*fall;
-    g.scale(zoom,zoom);
-    g.textAlign='center'; g.textBaseline='middle';
-    const glow=g.createLinearGradient(-260,0,260,0);
-    for (const [stop,c] of [[0,'#02112800'],[.3,'#041427ce'],[.7,'#041427ce'],[1,'#02112800']]) glow.addColorStop(stop,c);
-    g.fillStyle=glow; g.fillRect(-260,-size,520,size*2);
-    g.fillStyle='#ffc451';
-    for (const side of [-1,1]) {
-      for (let j=0;j<4;j++) g.fillRect(side*(90+10*j),-size*.86,side*6,5);
-    }
-    g.font='900 14px "Rajdhani",sans-serif';
-    g.fillText((s.story?'WWIII':s.map.code)+'  /  0'+(s.encounter+1)+' OF 04',0,-size*.8);
-    g.font='400 '+size+'px "Russo One",sans-serif';
-    const metal=g.createLinearGradient(0,-size*.4,0,size*.44);
-    for (const [stop,c] of [[0,'#ffffff'],[.47,'#d3f3ff'],[.51,'#87afcf'],[1,'#ffffff']]) metal.addColorStop(stop,c);
-    g.lineWidth=6; g.strokeStyle='#061626'; g.strokeText(heading,0,2);
-    g.fillStyle=metal; g.fillText(heading,0,0);
-    g.fillStyle='#8befff'; g.font='900 15px "Rajdhani",sans-serif';
-    g.fillText((s.location?s.location+'  /  '+s.forecast:s.sector.name).toUpperCase(),0,size*.73);
-    g.restore();
-  }
-  function depart(g,s,pilot,t=s.clock) {
-    const u=sat(t/.74), x=s.player.x;
-    const y=s.player.y-(s.player.y+150)*u*u*u;
-    const streak=32+u*u*300;
-    const plume=g.createLinearGradient(0,y,0,y+streak);
-    plume.addColorStop(0,'white'); plume.addColorStop(.23,s.suit.color); plume.addColorStop(1,'transparent');
-    g.fillStyle=plume;
-    for (const dir of [-1,1]) g.fillRect(x+dir*6-3,y+12,6,streak);
-    if (!s.reduced) {
-      // Two compression rings stay behind as the pilot accelerates away.
-      for (let i=0;i<2;i++) {
-        const a=sat((t-.16-i*.2)/.48);
-        if (!a || a===1) continue;
-        g.save();
-        g.translate(x,s.player.y*(1-i*.14)+20+a*26);
-        g.scale(1,.3);
-        g.globalAlpha=1-a;
-        circle(g,0,0,23+126*a,s.suit.color,6);
-        circle(g,0,0,20+126*a,'white',3);
-        g.restore();
-      }
-      for (let i=0;i<18;i++) {
-        g.globalAlpha=.4*u;
-        g.fillRect(x+(seed(i)-.5)*98,y+seed(i+81)*streak,2,streak*.39);
-      }
-      for (let i=4;i>0;i--) {
-        g.globalAlpha=.33/i;
-        pilot(s,x,y+i*streak*.16,D.PILOT_SIZE,false);
-      }
-      g.globalAlpha=1;
-    }
-    pilot(s,x,y,D.PILOT_SIZE,false);
-    if (s.phase==='depart') fade(g,(t-.76)/.42);
-  }
-
   const hits=[.105,.34,.58,.78,1.03,1.23,1.54];
   const pulse=t=>Math.max(0,...hits.map(at=>t<at?0:Math.exp(-(t-at)*12)*(at===1.54?1:.46)));
   function shake(g,s) {
@@ -985,7 +917,7 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
   function longbow(g,s,shadow,ship,w,h,y) {
     const t=s.clock, W=D.WIDTH, x=W/2, reduced=s.reduced;
     const sweep=smooth(t/1.14),settle=smooth((t-1.65)/1.35),bank=reduced?0:1-settle;
-    const {scale,angle,approach,x:cx,y:cy}=window.IronGame.Campaign.longbowPose(t,w,h,y);
+    const {scale,angle,approach,x:cx,y:cy}=window.IronGame.Combat.longbowPose(t,w,h,y);
     const snow=s.chart==='usa_zone10', desert=s.chart==='usa_zone00';
     runwayDamage(g,s);
     const sx=x+7+W*.21*bank*(1-sweep)-bank*27*sweep;
@@ -1035,70 +967,6 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
   // Render the final pose at exactly the same location as the first live frame.
   // The pylons and sonobuoys are scenery below the combat layer. They
   // never intercept shots, hide the threat overlay or drop a third item.
-  function course(g,s) {
-    const sheet=Stages.hull('usa_course'),c=s.course;
-    if (!c?.active || !sheet || s.phase!=='wave') return;
-    const W=D.WIDTH,H=D.HEIGHT, t=s.clock;
-    const frost=s.weather==='Snow'||s.chart==='usa_zone10';
-    const tone='#73ffcf';
-    for (const k of c.nodes) {
-      const {x,y,r,age}=k;
-      if (age<0 || y>H+58) continue;
-      const elapsed=t-k.atResult;
-      const found=k.result==='found';
-      const fade=k.result?1-smooth(elapsed/(found?.65:.34)):1;
-      if (fade<=0) continue;
-      g.save();g.globalAlpha=fade;g.translate(x,y);
-      if (c.sea) {
-        const bob=s.reduced?0:Math.sin(4.7*age);
-        const ping=smooth((age-.95)/1.16),listen=age>=2.11 && age<3.66;
-        g.lineWidth=1.32;
-        for (let i=0;i<3;i++) {
-          const u=(age*.69+i/3)%1;
-          g.strokeStyle='rgba(141,250,249,'+(.49*(1-u))+')';
-          g.beginPath();g.ellipse(0,12,16+u*45,7+u*27,0,0,tau);g.stroke();
-        }
-        if (ping>0 && !found) {
-          g.save();g.globalAlpha*=ping;
-          const grad=g.createLinearGradient(0,-y,0,H-y);
-          grad.addColorStop(0,'#26ffce00');grad.addColorStop(.11,'#36ffce0b');
-          grad.addColorStop(.5,listen?'#5affef33':'#4ef7ff17');grad.addColorStop(1,'#35ffc616');
-          g.fillStyle=grad;g.fillRect(-r,-y,2*r,H);
-          g.setLineDash([6,10]);g.lineDashOffset=s.reduced?0:-t*60;
-          for (const sign of [-1,1]) ray(g,sign*r,32,sign*r,H,1.3,listen?'#91ffccaa':'#89cff37a');
-          g.restore();
-        }
-        const j=k.index?224:0;
-        g.save();g.translate(0,bob*2);g.rotate(.064*bob);
-        g.drawImage(sheet,j+12,224,200,219,-22,-29,44,48);
-        g.restore();
-        const rot=-Math.PI/2;
-        g.beginPath();g.arc(0,-3,29,0,tau);
-        g.lineWidth=4;g.strokeStyle='#001426c7';g.stroke();
-        g.lineWidth=2.4;g.strokeStyle=listen||found?tone:'#88e0ff9a';
-        g.beginPath();g.arc(0,-3,29,rot,rot+tau*(listen||found?k.lock:ping));g.stroke();
-        if (listen || found) lens(g,0,-14+bob,15+7*k.lock,.96,true);
-      } else {
-        g.save();g.globalAlpha*=.7;
-        const lit=g.createLinearGradient(-r,0,r,0);
-        lit.addColorStop(0,'#47ffd9a8');lit.addColorStop(.5,'#71ffbe25');lit.addColorStop(1,'#47ffd9a8');
-        g.fillStyle=lit;g.fillRect(-r,-4,2*r,8);
-        g.lineWidth=2;g.setLineDash([9,7]);g.lineDashOffset=s.reduced?0:-t*26;
-        ray(g,-r,0,r,0,1.8,tone);g.restore();
-        for (const sign of [-1,1]) {
-          g.save();g.translate(sign*(r+10),0);g.scale(-sign,1);
-          g.fillStyle='#020f20a8';g.beginPath();g.ellipse(1,16,14,7,0,0,tau);g.fill();
-          g.drawImage(sheet,frost?268:51,2,122,214,-13,-24,26,45);
-          const intensity=s.reduced?.64:.6+.22*Math.sin(9*t);
-          lens(g,0,-18,13,intensity,true);
-          if (found) sequence(g,3,elapsed/.56,0,0,63,0,.7);
-          g.restore();
-        }
-      }
-      g.restore();
-    }
-  }
-  // Interpolate four painted frames around a fixed waterline, nose or bore.
   function sequence(g,row,t,x,y,size,angle=0,alpha=1) {
     const sheet=Stages.hull('usa_motion');
     if (!sheet || t<0 || t>=1 || alpha<=0) return;
@@ -1311,7 +1179,7 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
   function approach(g,s,shadow) {
     const t=s.clock, W=D.WIDTH, H=D.HEIGHT, x=W/2;
     const boss=D.BOSSES[s.waveSeed], ship=Stages.hull(boss.id);
-    const {width:w,height:h,entryY:y}=window.IronGame.Campaign.geometry(boss.pattern);
+    const {width:w,height:h,entryY:y}=window.IronGame.Combat.geometry(boss.pattern);
     if (boss.raid) return raidEntry(g,s,ship,w,h,y,shadow);
     if (boss.pattern==='longbow') {
       Stages.draw(g,s);
@@ -1510,7 +1378,7 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
       }
     }
     if (!fall && b.chinTurn!=null) {
-      const gun=window.IronGame.Campaign.chainGun(b);
+      const gun=window.IronGame.Combat.chainGun(b);
       // Re-articulate the painted nose, including the reserve atlas version.
       g.drawImage(ship,0,0,ship.width,ship.height*.899,-w/2,-h/2,w,h*.899);
       g.save();g.translate(0,gun.pivot-y);g.rotate(-gun.turn);
@@ -1560,7 +1428,7 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
     }
   }
   function tank(g,b,ship,shadow=false) {
-    const {pivotX,pivotY,angle,k,x,y,recoil}=window.IronGame.Campaign.tankGun(b);
+    const {pivotX,pivotY,angle,k,x,y,recoil}=window.IronGame.Combat.tankGun(b);
     // Reuse the hull armor below the turret to cover the stowed barrel.
     g.save();g.translate(pivotX,pivotY);g.scale(k,k);
     g.drawImage(ship,0,0,254,324,-126,-207,254,324);
@@ -2280,8 +2148,8 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
     let b=rackPoses.get(id);
     if (!b || b.viewport!==D.WIDTH || b.screen!==D.HEIGHT) {
       b={def,mid:def.mid,elapsed:0,travel:0,age:1.15,viewport:D.WIDTH,screen:D.HEIGHT,
-        parts:[0,1,2,3].map(index=>({index,ports:window.IronGame.Campaign.weaponPorts(id,index)}))};
-      window.IronGame.Campaign.locate(b);
+        parts:[0,1,2,3].map(index=>({index,ports:window.IronGame.Combat.weaponPorts(id,index)}))};
+      window.IronGame.Combat.locate(b);
       rackPoses.set(id,b);
     }
     g.save();g.translate(x,y);g.rotate(angle);g.scale(w/b.width,h?h/b.height:w/b.width);
@@ -2330,7 +2198,7 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
   function armament(g,s,b) {
     const id=b.def.id, sheet=Stages.hull('usa_mounts');
     if (!sheet || !fittings[id]) return;
-    const C=window.IronGame.Campaign;
+    const C=window.IronGame.Combat;
     const bank=b.bank||0;
     if (id==='usa_apache') {
       const gun=C.chainGun(b);
@@ -2584,299 +2452,6 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
   // Heat travels across the existing sea chart. Use the actual flight sprite's
   // alpha channel so the last silhouette still matches the pilot at impact.
   let thermalMask;
-  function thermalPilot(g,s,age) {
-    if (age>=1.18) return;
-    const art=Stages.hull(s.suit.id+'Flight'), size=D.PILOT_SIZE;
-    if (!art) return;
-    if (!thermalMask) {
-      thermalMask=document.createElement('canvas');
-      thermalMask.width=thermalMask.height=132;
-    }
-    const m=thermalMask.getContext('2d'), red=s.reduced;
-    const burn=sat((age-.16)/.69);
-    m.clearRect(0,0,132,132);
-    m.drawImage(art,264,0,264,264,0,0,132,132);
-    m.globalCompositeOperation='source-in';
-    const hot=m.createLinearGradient(0,0,0,132);
-    hot.addColorStop(0,'#fffbd6');hot.addColorStop(.7,age<.22?'#321622':'#fff4a7');
-    hot.addColorStop(1,'#fa6111');m.fillStyle=hot;m.fillRect(0,0,132,132);
-    m.globalCompositeOperation='source-over';
-    g.save();g.translate(s.player.x,s.player.y);
-    const strength=smooth(age/.23)*(1-smooth((age-.56)/.42));
-    heat(g,0,0,73,(red?.24:.64)*strength);
-    // A rough burn front sweeps over the coat. Lift the fragments in the
-    // thermal column instead of playing the falling/respawn animation.
-    const columns=red?1:22;
-    for (let i=0;i<columns;i++) {
-      const v=i/columns,n=seed(i+11);
-      const cut=sat(burn*1.45-n*.45);
-      if (cut===1) continue;
-      g.globalAlpha=1-smooth((age-.62)/.24);
-      g.drawImage(thermalMask,v*132,cut*132,132/columns,132*(1-cut),
-        size*(v-.5),size*(cut-.5),size/columns+.25,size*(1-cut));
-    }
-    for (let i=0;i<(red?14:92);i++) {
-      const n=seed(i), q=sat((age-.15-n*.53)/.5);
-      if (!q || q===1) continue;
-      const dx=seed(i+131)-.5;
-      const x=dx*size*(.59+1.9*q)+Math.sin(i+q*6)*q*7;
-      const y=(n-.45)*size-q*q*(48+99*seed(i+211));
-      g.globalAlpha=(1-q)*.96;
-      ray(g,x,y,x-dx*5*q,y+2+q*9,1+i%3,q<.43?'#fffde1':i%3?'#ffbd32':'#ef5623');
-    }
-    g.restore();
-  }
-  function strikeImpact(g,s,player) {
-    const W=D.WIDTH,H=D.HEIGHT,t=s.strike.age,red=s.reduced;
-    const {x,y}=s.player;
-    const cx=s.strike.impactX*W,cy=s.strike.impactY*H;
-    const u=D.seaTime(t);
-    if (u<0) {
-      player(s);
-      if (t<1.43) return;
-      const p=sat((t-1.43)/.7);
-      g.save();
-      g.globalAlpha=smooth(p*3);
-      const r=14+65*(1-p);
-      circle(g,cx,cy,r,'#ff944c',2);
-      circle(g,cx,cy,r*.54,'#fff3c7',1);
-      heat(g,cx,cy,24+102*p,.68*p);
-      reentry(g,W,cx,cy,p,red);
-      g.restore();
-      return;
-    }
-    const speed=Math.hypot(W,H)*.84;
-    const lag=Math.hypot(cx-x,cy-y)/speed;
-    g.save();
-    g.translate(0,D.seaFollow(s.strike));
-    seaBlast(g,W,H,cx,cy,u,red);
-    // The leading condensation band also determines when the pilot is hit.
-    const r=speed*u;
-    if (u>0 && u<1.16) {
-      const band=g.createRadialGradient(cx,cy,0,cx,cy,r*1.09);
-      for (const [p,c] of [[0,'#ffecc900'],[.79,'#ffad4c00'],[.89,'#ffbb668a'],[.918,'#fffbe1'],[.93,'#fff7d75e'],[1,'#fffeee00']]) band.addColorStop(p,c);
-      g.globalAlpha=(red?.27:.82)*(1-smooth((u-.38)/.78));
-      circle(g,cx,cy,r*1.09,band);
-    }
-    g.globalAlpha=1;
-    if (u<lag) player(s);
-    else thermalPilot(g,s,u-lag);
-    g.restore();
-  }
-
-  function reentry(g,W,cx,cy,p,red) {
-    // Draw the hot bow and the wake in the local tangent of the flight path.
-    const dx=(cx>W*.5?-1:1)*W*.32,dy=cy+50,x=cx+dx*(1-p*p),y=-50+dy*p*p;
-    g.save();
-    g.translate(x,y);g.rotate(Math.atan2(dx,dy));
-    const tail=g.createLinearGradient(0,-320,0,0);
-    for (const [k,c] of [[0,'#ff662200'],[.66,'#ff4d1180'],[.94,'#ffffb3'],[1,'white']]) tail.addColorStop(k,c);
-    g.fillStyle=tail;g.beginPath();g.moveTo(-28,-320);g.lineTo(-9,0);
-    g.lineTo(9,0);g.lineTo(28,-320);g.fill();
-    ray(g,0,-142,0,0,4,'#ffffe2');
-    for (let j=0;j<(red?8:44);j++) {
-      const a=(p*3+seed(j))%1, v=(seed(j+89)-.5)*72;
-      g.globalAlpha=1-a;
-      ray(g,a*v,-240*a,a*v*1.1,-264*a,1+j%3,j%3?'#ffbf42':'#fffce4');
-    }
-    g.globalAlpha=1;
-    const nose=g.createRadialGradient(0,0,1,0,0,46);
-    nose.addColorStop(0,'#fff');nose.addColorStop(.24,'#ffdc72');nose.addColorStop(1,'#ff320000');
-    circle(g,0,0,46,nose);
-    g.scale(1.25-p*.62,1.25-p*.62);
-    const body=g.createLinearGradient(-8,0,8,0);
-    for(const [k,c] of [[0,'#ff9f55'],[.25,'#fffce1'],[.47,'#8d9eb2'],[.7,'#212a42'],[1,'#ff9f46']]) body.addColorStop(k,c);
-    g.fillStyle=body;g.beginPath();g.moveTo(-8,-49);g.lineTo(8,-49);
-    g.lineTo(7,-12);g.lineTo(0,2);g.lineTo(-7,-12);g.fill();
-    g.fillStyle='#c73022';g.fillRect(-8,-21,16,5);
-    ray(g,-20,-7,20,-7,2,'#fff5b0');
-    circle(g,0,0,5,'#ffffed');
-    g.restore();
-  }
-
-  // Fade the painted horizon into the actual scrolling sea. Keep a single
-  // working tile for the blended exposure and its rippled reflection.
-  let column;
-  function plume(sheet,u) {
-    if (!column) {
-      column=document.createElement('canvas');
-      column.width=column.height=448;
-    }
-    const c=column.getContext('2d'), cell=sheet.width/4;
-    const stops=[0,.115,.285,.52,.88,1.37,1.97,2.62];
-    let i=0;
-    while(i<7 && u>=stops[i+1]) i++;
-    const mix=i===7?0:smooth((u-stops[i])/(stops[i+1]-stops[i]));
-    c.save();c.clearRect(0,0,448,448);
-    c.globalCompositeOperation='lighter';
-    for (let j=i;j<=Math.min(7,i+1);j++) {
-      c.globalAlpha=j===i?1-mix:mix;
-      // Both rows meet at y=360. The original art has different waterlines.
-      c.drawImage(sheet,j%4*cell+5,(j>>2)*cell+2,cell-10,cell-4,0,j<4?3:-20,448,448);
-    }
-    c.globalCompositeOperation='destination-in';c.globalAlpha=1;
-    const fall=c.createLinearGradient(0,310,0,363);
-    fall.addColorStop(0,'#fff');fall.addColorStop(.62,'#ffffffc0');fall.addColorStop(1,'#fff0');
-    c.fillStyle=fall;c.fillRect(0,0,448,448);c.restore();
-    return column;
-  }
-
-  // Water moves outward more slowly than the air shock. Draw the far and
-  // near halves separately so the spray curls around the foot of the column.
-  function breaker(g,x,y,r,u,front,red) {
-    const life=smooth(u/.08)*(1-smooth((u-.8)/1.67));
-    if (!life) return;
-    g.save();g.translate(x,y);g.scale(1,.52);
-    g.beginPath();g.rect(-r*1.5,front?0:-1.6*r,3*r,1.6*r);g.clip();
-    const fill=g.createRadialGradient(0,0,0,0,0,r*1.25);
-    for(const [k,c] of [[0,'#f5782500'],[.46,'#e8934420'],[.67,'#04243b8a'],[.76,'#52d7ffc9'],[.8,'#fffddd'],[.85,'#8fd9ff77'],[1,'#acffff00']]) fill.addColorStop(k,c);
-    g.globalAlpha=life*.48;circle(g,0,0,r*1.25,fill);
-    if (!red) {
-      for (let i=0;i<44;i++) {
-        const a=(i+.5)*Math.PI/44+(front?0:Math.PI);
-        const d=r*(.83+.19*seed(i+34)),w=r*(.14+.18*seed(i+43));
-        g.save();g.translate(Math.cos(a)*d,Math.sin(a)*d);g.rotate(a+Math.PI/2);
-        g.globalAlpha=life*.49;
-        Stages.strip(g,1,.44+.24*Math.sin(seed(i)*tau+u*3.8),0,0,w,w*.76,0,'heavyFX');
-        g.restore();
-      }
-    }
-    if (!red) for(let i=0;i<96;i++) {
-      const a=(i+seed(i))*Math.PI/96+(front?0:Math.PI);
-      const q=(u*1.64+seed(i+87))%1, d=r*(.86+.13*q+.14*seed(i+12));
-      const px=Math.cos(a)*d,py=Math.sin(a)*d;
-      const lift=Math.sin(q*Math.PI)*Math.min(82,r*.29)*seed(i+91);
-      g.globalAlpha=life*Math.sin(Math.PI*q);
-      ray(g,px,py-lift,px-6*Math.cos(a),py-lift+7,1+seed(i)*4,i%4?'#fff8e5':'#a4e9ff');
-    }
-    g.restore();
-  }
-  function seaBlast(g,W,H,cx,cy,u,red) {
-    const sheet=Stages.hull('whiteout'), crest=sheet && plume(sheet,u);
-    const heatLife=1-smooth((u-1.24)/1.6), rise=1-Math.exp(-u*9);
-    const size=Math.min(W*1.92,H*1.09)*(.145+.57*(1-Math.exp(-u*4))+.285*smooth((u-.33)/1.35));
-    const radius=Math.hypot(W,H)*(.065+.67*rise);
-    const r=15+W*(.42*(1-Math.exp(-u*5))+.42*u);
-    g.save();
-    const fire=g.createRadialGradient(cx,cy,0,cx,cy,radius);
-    for (const [k,c] of [[0,'#fff9d8'],[.12,'#ffb546d9'],[.32,'#ff703878'],[.67,'#e0521e39'],[1,'#82271a00']]) fire.addColorStop(k,c);
-    g.globalAlpha=heatLife;g.fillStyle=fire;g.fillRect(0,0,W,H);
-    if (crest) {
-      // Ripple the reflected fire in horizontal bands. Never replace the
-      // underlying wave texture with a second water surface.
-      g.save();g.globalCompositeOperation='lighter';
-      const span=size*.58,step=red?7:2;
-      for (let y=0;y<span && y<H-cy;y+=step) {
-        const q=y/span,n=seed(y+423), a=y*.27+u*7;
-        const w=size*(.63+.33*q)*(.66+.58*n);
-        g.globalAlpha=heatLife*(.09+.34*n)*(1-q);
-        g.drawImage(crest,0,342-q*300,448,4,
-          cx-w/2+(Math.sin(a)*22+62*(n-.5))*(q+.48),cy+y,w,step*(.52+.48*n));
-      }
-      g.restore();
-    }
-    breaker(g,cx,cy,r,u,false,red);
-    if (crest) {
-      g.globalAlpha=1;
-      g.drawImage(crest,cx-size/2,cy-size*360/448,size,size);
-    }
-    // Stagger sprays around the base, feather out their dark waterlines.
-    for (let i=0;i<(red?4:13);i++) {
-      const q=(u-.16*seed(i+12))/(.77+.61*seed(i+35));
-      if (q<=0 || q>=1) continue;
-      const side=i%2?-1:1, h=size*(.14+.22*seed(i+5));
-      const dx=side*size*(.08+.21*seed(i+2))*(.62+q);
-      g.save();g.globalCompositeOperation='lighter';
-      g.globalAlpha=(red?.17:.21)*Math.sin(Math.PI*q)**.8;
-      Stages.strip(g,1,q,cx+dx,cy-h*.29+size*.064*seed(i+29),h*.87,h,side*(.1+seed(i+54)*.68),'heavyFX');
-      g.restore();
-    }
-    breaker(g,cx,cy,r,u,true,red);
-    if (!red) for(let j=0;j<83;j++) {
-      const a=seed(j+53)*Math.PI, q=u-seed(j)*.52;
-      if(q<0 || q>1.7) continue;
-      const v=H*(.31+.63*seed(j+28)),vx=v*Math.cos(a)*.62,vy=-v*Math.sin(a);
-      const x=cx+vx*q,y=cy+vy*q+H*.48*q*q;
-      if(y>cy+24 || x<0 || x>W) continue;
-      g.globalAlpha=1-q/1.7;
-      ray(g,x,y,x-vx*.018,y-(vy+H*.96*q)*.018,1+j%3,j%4?'#ffce74':'#fffde9');
-    }
-    g.globalAlpha=(red?.07:.49)*(1-smooth(u/.126));
-    g.fillStyle='#fffbed';g.fillRect(0,0,W,H);g.globalAlpha=1;
-    fade(g,smooth((u-1.99)/1.13)*.91);
-    g.restore();
-  }
-
-  function strikeCamera(g,s) {
-    const u=D.seaTime(s.strike.age);
-    if (s.reduced || u<=0 || u>=.57) return;
-    const k=smooth(u/.037)*(1-smooth(u/.57)),w=D.WIDTH,h=D.HEIGHT;
-    g.translate(w/2+Math.sin(u*75)*3*k,h/2+Math.sin(u*49)*5*k);
-    g.scale(1+8*k/w,1+12*k/h);g.translate(-w/2,-h/2);
-  }
-  function whiteout(g,s,player) {
-    const W=D.WIDTH,H=D.HEIGHT,t=s.strike.age,red=s.reduced;
-    const x=s.strike.x*W,y=s.strike.y*H,b=s.boss;
-    const dive=smooth((t-.45)/.92), hull=Stages.hull('usa_sub');
-    g.save();
-    g.imageSmoothingEnabled=true;
-    fade(g,.12+smooth(t/2)*.22);
-    if (t<1.48) {
-      g.save();
-      g.translate(x,y);
-      const z=1-.42*dive;
-      g.fillStyle='#001932';
-      g.globalAlpha=.67*(1-dive);
-      g.beginPath();g.ellipse(0,0,b.width*.32*z,b.height*.53*z,0,0,tau);g.fill();
-      if (hull) {
-        g.globalAlpha=1-dive;
-        g.drawImage(hull,-b.width*z/2,-b.height*z/2,b.width*z,b.height*z);
-        g.save();g.scale(z,z);g.translate(-b.x,-b.y);
-        armament(g,s,b);g.restore();
-      }
-      const froth=Stages.hull('foam');
-      if (froth) {
-        const w=b.width*(.92+1.31*dive),h=b.height*(1.31+.42*dive);
-        g.globalAlpha=.55*smooth(t/.31)*(1-smooth((t-.79)/.68));
-        g.drawImage(froth,-w/2,-h/2,w,h);
-      }
-      for(let j=0;j<(red?23:118);j++) {
-        const p=sat((t-.56-seed(j)*.92)/.87);
-        if (!p || p===1) continue;
-        g.globalAlpha=1-p;
-        circle(g,(j%2?-1:1)*(19+seed(j+3)*42+p*67),b.height*(seed(j+26)-.5)-p*46,
-          1+seed(j+17)*3,'#e2fbff',j%3?0:1.2);
-      }
-      g.restore();
-      const v=sat(t/1.04);
-      g.save();g.translate(0,b.parts[3].y-b.y);
-      // Keep the sea plume separate from the tail, even at the top edge.
-      Stages.strip(g,1,v*.96,x,y-26,185,249,0,'heavyFX');
-      if (t<1.04) {
-        const py=y-(y+112)*v*v;
-        const light=g.createLinearGradient(x,py,x,y+45);
-        light.addColorStop(0,'#fffdcd');light.addColorStop(.36,'#fbe294b2');light.addColorStop(1,'#ffeeb100');
-        g.fillStyle=light;g.beginPath();g.moveTo(x-6,py);g.lineTo(x-29,y+37);
-        g.lineTo(x+27,y+37);g.lineTo(x+6,py);g.fill();
-        ray(g,x,py,x,py+62,6,'#fff8b0');
-        g.save();g.translate(x,py);g.scale(.54+.5*smooth(t*5),1);
-        g.beginPath();g.moveTo(-6,0);g.lineTo(-13,3);g.lineTo(-6,-17);g.lineTo(-6,-50);
-        g.lineTo(0,-64);g.lineTo(6,-50);g.lineTo(6,-17);g.lineTo(13,3);g.lineTo(6,0);
-        const metal=g.createLinearGradient(-6,0,6,0);
-        for(const [k,c] of [[0,'#465878'],[.31,'#ffffff'],[.72,'#afb9c5'],[1,'#32415b']]) metal.addColorStop(k,c);
-        g.fillStyle=metal;g.fill();g.strokeStyle='#17314a';g.lineWidth=2;g.stroke();
-        g.fillStyle='#ec1f4f';g.fillRect(-6,-45,12,7);
-        g.fillStyle='#35435a';g.fillRect(-6,-17,12,3);g.fillRect(-6,-5,12,5);
-        g.restore();
-      }
-      g.restore();
-    }
-    strikeImpact(g,s,player);
-    g.restore();
-  }
-
-  // Run the same pass on every redraw, even after a pause. Each bomb
-  // separates from the moving bay and travels to its own ground mark.
   function raidPass(run,t,W,H) {
     const side=run%2?1:-1;
     return {x:W*(.5+side*(t-.86)*.21), y:H*(.34+(t-.86)*1.19)};
@@ -3506,7 +3081,7 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
         break;
       }
       case 'usa_abrams': {
-        const m=window.IronGame.Campaign.tankGun(b);
+        const m=window.IronGame.Combat.tankGun(b);
         const pressure=.42+.56*beat(.91,.62);
         g.translate(m.pivotX-b.x,m.pivotY-b.y);g.rotate(-m.angle);g.scale(m.k,m.k);
         heat(g,0,13,88,pressure*.8);
@@ -3538,7 +3113,7 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
             mistPuff(g,x+d*(17+u*9)+u*drift,y-2-u*(17+17*seed(j)),4+u*11,
               vent*.25*Math.sin(u*Math.PI));
           }
-          const m=window.IronGame.Campaign.fordMuzzle(p);
+          const m=window.IronGame.Combat.fordMuzzle(p);
           stamp(g,sheet,'prism',m.x-b.x,m.y-b.y,71+42*charge,36,.46+.48*charge);
         }
         break;
@@ -3715,5 +3290,5 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
     }
   }
 
-  return {course,sequence,interceptSky,interceptHull,strikeCamera,hatch,raidImpact,flightBadge,installed,armament,muzzle,runwayDamage,deployment,ragePlating,rageWake,rageDetail,battleWear,brokenMount,terrainScars,seaWake,lightSpill,pressure,blast,whiteout,payload,submarine,stealth,apache,rotorShade,tank,signatures,title,remains,explode,shake,depart,fade,approach,fireball};
+  return {sequence,interceptSky,interceptHull,hatch,raidImpact,flightBadge,installed,armament,muzzle,runwayDamage,deployment,ragePlating,rageWake,rageDetail,battleWear,brokenMount,terrainScars,seaWake,lightSpill,pressure,blast,payload,submarine,stealth,apache,rotorShade,tank,signatures,remains,explode,shake,approach,fireball};
 })(window.IronGame);

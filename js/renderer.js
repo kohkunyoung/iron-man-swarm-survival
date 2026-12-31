@@ -379,13 +379,13 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
   function enemy(e,s) {
     if (e.orbital) return Orbit.satellite(g,s,e);
     drawEnemyHull(e,s);
-    if (s.map.code!=='USA' || e.dead || e.y<0 || e.rail || e.cloak?.type==='deep') return;
-    const {unitMuzzle}=window.IronGame.Campaign;
+    if (s.map.code!=='USA' || e.exit || e.dead || e.y<0 || e.rail || e.cloak?.type==='deep') return;
+    const {unitMuzzle}=window.IronGame.Combat;
     if (e.muzzle && e.age-e.muzzle.at<.13) {
       const {x,y}=unitMuzzle(e);
       US.muzzle(g,x,y,e.muzzle.angle,16,1-(e.age-e.muzzle.at)/.13,s.reduced);
     } else if (!e.escort47 && !e.stun && e.kind!=='supply' && e.fire<.28 && e.fire>0 &&
-               (s.review || T.lost(s) || e.y<=s.player.y-65)) {
+               (T.lost(s) || e.y<=s.player.y-65)) {
       for (const d of e.model==='stryker'?[-1,1]:[0]) {
         const {x,y}=unitMuzzle(e,d);
         star(x,y,4+(.28-e.fire)*12,'#ff395f');
@@ -394,6 +394,9 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
   }
   function drawEnemyHull(e,s) {
     if (e.dead || e.y < -48) return;
+    if(e.flight) {
+      window.IronGame.Flights.paint(g,e,Stages.hull('wings'));impact(e,e);return;
+    }
     if (e.rail) return onDeck(e,s);
     if (e.cloak?.type==='deep') {
       const ship=Stages.hull(e.hull);
@@ -535,7 +538,7 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
   }
   function fordBattery(b,p,time,reduced) {
     const art=Stages.hull('fordGun'), side=p.index?1:-1;
-    const m=window.IronGame.Campaign.fordMuzzle(p);
+    const m=window.IronGame.Combat.fordMuzzle(p);
     if (p.dead) US.brokenMount(g,b,p,p,time,reduced);
     g.save();g.translate(p.x,p.y);
     // Only filter this reduced mount, not the underlying pixel-art hull.
@@ -1353,13 +1356,9 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
       if (s.ultimateTime>0) Light.domain(g,s);
     }
   }
-  // The false plate deliberately shares the real debrief typography. Do not
-  // call settle(), expose the hidden HUD name, or consume any random draws.
-  // The opening pass is a ground shadow, deliberately below every live
-  // object. Its short transponder readout returns in the intercepted call.
   function escortShadow(s) {
     const t=s.clock-3.38;
-    if (s.phase!=='wave' || s.map.code!=='USA' || s.encounter || t<0 || t>3.68) return;
+    if (s.phase!=='wave' || s.map.code!=='USA' || s.round || t<0 || t>3.68) return;
     const W=D.WIDTH,H=D.HEIGHT,ship=Stages.hull('usa_af1'),wing=Stages.hull('usa_raptor');
     if (!ship) return;
     const u=t/3.68, w=W*.93, x=W*(.33+.34*u),y=(H+2*w)*u-w;
@@ -1369,13 +1368,6 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
     for(const d of [-1,1]) if (wing) shadow(wing,d*w*.44,w*.37,w*.154,w*.21,a);
     shadow(ship,0,0,w,w,a);
     g.restore();
-    if (t>.85 && t<2.93) {
-      const pulse=Math.min(1,(t-.85)*5,(2.93-t)*3);
-      g.save();g.globalAlpha=pulse*.84;
-      rect(7,31,100,22,'#041525cc');rect(7,31,2,22,'#95e4dd');
-      text('SAM   28000',57,42,13,'#cefff6');
-      g.restore();
-    }
   }
   // Use the sky's violet and dusk lighting only below the orbital routes.
   // The layers separate across the wings; their soft sides never form a seam.
@@ -1425,240 +1417,51 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
     g.restore();
   }
   function commandEntry(s) {
-    const W=D.WIDTH,H=D.HEIGHT,cx=W/2,t=D.commandTime(s),short=!s.cutIns;
-    const timing=D.COMMAND_ENTRY;
+    const W=D.WIDTH,H=D.HEIGHT,cx=W/2,t=s.clock;
     const sat=x=>T.clamp(x,0,1), smooth=x=>sat(x)**2*(3-2*sat(x));
-    const ship=Stages.hull('usa_af1'),wing=Stages.hull('usa_blue_angel');
-    const {width:w,top}=window.IronGame.Campaign.geometry('executive');
-    const u=smooth(short?t/timing.short:(t-3.04)/3.97), exit=smooth((s.clock-s.arrival.duration+.81)/.81);
-    const open=short?1:smooth((t-1.1)/.49);
+    const ship=Stages.hull('usa_af1');
+    const {width:w,top}=window.IronGame.Combat.geometry('executive');
+    const u=smooth(t/s.arrival.duration), exit=smooth((s.clock-s.arrival.duration+.81)/.81);
     g.save();
     Stages.draw(g,s);
     g.imageSmoothingEnabled=true;
-    if (open) {
-      g.globalAlpha=open*(1-exit)*(.48-.31*u);
-      rect(0,0,W,H,'#020b22');
-      g.globalAlpha=1;
-    }
-    if (!short && t<1.55) {
-      player(s);
-      const {stage}=s;
-      const summary={elapsed:s.arrival.elapsed,misses:stage.misses,rate:round(100*stage.kills/Math.max(1,stage.spawned))};
-      missionClear({...s,clock:t,summary},cx,H*.44);
-      if (t>1.11) {
-        const tear=sat((t-1.11)/.44);
-        if (!s.reduced) for(let i=0;i<22;i++){
-          const y=round(H*.44-149+i*12),dx=round(tear*sin(18*i+74*t)*91);
-          g.drawImage(g.canvas,0,y,W,13,dx,y,W,13);
-          rect(0,y,W,i%3?1:3,i%2?'#50dfff91':'#ff254c7d');
-        }
-        g.globalAlpha=tear;
-        rect(0,0,W,H,'#03091b');g.globalAlpha=1;
-      }
-      g.restore();return;
-    }
-    if (!short && t<2.06) {
-      g.globalAlpha=1-smooth((t-1.55)/.51);
-      rect(0,0,W,H,'#03091b');g.globalAlpha=1;
-    }
-    // A carrier-sized shadow crosses the pilot before the nose breaks cover.
-    if (ship && !short && t>1.6 && t<4.6) {
-      const flight=smooth((t-1.6)/3);
-      g.globalAlpha=.76*sin(flight*Math.PI);
-      const span=w*(s.reduced?1.16:1.82);
-      g.drawImage(silhouette(ship),cx-span/2,(H+span)*flight-span,span,span);
-      g.globalAlpha=1;
-    }
+    g.globalAlpha=(1-exit)*(.48-.31*u);
+    rect(0,0,W,H,'#020b22');
+    g.globalAlpha=1;
     if (ship && u>0) {
       const span=w*(1+(s.reduced?0:.36*sin(u*Math.PI)));
       const y=-w*.53+(top+8*sin(1.15*1.6)+w*.53)*u;
       shadow(ship,cx+7,y+18,span,span,.5);
       g.drawImage(ship,cx-span/2,y-span/2,span,span);
       US.installed(g,'usa_af1',cx,y,span);
-      const emerge=smooth(short?(t-.92)/.71:(t-5.86)/.86);
-      US.hatch(g,cx,y,span,emerge,short?0:t-timing.flight,s.reduced);
+      const emerge=smooth((t-.92)/.71);
+      US.hatch(g,cx,y,span,emerge,0,s.reduced);
       for(const d of [-1,1]) {
         const x=cx+d*span*.486;
         const pulse=s.reduced?.65:Math.max(0,sin(t*8))**5;
         if(pulse>0) star(x,y-span*.15,3+pulse*9,'#ff2c48');
       }
-      if (!short) entryWake(s,u,span,y);
+      entryWake(s,u,span,y);
     }
-    if (wing && !short && t>2.51 && t<5.21) {
-      const v=sat((t-2.51)/2.7);
-      for (const d of [-1,1]) {
-        const bank=smooth((v-.41)/.57);
-        const x=cx+d*W*(.225+.4*bank),y=H*(-.1+.91*v);
-        const width=(58+37*v)*(s.reduced?.87:1);
-        g.save();g.translate(x,y);g.rotate(-d*.81*bank);
-        g.globalAlpha=smooth((t-2.51)/.52)*(1-smooth((t-4.8)/.41));
-        for(const k of [-1,1]){
-          line(k*width*.36,-10,k*width*.47,-167,1.5,'#9fe4ffa1');
-          line(k*6,-21,k*6,-91,5,'#4794ff73');
-          line(k*6,-21,k*6,-65,2,'#d0f6ff');
-        }
-        g.drawImage(wing,-width/2,-width/2,width,width);
-        g.restore();
-      }
-    }
-    player(s);
-    if (!short && t<4.64) {
-      const portrait=Stages.hull('usa_transmission');
-      const y=round(H*.524),len=Math.min(W-18,488),left=round(cx-len/2);
-      const size=portrait?round(len*.375):0,h=Math.max(size+16,144);
-      const x=left+size+5+(len-size)/2,width=len-size-30;
-      const fade=smooth((t-1.55)/.19)*(1-smooth((t-4.12)/.52));
-      g.save();g.globalAlpha=fade;
-      if (!s.reduced) g.translate(0,round((1-fade)*14));
-      const plate=g.createLinearGradient(left,0,left+len,0);
-      plate.addColorStop(0,'#253756');plate.addColorStop(.53,'#071a31');plate.addColorStop(1,'#040b1a');
-      rect(left-2,y-h/2-3,len+4,h+6,'#020a1a');
-      rect(left,y-h/2,len,h,plate);
-      rect(left,y-h/2,len,2,'#9ec3eb');rect(left,y+h/2-2,len,2,'#427794');
-      if (portrait) {
-        const px=left+8,py=y-size/2;
-        g.imageSmoothingQuality='high';
-        g.drawImage(portrait,px,py,size,size);
-        for (const dx of [0,size-2]) for (const dy of [0,size-2]) {
-          rect(px+dx-(dx?9:0),py+dy,11,2,'#c6f7ff');
-          rect(px+dx,py+dy-(dy?9:0),2,11,'#c6f7ff');
-        }
-        if (!s.reduced) {
-          const scan=py+((t-1.55)*94)%(size-3);
-          rect(px,scan,size,3,'#60dbff24');
-          rect(px,scan+2,size,1,'#d9ffff45');
-        }
-      }
-      const bar=y-h/2+20;
-      rect(x-width/2,bar-10,width,20,'#751e32');
-      disc(x-width/2+10,bar,3,'#ff9c8c');
-      text('긴급 교신  //  28000',x,bar,Math.min(14,width*.068),'#fff0e9');
-      if(t>1.73) text('녹화 영상  /  재송신',x,bar+25,Math.min(16,width*.066),'#badeff');
-      for(const [i,line] of ['미국을 다시','위대하게!'].entries()){
-        const z=smooth((t-1.91-.42*i)/.18);
-        if (!z) continue;
-        g.globalAlpha=fade*z;
-        text(line,x,y+4+i*30+(s.reduced?0:(1-z)*6),Math.min(30,width*.12),i?'#ffd276':'#ffffff');
-      }
-      g.globalAlpha=fade;
-      const base=y+h/2-15;
-      for(let i=-31;i<=31;i++){
-        const a=s.reduced?3:1+Math.abs(sin(i*24)*cos(.36*i+13*t))*6,xx=x+i*width/64;
-        line(xx,base-a,xx,base+a,1,'#76dfff');
-      }
-      g.restore();
-    }
-    if (short || t>=timing.identify) {
+    {
       const y=Math.max(H*.61,top+w*.5+59);
-      const stage=short?t:t-timing.identify;
+      const stage=t;
       g.save();
       if(!s.reduced && stage<.29) {
         g.globalAlpha=(1-stage/.29)**2*.68;
         rect(0,0,W,H,'#d3f3ff');g.globalAlpha=1;
       }
       Entrance.nameplate(g,s,W,y,smooth(stage/.23));
-      if(short) {
-        g.globalAlpha=1-exit;
-        text('녹화 영상  /  재송신',cx,y+64,15,'#c8eeff');
-      }
       g.restore();
     }
     g.restore();
-  }
-  function missionClear(s,x,y) {
-    const t=s.clock, {rate,elapsed,misses}=s.summary;
-    const sat=v=>Math.min(1,Math.max(0,v)), enter=s.reduced?1:sat(t/.31);
-    const gold='#ffda6c',ice='#97f6ff';
-    g.save();
-    g.globalAlpha=enter*sat((2.83-t)/.31);
-    g.translate(x,y+22*(1-enter)**3);
-    // Gold wing insignia and a machined plate with a short highlight sweep.
-    const p=g.createLinearGradient(0,-106,0,116);
-    p.addColorStop(0,'#203956f7');p.addColorStop(.38,'#071224fa');p.addColorStop(1,'#0d2035ef');
-    g.beginPath();g.moveTo(-193,-92);g.lineTo(-174,-111);g.lineTo(174,-111);
-    g.lineTo(193,-92);g.lineTo(193,90);g.lineTo(170,113);g.lineTo(-170,113);g.lineTo(-193,90);g.closePath();
-    g.fillStyle=p;g.fill();g.lineWidth=3;g.strokeStyle='#060e1f';g.stroke();
-    g.lineWidth=1;g.strokeStyle='#88acbb';g.stroke();
-    for (const d of [-1,1]) {
-      line(d*43,-111,d*174,-111,4,gold);
-      line(d*170,112,d*84,112,3,ice);
-      for(let i=0;i<3;i++){
-        const len=35+(85-i*21)*enter;
-        line(d*25,-127+i*8,d*len,-127+i*8,5,gold);
-      }
-      for(let i=0;i<4;i++)line(d*(163-i*11),-84,d*(156-i*11),-72,4,'#4f7189');
-    }
-    g.beginPath();
-    for(let i=0;i<10;i++){
-      const a=tau*i/10,r=i%2?11:25;
-      g.lineTo(sin(a)*r,-122-cos(a)*r);
-    }
-    g.closePath();g.fillStyle=gold;g.fill();g.strokeStyle='#fff4c5';g.lineWidth=1;g.stroke();
-    text((s.story?'LANTERN':s.map.code)+'   /   '+s.suit.call,0,-79,15,ice);
-    g.font='400 44px "Russo One",sans-serif';
-    g.textAlign='center';g.textBaseline='middle';g.lineWidth=6;g.strokeStyle='#020917';
-    g.strokeText('MISSION CLEAR',0,-39,351);
-    const shine=g.createLinearGradient(0,-60,0,-21);
-    for (const [v,c] of [[0,'white'],[.47,'#ffeb9b'],[.5,'#f28e28'],[1,'#fff491']]) shine.addColorStop(v,c);
-    g.fillStyle=shine;g.fillText('MISSION CLEAR',0,-40,351);
-    for(const [i,[label,value]] of [['INTERCEPTS',rate+'%'],['HITS TAKEN',misses || 'NO HIT']].entries()) {
-      const yy=i*27+1;
-      text(label,-149,yy,16,'#c8ddf0','left');
-      text(value,149,yy,17,'white','right');
-    }
-    line(-149,52,149,52,1,'#6082a2');
-    text(s.personalBest?'NEW BEST':'CLEAR TIME',-149,80,18,ice,'left');
-    text(D.clock(elapsed,true),149,80,26,gold,'right');
-    if (!s.reduced && t<1.34) star(-174+348*sat((t-.32)/.95),-52,12*sin(Math.PI*sat((t-.32)/.95)),'white');
-    g.restore();
+    player(s);
   }
   function overlay(s) {
     const W=D.WIDTH, H=D.HEIGHT, cx=W/2;
-    if (s.phase==='clear') {
-      if (s.review) {
-        panel(H*.43,86,'#63deff');
-        text('REVIEW COMPLETE',cx,H*.43+29,25,'#9bfbff');
-        text((s.story?'WWIII':s.map.country.toUpperCase())+'  /  '+s.reviewed.length+' ENCOUNTERS',cx,H*.43+57,13,'#fff');
-      } else missionClear(s,cx,H*.44);
-    } else if (s.phase==='warning') {
-      const hue=Math.floor(s.time*6)%2?'#ff365a':'#ff9c40';
-      const incoming=D.BOSSES[s.waveSeed];
-      const y=H*.44;
-      text('WARNING',cx,y-75,36,hue);
-      Entrance.nameplate(g,s,W,y,Math.min(1,s.clock*5));
-      text(incoming.arms,cx,y+65,14,'#9eeaff');
-    } else if (s.mission>0) {
-      US.title(g,s);
-    } else if (s.boss?.mid && !s.cutIns && s.boss.age<1.57) {
-      const a=s.boss.age;
-      g.save();g.globalAlpha=Math.min(1,a*6,(1.57-a)*5);
-      const y=H*.55;
-      panel(y-35,71,'#efa745');
-      text(s.map.code==='USA'?Entrance.contact(s.boss.def.id):'MIDBOSS  //  '+s.sector.title,cx,y-13,13,'#ffca72');
-      text(s.boss.def.name,cx,y+10,21,'#fffbdf');
-      g.restore();
-    } else if (s.boss?.cloak && !s.boss.cloak.type) {
+    if (s.boss?.cloak && !s.boss.cloak.type) {
       const u=s.boss.cloak.age;
       text(u<(s.boss.def.world?2.46:2.84)?'신호 소실':'레이더 포착',cx,43,15,'#85faff');
-    }
-    if (s.course?.active && s.phase==='wave' && !s.ultimateTime) {
-      const c=s.course, end=c.nodes.at(-1).atResult;
-      const alpha=Math.min(1,(s.clock-c.first)*4,end==null?1:Math.max(0,1-(s.clock-end-.62)*3));
-      if (alpha>0) {
-        const goal=c.sea?'음파 신호에 맞추세요':'유도등 사이로 통과하세요';
-        const won=c.complete && c.reward?('  /  '+c.reward+' SP'):'';
-        const prompt=(c.complete?(c.sea?'신호 확보':'항로 통과')+won:goal+'  '+c.count+'/'+c.nodes.length);
-        const y=s.player.y<75?H-32:30;
-        g.save();g.globalAlpha=alpha;
-        const strip=g.createLinearGradient(cx-152,0,cx+152,0);
-        for(const [k,tint] of [[0,'#00142300'],[.16,'#001423e3'],[.84,'#001423e3'],[1,'#00142300']]) strip.addColorStop(k,tint);
-        rect(cx-152,y-16,304,32,strip);
-        for(let i=0;i<c.nodes.length;i++) {
-          const x=cx+(i-(c.nodes.length-1)*.5)*31;
-          rect(x-13,y+11,26,3,c.nodes[i].result==='found'?'#62ffbf':c.nodes[i].result?'#788998':'#3b7b92');
-        }
-        text(prompt,cx,y-3,14,'#a7ffde');g.restore();
-      }
     }
     if (s.boss?.run && !s.boss.dead) {
       const r=s.boss.run,won=r.success!=null;
@@ -1685,7 +1488,7 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
       const a=s.boss.elapsed-s.boss.rage.at;
       const t=Math.min(1,a*7,(1.17-a)*4);
       if (t>0) {
-        const y=s.boss.run && s.player.y<100?H-64:s.boss.launch!=null?62:23;
+        const y=s.boss.run && s.player.y<100?H-64:23;
         g.save();g.globalAlpha=t;
         const stripe=g.createLinearGradient(0,0,W,0);
         for(const [i,c] of [[0,'#71002900'],[.31,'#890329d4'],[.5,'#38051df7'],[.69,'#890329d4'],[1,'#71002900']])stripe.addColorStop(i,c);
@@ -1696,30 +1499,7 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
         g.restore();
       }
     }
-    if (s.boss?.launch!=null && !s.boss.dead) {
-      const n=Math.ceil(s.boss.launch), urgent=n<=10;
-      g.save();
-      g.translate(cx,24);
-      const tone=urgent?'#ff3962':'#ffd769';
-      g.fillStyle='#060d20df';g.strokeStyle=tone;g.lineWidth=2;
-      g.beginPath();g.moveTo(-119,-16);g.lineTo(119,-16);g.lineTo(105,15);g.lineTo(-105,15);
-      g.closePath();g.fill();g.stroke();
-      for (const k of [-1,1]) for(let i=0;i<3;i++) {
-        const x=k*(122+9*i);
-        line(x,10,x+10*k,-11,5,tone);
-      }
-      text('핵 발사까지',-38,0,13,'#ffedd7');
-      if (urgent) {
-        for (let j=0;j<10;j++) rect(-100+20*j,18,18,4,j<n?tone:'#201a28');
-      }
-      text(D.clock(n),66,0,22,urgent?'#ff715f':tone);
-      if (urgent && !s.reduced) {
-        g.globalAlpha=.12+.29*(s.boss.launch%1)**3;
-        g.strokeStyle='#ff2546';g.lineWidth=12;g.strokeRect(-cx,-24,W,H);
-      }
-      g.restore();
-    }
-    if (s.notice && s.phase!=='clear' && !(s.ultimateTime && s.cutIns)) text(s.notice.text,cx,H-21,15,s.notice.color);
+    if (s.notice && !(s.ultimateTime && s.cutIns)) text(s.notice.text,cx,H-21,15,s.notice.color);
   }
   // A short lens flare faces the strongest slowdown. Never cover a projectile's core.
   function infinityField(s) {
@@ -1902,7 +1682,11 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
       rect(x-2,y-2,5,5,'#ffffff');
     }
     const p=s.player;
-    if (p.precision) ring(p.x,p.y,24,'#9afffca8',1);
+    if(p.precision && !s.ultimateTime && !T.returning(s) && !s.mirror) {
+      ring(p.x,p.y,D.GRAZE,'#9afffca8',1);
+      ring(p.x,p.y,D.CORE,'#291506',2.5);
+      ring(p.x,p.y,D.CORE,'#fff6c7',1.2);
+    }
   }
   function bossAttacks(s) {
     US.signatures(g,s,shadow);
@@ -1910,8 +1694,6 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
   }
   function renderGame(s) {
     const W=D.WIDTH, H=D.HEIGHT;
-    if (s.phase==='reentry') return window.IronGame.Horizon.descent(g,s,pilot,capsule);
-    if (s.passage) return window.IronGame.Horizon.draw(g,s,pilot,capsule);
     if (s.phase==='flyby') { Entrance.draw(g,s); return; }
     if (s.phase==='approach') {
       if (s.waveSeed==='trident') return window.IronGame.Trident.draw(g,s,player,shadow);
@@ -1924,52 +1706,24 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
       return;
     }
     if (s.wreck) { g.save(); US.shake(g,s); }
-    const shake=s.boss?.shock && !s.reduced && !s.strike;
+    const shake=s.boss?.shock && !s.reduced;
     if (shake) {
       const k=s.boss.shock*14;
       g.save();g.translate(k*Math.sin(s.time*82),k*Math.cos(s.time*67));
     }
-    if (s.strike) { g.save();US.strikeCamera(g,s); }
-    if (s.space) Orbit.sky(g,s);
-    else Stages.draw(g,s);
+    Stages.draw(g,s);
     if (s.boss?.run || s.falling?.run) US.interceptSky(g,s);
-    if (s.course?.active) US.course(g,s);
     escortShadow(s);
     if (s.boss?.ruins) US.runwayDamage(g,s,s.boss.ruins);
     if (s.surfaceMarks?.length) US.terrainScars(g,s);
     if (s.vapor?.length) US.seaWake(g,s);
-    if (s.boss?.turnCut) {rearCut(s);return;}
-    if (s.strike) {
-      US.whiteout(g,s,player);g.restore();
-      const t=s.strike.age;
-      g.save();
-      if (t<1.43) {
-        g.globalAlpha=Math.min(1,t*9,(1.43-t)*4);
-        const y=H*(s.player.y>H*.62?.35:.76);
-        rect(0,y-20,W,40,'#100f18cf');
-        for (const side of [-1,1]) {
-          rect(0,y+side*20,W,2,'#ff6534');
-          for (let j=0;j<4;j++) {
-            const x=W/2+side*(142+j*11);
-            line(x,y-13,x-8*side,y+13,5,'#ff9a2e');
-          }
-        }
-        text('핵미사일 발사',W/2,y,23,'#fff4d8');
-      } else if (t>D.VIRGINIA.caption && s.mode!=='result') {
-        g.globalAlpha=Math.min(1,(t-D.VIRGINIA.caption)*3,(D.VIRGINIA.end-t)*5);
-        text(s.review?'시연  /  선단 피격':'선단과 교신 두절',W/2,H*.52,36,'#fff2c7');
-      }
-      g.restore();
-      return;
-    }
-    if (s.phase==='depart') { US.depart(g,s,pilot); return; }
-    if (s.story) window.IronGame.Crisis.draw(g,s,Stages);
+    if (s.boss?.turnCut) {rearCut(s);if(shake)g.restore();return;}
     const reversed=D.reversed(s);
     if (reversed) {g.save();g.translate(0,H);g.scale(1,-1);}
     const domain=s.ultimateTime>0 && s.suit.id==='gojo';
     if (domain) { Light.voidSky(g,s);g.save();Light.domainCamera(g,s); }
     for (const e of s.enemies) if (e.ground) enemy(e,s);
-    for (const e of s.enemies) if (!e.ground && !e.emals && !e.role && !e.launched && !e.fromBay) enemy(e,s);
+    for (const e of s.enemies) if (!e.ground && !e.emals && !e.role && !e.launched && !e.fromBay && !e.flight?.escort) enemy(e,s);
     // Damage is applied after the phase step. Keep the hull visible
     // until the real-time wreck clock takes over on the next step.
     const fallen=s.falling || (s.boss?.dead && s.boss.mid?s.boss:null);
@@ -1983,7 +1737,7 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
     }
     boss(s.boss,s.time,s.reduced,s);
     // Flight-deck launches must pass over the hull, including the dive telegraph.
-    for (const e of s.enemies) if (e.fromBay || e.emals || e.role || (e.launched && !e.ground)) enemy(e,s);
+    for (const e of s.enemies) if (e.fromBay || e.emals || e.role || e.flight?.escort || (e.launched && !e.ground)) enemy(e,s);
     if (domain) g.restore();
     if (s.stasis>0) Light.stun(g,s);
     US.lightSpill(g,s);
@@ -1991,9 +1745,8 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
     flightLayer(s,reversed,domain);
     if (shake) g.restore();
     if (s.wreck) g.restore();
-    if (s.map.code!=='USA' && s.sector && s.encounter>0 && s.phase==='wave' && s.clock<.4) US.fade(g,1-s.clock/.4);
   }
-  // Use the actual pilot rig, projectiles, skill cuts and danger layer in both campaigns.
+  // Keep enemy fire readable above the skill layers.
   function flightLayer(s,reversed=false,domain=false) {
     const W=D.WIDTH,H=D.HEIGHT;
     const film=s.ultimateTime>0 && (s.suit.tech ? Stages.hull(s.suit.id+'Action') : s.cutIns && (s.suit.id==='gojo'
@@ -2022,8 +1775,7 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
     g.globalAlpha=1;
     if (s.wreck) US.explode(g,s);
     if (!charging) drawItems();
-    if (!s.earth && s.phase==='clear' && s.clock>=2.5) US.depart(g,s,pilot,s.clock-2.5);
-    else if (!film) player(s);
+    if (!film) player(s);
     if (!film) bossAttacks(s);
     if (reversed) g.restore();
     for (const f of s.effects) {
@@ -2040,17 +1792,13 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
     if (s.stasis>0) text('STUN  '+s.stasis.toFixed(1)+' s',W/2,54,19,'#bef9ff');
     if (s.hitStop && reversed) pilotHit({...s,hitStop:{...s.hitStop,y:H-s.hitStop.y}});
     else pilotHit(s);
-    if (!s.earth) overlay(s);
-    if (!s.earth && s.boss?.def.fusion && !s.boss.dead) window.IronGame.Trident.hp(g,s.boss);
+    overlay(s);
+    if (s.boss?.def.fusion && !s.boss.dead) window.IronGame.Trident.hp(g,s.boss);
     if (reversed) {g.save();g.translate(0,H);g.scale(1,-1);}
+    const response=s.boss?.response;
+    if(response && !response.part.dead)window.IronGame.Flights.lines(g,window.IronGame.Flights.socket(s.boss,response.part),response.angle,4,response.remaining);
     drawEnemyDangerForeground(s);
     if (reversed) g.restore();
-  }
-  function storyLayer(context,s,solo=false) {
-    const previous=g;
-    g=context;g.save();
-    try { if(solo) player(s); else flightLayer(s); }
-    finally {g.restore();g=previous;}
   }
   function readySignal(s,left) {
     const x=D.WIDTH/2, py=D.reversed(s)?D.HEIGHT-s.player.y:s.player.y;
@@ -2065,5 +1813,5 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
     }
     g.restore();
   }
-  return {init,resize,renderGame,readySignal,storyLayer};
+  return {init,resize,renderGame,readySignal};
 })(window.IronGame);

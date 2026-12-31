@@ -115,7 +115,7 @@ function player(pilot, t, x, y) {
 
 function arrivalPose(t) {
   const travel = easeOut((t - 3.68) / 1.06);
-  const {entryY} = window.IronGame.Campaign.geometry('sentinel');
+  const {entryY} = window.IronGame.Combat.geometry('sentinel');
   const target = entryY * H / D.HEIGHT;
   const brake = 23 * smooth((t - 4.44) / .30) * (1 - smooth((t - 4.74) / .39));
   const drift = Math.sin((t - 4.74) * 2.6) * 3 * (1 - smooth((t - 6.4) / .8));
@@ -328,15 +328,13 @@ function breach(g,kind,x,u,entry,snow) {
   g.restore();
 }
 const contacts={
-  usa_apache:'비행장 봉쇄',usa_abrams:'부두 진입 차단',
-  link_maya:'일본  /  기뢰 지대 경계',usa_sub:'수중 표적 추적',
-  link_j20:'중국  /  실종 선원 수색',usa_ford:'항모 타격단 보복 출격',
-  link_foxhound:'러시아  /  조기 경보망 방어',usa_raptor_mid:'기록 운반자 요격',
-  link_hornet:'캐나다  /  항적 인계',usa_blackbird:'고고도 정찰',
-  usa_nighthawk:'수신소 은폐',usa_raider:'수신소 접근 차단',
-  usa_fury:'발사장 봉쇄',usa_x37b:'궤도 시험기  /  기록기 탑재',
-  link_rafale:'프랑스  /  구호 선단 호위',trident:'공동 구조 채널 장악',
-  usa_f47:'FINAL BOSS',usa_af1:'REAL FINAL BOSS'
+  usa_apache:'ATTACK HELICOPTER',usa_abrams:'HEAVY ARMOR',link_maya:'AEGIS DESTROYER',
+  usa_sub:'HUNTER SUBMARINE',link_j20:'STEALTH INTERCEPTOR',usa_ford:'SUPERCARRIER',
+  link_foxhound:'HIGH ALTITUDE INTERCEPTOR',usa_raptor_mid:'AIR SUPERIORITY',
+  link_hornet:'MULTIROLE FIGHTER',usa_blackbird:'RECONNAISSANCE',
+  usa_nighthawk:'STEALTH ATTACK',usa_raider:'STRATEGIC BOMBER',
+  usa_fury:'AUTONOMOUS WING',usa_x37b:'ORBITAL INTERCEPTOR',
+  link_rafale:'NAVAL STRIKE',trident:'TRIPLE FUSION',usa_f47:'AIR DOMINANCE',usa_af1:'COMMAND AIRCRAFT'
 };
 function contact(id) {
   return contacts[id] || '레이더 포착';
@@ -398,7 +396,7 @@ function draw(g,s) {
   drawFlyby(shadow, t);
   bossShip({boss,shadow}, t);
   const dodge = Math.sin(smooth((t - 1.06) / 1.21) * Math.PI);
-  const join=smooth(t/.98);
+  const join=smooth((t-(s.cutIns && s.loop===1?0:3.68))/.98);
   const x=mix(s.player.x*H/D.HEIGHT,W/2,join),y=mix(s.player.y*H/D.HEIGHT,H*.845,join);
   player(pilot,t,x-20*dodge+2*Math.sin(t*2.2),y+4*Math.sin(t*5));
   if (!s.reduced) {

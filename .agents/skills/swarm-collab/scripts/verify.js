@@ -12,8 +12,12 @@ const {createHash} = require('node:crypto');
 
 const ROOT = path.resolve(__dirname, '../../../..');
 const SCRIPTS = [
-  'js/data.js', 'js/missions.js', 'js/atlas.js', 'js/progression.js', 'js/samples.js', 'js/anthem.js', 'js/synthesis.js', 'js/audio.js', 'js/tactics.js',
-  'js/arsenal.js', 'js/roster.js', 'js/abilities.js', 'js/operations.js', 'js/onslaught.js', 'js/formations.js', 'js/passage.js', 'js/orbital.js', 'js/crisis.js', 'js/campaign.js', 'js/stages.js', 'js/entrance.js', 'js/us-scenes.js', 'js/light.js', 'js/world-art.js', 'js/roster-art.js', 'js/horizon.js', 'js/orbital-art.js', 'js/trident.js', 'js/renderer.js', 'js/selection.js', 'js/globe.js', 'js/portable.js', 'js/earth-story.js', 'js/earth-reel.js', 'js/earth-sound.js', 'js/earth-flight.js', 'js/earth-art.js', 'js/earth-scenes.js', 'js/earth.js', 'js/game.js'
+  'js/data.js', 'js/fleet.js', 'js/atlas.js', 'js/progression.js', 'js/samples.js', 'js/anthem.js',
+  'js/synthesis.js', 'js/audio.js', 'js/director.js', 'js/tactics.js', 'js/arsenal.js', 'js/roster.js',
+  'js/abilities.js', 'js/operations.js', 'js/onslaught.js', 'js/formations.js', 'js/orbital.js', 'js/flights.js',
+  'js/combat.js', 'js/stages.js', 'js/entrance.js', 'js/us-scenes.js', 'js/light.js', 'js/world-art.js',
+  'js/roster-art.js', 'js/horizon.js', 'js/orbital-art.js', 'js/trident.js', 'js/renderer.js', 'js/portable.js',
+  'js/game.js',
 ];
 const failures = [];
 
@@ -94,7 +98,7 @@ if (cacheStart >= 0 && cacheEnd > cacheStart) {
 }
 
 async function verifyRuntime() {
-// 4. Headless Boot, Data Schema Check & Multi-Suit / Stage-Select Combat Smoke Test
+// 4. Headless Boot, Data Schema Check & Endless / Drill Combat Smoke Test
 if (failures.length === 0) {
   function makeClassList(initial) {
     const set = new Set(initial || []);
@@ -136,7 +140,7 @@ if (failures.length === 0) {
       width: 180,
       height: 180,
       textContent: '',
-      style: { setProperty() {} },
+      style: { setProperty() {}, getPropertyValue(){return "";} }, parentElement:{},append(){},replaceChildren(){},
       getContext: () => makeMockCtx()
     };
     const el = {
@@ -148,13 +152,13 @@ if (failures.length === 0) {
       disabled: false,
       dataset: {},
       children,
-      style: { setProperty() {} },
+      style: { setProperty() {}, getPropertyValue(){return "";} }, parentElement:{},append(){},replaceChildren(){},
       classList: makeClassList(),
       firstChild: childStub,
       firstElementChild: childStub,
       lastElementChild: childStub,
       parentElement: {
-        style: { setProperty() {} },
+        style: { setProperty() {}, getPropertyValue(){return "";} }, parentElement:{},append(){},replaceChildren(){},
         classList: makeClassList(),
         setAttribute() {},
         getAttribute: () => null,
@@ -230,7 +234,6 @@ if (failures.length === 0) {
       if (rel === 'js/game.js') {
         const data = sandbox.IronGame.Data;
         storage[data.CONFIG.saveKey] = JSON.stringify({ unlockedSuits: Object.keys(data.SUITS) });
-        elements['country-modal'].hidden = elements['review-modal'].hidden = true;
       }
       vm.runInContext(sources[rel], sandbox, { filename: rel });
     }
@@ -247,7 +250,7 @@ if (failures.length === 0) {
     assert(!('SHOP_UPGRADES' in D), 'SHOP_UPGRADES must be removed in pure-skill mode');
     assert(Object.keys(D.SUITS).join(',')==='kizaru,gojo,shanks,shinchan,doraemon', 'Missing pilots or unstable order');
     for (const suit of Object.values(D.SUITS)) {
-      assert(suit.shot && suit.maxPower===(suit.id==='kizaru'?10:6) && D.ARMOR_POWER===6 && D.PWR.length===9 && D.GUIDED===12 && suit.skills.length===D.actions(suit).length && IG.Audio[suit.sound], 'Invalid weapon set ' + suit.id);
+      assert(suit.shot && suit.maxPower===(suit.id==='kizaru'?10:6) && D.PWR.every((p,i,a)=>!i || p>a[i-1]) && D.PWR.length===9 && D.GUIDED===12 && suit.skills.length===D.actions(suit).length && IG.Audio[suit.sound], 'Invalid weapon set ' + suit.id);
     }
     assert(D.SKILLS.map(k=>k.label).join('/')==='Q/W/E/Ult', 'Expected Q/W/E/Ult actions');
     assert(Object.keys(D.ITEMS).join(',')==='P,SP', 'Only P and SP may drop');
@@ -257,155 +260,42 @@ if (failures.length === 0) {
       assert(item && item.color && item.name, 'Missing capsule ' + id);
     }
     assert(D.actions(D.SUITS.gojo).map(k=>k.key+k.cost).join('/')==='Q10/W20/E30/R40', 'Expected four Gojo techniques');
-    const route = D.CHAPTERS.flatMap(ch=>ch.bosses);
-    const all = D.CHAPTERS.flatMap(ch=>ch.sectors.flatMap(sec=>D.encounters(sec)));
+
     const assets=IG.Stages.paths;
-    const codes='KOR USA JPN CHN RUS EUR ISR IND GBR TUR AUS SWE BRA FRA DEU ITA ESP NLD NOR FIN POL UKR CZE SRB CHE AUT ROU SVK BEL DNK GRC PAK TWN IRN SGP IDN ARE PRK ZAF EGY CAN ARG CHL';
-    assert(D.CHAPTERS.map(ch=>ch.code).join(' ')===codes,'Mission order changed, check saved indices');
-    assert(D.CHAPTERS.every(ch=>IG.Globe.sites[ch.code]?.length===2),'Incomplete mission location data');
-    assert(D.CHAPTERS.length===43 && all.length===354 && new Set(all).size===354 && Object.keys(D.BOSSES).length===354,'Incomplete campaign');
-    assert(new Set(all.map(id=>D.BOSSES[id].hull)).size===all.length,'Each encounter requires dedicated hull art');
-    assert(D.BOSS_SCALE>=10 && D.SPEEDS.includes(2) && D.REVIEW_SPEEDS.includes(4),'Missing pace or durability settings');
-    const art=['usa_rage','usa_wear','tricks','rush','orbit',...Object.values(D.SUITS).filter(s=>s.tech).flatMap(s=>[s.id+'Action',s.id+'Reaction']),'runway','flags','blast','foam',...Object.keys(D.SUITS).flatMap(id=>[id+'Flight',id+'Portrait'])];
-    const charts=new Set();
-    for (const ch of D.CHAPTERS) {
-      assert(Number.isInteger(ch.stars*2) && ch.stars>=1 && ch.stars<=5, 'Invalid star rating '+ch.code);
-      assert(ch.country && ch.region && ch.units && ch.bosses.length===4, 'Incomplete chapter metadata '+ch.code);
-      assert(ch.sectors.map(v=>v.title).join('/')==='ARMY/NAVY/AIR FORCE/FINAL','Sector order '+ch.code);
-      if (ch.code!=='USA') art.push('chart_'+ch.art);
-      for (const [i,sec] of ch.sectors.entries()) {
-        assert(sec.name && sec.boss===ch.bosses[i] && sec.midAt<sec.duration && sec.midIntro>2,'Sector '+ch.code+' '+i);
-        assert(sec.escorts.length>=3 && sec.escorts.every(h=>IG.Atlas[h]),'Invalid escort '+ch.code+' '+i);
-        assert([sec.before,sec.after].every(arr=>arr.some(k=>D.medium(D.HULLS[k])==='air')),'Missing flight formation '+sec.art);
-        assert(!charts.has(sec.art) && (assets[sec.art] || sec.art===ch.art+'_'+i),'Missing or repeated stage '+sec.art);
-        charts.add(sec.art);
-        assert(sec.orbital===(ch.code==='USA' && i===3?'usa_x37b':undefined),'Unexpected orbital encounter');
-        assert(sec.encore===(ch.code==='USA' && i===3?'usa_af1':undefined),'Unexpected encore');
-        for (const id of D.encounters(sec)) {
-          const b=D.BOSSES[id];
-          assert(b?.name && b.hp>=58000 && (b.country===ch.code || ch.code==='USA' && b.joint) && b.branch===i && b.mid===(id===sec.midboss || !!b.raid),'Invalid boss '+id);
-          assert(b.arms && D.HULLS[b.hull] && (IG.Atlas[b.hull] || assets[b.hull]),'Missing hull or profile '+id);
-          const moves=IG.Campaign.patterns(b);
-          const labels=IG.Campaign.program(b).map(key=>D.attackName(b,key));
-          assert(labels.every(Boolean) && new Set(labels).size===labels.length,'Missing or repeated review label '+id);
-          assert(moves.length===(b.mid?3:6)+3*Number(b.country==='USA' || !!b.fusion) && moves.every(key=>key && D.attackName(b,key)) && new Set(moves).size===moves.length,'Incomplete attack deck '+id);
-        }
-      }
+    const roster=Object.values(D.BOSSES);
+    const route=IG.Director.rounds;
+    assert(route.length>=18 && new Set(route.map(r=>r.id)).size===route.length,'Missing or duplicated bosses');
+    assert(roster.length>=354 && D.FLEETS.length===43, 'Reserve profiles changed');
+    assert(new Set(roster.map(b=>b.hull)).size===roster.length,'Dedicated hulls required');
+    for(const b of roster){
+      assert(b.name && b.arms && D.HULLS[b.hull] && (IG.Atlas[b.hull]||assets[b.hull]),'Missing hull or profile '+b.id);
+      const moves=IG.Combat.patterns(b);
+      assert(moves.length>=(b.mid?3:6) && moves.every(key=>key && D.attackName(b,key)) && new Set(moves).size===moves.length,'Attack deck '+b.id);
     }
-    for(const [key,entry] of Object.entries(IG.Atlas)) {
+    for(const [key,entry] of Object.entries(IG.Atlas)){
       assert(assets['sheet_'+entry.sheet] && entry.rect.length===4 && entry.rect[2]>0 && entry.rect[3]>0,'Invalid atlas entry '+key);
       assert(entry.mask.length===32 && entry.mask.some(Boolean),'Invalid hit mask '+key);
     }
-    const mid = D.CHAPTERS.find(c=>c.code==='USA').sectors[0].midboss;
-    assert(mid==='usa_apache' && D.BOSSES[mid]?.pattern==='longbow' && !route.includes(mid), 'Missing separate Army midboss');
-    const sub=D.CHAPTERS.find(c=>c.code==='USA').sectors[1].midboss;
-    assert(sub==='usa_sub' && D.BOSSES[sub]?.pattern==='virginia' && !route.includes(sub), 'Missing separate Navy midboss');
-    art.push('whiteout','pilots','heavyFX','sheet_aces','sorcery');
-    art.push('usa_orbitals','usa_x37b','usa_terminator','usa_course','usa_motion','usa_blackbird','usa_nighthawk','usa_hatch','usa_liveries','battery','infinity','flare','sunburst',mid,'techniques','usa_sub','usa_deck','usa_bomb','usa_impact');
-    assert(['ARMY','NAVY','AIR FORCE','FINAL','crisis','abyss','title','anthem'].every(key=>IG.Music?.[key]?.length>700000),'Missing long-form music');
-    assert(IG.Samples.foley?.length>10000 && Object.keys(IG.Foley).length===18,'Missing impact samples');
-    assert(!IG.Audio.speak && !IG.EarthSound.say && !IG.EarthSound.preview &&
-      !['finger','blade','yasakani','red','violet','azure','domain','fallCry'].some(k=>IG.Samples[k]),'Unexpected voice clip');
-    assert(Object.keys(IG.Reel.files).sort().join(',')==='dawn,effects,lock,pulse,room' &&
-      Object.values(IG.EarthStory.lines).every(line=>/[가-힣]/.test(line)),'Expected Korean captions with music and effects only');
-    art.push('wreck','badges','flights','elements','combat','usa_reserve','outlet','gojoReaction','kizaruReaction','yasakani','usa_ocean','usa_harbor','usa_air','usa_sky','usa_stryker','usa_bradley',
-      'usa_hornet','usa_burke','usa_raptor','usa_valkyrie','usa_cargo');
-    assert(assets.usa_units && fs.existsSync(path.join(ROOT,assets.usa_units)), 'Missing US unit atlas');
-    assert(IG.Samples.flyby?.length>10000, 'Missing local flyby sound');
-    assert(art.concat('title','usa').every(id=>assets[id]),'Missing required WebP entry');
-    assert(new Set(Object.values(assets)).size===Object.keys(assets).length,'Expected unique WebP assets');
-    for (const key of Object.keys(assets)) {
-      const src = assets[key];
-      assert(src && src.startsWith('art/') && fs.existsSync(path.join(ROOT,src)), 'Missing local art ' + key);
+    assert(!IG.Earth && !IG.Campaign && !IG.Crisis && !IG.Passage && !IG.Globe,'Retired scenes loaded');
+    assert(IG.Game.safeLobby(),'No safe lobby for updates');
+    for(const [i,r] of route.entries()){
+      assert(D.BOSSES[r.id]?.branch===r.zone && r.span>=6 && r.hp>0,'Invalid schedule '+r.id);
+      const s=IG.Combat.start(IG.Progression.load({}),{practice:i,seed:4});
+      assert(s.practice && s.waveSeed===r.id,'Drill mismatch '+r.id);
+      IG.Combat.advance(s,(s.arrival.duration+(s.phase==='flyby'?D.FLYBY_DURATION:0))/s.entryRate+.1);
+      assert(s.boss?.def.id===r.id && s.boss.parts.every(p=>p.ports.every(o=>Number.isFinite(o.x+o.y))),'Cannot engage '+r.id);
     }
-    // Verify locked selections and the live US sortie, including scripted clicks.
-    try {
-      nowMs += 16;
-      if (rafCb) rafCb(nowMs);
-      const suitKeys = Object.keys(D.PILOTS);
-      assert(suitKeys.join(',')==='kizaru,gojo,shanks,shinchan,doraemon,akainu,aokiji','Pilot card order');
-      assert(elements['suit-index'].children.length===suitKeys.length,'Missing pilot card');
-      for (const [i, sid] of suitKeys.entries()) {
-        if (sid==='kizaru') continue;
-        const card=elements['suit-index'].children[i];
-        assert(assets[sid+'Portrait'] && card.innerHTML.includes('SOON'),'Missing locked portrait '+sid);
-        card.click();
-        elements['btn-start-game'].click();
-        elements['btn-review-all'].click();
-        assert(IG.Game.getState().mode==='lobby','Locked selection started '+sid);
-        elements['btn-pilot-confirm'].click();
-        assert(elements['mission-step'].hidden && elements['btn-pilot-confirm'].disabled,'Locked pilot '+sid);
-      }
-      elements['suit-index'].children[0].click();
-      elements['btn-pilot-confirm'].click();
-      assert(!elements['stage-index'] && elements['btn-missions'] && !elements['mission-step'].hidden,'Continuous flight briefing');
-      assert(D.CHAPTERS[1].sectors.flatMap(D.encounters).length===18,'Incomplete international route');
-      elements['btn-start-game'].click();
-      const ready=async()=>{
-        assert(IG.Game.getState().mode==='loading' && !elements.loading.hidden,'Expected loading gate');
-        for(let i=0;i<12 && IG.Game.getState().mode==='loading';i++) await new Promise(resolve=>setImmediate(resolve));
-      };
-      await ready();
-      const state=IG.Game.getState();
-      assert(state.mode==='playing' && state.suit.id==='kizaru' && state.map.code==='USA','US launch');
-      for (let f=0;f<15;f++) {nowMs+=33;rafCb(nowMs);}
-      assert(state.time>0 && state.shots.length && state.lives===3 && state.sp===0 && state.power===1 && state.shots.every(b=>b.vx===0),'Combat smoke');
-      elements['btn-pause'].click();
-      elements['btn-pause-lobby'].click();
-      elements['btn-pilot-confirm'].click();
-      elements['btn-review-all'].click();
-      await ready();
-      const demo=IG.Game.getState();
-      assert(demo.pace===2 && elements['btn-review-prev'].disabled,'Review must start at 2x on the first checkpoint');
-      elements['btn-review-next'].click();
-      elements['btn-review-prev'].click();
-      assert(IG.Campaign.section(demo)===0,'Cannot rewind review checkpoint');
-      const route=IG.Campaign.reviewRoute(demo.map);
-      assert(route.length===32 && route.filter(t=>t.flight).length===5,'Missing playable crossings');
-      for (const stop of route.filter(t=>t.flight)) {
-        const pos=route.indexOf(stop);
-        IG.Campaign.jump(demo,pos);
-        IG.Campaign.advance(demo,.46);
-        IG.Renderer.renderGame(demo);
-        assert(IG.Campaign.section(demo)===pos && demo.passage?.id===stop.flight.id,'Wrong flight '+stop.flight.name);
-        IG.Campaign.advance(demo,stop.flight.seconds/2);
-        assert(demo.phase==='wave' && !demo.mission && !demo.settlements,'Broken route '+stop.flight.name);
-      }
-      assert(demo.aloft && !demo.space && route[IG.Campaign.section(demo)].part===2,'Reentry must reach the Atlantic');
-      IG.Campaign.jump(demo,route.findIndex(t=>t.flight?.id==='orbit'));
-      IG.Campaign.advance(demo,IG.Passage.plans[3].seconds/2+.02);
-      assert(demo.space && !demo.aloft && route[IG.Campaign.section(demo)].part===8,'Starship must enter the orbital wave');
-      IG.Campaign.advance(demo,1.18);
-      assert(demo.hazards.some(h=>h.orbital && h.fired),'Missing relay crosslink');
-      IG.Renderer.renderGame(demo);
-      IG.Campaign.jump(demo,route.findIndex(t=>t.id==='usa_x37b'));
-      IG.Campaign.advance(demo,2.5);
-      assert(demo.boss?.def.orbital && demo.bullets.length,'Missing X-37B attack');
-      IG.Renderer.renderGame(demo);
-      IG.Campaign.jump(demo,route.findIndex(t=>t.id==='usa_sub'));
-      IG.Campaign.advance(demo,2.36);
-      assert(demo.review && demo.boss?.def.id==='usa_sub' && !demo.shots.length && demo.hazards.length>0,'Virginia review must show torpedoes');
-      demo.mode='paused';
-      assert(IG.Campaign.seekAttack(demo,1),'Cannot seek review attack');
-      demo.mode='playing';
-      IG.Campaign.advance(demo,.9);
-      assert(demo.boss?.attack==='silos' && demo.hazards.some(h=>h.launched && h.kind==='cruise'),'Review jumped to wrong attack');
-      // The Navy review now includes the live ten-second alert at 2x speed.
-      for (let i=0;i<180 && demo.boss?.attack!=='launch';i++) IG.Campaign.advance(demo,.1);
-      assert(demo.reviewed.at(-1).moves.includes('mineRun'),'Missing Virginia drifting charges');
-      assert(demo.boss?.attack==='launch' && demo.boss.launch>0 && demo.boss.launch<=10 && !demo.strike,'Missing Virginia countdown');
-      IG.Campaign.advance(demo,5.2);
-      assert(demo.strike?.age>0 && demo.strike.age<D.VIRGINIA.end,'Missing Virginia strike');
-      IG.Campaign.advance(demo,320);
-      assert(demo.reviewed.at(-1).moves.includes('diamondBreak'),'Missing command flypast');
-      assert(demo.reviewed.at(-1).id==='usa_af1' && demo.victory && demo.settlements===1,'Missing hidden finale');
-      assert(demo.mode==='result' && !('score' in demo) && demo.lives===3,'Review did not end safely');
-    } catch (err) {
-      failures.push('Headless gameplay smoke test error: ' + err.stack);
-    }
+    await elements.launch.onclick();
+    const s=IG.Game.getState();
+    assert(s.phase==='wave' && s.mode==='playing' && s.lives===3,'Cannot start ranked play');
+    for(let i=0;i<105;i++)rafCb(nowMs+=1000/60);
+    assert(s.enemies.length && s.shots.length && elements.score.textContent===String(s.score).padStart(8,'0'),'First wave or score unavailable');
+    elements.pause.onclick();
+    assert(s.mode==='paused','Pause failed');
+    elements.resume.onclick();
+    assert(s.mode==='playing','Resume failed');
   }
 }
-
 if (failures.length > 0) {
   console.error('COLLAB_VERIFY_FAILED (' + failures.length + ' issue(s)):');
   for (const f of failures) console.error(' - ' + f);

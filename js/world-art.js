@@ -1,7 +1,7 @@
 'use strict';
 // World missions share flight geometry with the weapons simulation. No gameplay
 // randomness is consumed by a drawing, even when the review is paused or sped up.
-window.IronGame.WorldArt=(function({Data:D, Arsenal, Stages, Campaign, Entrance, USScenes:US}) {
+window.IronGame.WorldArt=(function({Data:D, Arsenal, Stages, Combat, Entrance, USScenes:US}) {
   const {sin,cos,PI}=Math, turn=2*PI;
   const dot=i=>Math.abs(sin(i*137.13+8.32)*11431.61)%1;
   const sat=t=>Math.min(1,Math.max(0,t));
@@ -438,7 +438,7 @@ window.IronGame.WorldArt=(function({Data:D, Arsenal, Stages, Campaign, Entrance,
   function approach(g,s,shadow) {
     const def=D.BOSSES[s.waveSeed], ship=Stages.hull(def.id);
     const b={def,age:1.15,travel:0,parts:[]};
-    Campaign.locate(b);
+    Combat.locate(b);
     const u=sat(s.clock/s.arrival.duration);
     const {x,y,width:w,height:h}=b;
     const air=def.medium==='air', sea=def.medium==='sea';

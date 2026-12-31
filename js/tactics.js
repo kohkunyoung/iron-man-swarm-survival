@@ -1,6 +1,6 @@
 'use strict';
 /* 공통 판정. 상태를 인수로 받아 브라우저와 규칙 테스트에서 같은 코드를 실행한다. */
-window.IronGame.Tactics = (function ({Data:D, Audio:A}) {
+window.IronGame.Tactics = (function ({Data:D, Audio:A, Score}) {
   const clamp = (n, min, max) => Math.max(min, Math.min(n, max));
   const distance = (a, b) => Math.hypot(a.x-b.x, a.y-b.y);
   function charging(s) { return s.skills.some(c=>c.id==='mirror' || c.id==='lance' && !c.released); }
@@ -35,18 +35,7 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A}) {
   }
   function move(s, dx, dy) {
     const p = s.player;
-    if (s.mode !== 'playing' || s.boss?.turnCut || s.falling?.rear || returning(s) || charging(s) || s.strike || s.hitStop?.terminal || s.phase==='flyby' || (s.phase==='approach' && s.waveSeed==='usa_af1') || s.phase==='depart' || s.wreck?.age<.10) return;
-    if(s.passage) {
-      s.passage.manual=true;
-      if (s.passage.id==='reentry') dy=0;
-      // Keep lateral steering live during ascent but do not allow the pilot
-      // to leave the ship between boarding and recovery.
-      if(s.passage.id==='orbit') {
-        const f=s.passage;
-        if (f.join && f.age<4.8 || f.age>=17.38 && f.age<18.48) return;
-        if (f.age>=4.8 && f.age<17.38) dy=0;
-      }
-    }
+    if (s.mode !== 'playing' || s.boss?.turnCut || s.falling?.rear || returning(s) || charging(s) || s.hitStop?.terminal || s.phase==='flyby' || s.wreck?.age<.10) return;
     const x=clamp(p.x+dx,12,D.WIDTH-12);
     const y=clamp(p.y+(D.reversed(s)?-dy:dy),24,D.HEIGHT-23);
     turnTrail(s,p,x-p.x,y-p.y);
@@ -69,7 +58,7 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A}) {
       s.hazards = [];
       if (s.boss?.cloak) s.boss.cloak.cancelled=true;
       if (s.boss?.ambush) s.boss.ambush.cancelled=true;
-      if (s.boss?.queue) s.boss.queue=[];
+      if (s.boss?.queue) {s.boss.queue=[];s.boss.response=null;}
       if (s.boss?.tempo) {
         s.boss.chin=null;
         for (const part of s.boss.parts) {part.sweep=null;part.track=null;}
@@ -80,47 +69,39 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A}) {
     return before - s.bullets.length;
   }
   function drop(s, id, x, y) {
-    if (s.review || !Object.hasOwn(D.ITEMS,id)) return null;
+    if (!Object.hasOwn(D.ITEMS,id)) return null;
     const n = s.dropIndex++;
     const item = {id, x:clamp(x,18,D.WIDTH-18), y:clamp(y,20,D.HEIGHT-20), age:0, life:10.5,
       vx:(n%2 ? -1 : 1)*(39+n%4*6), vy:86+n%3*12};
     s.items.push(item);
     return item;
   }
-  // Pay at most one item per qualifying kill. Reserve rolls are per sector.
+
   function reward(s,id,x,y) {
-    if (!id || s.review || s.phase!=='wave' || id==='P' && s.power>=s.suit.maxPower) return;
-    const n=Number(s.midDefeated), key=id+n;
-    const since=s.clock-(n?s.sector.midAt:0);
-    const us=s.map.code==='USA';
-    if (since<(id==='SP'?(us?3:5):1)) return;
-    let slot=key;
-    if (s.issued.has(key)) {
-      if (us && !s.issued.has(key+'B')) {
-        if (since<8) return;
-        slot=key+'B';
-      } else {
-        if (s.reserve[id]!==n || since<(us?14:11) || s.issued.has(id+'Extra')) return;
-        slot=id+'Extra';
-      }
-    }
-    s.issued.add(slot);
+    if(!id || s.phase!=='wave' || s.nextDrop[id]>s.clock)return;
+    // Power advances no more than once per wave. The marked transport
+    // always gets a shot at supplying a player who didn't clear a formation.
+    if(id==='P' && s.issuedPower)id='SP';
+    if(s.nextDrop[id]>s.clock)return;
+    if(id==='P')s.issuedPower=true;
+    s.nextDrop[id]=s.clock+(id==='P'?1:6.5)+2*s.rank;
     drop(s,id,x,y);
   }
-  // Preserve the remaining health fraction when a wave meets P6 for the
-  // first time. Recollecting a lost upgrade never repairs a damaged unit.
-  const reinforced={fighter:610,heavy:1350,turret:805,train:950,gunboat:930};
-  const usLaserArmor={fighter:1750,heavy:3420,turret:2130,train:2510,gunboat:2440};
+  // Only incoming craft get this wave's plating. P always benefits the
+  // pilot, even when collected mid-volley against a damaged formation.
+  const armor={fighter:940,heavy:3010,turret:1380,train:2210,gunboat:1840};
   function reinforce(s,e) {
-    const hull=e.orbital?window.IronGame.Orbital.fleet[e.orbital].armor:(s.map.code==='USA' && s.suit.id==='kizaru'?usLaserArmor:reinforced)[e.kind];
-    if (!hull || e.dead || e.armored || !e.initialHP) return;
-    const factor=Math.max(1,hull*s.difficulty.hp/e.initialHP);
-    e.hp*=factor;
+    const max=e.orbital?window.IronGame.Orbital.fleet[e.orbital].armor:armor[e.kind];
+    if(!max || e.dead || e.armored || !(e.initialHP>0))return;
+    const u=s.loop>1?1:clamp((s.round-1)/9,0,1);
+    const curve=u*u*(3-2*u);
+    e.hp=Math.max(e.hp,max*s.difficulty.hp*curve);
     e.armored=true;
   }
   function pickup(s, item) {
     const {id,x,y}=item;
-    if (s.review || !Object.hasOwn(D.ITEMS,id)) return false;
+    if (!Object.hasOwn(D.ITEMS,id)) return false;
+    Score.add(s,id==='P' && s.power===s.suit.maxPower?2500:id==='SP' && s.sp===D.SP_CAP?1000:200);
     const def=D.ITEMS[id];
     let message;
     const previous=s.sp;
@@ -132,7 +113,6 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A}) {
     } else {
       s.power++;
       message=s.power===s.suit.maxPower ? (s.suit.id==='kizaru'?'HOMING LASER!':'HOMING!') : 'POWER UP  ×'+s.power;
-      if (s.power===D.ARMOR_POWER) for (const e of s.enemies) reinforce(s,e);
       if (s.power===s.suit.maxPower) {
         if (s.suit.id==='kizaru') s.shots=s.shots.filter(b=>b.kind!=='ray');
         A.playEvolution();
@@ -164,9 +144,10 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A}) {
   }
 
   function graze(s, bullet) {
-    if (s.review || bullet.grazed) return;
+    if (bullet.grazed) return;
     bullet.grazed = true;
     s.grazes++;
+    Score.graze(s);
 
     if (s.suit.id==='kizaru' && s.map.code==='USA') {
       const count=s.chain && s.time<s.chain.until?s.chain.count+1:1;
@@ -191,12 +172,9 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A}) {
   }
   function damagePlayer(s) {
     const p = s.player;
-    if (s.review || s.passage || s.boss?.turnCut || s.strike || s.mirror || returning(s) || s.stasis>0 || s.hitStop?.terminal || s.mode !== 'playing' || p.safe>0 || s.phase==='clear' || s.phase==='approach' || s.phase==='flyby' || s.phase==='depart' || s.wreck?.age<.10) return;
-    if (s.reserveShield) {
-      s.reserveShield=false;p.shield=p.safe=1.68;
-      clear(s,p,143);effect(s,'wave',p.x,p.y,'#59faff',168,.48);
-      A.playLayerBreak();return;
-    }
+    if (!['wave','boss'].includes(s.phase) || s.boss?.dead || s.boss?.turnCut || s.mirror || returning(s) || s.stasis>0 || s.hitStop?.terminal || s.mode !== 'playing' || p.safe>0) return;
+    s.lives=Math.max(0,s.lives-1);
+    Score.reset(s);
     s.skills=s.skills.filter(c=>!s.suit.tech && (c.id!=='lance' || c.released));
     A.playPlayerHit();
     A.fall(s.suit.id,!s.lives,s.pace);
@@ -210,11 +188,10 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A}) {
     clear(s,p,186);
     s.ray=null;
     s.power = Math.max(1, s.power-1);
-    if(s.earth)s.reflected=false;
+    s.reflected=false;
     s.stage.misses++; s.misses++;
     if (s.chain) s.chain=null;
     if (!s.lives) { s.victory=false; return; }
-    s.lives--;
     if (fall) {
       p.safe=D.SHIELD_TIME;
       s.notice=null;
@@ -233,7 +210,7 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A}) {
   // floating number groups simultaneous rays and area hits on each boss.
   function impact(s,t,damage,where,critical) {
     const boss=s.boss;
-    if (s.review || damage<=0) return;
+    if (damage<=0) return;
     const {x,y}=where;
     const fresh=boss.hit;
     if (!fresh || fresh.life<=.38 || !s.effects.includes(fresh)) {
@@ -271,7 +248,7 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A}) {
   // Isolate combat rolls from route/formation randomness. Scripted collapse,
   // equipment break damage and executions call hit() directly and never roll.
   function strike(s,t,damage,port,point) {
-    if (s.review || damage<=0 || !t || t.civilian || t.dead || t.cloak || (t.part && (s.boss?.dead || s.boss?.turnCut || s.boss?.cloak))) return;
+    if (damage<=0 || !t || t.civilian || t.dead || t.cloak || (t.part && (s.boss?.dead || s.boss?.turnCut || s.boss?.cloak))) return;
     s.critSeed=(Math.imul(s.critSeed,1664525)+1013904223)>>>0;
     const focus=s.suit.id==='shanks' && s.skills.some(c=>c.id==='haki' && c.elapsed>=.24);
     const critical=s.critSeed<(focus?.36:D.CRIT_CHANCE)*4294967296;
@@ -281,13 +258,13 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A}) {
     const b=s.boss;
     if (!t.part || !b || b.dead || s.map.code!=='USA' || t.hp>=before) return;
     b.supplyDamage=(b.supplyDamage||0)+(before-Math.max(0,t.hp))/b.parts[3].max;
-    const roll=()=>s.earth?((s.dropSeed=(Math.imul(s.dropSeed,1664525)+1013904223)>>>0)/4294967296):Math.random();
+    const roll=s.loot;
     b.nextSupply??=.15+roll()*.07;
     if (b.supplyDamage<b.nextSupply) return;
     const at=point||port||t;
-    const power=s.power<s.suit.maxPower && (b.lastPower===undefined?roll()<.48:!b.lastPower);
+    const power=s.power<Math.min(s.suit.maxPower,2+s.round) && !b.powerIssued;
     drop(s,power?'P':'SP',at.x,at.y);
-    b.lastPower=power;
+    if(power)b.powerIssued=true;
     b.supplyCount=(b.supplyCount||0)+1;
     const threshold=(b.mid?[.55]:[.42,.73])[b.supplyCount-1];
     b.nextSupply=threshold===undefined?Infinity:threshold+roll()*.09;
@@ -298,14 +275,6 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A}) {
     t.hp -= damage;
     t.flash = D.HIT_TIME;
     if (t.part) t.hitPort=port;
-    // Earth engagements shed weapon packs. The mechanical rescue frame
-    // survives. Never pass this damage through the legacy hull kill path.
-    if (t.part && s.earthHit) {
-      const dealt=s.earthHit(t,damage,before,point||port||t);
-      impact(s,t,dealt,point||port||t,critical);
-      if(critical && dealt>0)s.criticals++;
-      return;
-    }
     if (t.part === 'core' && !s.boss.exposed && t.hp <= t.max*.43) {
       s.boss.exposed = true;
       s.boss.shed = .62;
@@ -322,7 +291,7 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A}) {
       A.playLayerBreak();
     }
     if (t.part==='core' && s.boss.def.id==='usa_raptor_mid' && s.boss.exposed &&
-        !s.review && !s.boss.rear) {
+        !s.boss.rear) {
       // Reserve the final duel even when armor breaks during a multi-hit Ult.
       s.boss.breakAway=true;
       t.hp=Math.max(t.hp,Math.min(before,t.max*.30));
@@ -356,12 +325,14 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A}) {
     }
     if (t.hp > 0) return;
     t.dead = true;
+    Score.kill(s,t);
     const {x,y} = t;
     const cinematic=s.sector && t.part==='core';
     if (t.part && s.boss.def.country==='USA') t.brokenAt=s.time;
-    if (t.part && (s.boss.def.country==='USA' || s.boss.def.joint) && t.index<3) {
+    if (t.part && t.index!==3) {
       // A broken gun cancels reservations and sustained beams, never a round already in flight.
       s.hazards=s.hazards.filter(h=>(h.mount!==t && h.source!==t) || (h.launched && !h.line));
+      if(s.boss.response?.part===t)s.boss.response=null;
       s.boss.queue=s.boss.queue.filter(q=>q.part!==t);
     }
     if (t.part && s.boss.def.id==='usa_ford' && t.index<2) {
@@ -427,9 +398,7 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A}) {
       s.hazards=s.hazards.filter(h=>h.reflector!==t);
       A.signature('separate');
     }
-    if(!s.earth || (t.path!=='wreck' && t.path!=='pad')){
-      s.kills++;s.stage.kills++;
-    }
+    s.kills++;s.stage.kills++;
     A.playExplosion(t.kind==='heavy' || t.kind==='train',t.kind==='gunboat' || t.model==='burke' || D.medium(D.HULLS[t.hull])==='sea');
 
     if (t.orbital) {
@@ -437,7 +406,7 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A}) {
       if (t.prize && (t.prize!=='P' || s.power<s.suit.maxPower)) drop(s,t.prize,x,y);
     } else if (t.formation) {
       if (++t.formation.kills === t.formation.count) {
-        s.formations++;
+        s.formations++;Score.add(s,1250);
         reward(s,t.formation.prize,x,y);
       }
     } else if (t.cargo || t.ground) reward(s,t.cargo || 'SP',x,y+25);

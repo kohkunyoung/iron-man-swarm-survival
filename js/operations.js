@@ -4,26 +4,6 @@
 window.IronGame.Operations=(function ({Data:D,Tactics:T,Audio:A,Arsenal,Atlas}) {
   const PI=Math.PI;
   const navalNames={RUS:'Zircon',IND:'BrahMos',SWE:'RBS 15',FRA:'Exocet',TUR:'Atmaca'};
-  // Both legs mix close formations and ranged support. The last group
-  // enters early enough to complete a pass before the next encounter.
-  const schedules=[
-    [[0,'ground'],[1.2,'supply','P'],[2,'formation'],[3.2,'ground'],[4.4,'formation'],[5.7,'heavy','SP'],[7,'hazard'],[8.5,'formation'],
-      [10.3,'ground'],[11.9,'formation'],[13.6,'heavy','SP'],[14.9,'ground'],[16.2,'hazard'],[17.4,'formation'],[18.9,'ground'],
-      [22.3,'formation'],[23.4,'supply','P'],[24.3,'ground'],[25.5,'formation'],[27,'hazard'],[28,'heavy','SP'],[29.8,'formation'],
-      [31.5,'ground'],[33,'formation'],[34.4,'heavy','SP'],[35.7,'hazard'],[37.4,'ground'],[38.7,'formation'],[40.1,'ground']],
-    [[0,'formation'],[1.3,'supply','P'],[2,'ground'],[3.6,'formation'],[5,'heavy','SP'],[6.4,'hazard'],[7.9,'ground'],[8.6,'formation'],
-      [10.2,'ground'],[11.9,'heavy','SP'],[13.3,'formation'],[14.7,'hazard'],[15.9,'ground'],[17.6,'formation'],
-      [21.4,'ground'],[22.6,'supply','P'],[23.8,'formation'],[25.4,'ground'],[26.8,'hazard'],[28.1,'heavy','SP'],[29.4,'formation'],
-      [31.1,'ground'],[32.7,'formation'],[34.4,'heavy','SP'],[36.1,'hazard'],[37.5,'formation'],[39,'ground'],[40.4,'formation']],
-    [[0,'formation'],[1.2,'supply','P'],[2.1,'formation'],[3.8,'heavy','SP'],[5,'formation'],[6.5,'hazard'],[7.9,'formation'],
-      [9.5,'formation'],[11.2,'heavy','SP'],[12.6,'formation'],[14.1,'hazard'],[15.4,'formation'],[16.9,'formation'],
-      [20.3,'formation'],[21.8,'supply','P'],[22.8,'heavy','SP'],[24.3,'formation'],[25.4,'hazard'],[26.8,'formation'],
-      [28.6,'formation'],[30.2,'heavy','SP'],[31.7,'formation'],[33.2,'hazard'],[34.9,'formation'],[36.6,'formation']],
-    [[0,'formation'],[1,'supply','P'],[2.1,'heavy','SP'],[3.5,'formation'],[4.8,'hazard'],[6,'formation'],[7.2,'heavy','SP'],
-      [8.7,'formation'],[10.1,'formation'],[11.4,'heavy','SP'],[12.9,'hazard'],[14.6,'formation'],[15.9,'formation'],
-      [18.8,'formation'],[20.5,'supply','P'],[22,'formation'],[23.2,'hazard'],[24.4,'heavy','SP'],[25.9,'formation'],
-      [27.4,'formation'],[28.6,'heavy','SP'],[30.1,'hazard'],[31.5,'formation'],[33.1,'heavy','SP'],[34.7,'formation']]
-  ];
   // First attack is the weapon's signature. Remaining cards depend on
   // platform and mission, so even the same airframe can fly different roles.
   const roles={
@@ -604,5 +584,5 @@ window.IronGame.Operations=(function ({Data:D,Tactics:T,Audio:A,Arsenal,Atlas}) 
     }
     return {support,salvo,update,guide,flush};
   }
-  return {schedules,geometry,locate,create,deck,specialPose};
+  return {geometry,locate,create,deck,specialPose};
 })(window.IronGame);

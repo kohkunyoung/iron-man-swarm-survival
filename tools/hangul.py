@@ -1,4 +1,4 @@
-"""Check or refresh the offline Korean glyphs after dialogue edits.
+"""Check or refresh the offline Korean glyphs after text edits.
 
 Requires fonttools[woff] for authoring only. The game always uses the WOFF2
 embedded in arcade.css, with the notice and SIL OFL copied there.

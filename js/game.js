@@ -1,1006 +1,345 @@
-/* 브라우저 진입점. 메인 루프와 DOM, 스테이지 선택, 키보드·터치, 저장소를 처리한다. */
 'use strict';
-window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Globe, Renderer, Campaign, Abilities, Tactics:T, Audio:A}) {
-  const dom={}, keys=new Set(), pilots=Object.keys(D.PILOTS);
-  let s={mode:'lobby'}, save, blocked=false, last=null, drag=null;
-  // An editable checkout keeps local changes visible even after a new release.
+window.IronGame.Game=(function({Data:D,Progression:P,Combat:C,Director,Score,Abilities,Tactics:T,Audio:A,Stages,Renderer}){
+  const dom={},keys=new Set(),levels=Object.keys(D.DIFFICULTIES),rounds=Director.rounds;
   const editing=window.location?.search==='?edit=1';
   const saveKey=D.CONFIG.saveKey+(editing?'_edit':'');
-  const usa=D.CHAPTERS.findIndex(ch=>ch.code==='USA');
-  const titles=['eCover','titleA','titleB','titleC','title'];
-  const seal='<span class="seal"><i aria-hidden="true"></i>SOON</span>';
-  // Availability is independent of the convoy role and the legacy save registry.
-  const deployable=id=>!!D.SUITS[id] && D.CAMPAIGN_PILOTS.includes(id);
-  let titleAt=0, front=1, pilot=D.DEFAULT_SUIT;
-  const country=usa;
-  function background(mission,rotate=false) {
-    const layers=[document.querySelector('.sky img'),document.querySelector('.sky .alternate')];
-    if (rotate) { save.cover=(save.cover+1)%titles.length; write(); }
-    const scene=mission?'orbit':titles[save.cover];
-    layers[front^1].onload=layers[front^1].onerror=null;
-    if (layers[front].dataset.scene===scene) return;
-    const next=layers[front^1];
-    next.dataset.scene=scene;
-    next.onload=()=>{
-      if (next.dataset.scene!==scene) return;
-      // Launch into an already exposed scene. Only subsequent changes
-      // crossfade, so the first frame is never an 850 ms blank hold.
-      next.classList.toggle('first-light',!layers[front].dataset.scene);
-      layers[front].classList.remove('visible','first-light');
-      next.classList.add('visible');
-      front^=1;
-    };
-    next.onerror=()=>{
-      if(next.dataset.scene!==scene)return;
-      // When a partial update is missing this piece, keep the last
-      // cover on screen. The story loader will retry its own assets.
-      delete next.dataset.scene;next.onerror=null;next.onload=null;
-      if(!layers[front].dataset.scene && scene!=='title'){
-        next.dataset.scene='title';
-        next.onload=()=>{next.classList.add('visible');front^=1;};
-        next.src=Stages.paths.title;
-      }
-    };
-    next.src=Stages.paths[scene];
-  }
-  let savedStage=0, pilotPicker, reviewStage=0, reviewSpeed=D.REVIEW_DEFAULT;
-  function cacheDomElements() {
-    const ids = {
+  let s={mode:'lobby'},save,blocked=false,drag=null,last=null,ready=0,training=0,loader,buttons;
+  function cacheDomElements(){
+    var ids = {
       loading: 'loading',
       loadTitle: 'load-title',
       loadStatus: 'load-status',
       loadPercent: 'load-percent',
       loadBar: 'load-bar',
-      loadBack: 'btn-load-back',
-      loadRetry: 'btn-load-retry',
-      saveNotice: 'save-notice',
+      btnLoadBack: 'btn-load-back',
+      btnLoadRetry: 'btn-load-retry',
       lobby: 'lobby',
-      logoChrome: 'chrome',
-      logoFire: 'fire',
-      bestClear: 'best-clear',
-      btnSound: 'btn-sound',
-      titleVolume: 'title-volume',
-      pilotStep: 'pilot-step',
-      missionStep: 'mission-step',
-      globe: 'mission-globe',
-      missionName: 'mission-name',
-      pilotPages: 'pilot-pages',
-      btnPilotConfirm: 'btn-pilot-confirm',
-      earth:'earth',earthCanvas:'earth-canvas',btnEarth:'btn-earth',
-      btnChangePilot: 'btn-change-pilot',
-      pilotPrev: 'pilot-prev',
-      suitIndex: 'suit-index',
-      pilotNext: 'pilot-next',
-      callSign:'call-sign',
-      radioLine:'radio-line',
-      objective:'objective',operationTrack:'operation-track',operationOrders:'operation-orders',
-      evidence:'evidence',
-      logPanel:'log-panel',
-      callLog:'call-log',
-      btnDifficulty: 'btn-difficulty',
-      btnStartGame: 'btn-start-game',
-      btnMissions: 'btn-missions',
-      btnRain: 'btn-rain',
-      btnSpeed: 'btn-speed',
-      btnReview: 'btn-review',
-      reviewModal: 'review-modal',
-      btnCloseReview: 'btn-close-review',
-      reviewMission: 'review-mission',
-      btnReviewPace: 'btn-review-pace',
-      patternPicker: 'pattern-picker',
-      btnReviewAll: 'btn-review-all',
-      btnReviewStage: 'btn-review-stage',
-      pauseBranch: 'pause-branch',
-      reviewBranch: 'review-branch',
-      reviewParts: 'review-parts',
-      hudTimeLabel: 'hud-time-label',
-      hudBestLabel: 'hud-best-label',
-      flightControls: 'flight-controls',
-      reviewControls: 'review-controls',
-      reviewIndex: 'review-index',
-      reviewAction: 'review-action',
-      btnReviewPrev: 'btn-review-prev',
-      btnReviewReplay: 'btn-review-replay',
-      btnReviewNext: 'btn-review-next',
-      btnReviewSpeed: 'btn-review-speed',
-      btnPauseSpeed: 'btn-pause-speed',
-      battle: 'battle',
-      hudTime: 'hud-time',
-      hudBest: 'hud-best',
-      hudStage: 'hud-stage',
-      btnPause: 'btn-pause',
-      hudLives: 'hud-lives',
-      hudBoss: 'hud-boss',
-      hudGraze: 'hud-graze',
-      flightBrief:'flight-brief',
-      flightOp:'flight-op',
-      flightInstruction:'flight-instruction',
+      sound: 'sound',
+      setup: 'setup',
+      scores: 'scores',
+      record: 'record',
+      prev: 'prev',
+      level: 'level',
+      next: 'next',
+      launch: 'launch',
+      practice: 'practice',
+      guide: 'guide',
+      field: 'field',
+      score: 'score',
+      bestBox: 'best-box',
+      bestLabel: 'best-label',
+      best: 'best',
+      clock: 'clock',
+      pause: 'pause',
+      wave: 'wave',
+      rail: 'rail',
+      combo: 'combo',
       gameCanvas: 'game-canvas',
-      hudPower: 'hud-power',
-      hudSp: 'hud-sp',
-      btnSkill1: 'btn-skill-1',
-      btnSkill2: 'btn-skill-2',
-      btnSkill3: 'btn-skill-3',
-      btnUltimate: 'btn-ultimate',
-      countryModal: 'country-modal',
-      btnCloseCountry: 'btn-close-country',
-      countryOptions: 'country-options',
-      pauseModal: 'pause-modal',
-      pauseLoadout: 'pause-loadout',
-      musicLevel: 'music-level',
-      sfxLevel: 'sfx-level',
-      fxOpacity: 'fx-opacity',
-      mute: 'mute',
-      reducedEffects: 'reduced-effects',
-      cinemaEnabled: 'cinema-enabled',
-      btnPauseLobby: 'btn-pause-lobby',
-      btnResume: 'btn-resume',
-      resultModal: 'result-modal',
-      resultTitle: 'result-title',
-      resultLabel: 'result-label',
-      resultTime: 'result-time',
-      resultStats: 'result-stats',
-      btnResultLobby: 'btn-result-lobby',
-      btnRetry: 'btn-retry',
-      btnContinue: 'btn-continue',
+      bonus: 'bonus',
+      sp: 'sp',
+      meter: 'meter',
+      power: 'power',
+      hearts: 'hearts',
+      q: 'q',
+      w: 'w',
+      e: 'e',
+      r: 'r',
+      sheet: 'sheet',
+      heading: 'heading',
+      drill: 'drill',
+      before: 'before',
+      target: 'target',
+      after: 'after',
+      ordinal: 'ordinal',
+      opponent: 'opponent',
+      train: 'train',
+      settings: 'settings',
+      music: 'music',
+      sfx: 'sfx',
+      opacity: 'opacity',
+      intros: 'intros',
+      reduced: 'reduced',
+      version: 'version',
+      manual: 'manual',
+      ranking: 'ranking',
+      stats: 'stats',
+      resume: 'resume',
+      retry: 'retry',
+      end: 'end',
+      close: 'close',
+      saveNotice: 'save-notice'
     };
     for (var k in ids) dom[k]=document.getElementById(ids[k]);
+    buttons=[dom.q,dom.w,dom.e,dom.r];
   }
-  function write() {
-    if (!blocked) {
-      try { window.localStorage.setItem(saveKey,JSON.stringify(save)); }
-      catch { blocked=true; }
-    }
-    dom.saveNotice.hidden=!blocked;
-    return !blocked;
-  }
-  function load() {
-    let raw={};
-    try {
-      raw=JSON.parse(window.localStorage.getItem(saveKey) || '{}');
-      if (!raw || typeof raw!=='object' || Array.isArray(raw)) blocked=true;
-    } catch { blocked=true; }
+  function load(){
+    let raw;
+    try{
+      raw=JSON.parse(window.localStorage.getItem(saveKey)||'{}');
+      if(!raw || typeof raw!=='object'||Array.isArray(raw))blocked=true;
+    } catch {blocked=true;}
     save=P.load(raw);
-    pilot=save.selectedSuit=deployable(save.selectedSuit)?save.selectedSuit:D.CAMPAIGN_PILOTS[0];
-    save.selectedStage=usa;
-    save.cover=Number.isInteger(save.cover)?(Math.abs(save.cover)+1)%titles.length:0;
-    save.sortie=Number.isInteger(save.sortie)?Math.abs(save.sortie)%12:0;
-    applyOptions();
-    write();
+    dom.saveNotice.hidden=!blocked;
+    A.levels(save.music,save.sfx);A.setMuted(save.muted);
   }
-  function applyOptions() {
-    dom.titleVolume.value=dom.musicLevel.value=save.music;
-    A.levels(save.music,save.sfx);
-    A.setMuted(save.muted);
-    dom.btnSound.textContent=save.muted ? 'SOUND OFF' : 'SOUND ON';
-    dom.btnSound.setAttribute('aria-pressed',String(!save.muted));
-    if (s.player) {
-      s.reduced=save.reducedEffects;
-      s.cutIns=s.review || save.cutIns;
-      s.opacity=save.opacity/100;
+  function persist(){
+    if(!blocked)try{window.localStorage.setItem(saveKey,JSON.stringify(save));}
+    catch{blocked=true;dom.saveNotice.hidden=false;}
+  }
+  const fmt=n=>String(n).padStart(8,'0');
+  const set=(el,value)=>{if(el.textContent!==String(value))el.textContent=value;};
+  const best=()=>save.arcade[save.difficulty][0]?.score||0;
+  function choose(delta=0){
+    const i=(levels.indexOf(save.difficulty)+delta+levels.length)%levels.length;
+    save.difficulty=levels[i];
+    set(dom.level,D.DIFFICULTIES[levels[i]].name);
+    dom.level.style.color=['#a3f6ff','#ffca5b','#ff8396'][i];
+    set(dom.record,fmt(best()));
+    if(delta){A.scroll();persist();}
+  }
+  function sound(){
+    dom.sound.classList.toggle('quiet',save.muted);
+    dom.sound.setAttribute('aria-label',save.muted?'Unmute':'Mute');
+  }
+  function table(rows) {
+    const item=document.createElement('div');
+    for(const [a,b] of rows){
+      const row=document.createElement('div');
+      row.className='row';
+      const label=document.createElement('span'),value=document.createElement('b');
+      label.textContent=a;value.textContent=b;
+      row.append(label,value);item.append(row);
     }
+    return item;
   }
-  function bank() {
-    savedStage=s.settlements;
-    if (s.review) return;
-    P.bank(s,save);
-    P.record(s,save);
-    write();
+  function sheet(title,pane){
+    dom.sheet.hidden=!title;
+    dom.lobby.inert=dom.field.inert=!!title;
+    for(const el of [dom.settings,dom.manual,dom.ranking,dom.drill,dom.stats])el.hidden=el!==pane;
+    const result=s.mode==='result',paused=s.mode==='paused';
+    dom.end.hidden=dom.resume.hidden=!paused;
+    dom.retry.hidden=!result;
+    dom.close.hidden=paused;
+    set(dom.close,result?'MAIN MENU':'BACK');
+    set(dom.heading,title||'');
+    if(title)dom.sheet.querySelector('.box').scrollTop=0;
   }
-  function bestTime() {
-    const seconds=P.best(save);
-    return seconds?D.clock(seconds):'--:--';
-  }
-  function showStep(mission,focus=true) {
-    if (mission && !deployable(pilot)) return;
-    if (mission && pilot!==save.selectedSuit) {
-      save.selectedSuit=pilot;
-      write();refreshPilot();
-    }
-    dom.pilotStep.hidden=mission;
-    dom.missionStep.hidden=dom.globe.hidden=!mission;
-    dom.lobby.classList.toggle('map-open',mission);
-    lobbyStat(mission);
-    titleAt=0;
-    background(mission);
-    const map=D.CHAPTERS[country];
-    if (country===usa) Stages.prepare(map,null,save.selectedSuit);
-    if (mission) {
-      refreshStage();
-      if (focus) dom.btnStartGame.focus({preventScroll:true});
-    } else {
-      pilotPicker.align(false);
-      if (focus) dom.suitIndex.children[pilots.indexOf(pilot)].focus({preventScroll:true});
-    }
-  }
-  function showLobby(keep=false) {
-    if (s.mode==='paused') bank();
+  function menu(){
+    loader?.abort();loader=null;
+    ready=0;keys.clear();drag=null;
     s={mode:'lobby'};
-    A.stopBgm(); A.title(true);
-    dom.lobby.hidden=false;
-    dom.battle.hidden=dom.pauseModal.hidden=dom.resultModal.hidden=true;
-    dom.reviewModal.hidden=true;
-    dom.lobby.inert=false;
-    rainLabel();
-    dom.btnSpeed.textContent='Speed '+save.pace+'×';
-    dom.btnDifficulty.dataset.mode=save.difficulty;
-    const mode=D.DIFFICULTIES[save.difficulty].name;
-    dom.btnDifficulty.textContent=mode+' ›';
-    dom.btnDifficulty.setAttribute('aria-label',mode+' · Change combat mode');
-    refreshPilot();
-    showStep(keep===true,false);
+    A.stopBgm();A.title(true);
+    sheet();choose();sound();
+    dom.loading.hidden=dom.field.hidden=true;dom.lobby.hidden=false;
+    const poster=Stages.paths[['titleC','titleA','titleB','title'][Math.abs(save.sortie|0)%4]];
+    for(const img of document.querySelectorAll('.panorama,.poster'))img.src=poster;
     applyUpdate();
   }
-  function rainLabel() {
-    const enabled=save.rain===true;
-    dom.btnRain.textContent=enabled?'Rain · On':'Rain · Auto';
-    dom.btnRain.setAttribute('aria-pressed',String(enabled));
+  function select(delta){
+    if(delta)A.scroll();
+    training=(training+delta+rounds.length)%rounds.length;
+    const def=D.BOSSES[rounds[training].id];
+    dom.target.src=Stages.paths[def.id==='usa_fury'?def.id:def.hull];
+    set(dom.ordinal,'BOSS '+String(training+1).padStart(2,'0')+' / '+rounds.length);
+    set(dom.opponent,def.name);
   }
-  function lobbyStat(archive) {
-    const {EarthStory:N}=window.IronGame;
-    const entry=save.earth?.[pilot+'-'+save.difficulty];
-    const cursor=N.lookup[entry?.at];
-    const latest=entry?.started && cursor;
-    const text=cursor?.kind==='ticket'?'CLEARED':latest?'CH  '+N.number(cursor.ch):'NEW';
-    dom.bestClear.textContent=archive?bestTime():deployable(pilot)?text:'SOON';
-  }
-  function refreshPilot(animate=false) {
-    lobbyStat(!dom.missionStep.hidden);
-    const suit=D.PILOTS[pilot];
-    dom.btnPilotConfirm.disabled=!deployable(pilot);
-    dom.btnEarth.disabled=dom.btnPilotConfirm.disabled;
-    dom.btnPilotConfirm.innerHTML=dom.btnPilotConfirm.disabled?seal:'<small>ARCHIVE</small>Second Flash';
-    pilotPicker.show(pilots.indexOf(suit.id),animate);
-    dom.pilotPages.innerHTML=pilots.map(id=>'<i class="'+(id===suit.id?'selected':'')+'"></i>').join('');
-    dom.btnChangePilot.innerHTML='<span aria-hidden="true">❮</span><img alt="" src="'+Stages.paths[suit.id+'Portrait']+'"><strong>'+suit.call+'</strong><small>Change</small>';
-  }
-  let pendingLaunch=null;
-  const orders=[
-    ['Kyushu','대피 항로를 표시하고 부두에 도착하세요.','JPN','usa'],
-    ['Pacific','해달호를 찾고 레이더와 구조 영상 두 기록을 확보하세요.','JPN','usa_harbor'],
-    ['Nightfall','민간 관제 시각을 확인하고 궤도 신호를 추적하세요.','CAN','usa_estuary'],
-    ['Cape','스타십에 탑승해 폐기 직전의 궤도 카메라를 회수하세요.','USA','usa_launch'],
-    ['Atlantic','중계기에 접근해 양측 함대에 정정 보고를 전송하세요.','USA','usa_dawn']
-  ];
-  let selectedPoint=0;
-  function refreshStage(choice=P.history(save).active) {
-    const row=P.history(save);
-    selectedPoint=row.points[choice]?choice:0;
-    const point=row.points[selectedPoint];
-    const [name,task,code,art]=orders[selectedPoint];
-    dom.operationOrders.style.backgroundImage='linear-gradient(98deg,#071627 5%,#071627cd 54%,#07162777),url("'+Stages.paths[art]+'")';
-    Globe.select(code,true);
-    dom.operationTrack.innerHTML=orders.map(([label],i)=>{
-      const lock=i!==0 && !row.points[i],done=row.complete || row.points[i+1];
-      return '<button data-point="'+i+'" aria-pressed="'+(i===selectedPoint)+'" '+
-        (lock?'disabled aria-label="'+label+' locked"':'')+'><small>'+
-        (lock?'&#x25C7;':done?'&#x2713;':'0'+(i+1))+'</small>'+label+'</button>';
-    }).join('');
-    const status=selectedPoint?'P'+point.power+' · '+point.sp+' SP · '+point.secured.length+'/3 LOGS':'구조 선단 호송대장';
-    dom.missionName.innerHTML='<strong>LANTERN</strong><small></small>';
-    dom.missionName.lastElementChild.textContent=status;
-    const text=document.querySelector('.case-file p');
-    if(text) text.textContent=task;
-    const header=document.querySelector('.case-file small');
-    if(header) header.textContent='0'+(selectedPoint+1)+'  /  '+name.toUpperCase()+'   ·   '+(row.complete?'CLEARED':selectedPoint?'CHECKPOINT':'DEPARTURE');
-    dom.btnStartGame.textContent=selectedPoint?'Resume':row.points[1]?'Restart':'Start';
-    dom.operationOrders.innerHTML='<h3>0'+(selectedPoint+1)+' &nbsp; / &nbsp; '+name.toUpperCase()+'</h3><p>'+task+
-      (selectedPoint?' '+D.clock(point.elapsed)+'부터 예비 목숨 '+point.lives+'개로 이어갑니다.':' 구간을 통과하면 진행 상황이 자동으로 저장됩니다.')+'</p>';
-  }
-  function select(i) {
-    if (s.mode!=='lobby') return;
-    if (pilot!==pilots[i]) A.scroll();
-    pilot=pilots[i];
-    refreshPilot(true);
-  }
-  function setupRoster() {
-    // Large, self-contained HTML builds can exceed CSS variable token limits.
-    Globe.init(dom.globe);
-    dom.operationTrack.addEventListener('click',e=>{
-      const b=e.target.closest('button[data-point]');
-      if(b && !b.disabled) { A.scroll();refreshStage(+b.dataset.point); }
-    });
-    document.body.style.setProperty('--kit-art','url("'+Stages.paths.loadout+'")');
-    document.body.style.setProperty('--launch-art','url("'+Stages.paths.title+'")');
-    const net=document.createElement('div');
-    net.className='convoy-net';
-    net.innerHTML=['KOR','JPN','CHN','USA','RUS','CAN','FRA'].map(code=>
-      '<span>'+Selection.flag(code)+code+'</span>').join('');
-    dom.countryOptions.appendChild(net);
-    document.body.style.setProperty('--flags','url("'+Stages.paths.flags+'")');
-    dom.flightBrief.style.setProperty('--wreck-art','url("'+Stages.paths.usa_x37b+'")');
-    dom.flightBrief.style.setProperty('--guide-art','url("'+Stages.paths.usa_signal+'")');
-    dom.flightBrief.style.setProperty('--lamp-art','url("'+Stages.paths.usa_towers+'")');
-    pilots.forEach((id,i)=>{
-      const suit=D.PILOTS[id];
-      const b=document.createElement('button');
-      b.className=D.SUITS[id]?'card':'card preview-pilot';
-      b.dataset.pilot=id;
-      b.style.setProperty('--tone',suit.color);
-      b.innerHTML=Selection.card(suit,Stages.paths[id+'Portrait'],D);
-      const label=suit.name+' · '+suit.origin+' · '+suit.trait+' · ';
-      if (!deployable(id)) {
-        b.innerHTML+=seal;
-        b.setAttribute('aria-label',label+'Locked · Soon');
-      } else {
-        b.setAttribute('aria-label',label+Math.round(suit.damage*D.PWR[0])+' damage, '+
-          (1/suit.interval).toFixed(1)+' per second, '+D.CRIT_CHANCE*100+'% critical');
-      }
-      b.addEventListener('click',()=>select(i));
-      dom.suitIndex.appendChild(b);
-    });
-    pilotPicker=Selection.picker(dom.suitIndex,dom.pilotPrev,dom.pilotNext,select);
-  }
-  function clearInput() { keys.clear(); drag=null; last=null; }
-  const heart=`<svg viewBox="0 0 18 16" aria-hidden="true">
-    <path fill="var(--rim)" d="M2 1h5v1h1v1h2V2h1V1h5v2h2v5h-2v2h-2v2h-2v2h-2v2H8v-2H6v-2H4v-2H2V8H0V3h2Z"/>
-    <path fill="var(--shade)" d="M3 2h4v1h1v1h2V3h1V2h4v2h2v3h-2v2h-2v2h-2v2h-1v1H8v-1H7v-2H5V9H3V7H1V4h2Z"/>
-    <path fill="var(--face)" d="M3 2h4v1h1v1h2V3h1V2h4v2h1v2h-2v2h-2v2h-2v2H8v-2H6V8H4V7H2V4h1Z"/>
-    <path fill="var(--shine)" d="M3 4h1V3h2v2H4v1H3zm9-1h2v1h-2Z"/>
-  </svg>`;
-  function cancelLaunch() {
-    if (!pendingLaunch) return;
-    pendingLaunch.controller.abort();
-    pendingLaunch=null;
-    dom.loading.hidden=true;
-    showLobby(true);
-    dom.btnStartGame.focus();
-  }
-  async function start(review=false,checkpoint=0,stageOnly=false,resume=review?0:selectedPoint) {
-    if (dom.loading.dataset.failed || pendingLaunch || suspended || s.mode==='playing' || !deployable(pilot) || country!==usa ||
-        save.selectedSuit!==pilot || save.selectedStage!==country) return;
-    const point=resume && P.history(save).points[resume];
-    if (resume && !point) return;
-    if (point) checkpoint=Campaign.reviewRoute(D.CHAPTERS[country]).findIndex(t=>t.branch===Math.min(resume,3) && t.part===(resume===4?2:0));
-    const map=D.CHAPTERS[country], {branch:index,part}=Campaign.reviewRoute(map)[checkpoint], sector=map.sectors[index];
-    const route=Campaign.usRoute(point?point.sortie:save.sortie,index,sector,point?point.rain:save.rain===true,index===3 && [2,3,6,11,12].includes(part));
-    if (part===8 || part===9 || part===10) {route.chart='usa_terminator';route.location='Low Earth Orbit';route.forecast='Space';}
-    if (index===2 && [3,4,5,7].includes(part)) {
-      if (part!==4) route.location='Jacksonville';
-      route.forecast=route.weather==='Rain'?'Rain at night':'Night';
-    }
-    const controller=new AbortController();
-    const job=pendingLaunch={controller,review,checkpoint,stageOnly,resume};
-    if (s.mode==='result') A.stopBgm();
-    A.title(false); A.unlock(); A.playUiClick(); clearInput();
+  async function launch(practice=null){
+    if(loader||suspended)return;
+    A.unlock();A.title(false);A.stopBgm();sheet();
+    dom.lobby.hidden=dom.field.hidden=true;
     s={mode:'loading'};
-    dom.lobby.inert=true;
-    dom.battle.hidden=dom.resultModal.hidden=dom.pauseModal.hidden=dom.reviewModal.hidden=true;
-    dom.loading.style.setProperty('--launch-art','url("'+Stages.paths[route.chart]+'")');
-    dom.loadTitle.textContent=review?sector.route:resume?orders[resume][0]:'THE SECOND FLASH';
-    dom.loadStatus.textContent=route.location+' · '+route.forecast;
-    dom.loadBack.hidden=dom.loading.hidden=false;
-    dom.loadRetry.hidden=true;
-    dom.loading.focus();
-    const progress=(n,total)=>{
-      const value=Math.floor(n*100/total);
-      dom.loadPercent.textContent=value+'%';
-      dom.loadBar.value=value;
-    };
-    const deadline=setTimeout(()=>controller.abort(),15000);
-    try {
-      const stop=new Promise((_,reject)=>controller.signal.addEventListener('abort',()=>reject(Error('Stopped')),{once:true}));
-      await Promise.race([Stages.preload(map,index,route.chart,pilot,part,controller.signal,progress),stop]);
-      clearTimeout(deadline);
-      // Skip the launch while backgrounded. Paint a ready frame first.
-      await new Promise(resolve=>requestAnimationFrame(resolve));
-      if (pendingLaunch!==job) return;
-      if (document.hidden) {
-        dom.loadStatus.textContent='Ready to deploy';
-        await new Promise(resolve=>document.addEventListener('visibilitychange',resolve,{once:true}));
-        if (pendingLaunch!==job) return;
-      }
-      deploy(review,checkpoint,stageOnly,resume);
-      dom.loading.hidden=true;
-      pendingLaunch=null;
-    } catch (err) {
-      if (pendingLaunch!==job) return;
-      if (!controller.signal.aborted && !(err instanceof DOMException)) console.warn('Mission start',err);
-      controller.abort();
-      s={mode:'loading'};
-      dom.battle.hidden=true;
-      dom.loadStatus.textContent='Could not load mission assets.';
-      dom.loadRetry.hidden=false;
-      dom.loadRetry.focus();
-    } finally {clearTimeout(deadline);}
-  }
-  function deploy(review,checkpoint,stageOnly,resume) {
-    interrupted=false;readyTime=0;
-    dom.lobby.inert=false;
-    dom.reviewModal.hidden=true;
-    dom.flightControls.hidden=review;
-    dom.reviewControls.hidden=!review;
-    dom.hudTimeLabel.textContent=review?'MODE':'TIME';
-    dom.hudBestLabel.textContent=review?'ATTACKS':'BEST';
-    dom.cinemaEnabled.disabled=review;
-    dom.cinemaEnabled.checked=review || save.cutIns;
-    clearInput();
-    dom.lobby.hidden=dom.resultModal.hidden=dom.pauseModal.hidden=true;
-    dom.battle.hidden=false;
-    Renderer.resize(dom.gameCanvas);
-    const {branch:encounter,part}=Campaign.reviewRoute(D.CHAPTERS[country])[checkpoint];
-    s=Campaign.start(save,{review,encounter,part,pace:reviewSpeed,stageOnly,resume});
-    dom.hudLives.innerHTML=review?'INVULN':heart.repeat(3);
-    dom.hudLives.setAttribute('aria-label',review?'Invulnerable':'');
-    delete dom.hudLives.dataset.lives;
-    priorSP=0;
-    dom.hudGraze.classList.remove('chain');
-    dom.flightControls.classList.remove('charged');
-    hud();
-    Renderer.renderGame(s);
-    savedStage=0;
-    A.startBgm();
-    if (review) resumeCue();
-    if (!review) {
-      if (!resume) save.sortie=(save.sortie+1)%12;
-      else P.selectPoint(save,resume);
-      P.record(s,save);write();
-    }
-  }
-  let priorSP=0;
-  function hud() {
-    function set(el,value) { if (el.textContent!==value) el.textContent=value; }
-    const speed=s.pace!==1 && !s.review?' · '+s.pace+'×':'';
-    if (s.map.code==='USA') {
-      set(dom.hudStage,s.review?'WWIII':window.IronGame.Passage.localTime(s));
-      const tag=s.review?'DEV':speed?speed.slice(3):'OPS';
-      if (dom.hudStage.dataset.tag!==tag) dom.hudStage.dataset.tag=tag;
-    } else set(dom.hudStage,s.map.code+' '+(s.encounter+1)+'/'+s.map.bosses.length+speed);
-    const f=s.passage;
-    dom.flightControls.classList.toggle('piloting',!!f && !s.review);
-    dom.flightBrief.hidden=!f || s.review;
-    if (f && !s.review) {
-      const [title,task]=window.IronGame.Horizon.brief(f);
-      set(dom.flightOp,f.done==null?title+'  ·  '+f.count+'/'+f.goal:title);
-      set(dom.flightInstruction,task);
-      const panel=dom.flightBrief;
-      if (panel.dataset.route!==f.id) panel.dataset.route=f.id;
-      const amount=f.charge??f.count;
-      panel.style.setProperty('--goal-step',100/f.goal+'%');
-      panel.style.setProperty('--progress',Math.floor(100*amount/f.goal)+'%');
-      panel.classList.toggle('contact',f.boost>.1 || f.onLine || !!f.linked);
-      panel.classList.toggle('lost',f.shake>.1);
-    }
-    const showBoss=['approach','warning','flyby','boss'].includes(s.phase) || s.wreck;
-    const intercept=s.phase==='approach' && s.waveSeed==='usa_af1' && s.cutIns;
-    const classified=(s.phase==='approach' && s.waveSeed==='trident' && s.clock<13.12) || intercept && D.commandTime(s)<D.COMMAND_ENTRY.identify;
-    const log=s.map.code==='USA' && s.phase==='wave'?window.IronGame.Passage.message(s):'';
-    set(dom.hudBoss,showBoss && !classified?(s.boss?.def||D.BOSSES[s.waveSeed]).name:log);
-    dom.hudBoss.classList.toggle('signal',!!log);
-    const st=s.story;
-    const ix=s.encounter===3 && s.aloft && !s.space?4:s.encounter;
-    const target=s.boss?.def.id || (s.phase==='approach'?s.waveSeed:'');
-    const aim=s.passage?window.IronGame.Horizon.brief(s.passage)[0]:s.space?'궤도 카메라 회수':
-      s.phase==='clear'?'해달호로 귀환':st?.link && !st.link.done?'청록색 고리 안에서 교신':
-      target==='trident'?'교란 장치 파괴':target==='usa_sub'?'발사 저지':
-      target==='usa_af1' && !classified?'명령 재송신 차단':
-      ['대피 항로 확보','해달호 호위','신호 추적','스타십 탑승','공격 철회 명령 전송'][ix];
-    set(dom.objective,'0'+(ix+1)+'  /  '+orders[ix][0].toUpperCase()+'     ·     '+aim.toUpperCase());
-    set(dom.callSign,st?.call || 'LANTERN');
-    set(dom.radioLine,st?.text || '구조 선단이 도착했습니다.');
-    set(dom.evidence,(st?.secured.length||0)+'/3');
-
-    if (s.review) {
-      const part=Campaign.section(s), b=s.boss;
-      const name=b?.attack && D.attackName(b.def,b.attack);
-      const support=s.phase==='wave' && s.hazards.find(h=>h.label);
-      const action=s.wreck || s.phase==='down'?'Destruction':s.passage?.name || support?.label || name || ({
-        approach:'Entrance',flyby:'Flyover',reentry:'Reentry',wave:s.space?'Orbital contacts':s.midDefeated?'Second wave':'Opening wave',
-        boss:'Engaging',clear:'Complete',depart:'Transfer',salvage:'Exit'
-      })[s.phase];
-      set(dom.hudTime,'DEV');
-      set(dom.hudBest,String(s.reviewed.reduce((sum,r)=>sum+r.moves.length,0)));
-      set(dom.hudGraze,b?b.round+'/'+b.program.length:'');
-      set(dom.reviewIndex,(s.sector.route||s.sector.title)+' · '+String(part+1).padStart(2,'0')+'/'+Campaign.stops(s));
-      set(dom.reviewAction,action);
-      set(dom.btnReviewSpeed,s.pace+'×');
-      dom.btnReviewPrev.disabled=part===0;
-      dom.btnReviewNext.disabled=part>=Campaign.stops(s)-1;
-      return;
-    }
-    set(dom.hudTime,D.clock(intercept && D.commandTime(s)<1.55?s.arrival.elapsed:s.elapsed));
-    set(dom.hudBest,bestTime());
-    const hearts=dom.hudLives;
-    if (hearts.dataset.lives!==String(s.lives)) {
-      hearts.dataset.lives=s.lives;
-      hearts.setAttribute('aria-label',s.lives+(s.lives===1?' extra life':' extra lives'));
-      for (let i=0;i<hearts.children.length;i++) hearts.children[i].classList.toggle('empty',i>=s.lives);
-    }
-    const count=s.chain && s.time<s.chain.until?s.chain.count:0;
-    set(dom.hudGraze,count>1?'GRAZE ×'+count:'GRAZE '+s.grazes);
-    dom.hudGraze.classList.toggle('chain',count>1);
-    const power=s.power===s.suit.maxPower?'MAX '+s.power:'PWR '+s.power;
-    if (dom.hudPower.textContent!==power) {
-      set(dom.hudPower,power);
-      dom.flightControls.style.setProperty('--power',s.power/s.suit.maxPower*100+'%');
-    }
-    const spText=s.sp+'/'+D.SP_CAP+' SP';
-    if (dom.hudSp.textContent!==spText) {
-      set(dom.hudSp,spText);
-      dom.flightControls.style.setProperty('--sp',100*s.sp/D.SP_CAP+'%');
-    }
-    const actions=D.actions(s.suit);
-    if (dom.btnSkill3.hidden!==(actions.length===3)) dom.btnSkill3.hidden=actions.length===3;
-    const gained=s.sp>priorSP && !s.reduced;
-    dom.flightControls.classList.toggle('charged',s.sp>=actions.at(-1).cost);
-    actions.forEach((skill,i)=>{
-      const b=skill.id==='ultimate'?dom.btnUltimate:[dom.btnSkill1,dom.btnSkill2,dom.btnSkill3][i];
-      const ready=!readyTime && Abilities.ready(s,i);
-      if (b.disabled===ready) b.disabled=!ready;
-      if (gained && priorSP<skill.cost && s.sp>=skill.cost &&
-          !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
-        b.animate?.([{filter:'brightness(1)'},{filter:'brightness(1.7)',offset:.27},
-          {filter:'brightness(1)'}],{duration:340,delay:24*i});
-      }
-      const charge=Math.min(100,Math.floor(100*s.sp/skill.cost))+'%';
-      if (b.style.getPropertyValue?.('--charge')!==charge) b.style.setProperty('--charge',charge);
-      if (b.dataset.pilot!==s.suit.id) {
-        b.dataset.pilot=s.suit.id;
-        b.dataset.skill=skill.id;
-        if (b.children[1]) b.children[1].innerHTML=Selection.icon(skill.id,s.suit.id);
-        b.style.setProperty('--tone',skill.color);
-        b.title=skill.label+' · '+s.suit.skills[i]+' ('+skill.cost+' SP)';
-        if (skill.id==='support' && s.suit.id==='kizaru' && s.map.code==='USA') b.title+=' · Cuts through red bullets';
-        b.setAttribute('aria-label',b.title);
-        set(b.firstElementChild,skill.label);
-        set(b.lastElementChild,skill.cost+' SP');
-      }
-    });
-    priorSP=s.sp;
-  }
-
-  // Only an external interruption needs a reorientation window. Keep the
-  // simulation, ability inputs and music on hold until the same frame.
-  let interrupted=false, readyTime=0;
-  function interrupt() {
-    if(s.mode==='earth')return window.IronGame.Earth.interrupt();
-    if (s.mode!=='playing' || s.hitStop?.terminal) return;
-    interrupted=!s.review && ['wave','boss','warning','passage','reentry'].includes(s.phase);
-    pause();
-  }
-  function pause() {
-    if (s.mode!=='playing' || s.hitStop?.terminal) return;
-    readyTime=0;
-    s.mode='paused'; clearInput(); A.stopBgm();
-    dom.btnPauseSpeed.textContent='Speed '+s.pace+'×';
-    dom.pauseLoadout.textContent=s.review ? 'PATTERN REVIEW · THE SECOND FLASH'+' · '+(s.sector.route||s.sector.title)+
-      ' / Enemy fire on · Invincible · No records' : s.suit.name+' · LANTERN'+' · '+s.difficulty.name+' / '+(s.power===s.suit.maxPower?'HOMING ':'POWER ')+s.power+' · '+s.sp+'/'+D.SP_CAP+' SP / '+
-      D.actions(s.suit).map(({cost,label},i)=>label+' '+s.suit.skills[i]+' ('+cost+')').join(' · ')+
-      (s.map.code==='USA' && s.suit.id==='kizaru'?' / W로 붉은 탄을 지울 수 있습니다.':'');
-    dom.logPanel.open=false;
-    const records=Object.values(window.IronGame.Crisis.witnesses).filter(w=>s.story?.secured.includes(w.key));
-    dom.callLog.innerHTML=(records.length?'<p><b>확보한 증언</b> '+records.map(w=>w.name).join(' · ')+'</p>':'')+
-      (s.story?.log||[]).slice().reverse().map(([name,msg])=>
-      '<p><b>'+name+'</b> '+msg+'</p>').join('');
-    dom.logPanel.hidden=!s.story;
-    if (s.passage) {
-      const f=s.passage;
-      const hints={
-        inlet:'녹색 부표 사이로 이동해 기뢰선 세 곳을 통과하세요.',
-        pursuit:'비행운 안에 총 3초간 머무세요. 벗어나도 다시 따라잡을 수 있습니다.',
-        lights:'활주로에 비친 불빛을 피하세요. 공중의 빛줄기는 통과해도 됩니다.',
-        reentry:'좌우로 이동해 불타는 잔해를 피하세요. 파편의 몸체에 닿을 때만 충돌합니다.',
-        orbit:'해치로 이동하세요. 좌우로 잔해를 피한 뒤 접시 안테나 아래에 1초간 머무세요.'
-      };
-      dom.pauseLoadout.textContent=f.name.toUpperCase()+' · '+f.count+'/'+f.goal+' / '+hints[f.id]+
-        (s.review?' 드래그하면 직접 조종합니다.':' 최대 '+f.bonus+' SP를 받습니다. 실패해도 목숨은 줄지 않습니다.');
-    }
-    dom.pauseModal.classList.toggle('in-flight',!!s.passage);
-    dom.pauseBranch.hidden=!s.review;
-    if (s.review) [...dom.pauseBranch.children].forEach((button,i)=>{
-      button.setAttribute('aria-current',String(i===s.encounter));
-      button.setAttribute('aria-label','Watch '+s.map.sectors[i].route+' only');
-    });
-    const b=s.review && s.boss;
-    dom.patternPicker.hidden=!b || b.dead;
-    if(!dom.patternPicker.hidden) {
-      dom.patternPicker.innerHTML='<h3>Jump to attack</h3>'+b.program.map((key,i)=>
-        '<button data-pattern="'+i+'" aria-current="'+(b.attack===key)+'"><span>'+String(i+1).padStart(2,'0')+
-        '</span>'+D.attackName(b.def,key)+'</button>').join('');
-    }
-    dom.pauseModal.hidden=false;
-    dom.btnResume.focus();
-  }
-  function resume() {
-    if (s.mode!=='paused') return;
-    dom.pauseModal.hidden=true;
-    s.mode='playing'; clearInput(); A.unlock();
-    if (interrupted) {
-      interrupted=false;
-      readyTime=1.5;
-      hud();
-      return;
-    }
-    restartAudio();
-  }
-  function restartAudio() {
-    A.startBgm();
-    resumeCue();
-  }
-  function resumeCue() {
-    if (s.boss?.def.id==='usa_apache' && !s.boss.dead) A.rotor(true);
-    if (s.phase==='approach' && s.waveSeed!=='usa_af1') A.approach(s.waveSeed,s.clock,s.pace);
-    if (s.phase==='flyby') A.flyby(s.clock,s.pace);
-    if (s.wreck) A.defeat(s.wreck.boss.def.id,s.wreck.age,s.pace);
-    if (s.falling && !s.falling.def.joint) A.defeat(s.falling.def.id,s.clock,s.pace);
-  }
-  function changeSpeed() {
-    const review=s.review;
-    const options=review?D.REVIEW_SPEEDS:D.SPEEDS;
-    const n=options[(options.indexOf(s.player?s.pace:save.pace)+1)%options.length];
-    if (s.player) s.pace=n;
-    if (review) {
-      reviewSpeed=n;
-      if (s.mode==='playing') { A.stopBgm(); A.startBgm(); resumeCue(); }
-    } else {
-      save.pace=n;
-      dom.btnSpeed.textContent='Speed '+n+'×';
-      write();
-    }
-    dom.btnPauseSpeed.textContent='Speed '+n+'×';
-    if (s.player) hud();
-  }
-  function stageStart(index) {
-    return Campaign.reviewRoute(D.CHAPTERS[country]).findIndex(t=>t.branch===index);
-  }
-  function checkpoints(index) {
-    reviewStage=index;
-    const map=D.CHAPTERS[save.selectedStage], sector=map.sectors[index];
-    // Start decoding this branch while the player chooses a checkpoint.
-    const route=Campaign.usRoute(save.sortie,index,sector,save.rain===true);
-    Stages.prepare(map,sector,save.selectedSuit,route.chart);
-    [...dom.reviewBranch.children].forEach((b,i)=>b.setAttribute('aria-pressed',String(i===index)));
-    dom.btnReviewStage.textContent='Watch '+sector.route+' only';
-    const stops=Campaign.reviewRoute(map).filter(t=>t.branch===index && t.part!==6);
-    [...dom.reviewParts.children].forEach((b,i)=>{
-      const stop=stops[i];
-      b.hidden=!stop;
-      if (!stop) {b.textContent='';return;}
-      const label=stop.part>=11?D.BOSSES[stop.id].country+' / Contact':stop.part===8?'Orbit':stop.part===9?'Orbital duel':stop.flight?'Pilot challenge':['Opening','Contact',index===3?'Return':'Pursuit','Encounter','Intercept','Night raid'][stop.part];
-      const boss=D.BOSSES[stop.id], name=stop.part===8?'Low Earth Orbit':stop.flight?.name || boss?.name || (stop.part===0?route.location:index===3?'Atlantic Sunrise':'Reinforcements');
-      const key=stop.part===10?'usa_dawn':stop.part===8?'usa_terminator':stop.flight?(index===3?'usa_launch':index===1?'usa_raptor':stop.flight.art):
-        boss?(boss.id==='usa_fury'?boss.id:boss.hull):index===3 && stop.part===2?(save.sortie%3===0?'usa_sky':'usa_dawn'):route.chart;
-      const hull=boss || key==='usa_raptor'?'airframe':'map';
-      b.className=stop.flight?'flight':boss?.raid?'intercept':boss?'duel':'sortie';
-      b.innerHTML='<span class="checkpoint '+hull+'"><img alt="" src="'+Stages.paths[key]+'"></span>'+
-        '<span><small>'+label+'</small><strong>'+name+'</strong></span>';
-    });
-  }
-  function openReview() {
-    if (country!==usa || !deployable(pilot)) return;
-    const m=D.CHAPTERS[save.selectedStage];
-    dom.reviewMission.textContent='WWIII · '+D.SUITS[save.selectedSuit].name;
-    dom.btnReviewPace.textContent=reviewSpeed+'×';
-    dom.btnReviewPace.setAttribute('aria-label','Review speed '+reviewSpeed+'×');
-    dom.reviewModal.hidden=false;
-    dom.lobby.inert=true;
-    checkpoints(reviewStage);
-    dom.btnReviewStage.focus();
-  }
-  function closeReview() {
-    dom.reviewModal.hidden=true;
-    dom.lobby.inert=false;
-    dom.btnReview.focus();
-    applyUpdate();
-  }
-  function seek(delta) {
-    if (s.mode!=='playing' || !s.review) return;
-    const index=Campaign.section(s)+delta;
-    if(index<0 || index>=Campaign.stops(s)) return;
-    A.stopBgm();clearInput();
-    Campaign.jump(s,index);
-    A.startBgm();resumeCue();
-    hud();Renderer.renderGame(s);
-  }
-  function sectorReport() {
-    if (!s.splits?.length) return '';
-    return '<div class="sector-report" aria-label="Route times">'+s.splits.map((leg,i)=>{
-      const delta=leg.delta;
-      const note=delta==null?'FIRST':delta===0?'TIED':
-        (delta<0?'−':'+')+(Math.abs(delta)/100).toFixed(2)+'s';
-      return '<div class="leg"><span>'+(s.map.sectors[i].route||s.map.sectors[i].title)+'</span><time>'+D.clock(leg.cs/100,true)+
-        '</time><span class="'+(delta<0?'faster':delta>0?'slower':'')+'">'+note+'</span><b>'+
-        (leg.hits?leg.hits+(leg.hits===1?' HIT':' HITS'):'NO HIT')+'</b></div>';
-    }).join('')+'</div>';
-  }
-  function result() {
-    clearInput(); bank(); A.stopBgm(s.victory && s.waveSeed==='usa_af1');
-    dom.resultModal.classList.toggle('won',s.victory);
-    dom.btnRetry.textContent=s.review?'Watch again':!s.victory && s.boundary>1?'Checkpoint':'Retry';
-    if (s.review) {
-      const moves=s.reviewed.reduce((sum,r)=>sum+r.moves.length,0);
-      dom.resultTitle.textContent='REVIEW COMPLETE';
-      dom.resultLabel.textContent=s.stageOnly?'ROUTE':'MISSION';
-      dom.resultTime.textContent=s.stageOnly?(s.sector.route||s.sector.title):'WWIII';
-      dom.resultStats.innerHTML='<div class="debrief">DEV MODE · NO RECORDS SAVED</div>'+
-        '<div class="stat"><span>Encounters shown</span><strong>'+s.reviewed.length+'</strong></div>'+
-        '<div class="stat"><span>Attacks shown</span><strong>'+moves+'</strong></div>';
-      dom.resultModal.hidden=false;
-      dom.btnContinue.hidden=true;
-      dom.btnResultLobby.focus();
-      return;
-    }
-    const lost=s.defeat==='nuclear';
-    dom.resultTitle.textContent=lost?'NUCLEAR STRIKE':s.victory ? 'MISSION CLEAR' : 'GAME OVER';
-    dom.resultLabel.textContent=s.personalBest?'NEW BEST TIME':s.victory?'CLEAR TIME':'FLIGHT TIME';
-    dom.resultTime.textContent=D.clock(s.elapsed,true);
-    const [headline,report,post]=window.IronGame.Crisis.ending(s.story);
-    const wrap=s.victory?'<section class="outcome" lang="ko"><b>'+headline+' &nbsp; / &nbsp; 증언 '+s.story.secured.length+' / 3</b><p>'+report+' '+post+'</p></section>':
-      '<section class="outcome" lang="ko"><b>'+orders[Math.max(0,(s.boundary||1)-1)][0].toUpperCase()+' / 증언 '+s.story.secured.length+' / 3</b><p>'+
-      (lost?'구조 선단과 연락이 끊겼습니다.':'호위대가 고립됐습니다.')+' 작전 화면에서 마지막 저장 지점부터 재개하세요.</p></section>';
-    dom.resultStats.innerHTML=wrap+'<div class="debrief">'+(s.victory?
-      (s.continues?'MISSION COMPLETE':s.misses?'ONE CREDIT CLEAR':'NO MISS CLEAR')+' &nbsp; · &nbsp; '+s.summary.rate+'% INTERCEPTED':
-      lost?'버지니아 핵미사일 발사 · 구조 선단 피격':'LANTERN &nbsp; / &nbsp; '+(s.location||s.sector?.title||s.map.zone))+'</div>'+sectorReport()+'<div class="flight-stats">'+[
-      ['Contacts resolved',s.defeated.length+(s.midKills||0)],['Intercepts',s.kills],['Parts destroyed',s.parts],
-      ['Critical hits',s.criticals],['Grazes',s.grazes],['Best chain',s.bestChain||0],['Skills used',s.uses],['Continues',s.continues],
-      ...(s.traces.length?[['Flight goals',s.traces.reduce((a,v)=>a+v.score,0)+' / '+s.traces.reduce((a,v)=>a+v.goal,0)],
-        ['Flight SP',s.traces.reduce((a,v)=>a+v.reward,0)]]:[])
-    ].map(([label,n])=>'<div class="stat"><span>'+label+'</span><strong>'+n+'</strong></div>').join('')+'</div>';
-    dom.resultModal.hidden=false;
-    dom.btnContinue.hidden=s.victory || lost;
-    (lost?dom.btnRetry:s.victory?dom.btnResultLobby:dom.btnContinue).focus();
-  }
-  function openBrief() {
-    dom.countryOptions.scrollTop=0;
-    dom.countryModal.hidden=false;
-    dom.lobby.inert=true;
-    dom.btnCloseCountry.focus();
-  }
-  function closeBrief() {
-    dom.countryModal.hidden=true;
-    dom.lobby.inert=false;
-    dom.btnMissions.focus();
-    applyUpdate();
-  }
-  function settings() {
-    for (const [el,key] of [[dom.titleVolume,'music'],[dom.musicLevel,'music'],[dom.sfxLevel,'sfx'],[dom.fxOpacity,'opacity'],
-      [dom.cinemaEnabled,'cutIns'],[dom.reducedEffects,'reducedEffects'],[dom.mute,'muted']]) {
-      const prop=typeof save[key]==='boolean'?'checked':'value';
-      el[prop]=save[key];
-      el.addEventListener('input',()=>{
-        save[key]=prop==='value' ? Number(el.value) : el.checked;
-        applyOptions(); write();
+    const job=loader=new AbortController();
+    dom.loading.hidden=false;dom.btnLoadBack.hidden=false;dom.btnLoadRetry.hidden=true;
+    set(dom.loadTitle,'LAUNCH');set(dom.loadStatus,'Loading flight systems');
+    const map=D.FLEETS.find(m=>m.code==='USA'),r=rounds[practice??0];
+    const chart=C.usRoute(Math.abs(save.sortie|0)%12,r.zone,map.sectors[r.zone],false,r.sky==='sky').chart;
+    try{
+      await Stages.preload(map,r.zone,chart,D.DEFAULT_SUIT,r.id,job.signal,(n,total)=>{
+        dom.loadBar.value=Math.round(n/total*100);
+        set(dom.loadPercent,dom.loadBar.value+'%');
       });
+    }catch(err){
+      if(job.signal.aborted)return;
+      loader=null;set(dom.loadStatus,'Art unavailable. Check your files.');
+      dom.btnLoadRetry.hidden=false;dom.btnLoadRetry.onclick=()=>launch(practice);
+      return;
+    }
+    if(job.signal.aborted)return;
+    loader=null;ready=0;keys.clear();last=null;drag=null;
+    s=C.start(save,{practice});
+    if(!s.practice){save.sortie=((Math.abs(save.sortie|0)%12)+1)%12;persist();}
+    dom.loading.hidden=true;dom.field.hidden=false;
+    A.startBgm();hud();Renderer.renderGame(s);
+    if(document.hidden)pause();
+  }
+  function pause(){
+    if(s.mode!=='playing')return;
+    s.mode='paused';A.stopBgm();keys.clear();drag=null;
+    sheet('PAUSED',dom.stats);
+    dom.stats.replaceChildren(table([['Flight',s.practice?'BOSS DRILL':s.difficulty.name],
+      ['Score',fmt(s.score)],['Time',D.clock(s.elapsed)],['Bosses',s.cleared],['Best chain',s.bestCombo]]));
+    set(dom.end,s.practice?'EXIT DRILL':'END RUN');
+  }
+  function resume(){
+    if(s.mode!=='paused')return;
+    ready=1;last=null;s.mode='playing';sheet();
+  }
+  function restartAudio(){
+    A.startBgm();
+    if(s.boss?.def.id==='usa_apache'&&!s.boss.dead)A.rotor(true);
+    if(s.phase==='approach' && s.waveSeed!=='usa_af1')A.approach(s.waveSeed,s.clock,s.entryRate);
+    if(s.phase==='flyby')A.flyby(s.clock,s.entryRate);
+    if(s.wreck)A.defeat(s.wreck.boss.def.id,s.wreck.age,s.pace);
+    if(s.falling&&!s.falling.def.joint)A.defeat(s.falling.def.id,s.clock,s.pace);
+  }
+  function result(retired=false){
+    A.stopBgm();keys.clear();drag=null;s.mode='result';
+    P.record(save,s);if(!s.practice)persist();
+    if(s.newBest)A.rankUp(9);
+    sheet(s.practice?(s.victory?'DRILL CLEAR':'DRILL OVER'):s.newBest?'NEW RECORD':retired?'RUN ENDED':'GAME OVER',dom.stats);
+    const points=document.createElement('h3');
+    points.textContent=fmt(s.score);
+    const record=s.practice?'Unranked':s.difficulty.name+(s.place?'  #'+s.place:'');
+    dom.stats.replaceChildren(points,table([['Flight',record],['Time',D.clock(s.elapsed,true)],['Bosses',s.cleared],['Kills',s.kills],['Grazes',s.grazes],['Best chain',s.bestCombo]]));
+  }
+  function hud(){
+    set(dom.score,fmt(s.score));set(dom.clock,D.clock(s.elapsed));
+    set(dom.bestLabel,s.practice?'DRILL':'BEST');
+    set(dom.best,s.practice?'UNRANKED':fmt(Math.max(best(),s.score)));
+    set(dom.wave,'L'+s.loop+'  •  '+String(s.round+1).padStart(2,'0')+'/'+rounds.length);
+    const progress=s.phase==='wave'?.5*Math.min(1,s.clock/s.waveLength):
+      s.boss?.parts?.length?1-.5*Math.max(0,s.boss.parts[3].hp/s.boss.parts[3].max):
+      s.phase==='down'||s.phase==='salvage'?1:.5;
+    fill(dom.rail,(s.round+progress)/rounds.length);
+    set(dom.combo,s.combo+' ×'+s.mult);fill(dom.combo,s.remain/Score.windowTime);
+    set(dom.power,s.power===s.suit.maxPower?'P MAX':'P '+s.power);
+    set(dom.sp,String(s.sp).padStart(3,'0'));fill(dom.meter,s.sp/D.SP_CAP);
+    set(dom.hearts,'♥'.repeat(s.lives)+'♡'.repeat(3-s.lives));
+    buttons.forEach((btn,i)=>{
+      const value=String(!!ready||!Abilities.ready(s,i));
+      if(btn.getAttribute('aria-disabled')!==value)btn.setAttribute('aria-disabled',value);
+    });
+    const cooldown=Math.ceil(s.cooldown);
+    set(dom.r.querySelector('span'),cooldown>0?cooldown+'s':40);
+    dom.q.classList.toggle('charged',!!s.reflected);
+    dom.bonus.hidden=!s.payout;
+    dom.bonus.style.bottom=s.player.y>D.HEIGHT*.76 && !D.reversed(s)?'28%':'10%';
+    if(s.payout){
+      set(dom.bonus,s.payout.title+'   +'+s.payout.value.toLocaleString('en-US'));
+      dom.bonus.style.opacity=Math.min(1,s.payout.life*4);
     }
   }
-  function menu() {
-    const note=document.querySelector('.source-note');
-    function sourceHint() {
-      note.textContent=window.navigator?.onLine===false?'Connect to the internet to download the source.':
-        editing?'Local edit · Auto-update off · Separate save':'Unzip and open edit.html to test changes.';
-    }
-    sourceHint();
-    window.addEventListener('online',sourceHint);
-    window.addEventListener('offline',sourceHint);
-    // Capture activation even on empty lobby space and on keyboard navigation.
-    // Do not decode the soundtrack on touch-down. Firefox can discard the
-    // following click if synthesis delays the touch-end event.
-    const prime=()=>{ if (s.mode==='lobby') A.unlock(); };
-    document.addEventListener('pointerup',e=>{
-      if (e.target.closest?.('.track,.country-picker')) prime();
-    },true);
-    dom.titleVolume.addEventListener('input',prime);
-    document.addEventListener('keydown',e=>{ if (!e.repeat) prime(); },true);
-    document.addEventListener('pointerover',e=>{
-      const b=e.target.closest('button:enabled, .source-zip');
-      if (b && e.pointerType==='mouse' && !b.contains(e.relatedTarget)) A.hover();
-    });
+  function fill(el,fraction){
+    const v=(100*T.clamp(fraction,0,1)).toFixed(1)+'%';
+    if(el.style.getPropertyValue('--fill')!==v)el.style.setProperty('--fill',v);
+  }
+  function cast(i){
+    if(!ready && s.mode==='playing' && Abilities.use(s,i))hud();
+  }
+  function direction(){
+    const key=(a,b)=>Number(keys.has(a)||keys.has(b));
+    return {x:key('ArrowRight','KeyD')-key('ArrowLeft','KeyA'),y:key('ArrowDown','KeyS')-Number(keys.has('ArrowUp')),
+      precision:key('ShiftLeft','ShiftRight')};
+  }
+  function controls(){
+    document.addEventListener('pointerdown',()=>A.unlock(),true);
     document.addEventListener('click',e=>{
-      if (!dom.btnStartGame.contains(e.target)) prime();
-      if (e.target.closest('button:enabled, .source-zip')) A.playUiClick();
+      if(e.target.closest('button:not(.tech)'))A.playUiClick();
     },true);
-    dom.btnEarth.addEventListener('click',()=>{
-      if(s.mode!=='lobby'||!deployable(pilot)||suspended)return;
-      clearInput();save.selectedSuit=pilot;write();
-      A.unlock();A.title(false);A.stopBgm();
-      s={mode:'earth'};dom.lobby.hidden=true;dom.earth.hidden=false;
-      window.IronGame.Earth.open(dom.earth,dom.earthCanvas,save,write,()=>{
-        dom.earth.hidden=true;
-        D.WIDTH=D.BASE_WIDTH;D.HEIGHT=D.BASE_HEIGHT;
-        clearInput();applyOptions();showLobby();
-      });
-    });
-    dom.btnPilotConfirm.addEventListener('click',()=>showStep(true));
-    dom.btnChangePilot.addEventListener('click',()=>showStep(false));
-    dom.loadBack.addEventListener('click',cancelLaunch);
-    dom.loadRetry.addEventListener('click',()=>{
-      if (!pendingLaunch || dom.loadRetry.hidden) return;
-      const {review,checkpoint,stageOnly,resume}=pendingLaunch;
-      pendingLaunch=null;
-      start(review,checkpoint,stageOnly,resume);
-    });
-    dom.btnStartGame.addEventListener('click',()=>start());
-    dom.btnRetry.addEventListener('click',()=>start(s.review,s.reviewStart,s.stageOnly,s.review || s.victory?0:Math.max(0,(s.boundary||1)-1)));
-    dom.btnMissions.addEventListener('click',openBrief);
-    dom.btnRain.addEventListener('click',()=>{
-      save.rain=save.rain!==true;
-      rainLabel(); write();
-    });
-    dom.btnCloseCountry.addEventListener('click',closeBrief);
-
-    for(const button of [dom.btnSpeed,dom.btnPauseSpeed,dom.btnReviewSpeed]) button.addEventListener('click',changeSpeed);
-    dom.btnReview.addEventListener('click',openReview);
-    dom.btnReviewPace.addEventListener('click',()=>{
-      const speeds=D.REVIEW_SPEEDS;
-      reviewSpeed=speeds[(speeds.indexOf(reviewSpeed)+1)%speeds.length];
-      dom.btnReviewPace.textContent=reviewSpeed+'×';
-      dom.btnReviewPace.setAttribute('aria-label','Review speed '+reviewSpeed+'×');
-    });
-    dom.patternPicker.addEventListener('click',e=>{
-      const button=e.target.closest('[data-pattern]');
-      if(button && Campaign.seekAttack(s,Number(button.dataset.pattern))) {
-        resume();hud();Renderer.renderGame(s);
-      }
-    });
-    dom.btnCloseReview.addEventListener('click',closeReview);
-    dom.btnReviewAll.addEventListener('click',()=>start(true));
-    dom.btnReviewStage.addEventListener('click',()=>start(true,stageStart(reviewStage),true));
-    [...dom.pauseBranch.children].forEach((button,i)=>button.addEventListener('click',()=>{
-      if (!s.review || s.mode!=='paused') return;
-      reviewStage=i;
-      start(true,stageStart(i),true);
-    }));
-    [...dom.reviewBranch.children].forEach((b,i)=>b.addEventListener('click',()=>checkpoints(i)));
-    [...dom.reviewParts.children].forEach((b,i)=>b.addEventListener('click',()=>start(true,stageStart(reviewStage)+i)));
-    dom.btnReviewPrev.addEventListener('click',()=>seek(-1));
-    dom.btnReviewNext.addEventListener('click',()=>seek(1));
-    dom.btnReviewReplay.addEventListener('click',()=>seek(0));
-    dom.btnContinue.addEventListener('click',()=>{
-      if (!Campaign.continueRun(s)) return;
-      dom.resultModal.hidden=true;
-      clearInput(); A.unlock(); A.startBgm(); A.playEvolution();
-      if (s.boss?.def.id==='usa_apache' && !s.boss.dead) A.rotor(true);
-      hud(); Renderer.renderGame(s);
-    });
-    dom.btnResultLobby.addEventListener('click',showLobby);
-    dom.btnPauseLobby.addEventListener('click',showLobby);
-    dom.btnPause.addEventListener('click',pause);
-    dom.btnResume.addEventListener('click',resume);
-    dom.btnSound.addEventListener('click',()=>{
-      save.muted=A.toggleMute(); dom.mute.checked=save.muted;
-      applyOptions(); write();
-      if (!save.muted) A.playUiClick();
-    });
-    dom.btnDifficulty.addEventListener('click',()=>{
-      const choices=Object.keys(D.DIFFICULTIES);
-      save.difficulty=choices[(choices.indexOf(save.difficulty)+1)%choices.length];
-      write(); showLobby(true);
-    });
-    window.addEventListener('resize',()=>{
-      if (s.mode==='lobby') {
-        pilotPicker.align(false);
-      } else if (!dom.battle.hidden) {
-        Renderer.resize(dom.gameCanvas,s);
-        if (s.player) Renderer.renderGame(s);
-      }
-    });
-    document.addEventListener('visibilitychange',()=>{ if (document.hidden) interrupt(); });
-    window.addEventListener('blur',interrupt);
-  }
-  function direction() {
-    const down=(a,b)=>Number(keys.has(a)||keys.has(b));
-    const up=keys.has('ArrowUp');
-    return {
-      x:down('KeyD','ArrowRight')-down('KeyA','ArrowLeft'),
-      y:down('KeyS','ArrowDown')-Number(up),
-      precision:!!down('ShiftLeft','ShiftRight')
+    document.addEventListener('pointerover',e=>{if(e.pointerType==='mouse'&&e.target.matches('button'))A.hover();});
+    dom.setup.onclick=()=>sheet('SETTINGS',dom.settings);
+    dom.guide.onclick=()=>sheet('HOW TO PLAY',dom.manual);
+    dom.scores.onclick=()=>{
+      const scores=save.arcade[save.difficulty];
+      const label=document.createElement('h3');label.textContent=save.difficulty.toUpperCase();
+      dom.ranking.replaceChildren(label,table(Array.from({length:5},(_,i)=>{
+        const r=scores[i];
+        return ['0'+(i+1)+'    '+(r?D.clock(r.time):''),r?fmt(r.score):'–'];
+      })));
+      sheet('HIGH SCORES',dom.ranking);
     };
-  }
-  function activate(i) {
-    if (s.mode!=='playing') return;
-    if (readyTime) return;
-    Abilities.use(s,i);
-    hud();
-  }
-  function action(code) {
-    if (s.mode!=='playing') return;
-    const actions=D.actions(s.suit);
-    const index=code==='Space' ? actions.length-1 : actions.findIndex(skill=>'Key'+skill.key===code);
-    if (index>=0) activate(index);
-  }
-  function controls() {
-    window.addEventListener('keydown',e=>{
-      if (s.mode==='earth' || e.ctrlKey || e.altKey || e.metaKey) return;
-      const code=e.code;
-      if (pendingLaunch) {
-        if (code==='Escape') cancelLaunch();
-        return;
-      }
-      if (!dom.reviewModal.hidden) {
-        if (code==='Escape') closeReview();
-        return;
-      }
-      if (!dom.countryModal.hidden) {
-        if (code==='Escape') closeBrief();
-        return;
-      }
-      if (s.mode==='lobby' && ['ArrowLeft','ArrowRight'].includes(code) && e.target!==dom.titleVolume) {
-        const mission=!dom.missionStep.hidden;
-        e.preventDefault();
-        if (!mission) pilotPicker.step(code==='ArrowLeft'?-1:1,true);
-        return;
-      }
-      if (s.mode==='lobby' && code==='Enter' && (e.target===document.body || dom.suitIndex.contains(e.target))) {
-        e.preventDefault();
-        if (!e.repeat) dom.missionStep.hidden ? dom.btnEarth.click() : start();
-        return;
-      }
-      if (s.mode==='lobby' && code==='Escape' && !dom.missionStep.hidden) {showStep(false);return;}
-      if (code==='Escape' || code==='KeyP') {
-        if (!e.repeat) s.mode==='paused' ? resume() : pause();
-        return;
-      }
-      if (s.mode!=='playing') return;
-      if (code.startsWith('Arrow') || code==='Space') e.preventDefault();
-      keys.add(code);
-      if (!e.repeat) action(code);
-    });
-    window.addEventListener('keyup',e=>keys.delete(e.code));
-    for (const [i,b] of [dom.btnSkill1,dom.btnSkill2,dom.btnSkill3,dom.btnUltimate].entries()) {
-      const trigger=()=>activate(b===dom.btnUltimate?D.actions(s.suit).length-1:i);
-      b.addEventListener('pointerdown',e=>{
-        if (e.button!==0 || b.disabled) return;
-        e.preventDefault(); A.playUiClick(); trigger();
-      });
-      b.addEventListener('click',e=>{ if (!e.detail && !b.hidden) trigger(); });
+    dom.sound.onclick=()=>{save.muted=!save.muted;A.setMuted(save.muted);sound();persist();};
+    dom.prev.onclick=()=>choose(-1);dom.next.onclick=()=>choose(1);
+    for(const [id,key] of Object.entries({music:'music',sfx:'sfx',opacity:'opacity',intros:'cutIns',reduced:'reducedEffects'})){
+      const input=dom[id],toggle=input.type==='checkbox';
+      if(toggle)input.checked=save[key];else input.value=save[key];
+      input.oninput=()=>{
+        save[key]=toggle?input.checked:+input.value;
+        A.levels(save.music,save.sfx);persist();
+      };
     }
-    const area=dom.battle;
-    area.addEventListener('pointerdown',e=>{
-      if (s.mode!=='playing' || drag || e.button!==0 || e.target.closest('button')) return;
+    dom.practice.onclick=()=>{select(0);sheet('BOSS DRILL',dom.drill);};
+    dom.before.onclick=()=>select(-1);dom.after.onclick=()=>select(1);
+    dom.train.onclick=()=>launch(training);
+    dom.launch.onclick=()=>launch();
+    dom.close.onclick=()=>s.mode==='result'?menu():(sheet(),applyUpdate());
+    dom.pause.onclick=pause;dom.resume.onclick=resume;
+    dom.end.onclick=()=>s.practice?menu():result(true);
+    dom.retry.onclick=()=>launch(s.practice?training:null);
+    dom.btnLoadBack.onclick=menu;
+    const area=dom.gameCanvas.parentElement;
+    area.onpointerdown=e=>{
+      if(drag||ready||s.mode!=='playing'||e.button!==0)return;
       const rect=dom.gameCanvas.getBoundingClientRect();
-      drag={id:e.pointerId,x:e.clientX,y:e.clientY,sx:D.WIDTH/rect.width,sy:D.HEIGHT/rect.height};
+      drag={id:e.pointerId,x:e.clientX,y:e.clientY,scale:D.TRACKING/Math.min(rect.width/D.WIDTH,rect.height/D.HEIGHT)};
       area.setPointerCapture(e.pointerId);
+    };
+    area.onpointermove=e=>{
+      if(!drag||e.pointerId!==drag.id||ready)return;
+      T.move(s,(e.clientX-drag.x)*drag.scale,(e.clientY-drag.y)*drag.scale);
+      drag.x=e.clientX;drag.y=e.clientY;
+    };
+    area.onpointerup=area.onpointercancel=area.onlostpointercapture=e=>{if(e.pointerId===drag?.id)drag=null;};
+    buttons.forEach((b,i)=>{
+      b.onpointerdown=e=>{e.preventDefault();cast(i);};
+      b.onclick=e=>{if(!e.detail)cast(i);};
     });
-    area.addEventListener('pointermove',e=>{
-      if (!drag || drag.id!==e.pointerId) return;
-      if (readyTime) {drag.x=e.clientX;drag.y=e.clientY;return;}
-      T.move(s,(e.clientX-drag.x)*drag.sx*D.TRACKING,(e.clientY-drag.y)*drag.sy*D.TRACKING);
-      drag.x=e.clientX; drag.y=e.clientY;
-    });
-    for (const event of ['pointerup','pointercancel','lostpointercapture']) {
-      area.addEventListener(event,e=>{ if (drag?.id===e.pointerId) drag=null; });
-    }
-  }
-
-  function mainLoop(now) {
-    if (s.mode==='earth') window.IronGame.Earth.tick(now);
-    if (suspended) return;
-    if (s.mode==='lobby' && !dom.globe.hidden) Globe.tick(now);
-    if (s.mode==='lobby' && !dom.pilotStep.hidden && !document.hidden && !save.reducedEffects) {
-      if (!titleAt) titleAt=now;
-      if (now-titleAt>=8000) { background(false,true); titleAt=now; }
-    }
-    if (s.mode==='playing') {
-      const dt=last===null ? 1/60 : T.clamp((now-last)/1000,0,.1);
-      last=now;
-      if (readyTime) {
-        readyTime=Math.max(0,readyTime-dt);
-        if (readyTime) {
-          Renderer.renderGame(s);
-          Renderer.readySignal(s,readyTime);
-          requestAnimationFrame(mainLoop);
-          return;
-        }
-        restartAudio();
-        hud();
+    document.addEventListener('keydown',e=>{
+      if(suspended||e.ctrlKey||e.metaKey||e.altKey)return;
+      const k=e.code;
+      if(k==='Escape'&&!e.repeat){
+        if(s.mode==='paused')resume();else if(s.mode==='playing')pause();else if(s.mode==='lobby'){sheet();applyUpdate();}
+        return;
       }
-      Campaign.advance(s,dt,direction());
-      // Follow the rendered column, independent of damage ticks and game speed.
-      A.guidedBeam(s.mode==='playing' && s.ray ? s.power : 0, !!s.ray?.port);
-      hud();
+      if(s.mode!=='playing'){
+        if(k==='Enter' && !e.repeat && !e.target.closest?.('button,input,a')){
+          if(safeLobby())launch();else if(s.mode==='paused')resume();else if(s.mode==='result')dom.retry.click();
+        }
+        return;
+      }
+      if(!/^(Key[QWERASDF]|Arrow\w+|Shift\w+|Space|Enter)$/.test(k))return;
+      e.preventDefault();
+      if(!e.repeat){
+        const i=['KeyQ','KeyW','KeyE','KeyR'].indexOf(k);
+        if(i>=0 || k==='Space' || k==='KeyF')cast(k==='Space'?3:k==='KeyF'?1:i);
+        keys.add(k);
+      }
+    });
+    document.addEventListener('keyup',e=>keys.delete(e.code));
+    window.addEventListener('blur',pause);
+    document.addEventListener('visibilitychange',()=>{if(document.hidden)pause();});
+  }
+  function mainLoop(now){
+    if(suspended)return;
+    if(s.mode==='playing'){
+      const dt=last===null?1/60:T.clamp((now-last)/1000,0,.1);
+      last=now;
+      if(ready){
+        ready=Math.max(0,ready-dt);
+        if(!ready)restartAudio();
+      }else C.advance(s,dt,direction());
+      A.guidedBeam(s.mode==='playing'&&s.ray?s.power:0,!!s.ray?.port);
       Renderer.renderGame(s);
-      if (s.mode==='result') result();
-      else if (!s.review && s.boundary && s.boundary!==s.recordedBoundary) bank();
-      else if (savedStage!==s.settlements || s.splits?.at(-1)?.recorded===false) bank();
+      if(ready)Renderer.readySignal(s,ready);
+      hud();
+      if(s.mode==='result')result();
     }
     requestAnimationFrame(mainLoop);
   }
-  // Hosted pages check their own release marker. Do not evict a live
-  // run, a review, a dialog or an in-memory save if storage was denied.
   let available=null, checking=false, suspended=false, install=null;
   function safeLobby() {
     return s.mode==='lobby' && !document.hidden && !blocked &&
-      dom.countryModal.hidden && dom.reviewModal.hidden;
+      dom.sheet.hidden;
   }
   function applyUpdate() {
     if (install) install();
@@ -1026,12 +365,10 @@ window.IronGame.Game = (function ({Data:D, Progression:P, Stages, Selection, Glo
     finally { checking=false; }
   }
   cacheDomElements();
-  load();
-  Renderer.init(dom.gameCanvas);
-  setupRoster(); settings(); menu(); controls();
-  showLobby();
-  if (dom.loading.dataset.failed) dom.lobby.inert=true;
-  else dom.loadRetry.hidden=dom.loading.hidden=true;
+  load();Renderer.init(dom.gameCanvas);controls();
+  dom.rail.style.setProperty('--unit',100/rounds.length+'%');
+  set(dom.version,'v'+D.META.version+(editing?' · Local edit':''));
+  menu();
   if (editing) {
     document.title=D.META.title+' · Local edit';
   } else if (window.location?.protocol==='file:' && !blocked) {

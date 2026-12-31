@@ -44,7 +44,7 @@ window.IronGame.Orbital=(function({Data:D,Tactics:T,Audio:A}) {
     const duration=27;
     return {next,origin:f?.orbit || (s.sortie%3===1?'usa_zone03':'usa_orbit'),
       duration,time:duel?duration:0,age:duel?duration:0,cursor:duel?events.length:0,
-      mirror:s.review?s.sortie%2:Math.random()<.5};
+      mirror:s.rand()<.5};
   }
   // A live link is a segment between two moving lenses, not a line across
   // the whole playfield. A wing beam pivots with its socket until it dies.

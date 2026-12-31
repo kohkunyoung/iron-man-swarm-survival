@@ -20,7 +20,7 @@ def verify(browser,html):
         global_list=base['files'].copy()
         data={file:(root/file).read_bytes().replace(base['version'].encode(),v.encode())
               for file in ['index.html','js/data.js']}
-        data['art/title.webp']=(root/'art/world/orbit.webp').read_bytes()
+        data['art/title-a.webp']=(root/'art/title-b.webp').read_bytes()
         for name,body in data.items():
             global_list[name]=hashlib.sha256(body).hexdigest()
         data['release.json']=json.dumps({'version':v,'files':global_list}).encode()
@@ -36,62 +36,48 @@ def verify(browser,html):
         route.fulfill(body=body,content_type='text/plain',headers={'Access-Control-Allow-Origin':'*'})
     page.route(origin+'**',respond)
     page.goto(html.resolve().as_uri(),timeout=65000)
-    assert page.locator('a.source-zip').is_visible()
-    print(browser.browser_type.name,html.name,page.evaluate('[location.protocol,window.IronGame?.Data?.META.version,!!window.indexedDB,document.querySelector("#save-notice")?.hidden]'), flush=True)
-    page.wait_for_timeout(700)
+    assert page.locator('#settings a').count()==1
+    print(browser.browser_type.name,html.name,page.evaluate('[location.protocol,window.IronGame?.Data?.META.version,!!window.indexedDB,document.querySelector("#save-notice")?.hidden]'),flush=True)
+    page.wait_for_timeout(1100)
     assert 'js/data.js' in requests and not page.frames[1:],(requests,errors)
-    for i in range(4):
-        page.tap('#pilot-next')
-    for pilot in ['akainu','aokiji']:
-        page.tap('#pilot-next')
-        card=page.locator(f'.card[data-pilot="{pilot}"][aria-pressed="true"]')
-        assert card.locator('.seal').inner_text()=='SOON'
-        assert card.locator('img').evaluate('async img=>{await img.decode();return img.naturalWidth>0}')
-        assert page.locator('#btn-earth').is_disabled()
-        assert page.locator('#btn-pilot-confirm').is_disabled()
-        card.focus()
-        page.keyboard.press('Enter')
-        assert page.locator('#mission-step').is_hidden()
-    for i in range(6):
-        page.tap('#pilot-prev')
-    page.tap('#btn-pilot-confirm')
-    page.tap('#btn-start-game')
-    page.wait_for_function("IronGame.Game.getState().mode==='playing' && document.querySelector('#loading').hidden",timeout=19000)
+    page.tap('#launch')
+    play="IronGame.Game.getState().mode==='playing' && document.querySelector('#loading').hidden"
+    page.wait_for_function(play,timeout=19000)
     bad=False
     requests.clear()
     online="window.dispatchEvent(new Event('online'))"
     page.evaluate(online)
-    page.wait_for_timeout(700)
+    page.wait_for_timeout(1100)
     assert set(requests)==set(files) and not page.frames[1:],(requests,errors)
-    page.tap('#btn-pause')
+    page.tap('#pause')
     assert page.evaluate('IronGame.Game.getState().mode')=='paused'
-    page.tap('#btn-pause-lobby')
+    page.tap('#end')
+    assert not page.frames[1:]
+    page.tap('#close')
     def check(v):
         page.wait_for_function("""v=>{const f=document.querySelector('iframe');
           return f?.style.visibility==='visible' && f.contentWindow.IronGame?.Data.META.version===v}""",arg=v)
         new=page.frames[-1]
-        new.wait_for_function("document.querySelector('.sky img.visible')?.naturalWidth>0")
-        assert new.locator('a.source-zip').is_visible()
-        assert new.evaluate("IronGame.Game.getState().mode==='lobby' && !!IronGame.Stages.hull('title') && IronGame.Stages.hull('title').src.startsWith('blob:')")
-        assert new.evaluate("JSON.parse(localStorage.getItem('ironman_swarm_save_v1')).selectedStage===1")
+        new.wait_for_function("document.querySelector('.poster')?.naturalWidth>0")
+        assert new.locator('#launch').is_visible()
+        assert new.evaluate("IronGame.Game.safeLobby() && IronGame.Stages.paths.titleA.startsWith('blob:')")
+        assert new.evaluate("JSON.parse(localStorage.getItem('ironman_swarm_save_v1')).sortie===1")
         return new
     new=check('98.0.1')
-    new.tap('#btn-pilot-confirm')
-    new.tap('#btn-missions')
-    assert 'LANTERN' in new.locator('#country-options').inner_text()
+    new.tap('#guide')
     files=release('98.0.2')
     requests.clear()
     page.evaluate(online)
-    page.wait_for_timeout(600)
-    assert 'art/title.webp' not in requests,requests
+    page.wait_for_timeout(1000)
+    assert 'art/title-a.webp' not in requests,requests
     assert new.evaluate("IronGame.Data.META.version==='98.0.1'")
-    new.tap('#btn-close-country')
+    new.tap('#close')
     new=check('98.0.2')
-    new.tap('#btn-pilot-confirm')
-    new.tap('#btn-start-game')
-    new.wait_for_function("IronGame.Game.getState().mode==='playing' && document.querySelector('#loading').hidden",timeout=19000)
+    new.tap('#launch')
+    new.wait_for_function(play,timeout=19000)
     new.wait_for_function("!!IronGame.Stages.hull('usa_apache')")
-    assert new.evaluate("IronGame.Game.getState().map.code==='USA'")
+    assert new.evaluate("IronGame.Game.getState().round===0")
+    new.tap('#pause')
     if browser.browser_type.name=='webkit':
         # Playwright's WebKit network emulation blocks file: navigation too.
         page.add_init_script("Object.defineProperty(navigator, 'onLine', {get:()=>false})")
@@ -99,18 +85,14 @@ def verify(browser,html):
         page.context.set_offline(True)
     requests.clear()
     page.reload(timeout=65000)
-    cached=check('98.0.2')
-    cached.tap('#btn-earth')
-    cached.tap('[data-do="launch"]',timeout=35000)
-    cached.wait_for_function("IronGame.Earth.state().film?.line?.cue==='mira.dust1'",timeout=22000)
-    assert cached.evaluate("IronGame.Earth.state().film.line.words.includes('아홉 도시') && !('say' in IronGame.EarthSound)")
-    cached.tap('[data-do="skip"]')
-    cached.tap('[data-do="fly"]')
-    cached.wait_for_function("IronGame.Earth.state().flight?.time>.3")
-    assert cached.evaluate("IronGame.Earth.state().node.id==='tram'")
+    page.wait_for_function("document.querySelector('iframe')?.style.visibility==='visible'")
+    cached=page.frames[-1]
+    assert cached.evaluate("IronGame.Data.META.version==='98.0.2'")
+    cached.tap('#launch')
+    cached.wait_for_function(play)
     assert not requests,requests
     assert not errors,errors
-    print('Corrupt file rejected, battle and briefing deferred, two upgrades, image, USA, save, offline Korean captions and tram OK',flush=True)
+    print('Corrupt file rejected, battle and menu deferred, two upgrades, image, scores and offline play OK',flush=True)
     page.close()
 
 if __name__=='__main__':

@@ -619,7 +619,7 @@ window.IronGame = window.IronGame || {};
     const buffer=decoded.get(key);
     if (!buffer) { loadMusic(key);return; }
     decoded.delete(key);decoded.set(key,buffer);
-    stopTrack(.14);
+    stopTrack(.22);
     const track=ctx.createBufferSource(),bus=ctx.createGain();
     track.buffer=buffer;track.loop=true;
     track.connect(bus);bus.connect(bgmGain);bus.gain.value=0;
@@ -627,14 +627,14 @@ window.IronGame = window.IronGame || {};
     const now=ctx.currentTime,offset=(offsets.get(key)||0)%buffer.duration;
     track.start(now,offset);
     sectorTrack={key,track,bus,origin:now-offset};
-    mix(bus,key==='ARMY'?1.15:key==='crisis'||key==='abyss'?1.07:1,.11);
+    mix(bus,key==='ARMY'?1.15:key==='crisis'||key==='abyss'?1.07:1,.22);
   }
 
   function stopApproach() {
     if (arrivalSound) { arrivalSound.stop(); arrivalSound.disconnect(); arrivalSound=null; }
   }
-  function approach(id,offset,pace=1,cinema=false) {
-    if (!ctx || !unlocked || (!bgmActive && !cinema)) return;
+  function approach(id,offset,pace=1) {
+    if (!ctx || !unlocked || !bgmActive) return;
     if (id==='usa_apache') {
       // The loop continues into combat. Pause/resume restores the approach pitch.
       rotor(true);
@@ -655,8 +655,7 @@ window.IronGame = window.IronGame || {};
       stopApproach();
       const cue=(at,key,gain,pitch)=>{
         const t=at-offset;
-        const trim=cinema && at<11.7?(at>=10.9?.27:.64):1;
-        foley(key,gain*trim,pitch*pace,Math.max(0,t/pace),Math.max(0,-t*pitch),'approach');
+        foley(key,gain,pitch*pace,Math.max(0,t/pace),Math.max(0,-t*pitch),'approach');
       };
       cue(0,'gust',.47,.59);
       for (const [i,t] of [1.84,2.96,4.08].entries()) {
@@ -683,10 +682,8 @@ window.IronGame = window.IronGame || {};
         cue(t+.058,'steel',hard?.22:.11,1.49);
         if(hard)cue(t,'depth',.27,.77);
       }
-      if(cinema){
-        cue(10.01,'plate',.32,.91);cue(10.085,'steel',.22,1.17);
-        for(let j=0;j<6;j++)cue(10.9+j*.091,'skin',.12+.05*(j%2),1.8-j*.1);
-      }
+      cue(10.01,'plate',.32,.91);cue(10.085,'steel',.22,1.17);
+      for(let j=0;j<5;j++)cue(10.9+j*.106,'skin',.07+.04*(j%2),1.8-j*.1);
       cue(11.89,'beam',.49,1.08);cue(12.32,'gust',.51,.46);
       cue(12.74,'crush',.54,.68);
       cue(12.83,'burst',.38,.69);cue(13.32,'beam',.22,.47);
@@ -1430,49 +1427,8 @@ window.IronGame = window.IronGame || {};
     }
   }
 
-  function strike(cue,pace=1) {
-    if (!canPlay('strike-'+cue,0)) return;
-    const k=1/pace;
-    if (cue==='warn' || cue==='alarm' || cue==='critical') {
-      // A rising klaxon with a lower, slightly detuned horn under each pulse.
-      const pitch=cue==='warn'?620:cue==='alarm'?755:915;
-      const duration=(cue==='critical'?.16:.3)*k;
-      playTone('triangle',pitch,pitch*1.24,duration,.32,0);
-      playTone('sine',pitch*.51,pitch*.62,duration,.22,0);
-      playTone('sine',pitch*1.27,pitch*1.21,duration*.61,.19,duration*.29);
-    } else if (cue==='launch') {
-      playTone('triangle',950,1440,.78*k,.24,0);
-      foley('spray',.53,1.16*pace);
-      playNoise(.86*k,.27,'bandpass',240,2300,.03*k);
-      playTone('sine',48,208,.54*k,.35,0);
-    } else if (cue==='dive') {
-      playTone('triangle',1170,456,1.02*k,.23,0);
-      foley('depth',.56,1.09*pace);
-      playTone('sine',581,97,.74*k,.23,.02*k);
-    } else if (cue==='fall') {
-      playNoise(.65*k,.23,'highpass',2900,70,0);
-      playTone('triangle',1710,92,.65*k,.14,0);
-    } else if (cue==='blast') {
-      foley('burst',.82,.73*pace);
-      foley('depth',.72,.62*pace,.11*k);
-      playNoise(1.65*k,.43,'lowpass',2970,40,.05*k);
-      playTone('sine',110,28,2.35*k,.59,0);
-    } else if (cue==='surf') {
-      foley('spray',.42,.67*pace);
-      foley('depth',.46,.53*pace,.28*k);
-      playNoise(2.64*k,.29,'lowpass',1450,82,.04*k);
-      playTone('sine',52,29,2.62*k,.29,0);
-    } else {
-      foley('gust',.39,.65*pace);
-      playNoise(1.62*k,.28,'bandpass',460,47,0);
-      playTone('sine',1840,1345,1.48*k,.041,0);
-    }
-  }
-
   window.IronGame.Audio = {
-    // Both campaigns share the gesture-unlocked context, level controls and limiter.
-    filmBus:()=>ctx && ({ctx,masterGain,sfxGain,playNoise,playTone,foley,silence}),
-    overdrive, strike, breach, identify, scroll,
+    overdrive, breach, identify, scroll,
     critical() {
       if (!canPlay('critical',157)) return;
       playNoise(.053,.12,'highpass',1450,7200,0);
@@ -1483,6 +1439,11 @@ window.IronGame = window.IronGame || {};
     setSector: setSector, approach: approach,
     flyby: flyby, stopFlyby: stopFlyby,
     levels: levels, graze: graze,
+    rankUp(n) {
+      if(!canPlay('rank',225))return;
+      playTone('triangle',380+55*n,805+65*n,.13,.08,0);
+      playTone('sine',790+55*n,1380+55*n,.16,.072,.07);
+    },
     power: function () { sample('power', 0.98); },
     unlock: unlock,
     setMuted: setMuted,

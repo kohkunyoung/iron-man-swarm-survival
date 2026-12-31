@@ -3,10 +3,10 @@
 // Offline authoring only. ImageMagick is never required by the game.
 const fs=require('node:fs'), cp=require('node:child_process');
 global.window=global;
-require('../js/data.js');require('../js/missions.js');
+require('../js/data.js');require('../js/fleet.js');require('../js/director.js');
 const D=IronGame.Data, file='js/arsenal.js';
 let code=fs.readFileSync(file,'utf8');
-for(const id of D.CHAPTERS.find(ch=>ch.code==='USA').sectors.flatMap(D.encounters)) {
+for(const id of IronGame.Director.rounds.map(r=>r.id)) {
   const key=id==='usa_fury'?id:D.BOSSES[id].hull;
   if(key==='usa_x37b') continue;
   const a=cp.execFileSync('convert',['art/'+key+'.webp','-alpha','extract','-filter','Box','-resize','32x32!','-depth','8','gray:-']);

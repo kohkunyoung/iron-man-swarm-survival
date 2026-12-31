@@ -80,14 +80,14 @@ window.IronGame.Formations=(function({Data:D,Tactics:T}) {
         s.routeOrder=routes.slice();
         // Carry the nation's signature into each sortie. Shuffle only the
         // follow-up passes, preserving all three in a cycle.
-        if (!s.review && Math.random()<.5) s.routeOrder=[routes[0],routes[2],routes[1]];
+        if (s.rand()<.5) s.routeOrder=[routes[0],routes[2],routes[1]];
       }
       const route=s.routeOrder[(k+s.encounter)%3];
-      const tempo=profile.rate*(s.review?1:.94+Math.random()*.12);
+      const tempo=profile.rate*(.94+s.rand()*.12);
       const formation={route,shot:profile.shot,count:5,kills:0,prize:group%2?'SP':'P'};
-      const lead=(s.review?0:Math.random()-.5)*.26+1.09;
+      const lead=(s.rand()-.5)*.26+1.09;
       const W=D.WIDTH,span=Math.min(710,W-22),step=s.threat;
-      const gunner=s.review?1+group%2:Math.random()<.5?1:2;
+      const gunner=s.rand()<.5?1:2;
       for(let n=0;n<5;n++){
         const offset=n-2;
         const gap=route==='wall'?0:route==='wheel'?46+sin(n*2*PI/5)*41:

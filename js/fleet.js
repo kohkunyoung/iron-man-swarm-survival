@@ -217,12 +217,12 @@
   // Use the matching escort set on each side of the transition.
   const crossings={ISR:[3],POL:[3],UKR:[1,3]};
   let serial=0;
-  function mission(code,country,region,stars,units,...sectors) {
+  function register(code,country,region,stars,units,...sectors) {
     const art=code.toLowerCase(), us=code==='USA';
     const map={code,country,region,stars,art,units,zone:sectors[0][0],name:code+' '+country,
       speed:us?104:88+stars*5,bosses:[],sectors:[]};
     if (!us) [map.gunName,map.gunHull]=artillery[code];
-    D.CHAPTERS.push(map);
+    D.FLEETS.push(map);
     sectors.forEach(([name,escorts,mid,main],i)=>{
       function build([label,hull,pattern,ref,hp],isMid) {
         const id=ref || oldArt[hull] || art+'_'+['army','navy','air','final'][i]+(isMid?'_mid':'');
@@ -231,7 +231,7 @@
         const special=us && !['usa_raptor','p0'].includes(hull);
         const def=D.BOSSES[id]={id,name:label,hull,pattern,kind,medium,index:serial++,branch:i,mid:isMid,
           hp:baseHP*D.BOSS_SCALE,arms:arms[pattern],country:code,world:!special && pattern!=='emals'};
-        if (!kind || !def.arms) throw Error('Invalid mission data for '+id);
+        if (!kind || !def.arms) throw Error('Invalid weapon data for '+id);
         return id;
       }
       const midboss=build(mid,true), boss=build(main,false);
@@ -252,265 +252,251 @@
     });
   }
 
-  mission('KOR','South Korea','Asia',4,'K21 · K30 Biho · Chamsuri · FA-50',
+  register('KOR','South Korea','Asia',4,'K21 · K30 Biho · Chamsuri · FA-50',
     ['Taebaek Pass','a5 d12 r1',['K239 Chunmoo','a8','salvo'],['K9 Thunder','d0','hammer']],
     ['Yellow Sea','f0 f2 r2',['PKG Yoon Youngha','v8_15','rake'],['ROKS Jeongjo the Great','v12_9','aegis','kor_aegis',13800]],
     ['Southern Islands','j14 j0 j11',['FA-50 Fighting Eagle','j14','hunt'],['KF-21 Boramae','j11','helix']],
     ['Geoje Trials','f11 r12 j11',['KSS-III Batch II','n0','surf'],['KDDX Destroyer','n4','barrage']]);
-  mission('USA','United States','Americas',5,'Bradley · Stryker · F-35C · F/A-18E · F-16C · F-117 Nighthawk · XQ-58A',
+  register('USA','United States','Americas',5,'Bradley · Stryker · F-35C · F/A-18E · F-16C · F-117 Nighthawk · XQ-58A',
     ['Kyushu Range','a5 a7 w8',['AH-64D Apache Longbow','usa_apache','longbow','usa_apache'],['M1A2 Abrams SEPv3','usa_abrams','cannon','usa_abrams',11000]],
     ['Sasebo Roads','f6 j1 j3',['Virginia-class Submarine','usa_sub','virginia','usa_sub',8000],['USS Gerald R. Ford','usa_ford','carrier','usa_ford',14500]],
     ['Kuril Approach','j0 r14 w0',['F-22A Raptor','usa_raptor','hunt','usa_raptor_mid',12500],['B-21 Raider','usa_raider','pincer','usa_raider',17000]],
     ['Stratosphere','w0 r14 p0',['FQ-44 Fury','p0','escort','usa_fury',9400],['F-47','usa_f47','sentinel','usa_f47',20500]]);
-  mission('JPN','Japan','Asia',4,'Type 16 · Mogami · F-2A · P-3C',
+  register('JPN','Japan','Asia',4,'Type 16 · Mogami · F-2A · P-3C',
     ['Yoshino Gorge','a7 a5 r3',['Type 16 MCV','v2_5','rake'],['Type 10','a3','barrage']],
     ['Tokyo Bay','f4 f0 r2',['JS Maya','v11_14','aegis'],['JS Izumo','v6_7','escort','jpn_izumo']],
     ['Fuji Approach','w6 j12 r6',['F-2A','w6','hounds'],['F-15J Eagle','j12','hunt']],
     ['Pacific Test Range','f11 f4 j3',['Aegis System Equipped Vessel','v12_8','salvo','jpn_asev',13800],['GCAP Fighter','p1','veil']]);
-  mission('CHN','China','Asia',5,'ZBL-08 · Type 055 · J-10C · J-15',
+  register('CHN','China','Asia',5,'ZBL-08 · Type 055 · J-10C · J-15',
     ['Loess Plateau','cnArmor cnBattery cnRotor cnLight',['Z-10','v13_0','hounds'],['HQ-9 Battery','v5_8','aegis']],
     ['South China Sea','cn022 cn055 cnDeck',['Type 076 Sichuan','v6_0','escort','chn_sichuan'],['Type 003 Fujian','chn_fujian','emals',null,15700]],
     ['Shanghai Skyline','cnLight cnTwin cnDeck',['H-6K','v14_12','carpet'],['J-20 Mighty Dragon','w1','veil','chn_j20']],
     ['Crimson Ceiling','cnTwin w15 p2',['Shenyang J-XDS','p2','hunt'],['Chengdu J-36','p3','helix']]);
-  mission('RUS','Russia','Europe',4,'BTR-82 · Su-30 · MiG-29 · Mi-24',
+  register('RUS','Russia','Europe',4,'BTR-82 · Su-30 · MiG-29 · Mi-24',
     ['Siberian Line','a1 a5 r0',['Mi-28 Havoc','r0','hounds'],['Armored Train','d15','siege']],
     ['Kara Sea','f8 f2 r2',['Kilo-class Submarine','v6_14','surf'],['Admiral Nakhimov','v12_15','barrage','rus_nakhimov']],
     ['Polar Lights','j9 j2 r5',['MiG-31 Foxhound','v15_10','hunt'],['Tu-160','r4','carpet']],
     ['Northern Trials','j8 w15 j2',['Su-75 Checkmate','p4','rake'],['Tupolev PAK DA','p5','veil']]);
-  mission('EUR','European Union','Europe',4.5,'Boxer · FREMM · Typhoon · Rafale',
+  register('EUR','European Union','Europe',4.5,'Boxer · FREMM · Typhoon · Rafale',
     ['Alpine Pass','a7 d5 r1',['Puma IFV','v2_0','rake'],['IRIS-T SLM','v5_9','aegis']],
     ['Strait of Sicily','f2 f4 r2',['FREMM Frigate','v9_12','surf'],['Horizon Destroyer','v12_13','hounds']],
     ['Alpine Divide','j6 j4 r13',['nEUROn','v14_4','veil'],['Eurofighter Typhoon','j6','hunt']],
     ['Offshore Trials','r13 f11 j4',['Eurodrone','v14_8','relay'],['European Patrol Corvette','v11_1','squall']]);
-  mission('ISR','Israel','Asia',3.5,'Namer · Harop · Sa’ar 5 · F-16I',
+  register('ISR','Israel','Asia',3.5,'Namer · Harop · Sa’ar 5 · F-16I',
     ['Negev Corridor','a5 d7 r14',['Merkava Mk 4','d7','hammer'],['Iron Dome','d13','aegis']],
     ['Haifa Channel','f0 f2 r2',['Sa’ar 5','v9_0','salvo'],['Sa’ar 6 Corvette','v12_7','rake','isr_saar']],
     ['Dead Sea Rift','r12 j0 j3',['Heron TP','r12','escort'],['F-35I Adir','j3','veil']],
     ['Desert Proving Ground','r14 d13 f2',['Reshef Corvette','v9_13','hounds'],['Arrow 4 Battery','v5_12','helix']]);
-  mission('IND','India','Asia',4.5,'BMP-2 · Dhruv · MiG-29K · Jaguar',
+  register('IND','India','Asia',4.5,'BMP-2 · Dhruv · MiG-29K · Jaguar',
     ['Himalayan Line','a5 a8 r1',['LCH Prachand','v13_1','hunt'],['Pinaka','v4_12','siege']],
     ['Mumbai Harbor','f1 f4 j9',['INS Kolkata','v11_15','hounds'],['INS Vikrant','v6_2','escort']],
     ['Deccan Plateau','j9 j5 j2',['Su-30MKI','j2','rake'],['HAL Tejas','v16_2','helix']],
     ['High Range','r14 p6 j5',['Ghatak UCAV','p6','veil'],['AMCA','p7','barrage']]);
-  mission('GBR','United Kingdom','Europe',4,'Warrior · Wildcat · Hawk · Typhoon',
+  register('GBR','United Kingdom','Europe',4,'Warrior · Wildcat · Hawk · Typhoon',
     ['Salisbury Plain','a5 d6 r1',['AS90','v3_13','hammer'],['Challenger 2','d6','siege']],
     ['Portsmouth','f0 f4 r2',['HMS Daring','v12_0','aegis'],['HMS Queen Elizabeth','f14','escort']],
     ['Thames Crossing','w12 j6 j3',['Hawk T2','v17_4','relay'],['Typhoon FGR4','v16_4','hounds']],
     ['Clyde Deep','r2 f8 j3',['Type 26 Glasgow','n7','surf'],['Dreadnought','n2','squall']]);
-  mission('TUR','Türkiye','Asia',3.5,'Cobra · Anka · ULAQ · F-16',
+  register('TUR','Türkiye','Asia',3.5,'Cobra · Anka · ULAQ · F-16',
     ['Cappadocia','a7 d1 r12',['T129 ATAK','v13_2','hounds'],['Altay','a2','hammer']],
     ['Bosphorus','f11 f2 r12',['TCG Istanbul','v9_14','rake'],['TCG Anadolu','v6_3','escort']],
     ['Black Sea Cloudbank','r12 j0 w5',['Bayraktar Akinci','v14_9','carpet'],['F-16 Block 50','j0','hunt']],
     ['Anatolian Flight Lab','r12 p8 j0',['Kizilelma Supersonic','p8','helix'],['KAAN','p9','veil']]);
-  mission('AUS','Australia','Oceania',3.5,'ASLAV · Tiger · F/A-18F · EA-18G',
+  register('AUS','Australia','Oceania',3.5,'ASLAV · Tiger · F/A-18F · EA-18G',
     ['Red Center','a7 a2 r1',['Boxer CRV','v2_6','relay'],['NASAMS','v5_10','aegis']],
     ['Sydney Heads','f0 f4 r2',['Collins Submarine','v6_15','surf'],['HMAS Hobart','v12_1','salvo']],
     ['Coral Sea','j1 j3 r9',['EA-18G Growler','j1','rake'],['E-7A Wedgetail','v13_13','escort']],
     ['Western Shelf','w15 f8 j3',['MQ-28 Block 3','p10','hunt'],['SSN-AUKUS','v7_10','squall']]);
-  mission('SWE','Sweden','Europe',3,'CV90 · CB90 · Visby · Gripen C',
+  register('SWE','Sweden','Europe',3,'CV90 · CB90 · Visby · Gripen C',
     ['Småland Track','d8 a5 r3',['Strv 122','d5','hammer'],['Archer','v4_10','siege']],
     ['Baltic Skerries','f0 f1 r2',['CB90','v8_1','rake'],['HSwMS Visby','v11_2','hounds']],
     ['Stockholm Night','j7 r9 r11',['S 100B Argus','v13_14','escort'],['JAS 39 Gripen E','j7','hunt']],
     ['Ice Basin','f8 r2 f1',['A26 Blekinge','v7_13','surf'],['Luleå Frigate','v11_6','barrage']]);
-  mission('BRA','Brazil','Americas',2.5,'Guarani · Riachuelo · A-29 · F-5EM',
+  register('BRA','Brazil','Americas',2.5,'Guarani · Riachuelo · A-29 · F-5EM',
     ['Amazon Highway','a7 a8 r3',['EE-9 Cascavel','v2_7','rake'],['ASTROS II','v4_13','salvo']],
     ['Guanabara Bay','f0 f2 r2',['Niterói Frigate','v9_15','surf'],['NAM Atlântico','v6_4','escort']],
     ['Sugarloaf','r10 w7 w14',['A-29 Super Tucano','r10','hunt'],['KC-390 Millennium','w14','carpet']],
     ['Atlantic Basin','f11 f8 j7',['Tamandaré Batch II','v11_7','aegis'],['Álvaro Alberto','v7_11','squall']]);
-  mission('FRA','France','Europe',4.5,'VBL · VBCI · Mirage 2000 · Rafale M',
+  register('FRA','France','Europe',4.5,'VBL · VBCI · Mirage 2000 · Rafale M',
     ['Rhône Vineyards','a7 d1 r1',['Tiger HAD','v13_3','hounds'],['Leclerc','a0','hammer']],
     ['Toulon Roads','f4 f2 j4',['FS Aquitaine','v10_0','relay'],['Charles de Gaulle','f12','escort']],
     ['Paris After Dark','j5 j4 r9',['Mirage 2000D','j5','carpet'],['Rafale B','j4','hunt']],
     ['Atlantic Proving Sea','p6 j4 f4',['Rafale F5','p12','helix'],['PA-NG','v6_1','escort','fra_pang']]);
-  mission('DEU','Germany','Europe',4.5,'Wiesel · Boxer · Sea Lynx · Tornado',
+  register('DEU','Germany','Europe',4.5,'Wiesel · Boxer · Sea Lynx · Tornado',
     ['Black Forest','a5 a7 r1',['Gepard','a6','barrage'],['Leopard 2A7','v1_10','hammer']],
     ['Kiel Canal','f0 f2 r2',['Type 212A','v7_0','surf'],['Sachsen Frigate','v12_2','aegis']],
     ['Rhine Valley','w4 j6 r7',['Tornado IDS','v17_14','carpet'],['Typhoon Tranche 3','v16_5','hunt']],
     ['Baltic Yards','f8 f11 j6',['Type 212CD','v7_5','squall'],['F127 Frigate','v12_10','hounds']]);
-  mission('ITA','Italy','Europe',4,'Dardo · Centauro · M-345 · AMX',
+  register('ITA','Italy','Europe',4,'Dardo · Centauro · M-345 · AMX',
     ['Tuscan Hills','a7 a5 r1',['A129 Mangusta','v13_4','hounds'],['C1 Ariete','v1_0','hammer']],
     ['Venetian Lagoon','f2 f4 r2',['Carlo Bergamini','v10_1','surf'],['ITS Cavour','v6_5','escort']],
     ['Vesuvius','w10 w4 p15',['M-346 Master','p15','rake'],['F-2000A','v16_6','hunt']],
     ['Tyrrhenian Range','j6 f6 p6',['DDX Destroyer','v12_14','salvo'],['GCAP Interceptor','v16_10','veil']]);
-  mission('ESP','Spain','Europe',3.5,'VAMTAC · Pizarro · C-295 · EF-18',
+  register('ESP','Spain','Europe',3.5,'VAMTAC · Pizarro · C-295 · EF-18',
     ['La Mancha','a7 a5 r1',['Pizarro','v2_1','relay'],['Leopardo 2E','v1_11','siege']],
     ['Gibraltar Strait','f0 f4 r2',['Álvaro de Bazán','v12_3','aegis'],['Juan Carlos I','v6_6','escort']],
     ['Castile Heights','w9 j1 j6',['C-295','w9','carpet'],['EF-18M','v15_5','hounds']],
     ['Atlantic Wind Farm','f8 f0 j6',['S-83 Submarine','v7_14','surf'],['F110 Frigate','n10','barrage']]);
-  mission('NLD','Netherlands','Europe',3,'Fennek · Boxer · NH90 · F-35A',
+  register('NLD','Netherlands','Europe',3,'Fennek · Boxer · NH90 · F-35A',
     ['Polder Road','a7 d9 r1',['CV9035NL','v3_1','rake'],['PzH 2000NL','v3_14','siege']],
     ['Rotterdam','f0 f11 r2',['Holland OPV','v9_1','relay'],['De Zeven Provinciën','v12_4','aegis']],
     ['Delta Skies','j0 j3 r11',['AH-64E','v13_5','hounds'],['F-35A','v15_13','hunt']],
     ['Maas Test Lock','f11 r2 j3',['ASW Frigate NL','v11_11','escort'],['Orka Submarine','v7_6','squall']]);
-  mission('NOR','Norway','Europe',3,'CV90 · Skjold · Bell 412 · P-8A',
+  register('NOR','Norway','Europe',3,'CV90 · Skjold · Bell 412 · P-8A',
     ['Fjord Road','d8 a7 r3',['K9 Vidar','v3_15','siege'],['NASAMS III','v5_11','aegis']],
     ['Bergen Fjord','f1 f0 r2',['Skjold Patrol Ship','v11_3','rake'],['Fridtjof Nansen','v10_2','hounds']],
     ['Lofoten Lights','j0 j3 r6',['P-8A Poseidon','r6','carpet'],['F-35A Lightning','v15_14','veil']],
     ['Arctic Pens','f8 f1 j3',['Type 212CD Norway','v7_7','surf'],['Type 26 Norway','v11_13','barrage']]);
-  mission('FIN','Finland','Europe',3,'Sisu · Patria · Jehu · Hawk',
+  register('FIN','Finland','Europe',3,'Sisu · Patria · Jehu · Hawk',
     ['Lapland Road','d9 d8 r3',['Patria AMOS','v3_4','siege'],['NEMO Mortar','v2_8','hammer']],
     ['Turku Archipelago','f0 f1 r2',['Jehu Landing Craft','v8_2','relay'],['Hamina Missile Boat','v9_2','salvo']],
     ['Lake District','w12 j1 r11',['Hawk Mk 51','v17_5','hunt'],['F/A-18C Hornet','v15_6','rake']],
     ['Frozen Sound','f0 f11 j1',['HX F-35A','p13','veil'],['Pohjanmaa Corvette','v11_8','squall']]);
-  mission('POL','Poland','Europe',3.5,'Rosomak · FlyEye · F-16C · FA-50',
+  register('POL','Poland','Europe',3.5,'Rosomak · FlyEye · F-16C · FA-50',
     ['Masurian Marsh','d9 a5 r15',['M120 Rak','v3_5','siege'],['AHS Krab','v4_0','hammer']],
     ['Gdansk Yard','f0 f2 r2',['Orkan Missile Ship','v9_3','salvo'],['ORP Slazak','v10_3','aegis']],
     ['Warsaw Overflight','r14 j14 j0',['Warmate Flight','v14_10','escort'],['F-16C Jastrzab','v14_13','hunt']],
     ['Baltic Slipway','f0 r15 d9',['Borsuk IFV','d10','rake'],['Miecznik Frigate','n11','barrage']]);
-  mission('UKR','Ukraine','Europe',3.5,'Kozak · BTR-4 · TB2 · Su-27',
+  register('UKR','Ukraine','Europe',3.5,'Kozak · BTR-4 · TB2 · Su-27',
     ['Golden Steppe','a7 a5 r15',['2S22 Bohdana','v4_5','siege'],['BM Oplot','a1','hammer']],
     ['Black Sea Port','f11 a7 r12',['Magura V5','v8_14','squall'],['Neptune Battery','v5_4','hounds']],
     ['Dnipro Lights','r12 j9 j2',['Bayraktar TB2','v14_5','escort'],['Su-27 Flanker','v15_11','rake']],
     ['Estuary Trials','r15 f11 a7',['Ada Corvette F212','v10_4','surf'],['Sapsan Launcher','v5_5','salvo']]);
   // Landlocked routes use local river and lake security forces or engineering exercises.
-  mission('CZE','Czechia','Europe',3,'Tatra · Pandur · L-39 · L-159',
+  register('CZE','Czechia','Europe',3,'Tatra · Pandur · L-39 · L-159',
     ['Bohemian Hills','a7 d9 r3',['RM-70','v4_14','salvo'],['DANA vz. 77','v4_6','siege']],
     ['Vltava Crossing','f0 f15 r3',['River Patrol','v8_3','relay'],['Pontoon Convoy','v6_8','squall']],
     ['Prague Mist','r11 w12 j7',['L-159 ALCA','v17_6','rake'],['JAS 39C Gripen','v16_8','hunt']],
     ['Bohemian Hangars','r15 d8 j7',['CV90 Mk IV CZ','v3_2','barrage'],['Czech F-35A','v16_12','veil']]);
-  mission('SRB','Serbia','Europe',2.5,'Milos · Lazar · Gazelle · G-4',
+  register('SRB','Serbia','Europe',2.5,'Milos · Lazar · Gazelle · G-4',
     ['Balkan Rail Line','a7 d9 r3',['M-77 Oganj','v4_15','salvo'],['Nora B-52','v4_7','siege']],
     ['Danube Fortress','f0 f3 r3',['Neštin River Patrol','v8_4','relay'],['Kozara','v6_11','squall']],
     ['Sava Heights','r3 w12 j9',['G-4 Super Galeb','v17_7','rake'],['J-22 Orao','v17_3','hunt']],
     ['Canyon Test Road','d9 r15 j9',['Sumadija MLRS','v5_6','salvo'],['Rafale Serbia','v15_15','helix']]);
-  mission('CHE','Switzerland','Europe',2.5,'Eagle · Piranha · PC-7 · PC-21',
+  register('CHE','Switzerland','Europe',2.5,'Eagle · Piranha · PC-7 · PC-21',
     ['Alpine Tunnel','a7 d9 r3',['Piranha V','v3_6','rake'],['Panzer 87','v1_12','hammer']],
     ['Lake Lucerne','f0 r3 r11',['Lake Patrol','v8_5','relay'],['Patrol Boat 16','v8_9','barrage']],
     ['Matterhorn','r11 w7 j1',['PC-21','r11','hunt'],['F/A-18C','v15_7','hounds']],
     ['Glacier Station','a7 r11 j1',['Piranha IV AGM','v4_11','siege'],['Air2030 F-35A','v16_13','veil']]);
-  mission('AUT','Austria','Europe',2.5,'Husar · Pandur · PC-7 · S-70',
+  register('AUT','Austria','Europe',2.5,'Husar · Pandur · PC-7 · S-70',
     ['Styrian Forest','a7 d9 r3',['SK-105 Kürassier','v1_7','hammer'],['Ulan IFV','v2_2','rake']],
     ['Wachau Valley','f0 f15 r3',['Engineer Boat','v8_6','relay'],['Danube Ferry Group','v6_9','barrage']],
     ['Vienna Dawn','r11 r3 j6',['S-70 Black Hawk','v13_11','hounds'],['Typhoon T1','v16_7','hunt']],
     ['Alpine Airstrip','d9 r11 j6',['Pandur Skyranger','v5_14','aegis'],['M-346 F Block 20','v17_1','helix']]);
-  mission('ROU','Romania','Europe',2.5,'TAB-77 · Piranha · IAR-330 · IAR-99',
+  register('ROU','Romania','Europe',2.5,'TAB-77 · Piranha · IAR-330 · IAR-99',
     ['Carpathian Tracks','a7 a1 r3',['TR-85M1','v1_2','hammer'],['LAROM','v5_0','salvo']],
     ['Black Sea Delta','f0 f3 r2',['Mihail Kogalniceanu','v9_8','siege'],['Marasesti Frigate','v10_5','surf']],
     ['Transylvanian Ridge','w12 r3 j0',['IAR-99 Soim','v17_8','rake'],['F-16AM','v14_14','hunt']],
     ['Mountain Watch','a7 w12 j0',['K9 Romania','v4_1','siege'],['F-35A Romania','v16_14','veil']]);
-  mission('SVK','Slovakia','Europe',2.5,'Aligator · BVP · Mi-17 · L-39',
+  register('SVK','Slovakia','Europe',2.5,'Aligator · BVP · Mi-17 · L-39',
     ['Tatra Forest','a7 a5 r3',['RM-70 Modular','v5_1','salvo'],['Zuzana 2','v4_8','siege']],
     ['Danube Locks','f0 f15 r3',['River Engineers','v8_7','relay'],['Amphibious Column','v6_10','rake']],
     ['High Tatras','w12 j9 j0',['L-39 Albatros','v17_9','hunt'],['F-16 Block 70','v14_15','hounds']],
     ['Armor Test Center','a5 a7 r15',['Patria AMV XP','v3_7','barrage'],['CV9035 Mk IV','v3_3','hammer']]);
-  mission('BEL','Belgium','Europe',2.5,'Dingo · Piranha · NH90 · F-16AM',
+  register('BEL','Belgium','Europe',2.5,'Dingo · Piranha · NH90 · F-16AM',
     ['Ardennes Road','a7 d9 r3',['Piranha IIIC','v3_8','relay'],['Cockerill 90','v2_9','hammer']],
     ['Zeebrugge','f11 f0 r2',['Castor Patrol','v8_8','rake'],['Leopold I','v10_6','surf']],
     ['Brussels Dusk','r2 j0 w12',['NH90 NFH','v13_8','hounds'],['F-16AM Falcon','v15_0','hunt']],
     ['North Sea Docks','f11 f10 r2',['City Minehunter','v9_9','squall'],['ASW Frigate BE','v11_12','escort']]);
-  mission('DNK','Denmark','Europe',3,'Piranha V · Fennek · Diana · MH-60R',
+  register('DNK','Denmark','Europe',3,'Piranha V · Fennek · Diana · MH-60R',
     ['Jutland Road','d9 a7 r3',['Piranha V DK','v3_9','rake'],['Leopard 2A7DK','v1_13','hammer']],
     ['Danish Straits','f0 f4 r2',['HDMS Absalon','v6_12','escort'],['Iver Huitfeldt','v12_11','aegis']],
     ['Great Belt','r2 j0 j3',['MH-60R Seahawk','v13_9','hounds'],['F-16 MLU','v15_1','hunt']],
     ['Dune Air Station','d9 r15 j3',['Skyranger 30 DK','v5_15','barrage'],['F-35A Expansion','v16_15','veil']]);
-  mission('GRC','Greece','Europe',2.5,'Leonidas · Kentaurus · Mirage 2000 · F-4E',
+  register('GRC','Greece','Europe',2.5,'Leonidas · Kentaurus · Mirage 2000 · F-4E',
     ['Olympus Pass','a5 a7 r1',['Leonidas 2','v2_3','relay'],['Leopard 2HEL','v1_14','hammer']],
     ['Aegean Passage','f0 f1 r2',['Roussen Missile Boat','v8_10','salvo'],['Hydra Frigate','v10_7','surf']],
     ['Caldera Skies','w5 j5 j4',['Mirage 2000-5','v16_3','rake'],['Rafale EG','v16_0','hunt']],
     ['Moonlit Sea','f0 r2 j4',['FDI HN Formion','v11_9','aegis'],['F-35A Greece','v17_0','helix']]);
-  mission('PAK','Pakistan','Asia',3.5,'Mushshak · Talha · Burraq · Mirage III',
+  register('PAK','Pakistan','Asia',3.5,'Mushshak · Talha · Burraq · Mirage III',
     ['Indus Gate','a7 a5 r12',['Al-Zarrar','v1_3','hammer'],['Al-Khalid','v1_6','barrage']],
     ['Karachi Harbor','f0 f1 r2',['Azmat Missile Boat','v8_11','salvo'],['Tughril Frigate','v10_8','aegis']],
     ['Karakoram','r11 j5 w3',['Shahpar II','v14_6','carpet'],['JF-17 Block III','w3','hunt']],
     ['Arabian Sea Trials','f1 f8 w3',['Hangor Program','v7_15','surf'],['Jinnah Frigate','v11_5','hounds']]);
-  mission('TWN','Taiwan','Asia',3.5,'Clouded Leopard · T-5 · F-16V · Tuo Chiang',
+  register('TWN','Taiwan','Asia',3.5,'Clouded Leopard · T-5 · F-16V · Tuo Chiang',
     ['Jade Highway','a7 a8 r1',['Thunderbolt 2000','v5_2','salvo'],['Hsiung Feng Battery','v5_7','siege']],
     ['Island Strait','f1 f5 r2',['Tuo Chiang','v11_4','rake'],['Keelung Destroyer','v12_5','aegis']],
     ['Taipei Basin','w12 j0 w7',['T-5 Brave Eagle','v17_10','hunt'],['F-CK-1 Ching-kuo','v17_13','helix']],
     ['Deep Trials','f11 f5 j0',['Light Frigate AAW','v11_10','barrage'],['Hai Kun Program','v7_8','squall']]);
-  mission('IRN','Iran','Asia',3.5,'Karrar · Mohajer-6 · Zolfaghar · F-4',
+  register('IRN','Iran','Asia',3.5,'Karrar · Mohajer-6 · Zolfaghar · F-4',
     ['Zagros Road','a1 a8 r14',['Karrar Tank','v1_4','hammer'],['Bavar-373','v5_13','aegis']],
     ['Hormuz','f0 f1 r12',['Fateh Submarine','v7_1','surf'],['Moudge Frigate','v10_9','salvo']],
     ['Plateau Storm','r12 w5 w7',['Mohajer-6','v14_7','carpet'],['F-14A Tomcat','v17_15','hunt']],
     ['Gulf Test Basin','r14 f1 r12',['JAS-313 Drone','p11','veil'],['Besat Submarine','v7_4','squall']]);
-  mission('SGP','Singapore','Asia',3,'Bronco · Terrex · F-15SG · Super Puma',
+  register('SGP','Singapore','Asia',3,'Bronco · Terrex · F-15SG · Super Puma',
     ['Forest Link','a5 d9 r3',['Primus','v4_2','siege'],['Hunter AFV','v2_14','rake']],
     ['Marina Passage','f11 f2 r2',['Independence LMV','v9_4','surf'],['Formidable Frigate','v10_10','aegis']],
     ['Lion City','j0 j12 r9',['G550 AEW','v13_15','escort'],['F-15SG','v15_9','hunt']],
     ['Southern Test Harbor','f11 r15 j0',['F-35B STOVL','p14','veil'],['MRCV','n13','escort']]);
-  mission('IDN','Indonesia','Asia',3,'Komodo · Anoa · CN-235 · KCR-60',
+  register('IDN','Indonesia','Asia',3,'Komodo · Anoa · CN-235 · KCR-60',
     ['Volcanic Road','a7 d9 r3',['Anoa','v3_10','relay'],['Harimau','v1_8','hammer']],
     ['Java Passage','f0 f1 r2',['KCR-60','v8_12','salvo'],['Martadinata','v10_11','surf']],
     ['Ring of Fire','w9 j0 j2',['CN-235 Patrol','v14_0','carpet'],['Su-30MK2','v15_12','hounds']],
     ['Archipelago Lab','f8 f1 j0',['Scorpène Evolved','v8_0','squall'],['KAAN Indonesia','v17_2','hunt']]);
-  mission('ARE','United Arab Emirates','Asia',3,'Nimr · Jais · Garmousha · Mirage 2000',
+  register('ARE','United Arab Emirates','Asia',3,'Nimr · Jais · Garmousha · Mirage 2000',
     ['Dune Highway','a7 a2 r15',['Jais','v2_10','rake'],['Rabdan','v2_15','barrage']],
     ['Palm Islands','f11 f0 r2',['Falaj 2','v9_5','salvo'],['Baynunah Corvette','v10_12','surf']],
     ['Gulf Towers','r15 j5 j0',['Garmousha','v14_11','escort'],['F-16E Desert Falcon','v15_2','hunt']],
     ['Solar Flight Lab','w15 j0 j5',['Calidus B-250','v14_1','carpet'],['Rafale F4 UAE','v16_11','helix']]);
-  mission('PRK','North Korea','Asia',3,'Chonma · M1978 · MiG-21 · MiG-29',
+  register('PRK','North Korea','Asia',3,'Chonma · M1978 · MiG-21 · MiG-29',
     ['Snow Ridge','a1 a8 r0',['Koksan','v4_3','siege'],['Chonma Tank','v1_5','hammer']],
     ['Eastern Roadstead','f0 f1 j9',['Yono Submarine','v7_2','surf'],['Sinpo Submarine','v7_3','squall']],
     ['Winter Sky','j13 j9 r0',['MiG-21','j13','rake'],['MiG-29','j9','hunt']],
     ['East Coast Yard','f1 f8 j9',['Choe Hyon No. 3','v12_12','salvo'],['New SSBN Project','v7_12','squall']]);
-  mission('ZAF','South Africa','Africa',3.5,'Ratel · Rooikat · Oryx · Hawk',
+  register('ZAF','South Africa','Africa',3.5,'Ratel · Rooikat · Oryx · Hawk',
     ['Highveld','a7 d11 r3',['Rooikat','v2_11','rake'],['G6 Rhino','v4_9','siege']],
     ['Cape Approach','f0 f2 r2',['Warrior Patrol Ship','v9_6','surf'],['Valour Frigate','v10_13','hounds']],
     ['Cape Heights','w12 r3 j7',['Oryx','v13_12','escort'],['Gripen C','v16_9','hunt']],
     ['Bushveld Test Track','a7 d11 r3',['Badger IFV','v3_0','barrage'],['Rooivalk Upgrade','v13_6','hounds']]);
-  mission('EGY','Egypt','Africa',3,'Fahd · Sakr · K-8E · F-16C',
+  register('EGY','Egypt','Africa',3,'Fahd · Sakr · K-8E · F-16C',
     ['Western Desert','a7 a2 r1',['Fahd APC','v2_12','relay'],['Sakr Battery','v5_3','salvo']],
     ['Suez Canal','f1 f2 r2',['Ambassador Mk III','v8_13','rake'],['El Fateh Corvette','v10_14','aegis']],
     ['Nile Delta','w12 j0 j4',['K-8E','v17_11','hunt'],['Rafale EM','v16_1','helix']],
     ['Desert Trials','a7 r1 j0',['K9A1 EGY','v4_4','hammer'],['AH-64E Egypt','v13_7','hounds']]);
-  mission('CAN','Canada','Americas',3.5,'LAV III · CH-148 · CP-140 · CF-18',
+  register('CAN','Canada','Americas',3.5,'LAV III · CH-148 · CP-140 · CF-18',
     ['Maple Line','d9 a7 r3',['Coyote','v2_13','rake'],['LAV 6.0','v3_11','barrage']],
     ['Arctic Passage','f0 f4 r2',['Harry DeWolf','v9_10','surf'],['Halifax Frigate','v10_15','aegis']],
     ['Rocky Divide','r6 j1 r2',['CH-148 Cyclone','v13_10','hounds'],['CF-18 Hornet','v15_8','hunt']],
     ['Atlantic Sea Trials','f8 r6 j1',['Patrol Submarine Project','v7_9','squall'],['River Destroyer','n15','escort']]);
-  mission('ARG','Argentina','Americas',2.5,'TAM · Pucará · Pampa · A-4AR',
+  register('ARG','Argentina','Americas',2.5,'TAM · Pucará · Pampa · A-4AR',
     ['Pampas','a5 a4 r3',['VCTP','v2_4','rake'],['TAM','v1_9','hammer']],
     ['River Plate','f0 f4 r2',['Espora Corvette','v9_7','surf'],['Almirante Brown','v12_6','salvo']],
     ['Patagonian Skies','r10 w11 w12',['IA-58 Pucará','v14_2','carpet'],['IA-63 Pampa III','v17_12','relay']],
     ['Southern Flight Lab','a4 r10 w11',['TAM 2C Upgrade','v1_1','siege'],['F-16AM Follow-on','v15_3','hunt']]);
-  mission('CHL','Chile','Americas',2.5,'Piranha · T-35 · F-5E · F-16',
+  register('CHL','Chile','Americas',2.5,'Piranha · T-35 · F-5E · F-16',
     ['Atacama Road','d9 a7 r3',['Piranha','v3_12','relay'],['Leopard 2A4CHL','v1_15','hammer']],
     ['Magellan Strait','f0 f2 r2',['Piloto Pardo','v9_11','rake'],['Almirante Cochrane','v11_0','hounds']],
     ['Andes Crossing','r11 w7 j0',['F-5E Tiger III','w7','hunt'],['F-16 Block 50M','v15_4','helix']],
     ['Pacific Construction','r11 f0 f15',['Pillán II','v14_3','rake'],['Escotillón IV','v6_13','escort']]);
-  // Append the hidden encounter without renumbering any existing hulls,
-  // changing the four public sectors or spoiling the reveal in the lobby.
-  const final=D.CHAPTERS.find(ch=>ch.code==='USA').sectors[3];
-  final.encore='usa_af1';
-  D.BOSSES[final.encore]={id:final.encore,name:'Air Force One',hull:final.encore,
+  // Independent hull definitions. Only director.js decides their order.
+  D.BOSSES.usa_af1={id:'usa_af1',name:'Air Force One',hull:'usa_af1',
     pattern:'executive',arms:arms.executive,kind:'command',medium:'air',branch:3,
-    index:serial++,country:'USA',world:false,mid:false,hp:24500*D.BOSS_SCALE,intro:D.COMMAND_ENTRY.flight+D.COMMAND_ENTRY.hold};
-  // Intercepts interrupt the existing flight plan. Keep all legacy sector
-  // indices, the Raptor's reversal and the hidden final stop intact.
-  const us=D.CHAPTERS.find(ch=>ch.code==='USA');
-  // Music stems and persisted split indices are stable. The pilot follows
-  // places and signals, not numbered military services.
-  const airIntercepts=us.sectors[2];
-  airIntercepts.midAt=10.6;
-  ['Outpost','Pacific','Nightfall','Cape'].forEach((name,i)=>{us.sectors[i].route=name;});
-  airIntercepts.raids=[
-    {at:20,id:'usa_blackbird',name:'SR-71 Blackbird',pattern:'recon',hp:11800,intro:3.65},
-    {at:30.6,id:'usa_nighthawk',name:'F-117 Nighthawk',pattern:'blackout',hp:13700,intro:3.8}
-  ].map(({at,id,name,pattern,hp,intro})=>{
+    index:serial++,country:'USA',world:false,mid:false,hp:24500*D.BOSS_SCALE,intro:2.65};
+  for(const {id,name,pattern,hp,intro} of [
+    {id:'usa_blackbird',name:'SR-71 Blackbird',pattern:'recon',hp:11800,intro:3.65},
+    {id:'usa_nighthawk',name:'F-117 Nighthawk',pattern:'blackout',hp:13700,intro:3.8}
+  ]) {
     D.BOSSES[id]={id,name,hull:id,pattern,arms:arms[pattern],kind:fleet[id],medium:'air',branch:2,
       index:serial++,country:'USA',world:false,mid:true,raid:true,hp:hp*D.BOSS_SCALE,intro};
-    return {at,id};
-  });
-  final.orbital='usa_x37b';
-  D.BOSSES[final.orbital]={id:final.orbital,name:'X-37B',hull:final.orbital,
+  }
+  D.BOSSES.usa_x37b={id:'usa_x37b',name:'X-37B',hull:'usa_x37b',
     pattern:'orbiter',arms:arms.orbiter,kind:'spaceplane',medium:'air',branch:3,
     index:serial++,country:'USA',world:false,mid:true,raid:true,orbital:true,hp:18700*D.BOSS_SCALE,intro:3.6};
   // The historic USA save slot is the continuous flight. Do not mutate the
   // reserve rosters to stage an encounter, or change their saved indices.
   const crossingsInFlight=[
-    // branch, time, stable seek id, hull, operator, name, attack deck, HP
-    [1,17.12,11,'maya','JPN','JS Maya',['aegis','vls','salvo'],6800],
-    [1,29.75,12,'j20','CHN','J-20 Mighty Dragon',['veil','hounds','bank'],8650],
-    [2,7.44,11,'foxhound','RUS','MiG-31 Foxhound',['hunt','rake','relay'],9350],
-    [2,16.67,12,'hornet','CAN','CF-18 Hornet',['scissors','hunt','helix'],9800],
-    [3,27.44,11,'rafale','FRA','Rafale M',['bank','rake','hounds'],13300]
+    // branch, hull, operator, name, attack deck, HP
+    [1,'maya','JPN','JS Maya',['aegis','vls','salvo'],6800],
+    [1,'j20','CHN','J-20 Mighty Dragon',['veil','hounds','bank'],8650],
+    [2,'foxhound','RUS','MiG-31 Foxhound',['hunt','rake','relay'],9350],
+    [2,'hornet','CAN','CF-18 Hornet',['scissors','hunt','helix'],9800],
+    [3,'rafale','FRA','Rafale M',['bank','rake','hounds'],13300]
   ];
-  for(const [branch,at,part,call,country,name,moves,hp] of crossingsInFlight) {
+  for(const [branch,call,country,name,moves,hp] of crossingsInFlight) {
     const id='link_'+call, kind=call==='maya'?'destroyer':'jet',pattern=moves[0];
     fleet[id]=kind;
     D.BOSSES[id]={id,name,hull:id,pattern,moves,arms:arms[pattern],kind,medium:D.medium(kind),branch,
       index:serial++,country,world:true,joint:true,mid:true,raid:true,hp:hp*D.BOSS_SCALE,intro:kind==='jet'?3.35:3.95};
-    (us.sectors[branch].raids??=[]).push({at,part,id});
   }
   // Local coordinates. Wingtip missile rails, recessed feed mechanisms and
   // the bow gun are measured in the alpha-trimmed sprite, before banking.
@@ -521,23 +507,13 @@
     ['hornet',.94,.286,.085,.12,-.194,.361],
     ['rafale',.869,.305,.107,.104,-.174,.385]
   ]) Object.assign(D.BOSSES['link_'+name],{ratio,ports:[[-rail,row],[rail,row],[-feed,fy],[0,nose]]});
-  // Independent rescue-system demonstrator. All three airframes are
-  // unmanned articles from a pre-war trial, not the pilots met at sea.
+  // Each hardpoint belongs to a moving section of the combined airframe.
   fleet.trident='jet';
   D.BOSSES.trident={id:'trident',name:'TRIDENT',hull:'trident',kind:'jet',medium:'air',
     pattern:'scissors',arms:arms.scissors,moves:['pincers','refract','vector','ladder','eddy','salute'],
     index:serial++,country:'INT',world:true,mid:true,raid:true,joint:true,fusion:true,
     hp:19200*D.BOSS_SCALE,intro:15.4,branch:3,ratio:1.4,
     ports:[[-.163,-.013],[.163,-.013],[-.061,-.447],[0,-.078]]};
-  final.raids.push({at:32.1,id:'trident',part:12});
   stealth.add('link_j20');
   D.STEALTH.link_j20={color:'#fcd7a4',cut:'shard',period:2.46,n:19};
-  for(const sec of us.sectors) {
-    sec.raids?.forEach((r,i)=>{r.part??=4+i;});
-    sec.raids?.sort((a,b)=>a.at-b.at);
-  }
-  D.encounters=sec=>[
-    {at:sec.midAt,id:sec.midboss},...(sec.raids||[]),{at:sec.midAt,id:sec.orbital},
-    {at:sec.duration,id:sec.boss},{at:sec.duration,id:sec.encore}
-  ].filter(r=>r.id).sort((a,b)=>a.at-b.at).map(r=>r.id);
 })(window.IronGame.Data);

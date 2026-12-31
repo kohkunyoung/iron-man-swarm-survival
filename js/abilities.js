@@ -3,9 +3,10 @@
 window.IronGame.Abilities = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Roster}) {
   function ready(s,index) {
     const skill=D.actions(s.suit)[index];
-    if (!skill || s.review || s.boss?.turnCut || s.boss?.breakAway || s.strike || T.returning(s) || T.charging(s) || s.hitStop?.terminal ||
-        s.mode!=='playing' || !['wave','warning','boss'].includes(s.phase) ||
-        s.wreck || s.boss?.dead || s.sp<skill.cost || s.ultimateTime) return false;
+    if (!skill || s.boss?.turnCut || s.boss?.breakAway || T.returning(s) || T.charging(s) || s.hitStop?.terminal ||
+        s.mode!=='playing' || !['wave','boss'].includes(s.phase) ||
+        s.retreat || (s.phase==='wave' && s.clock>=s.waveLength) || s.wreck || s.boss?.dead || s.sp<skill.cost || s.ultimateTime) return false;
+    if (skill.id==='ultimate' && s.cooldown>0)return false;
     if (skill.id==='mirror') return !s.skills.length && mirrorTargets(s).length>0;
     if (skill.id==='lance' && s.player.entry>0) return false;
     return !s.skills.some(c=>c.id===skill.id);
@@ -18,6 +19,7 @@ window.IronGame.Abilities = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, R
   }
   function ultimate(s) {
     const span=Math.max(900,Math.hypot(D.WIDTH,D.HEIGHT));
+    s.cooldown=11;
     s.ultimateTime=s.suit.id==='gojo' ? 4 : 3;
     s.player.safe=Math.max(s.player.safe,s.ultimateTime+.35);
     s.ultimateShots=0; s.ultimateTick=0;
@@ -31,7 +33,7 @@ window.IronGame.Abilities = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, R
       s.shots=s.shots.filter(shot=>shot.kind!=='ray');
       G.area(s,s.player,span,1800);
       // Account for the two aimed rounds and the spread of each five-shot salvo.
-      s.starDamage=s.map.code==='USA'?125+Math.round(lightBudget(s,3)/300):100;
+      s.starDamage=s.map.code==='USA'?49+Math.round(lightBudget(s,3)/203):100;
     }
     else {
       s.ultimateTick=1.82;
@@ -198,7 +200,7 @@ window.IronGame.Abilities = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, R
     if (s.suit.id==='kizaru') {
       const duration=support?1.03:1.08;
       const c={id,duration,remaining:duration,elapsed:0};
-      if (s.earth && id==='strike' && s.reflected) {
+      if (id==='strike' && s.reflected) {
         c.reflected=true;s.reflected=false;
       }
       if (support) { c.hit=new Set(); c.angle=0; c.origin=fingertip(s,c); }
@@ -268,12 +270,12 @@ window.IronGame.Abilities = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, R
     });
     // The blade has to meet a live round. A single sweep cannot re-arm
     // itself if Q consumes its first catch before the trailing edge fades.
-    if(cuts && s.earth && s.id!=='lane' && !c.caughtLight) {
+    if(cuts && !c.caughtLight) {
       c.caughtLight=true;
-      if(!s.reflected || s.recharge>0) {
+      if(!s.reflected) {
         s.reflected=true;
         T.effect(s,'wave',x,y,'#91fff8',41,.33);
-        s.onReflect?.();
+        T.notice(s,'Q  OVERCHARGED','#76fffc');
       }
     }
     if (cuts && (!c.lastCut || c.elapsed-c.lastCut>.086)) {
@@ -309,11 +311,7 @@ window.IronGame.Abilities = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, R
         const usa=s.map.code==='USA';
         T.strike(s,t,t.part==='core'?(usa?3900:2300):(usa?2020:680),port);
       }
-      else if(s.earth && (t.path==='pad'||t.path==='leader')){
-        // The arc severs an aircraft in one pass. Hardened equipment
-        // keeps its exposed half; a second pass can finish it.
-        T.hit(s,t,.55*t.maximum);
-      } else T.hit(s,t,t.hp);
+      else T.hit(s,t,t.hp);
       T.effect(s,'cut',port.x,port.y,'#ffe76e',42,.29);
     }
   }

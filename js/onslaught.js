@@ -779,7 +779,7 @@ window.IronGame.Onslaught=(function({Data:D,Audio:A,Tactics:T}) {
       b.y+=ramp*(r?.recon?(r.move==='sunRun'?62:33):19);
     }
     function reward(s,r,sp) {
-      if (s.review || T.returning(s) || T.lost(s) || s.mode!=='playing') return;
+      if (T.returning(s) || T.lost(s) || s.mode!=='playing') return;
       r.reward=Math.min(D.SP_CAP-s.sp,sp);r.success=r.age;
       s.sp+=r.reward;
       A.signature('exposed');
@@ -870,7 +870,7 @@ window.IronGame.Onslaught=(function({Data:D,Audio:A,Tactics:T}) {
         const focus=age>=r.open && !T.lost(s) && !T.returning(s) &&
           Math.abs(pilot.x-b.x)<Math.min(46,b.width*.153) && pilot.y>b.y;
         r.lock=T.clamp(r.lock+dt*(focus?1:-.54)/r.required,0,1);
-        if (r.lock>=1 && !s.review && focus) {
+        if (r.lock>=1 && focus) {
           const armed=s.hazards.filter(h=>h.night===r && !h.launched);
           if (armed.length && !T.returning(s)) {
             const cancel=armed.sort((x,y)=>x.warn-y.warn).slice(0,2);
