@@ -9,6 +9,7 @@ window.IronGame.Progression = (function (D) {
   const retired=[['link_foxhound','usa_ford'],['link_hornet','usa_raptor_mid']];
   function load(raw) {
     const s = map(raw);
+    const oldFinal=window.IronGame.Portable.newer('12.9.3',s.version);
     s.version = D.META.version;
     delete s.speech; // Retired narration control in v11.0 saves.
     s.credits = integer(s.credits);
@@ -53,6 +54,20 @@ window.IronGame.Progression = (function (D) {
         const next=snapshot({...legacy,after:previous});
         if(destination(next) && (!points[previous] || next.loop>=points[previous].loop))
           points[previous]=next;
+      }
+      // Before 12.9.3 Trident came first. A lone Trident clear must
+      // still lead to the unplayed F-47, not directly to Air Force One.
+      if(oldFinal){
+        const {trident,usa_f47:jet}=points;
+        if(trident && (!jet || trident.loop>jet.loop)){
+          if(!points.link_su57 || points.link_su57.loop<=trident.loop)
+            points.link_su57={...trident,after:'link_su57'};
+          delete points.trident;
+        }
+        if(jet && (!trident || jet.loop>=trident.loop)){
+          points.trident={...jet,after:'trident'};
+          if(trident && jet.loop===trident.loop)points.usa_f47={...trident,after:'usa_f47'};
+        }
       }
       s.arcade[level]=(Array.isArray(tables[level])?tables[level]:[])
         .filter(r=>r && typeof r==='object' && integer(r.score)>0)

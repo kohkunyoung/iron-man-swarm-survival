@@ -20,8 +20,8 @@ window.IronGame.Director=(function({Data:D}) {
     ['usa_x37b',        3,125, 12, '', 'orbit'],
     ['link_rafale',     3,104, 13, 'hook pincer P wing heavy split drones', 'sky'],
     ['link_su57',       3,119, 13, 'stealth hook P sweep drones pincer', 'sky'],
-    ['trident',         3,149, 15, 'pincer sweep split hazard hook pincer wing', 'sky'],
     ['usa_f47',         3,162, 15, 'stealth split drones pincer P hook hazard wing', 'sky'],
+    ['trident',         3,149, 15, 'pincer sweep split hazard hook pincer wing', 'sky'],
     ['usa_af1',         3,192, 16, 'wing pincer drones split hazard stealth hook pincer', 'sky']
   ].map(([id,zone,hp,span,cards,sky])=>({id,zone,hp:hp*1000,span,cards:cards?cards.split(' '):[],sky}));
   // Anchor dusk to the first night raid even if the air roster changes.

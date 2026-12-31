@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 global.window=global;
 global.document={addEventListener() {}};
-for (const file of ['data','fleet','atlas','progression','audio','director','radar','tactics','arsenal','roster','abilities','operations','onslaught','formations','orbital','flights','interceptors','k3','pursuit','dragon','combat','entrance']) {
+for (const file of ['data','fleet','atlas','progression','audio','director','radar','tactics','arsenal','roster','abilities','operations','onslaught','formations','orbital','flights','interceptors','k3','pursuit','dragon','combat','entrance','portable']) {
   require('../js/'+file+'.js');
 }
 const {Data:D,Progression:P,Tactics:T,Combat:C,Score,Director:R,Arsenal:G,Abilities:A}=IronGame;
@@ -1572,8 +1572,7 @@ test('세 기체의 마지막 위치에서 합체해 트라이던트로 이어�
   assert.equal(s.waveSeed,'trident');
   assert.equal(s.arrival.duration,15.4);
   const index=s.round;
-  assert.equal(R.rounds[index-1].id,'link_su57');
-  assert.equal(R.rounds[index+1].id,'usa_f47');
+  assert.deepEqual(R.rounds.slice(index-2).map(r=>r.id),['link_su57','usa_f47','trident','usa_af1']);
   for(let n=0;n<461;n++) {
     C.advance(s,1/30/s.entryRate);
     assert.ok(!s.boss && !s.shots.length && !s.bullets.length && !s.hazards.length);
@@ -2906,5 +2905,44 @@ test('호넷 격파 기록은 랩터 다음 SR-71 추격전으로 이어지고 �
     C.advance(s,s.arrival.duration/s.entryRate);
     assert.equal(s.boss.def.id,'usa_blackbird');
     assert.equal(s.boss.pursuit.phase,'evade');
+  }
+});
+
+test('17 F-47 flyby precedes 18 Triad and 19 Air Force One in drills and continuous flight',()=>{
+  const ids=['usa_f47','trident','usa_af1'];
+  assert.deepEqual(R.rounds.slice(16).map(r=>r.id),ids);
+  const save=P.load({});
+  for(const [n,id] of ids.entries()){
+    const practice=n+16;
+    for(const opts of [{practice},{review:{stop:practice*2+1,single:true}},
+      {practice,waveDrill:{seed:12345,power:9,sp:20}}]){
+      const s=C.start(save,opts);
+      assert.equal(s.waveSeed,id);
+      if(opts.waveDrill)assert.equal(s.phase,'wave');
+      else if(n===0)assert.equal(s.phase,'flyby');
+      else if(n===1)assert.ok(s.boss.trio);
+    }
+    const point={after:['link_su57','usa_f47','trident'][n],loop:1,power:10,sp:20,sortie:5};
+    assert.equal(C.start(save,{checkpoint:point}).waveSeed,id);
+  }
+});
+
+test('Pre-12.9.3 saves still face an unbeaten F-47 and keep the final unlocked after both clears',()=>{
+  const tri={after:'trident',loop:2,sortie:5,power:9,sp:71};
+  const jet={after:'usa_f47',loop:2,sortie:5,power:10,sp:12};
+  for(const difficulty of Object.keys(D.DIFFICULTIES)){
+    const load=points=>P.load({version:'12.9.2',difficulty,checkpoints:{[difficulty]:points}});
+    const launch=save=>C.start(save,{checkpoint:P.unlocked(save)[0]});
+    const first=load({trident:tri}),both=load({trident:tri,usa_f47:jet});
+    for(const [save,id,gear] of [[first,'usa_f47',tri],[both,'usa_af1',jet],
+      [load({trident:tri,usa_f47:{...jet,loop:1}}),'usa_f47',tri]]){
+      const s=launch(save);
+      assert.deepEqual([s.waveSeed,s.loop,s.sortie,s.power,s.sp],[id,gear.loop,gear.sortie,gear.power,gear.sp]);
+      assert.deepEqual(P.unlocked(P.load(JSON.parse(JSON.stringify(save)))),P.unlocked(save));
+    }
+    const state=launch(first);
+    state.checkpointPending=jet;
+    assert.ok(P.checkpoint(first,state));
+    assert.equal(launch(P.load(JSON.parse(JSON.stringify(first)))).waveSeed,'trident');
   }
 });
