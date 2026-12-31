@@ -35,9 +35,14 @@ window.IronGame.Progression = (function (D) {
       r.time = number(r.time);
     }
 
-    const tables=map(s.arcade);
+    const tables=map(s.arcade),slots=map(s.checkpoints);
+    s.checkpoints={};
     s.arcade={};
     for(const level of Object.keys(D.DIFFICULTIES)){
+      const points=s.checkpoints[level]={};
+      for(const [id,p] of Object.entries(map(slots[level]))){
+        if(p?.after===id && destination(p))points[id]=snapshot(p);
+      }
       s.arcade[level]=(Array.isArray(tables[level])?tables[level]:[])
         .filter(r=>r && typeof r==='object' && integer(r.score)>0)
         .map(r=>({score:integer(r.score),time:number(r.time),kills:integer(r.kills),bosses:integer(r.bosses),combo:integer(r.combo)}))
@@ -45,9 +50,39 @@ window.IronGame.Progression = (function (D) {
     }
     return s;
   }
+  // Key by defeated hull so a reordered rail never restores an unrelated wave.
+  function destination(p) {
+    if(!p || !Number.isSafeInteger(p.loop) || p.loop<1 || p.loop>=Number.MAX_SAFE_INTEGER ||
+       !Number.isInteger(p.sortie) || p.sortie<0 || p.sortie>=12 ||
+       !Number.isInteger(p.power) || p.power<1 || p.power>D.SUITS[D.DEFAULT_SUIT].maxPower ||
+       !Number.isInteger(p.sp) || p.sp<0 || p.sp>D.SP_CAP)return null;
+    const rounds=window.IronGame.Director.rounds;
+    const i=rounds.findIndex(r=>r.id===p.after);
+    if(i<0)return null;
+    const index=(i+1)%rounds.length,lap=index===0?1:0;
+    return {index,loop:p.loop+lap,sortie:(p.sortie+lap)%12};
+  }
+  function snapshot({after,loop,sortie,power,sp}) {return {after,loop,sortie,power,sp};}
+  function checkpoint(save,s) {
+    const point=s.checkpointPending;
+    s.checkpointPending=null;
+    if(s.practice || !destination(point))return false;
+    s.lastCheckpoint=point;
+    const slots=save.checkpoints[s.level];
+    if(slots[point.after]?.loop>point.loop)return false;
+    slots[point.after]=point;
+    return true;
+  }
+  function unlocked(save) {
+    const points=Object.values(save.checkpoints[save.difficulty]);
+    return points.sort((a,b)=>{
+      const x=destination(a),y=destination(b);
+      return y.loop-x.loop || y.index-x.index;
+    });
+  }
   function compare(a,b){return b.score-a.score || b.bosses-a.bosses || b.time-a.time;}
   function record(save,s) {
-    if(s.practice || s.recorded || s.mode!=='result')return;
+    if(s.practice || s.continued || s.recorded || s.mode!=='result')return;
     s.recorded=true;
     if(!s.score)return;
     const table=save.arcade[s.level];
@@ -58,5 +93,5 @@ window.IronGame.Progression = (function (D) {
     save.bestTime=Math.max(s.elapsed,save.bestTime);
     save.bestKills=Math.max(s.kills,save.bestKills);
   }
-  return {load,record};
+  return {load,record,destination,checkpoint,unlocked};
 })(window.IronGame.Data);

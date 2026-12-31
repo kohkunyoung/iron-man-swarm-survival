@@ -240,6 +240,48 @@ def verify(browser, url, full, drills):
     page.tap('#pause')
     page.tap('#end')
     page.tap('#close')
+    before=page.evaluate(KEY)
+    page.tap('#launch')
+    page.wait_for_function(PLAY)
+    page.evaluate("""()=>{
+      const s=IronGame.Game.getState();
+      s.fire=s.player.safe=100;
+      for(let i=0;i<320 && s.phase!=='boss';i++)IronGame.Combat.advance(s,.1);
+      s.power=6;s.sp=83;
+      IronGame.Tactics.hit(s,s.boss.parts[3],1e9);
+      IronGame.Tactics.hit(s,s.boss.parts[3],1e9);
+      steps(1);
+    }""")
+    assert page.evaluate(KEY+'.checkpoints.standard.usa_apache.power')==6
+    page.reload()
+    page.tap('#next')
+    assert page.is_hidden('#continue')
+    page.tap('#prev')
+    page.tap('#continue')
+    assert '02/18' in page.inner_text('#loadout')
+    assert page.evaluate("document.querySelector('#cleared-hull').decode().then(()=>true)")
+    page.tap('#deploy')
+    page.wait_for_function(PLAY)
+    assert page.evaluate('()=>{const s='+STATE+';return [s.round,s.power,s.sp,s.lives,s.score]}')==[1,6,83,3,0]
+    assert page.inner_text('#best')=='UNRANKED'
+    page.evaluate("IronGame.Combat.advance(IronGame.Game.getState(),5);steps(1)")
+    page.tap('#pause')
+    page.tap('#end')
+    page.tap('#restart-point')
+    page.wait_for_function(PLAY)
+    assert page.evaluate(STATE+'.round')==1
+    page.tap('#pause')
+    page.tap('#end')
+    page.tap('#retry')
+    page.wait_for_function(PLAY)
+    assert page.evaluate(STATE+'.round')==0
+    assert page.evaluate(KEY+'.arcade')==before['arcade']
+    page.tap('#pause')
+    page.tap('#end')
+    page.tap('#close')
+    page.evaluate("v=>localStorage.setItem('ironman_swarm_save_v1_edit',JSON.stringify(v))",before)
+    page.reload()
+    print('Boss checkpoint, reload, continue, restart, difficulty and score isolation OK',flush=True)
     print('English manual, dev navigation, attack seek, replay and score isolation OK',flush=True)
     print(browser.browser_type.name,'input, audio, settings, loss, retry, records, drill OK',loss,flush=True)
     bot=(ROOT/'tests/arcade.js').read_text()
@@ -262,6 +304,16 @@ def verify(browser, url, full, drills):
         print(name, {k:r[k] for k in ['score','time','frames','draws','misses','kills','combo','grazes','skills']},
               'attacks',len(r['attacks']),flush=True)
         assert not errors,errors[:4]
+        page.tap('#pause')
+        page.tap('#end')
+        page.tap('#close')
+        page.reload()
+        page.tap('#continue')
+        assert page.locator('#checkpoint option').count()==18
+        assert page.input_value('#checkpoint')=='usa_af1'
+        page.tap('#deploy')
+        page.wait_for_function(PLAY)
+        assert page.evaluate('()=>{const s='+STATE+';return [s.loop,s.round,s.continued]}')==[2,0,True]
         page.tap('#pause')
         page.tap('#end')
         page.tap('#close')

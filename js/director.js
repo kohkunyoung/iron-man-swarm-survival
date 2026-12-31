@@ -123,6 +123,8 @@ window.IronGame.Score=(function({Audio:A,Data:D}) {
       const clean=s.misses===s.entryMiss;
       if(clean)s.clean++;
       s.cleared++;
+      // Capture the loadout at the killing blow, before the wreck or loop transition.
+      if(!s.practice)s.checkpointPending={after:s.waveSeed,loop:s.loop,sortie:s.sortie,power:s.power,sp:s.sp};
       const points=(b.mid?8000:16000)+(clean?6000:0)+Math.max(0,45-Math.floor(b.elapsed))*100;
       add(s,points,true);
       const extend=s.cleared%6===0 && s.lives<3;

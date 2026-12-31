@@ -22,6 +22,14 @@ window.IronGame.Game=(function({Data:D,Progression:P,Combat:C,Director,Score,Abi
       level: 'level',
       next: 'next',
       launch: 'launch',
+      continue: 'continue',
+      savedWave: 'saved-wave',
+      checkpoints: 'checkpoints',
+      checkpoint: 'checkpoint',
+      clearedHull: 'cleared-hull',
+      loadout: 'loadout',
+      deploy: 'deploy',
+      restartPoint: 'restart-point',
       practice: 'practice',
       guide: 'guide',
       dev: 'dev',
@@ -119,7 +127,22 @@ window.IronGame.Game=(function({Data:D,Progression:P,Combat:C,Director,Score,Abi
     set(dom.level,D.DIFFICULTIES[levels[i]].name);
     dom.level.style.color=['#a3f6ff','#ffca5b','#ff8396'][i];
     set(dom.record,fmt(best()));
+    const farthest=P.unlocked(save)[0];
+    dom.continue.hidden=!farthest;
+    if(farthest)set(dom.savedWave,waveLabel(P.destination(farthest)));
     if(delta){A.scroll();persist();}
+  }
+  function waveLabel({loop,index}){
+    return 'L'+loop+'  •  '+String(index+1).padStart(2,'0')+'/'+rounds.length;
+  }
+  function selectedPoint(){return save.checkpoints[save.difficulty][dom.checkpoint.value];}
+  function previewPoint(){
+    const point=selectedPoint(),def=D.BOSSES[point.after];
+    dom.clearedHull.src=Stages.paths[def.id==='usa_fury'?def.id:def.hull];
+    dom.loadout.replaceChildren(table([
+      [D.DIFFICULTIES[save.difficulty].name,waveLabel(P.destination(point))],
+      ['Loadout','P '+point.power+'  /  '+point.sp+' SP']
+    ]));
   }
   function sound(){
     dom.sound.classList.toggle('quiet',save.muted);
@@ -139,11 +162,13 @@ window.IronGame.Game=(function({Data:D,Progression:P,Combat:C,Director,Score,Abi
   function sheet(title,pane){
     dom.sheet.hidden=!title;
     dom.lobby.inert=dom.field.inert=!!title;
-    for(const el of [dom.settings,dom.manual,dom.ranking,dom.drill,dom.review,dom.stats])el.hidden=el!==pane;
+    for(const el of [dom.settings,dom.manual,dom.ranking,dom.checkpoints,dom.drill,dom.review,dom.stats])el.hidden=el!==pane;
     const result=s.mode==='result',paused=s.mode==='paused';
     dom.jump.hidden=true;
     dom.end.hidden=dom.resume.hidden=!paused;
     dom.retry.hidden=!result;
+    dom.restartPoint.hidden=!(result && !s.practice && s.lastCheckpoint);
+    if(!dom.restartPoint.hidden)set(dom.restartPoint,'CONTINUE  •  '+waveLabel(P.destination(s.lastCheckpoint)));
     dom.close.hidden=paused;
     set(dom.close,result?'MAIN MENU':'BACK');
     set(dom.heading,title||'');
@@ -240,7 +265,7 @@ window.IronGame.Game=(function({Data:D,Progression:P,Combat:C,Director,Score,Abi
     fill(dom.rail,(s.round+progress)/rounds.length);
     dom.bonus.hidden=true;
   }
-  async function launch(practice=null,review=null){
+  async function launch(practice=null,review=null,checkpoint=null){
     if(loader||suspended)return;
     A.unlock();A.title(false);A.stopBgm();sheet();
     dom.lobby.hidden=dom.field.hidden=true;
@@ -248,8 +273,9 @@ window.IronGame.Game=(function({Data:D,Progression:P,Combat:C,Director,Score,Abi
     const job=loader=new AbortController();
     dom.loading.hidden=false;dom.btnLoadBack.hidden=false;dom.btnLoadRetry.hidden=true;
     set(dom.loadTitle,review?'DEV MODE':'LAUNCH');set(dom.loadStatus,'Loading flight systems');
-    const map=D.FLEETS.find(m=>m.code==='USA'),r=rounds[review?Math.floor(review.stop/2):practice??0];
-    const chart=C.usRoute(Math.abs(save.sortie|0)%12,r.zone,map.sectors[r.zone],false,r.sky==='sky').chart;
+    const dest=P.destination(checkpoint);
+    const map=D.FLEETS.find(m=>m.code==='USA'),r=rounds[review?Math.floor(review.stop/2):practice??dest?.index??0];
+    const chart=C.usRoute(dest?.sortie??Math.abs(save.sortie|0)%12,r.zone,map.sectors[r.zone],false,r.sky==='sky').chart;
     try{
       await Stages.preload(map,r.zone,chart,D.DEFAULT_SUIT,r.id,job.signal,(n,total)=>{
         dom.loadBar.value=Math.round(n/total*100);
@@ -258,7 +284,7 @@ window.IronGame.Game=(function({Data:D,Progression:P,Combat:C,Director,Score,Abi
     }catch(err){
       if(job.signal.aborted)return;
       loader=null;set(dom.loadStatus,'Art unavailable. Check your files.');
-      dom.btnLoadRetry.hidden=false;dom.btnLoadRetry.onclick=()=>launch(practice,review);
+      dom.btnLoadRetry.hidden=false;dom.btnLoadRetry.onclick=()=>launch(practice,review,checkpoint);
       return;
     }
     if(job.signal.aborted)return;
@@ -266,11 +292,11 @@ window.IronGame.Game=(function({Data:D,Progression:P,Combat:C,Director,Score,Abi
     // Resolve the playfield before placing the player or creating drill attack anchors.
     dom.flightDeck.hidden=!!review;dom.reviewDeck.hidden=!review;
     set(dom.scoreLabel,review?'ENCOUNTER':'SCORE');
-    set(dom.bestLabel,review?'ATTACK':practice===null?'BEST':'DRILL');
+    set(dom.bestLabel,review?'ATTACK':dest?'CONTINUE':practice===null?'BEST':'DRILL');
     dom.field.hidden=false;
     Renderer.resize(dom.gameCanvas);
-    s=C.start(save,{practice,review});
-    if(!s.practice){save.sortie=((Math.abs(save.sortie|0)%12)+1)%12;persist();}
+    s=C.start(save,{practice,review,checkpoint});
+    if(!s.practice && !s.continued){save.sortie=((Math.abs(save.sortie|0)%12)+1)%12;persist();}
     dom.loading.hidden=true;
     restartAudio();hud();Renderer.renderGame(s);
     if(document.hidden)pause();
@@ -289,7 +315,7 @@ window.IronGame.Game=(function({Data:D,Progression:P,Combat:C,Director,Score,Abi
       }
       return;
     }
-    dom.stats.replaceChildren(table([['Flight',s.practice?'BOSS DRILL':s.difficulty.name],
+    dom.stats.replaceChildren(table([['Flight',s.practice?'BOSS DRILL':s.continued?'CONTINUE · Unranked':s.difficulty.name],
       ['Score',fmt(s.score)],['Time',D.clock(s.elapsed)],['Bosses',s.cleared],['Best chain',s.bestCombo]]));
     set(dom.end,s.practice?'EXIT DRILL':'END RUN');
   }
@@ -313,13 +339,13 @@ window.IronGame.Game=(function({Data:D,Progression:P,Combat:C,Director,Score,Abi
       set(dom.retry,'REPLAY');
       return;
     }
-    set(dom.retry,'RETRY');
+    set(dom.retry,s.continued?'START OVER':'RETRY');
     P.record(save,s);if(!s.practice)persist();
     if(s.newBest)A.rankUp(9);
     sheet(s.practice?(s.victory?'DRILL CLEAR':'DRILL OVER'):s.newBest?'NEW RECORD':retired?'RUN ENDED':'GAME OVER',dom.stats);
     const points=document.createElement('h3');
     points.textContent=fmt(s.score);
-    const record=s.practice?'Unranked':s.difficulty.name+(s.place?'  #'+s.place:'');
+    const record=s.continued?'CONTINUE · Unranked':s.practice?'Unranked':s.difficulty.name+(s.place?'  #'+s.place:'');
     dom.stats.replaceChildren(points,table([['Flight',record],['Time',D.clock(s.elapsed,true)],['Bosses',s.cleared],['Kills',s.kills],['Grazes',s.grazes],['Best chain',s.bestCombo]]));
   }
   // Track only actual hull damage. Weapon HP and scripted drill timing
@@ -358,8 +384,8 @@ window.IronGame.Game=(function({Data:D,Progression:P,Combat:C,Director,Score,Abi
     set(dom.clock,D.clock(s.elapsed));
     if(s.review)return reviewHud();
     set(dom.score,fmt(s.score));
-    set(dom.best,s.practice?'UNRANKED':fmt(Math.max(best(),s.score)));
-    set(dom.wave,'L'+s.loop+'  •  '+String(s.round+1).padStart(2,'0')+'/'+rounds.length);
+    set(dom.best,s.practice||s.continued?'UNRANKED':fmt(Math.max(best(),s.score)));
+    set(dom.wave,s.savedUntil>s.elapsed?'CHECKPOINT':waveLabel({loop:s.loop,index:s.round}));
     const progress=s.phase==='wave'?.5*Math.min(1,s.clock/s.waveLength):
       s.boss?.parts?.length?1-.5*Math.max(0,s.boss.parts[3].hp/s.boss.parts[3].max):
       s.phase==='down'||s.phase==='salvage'?1:.5;
@@ -426,6 +452,14 @@ window.IronGame.Game=(function({Data:D,Progression:P,Combat:C,Director,Score,Abi
     dom.before.onclick=()=>select(-1);dom.after.onclick=()=>select(1);
     dom.train.onclick=()=>launch(training);
     dom.launch.onclick=()=>launch();
+    dom.continue.onclick=()=>{
+      dom.checkpoint.replaceChildren(...P.unlocked(save).map(p=>
+        new Option('L'+p.loop+' · '+D.BOSSES[p.after].name,p.after)));
+      previewPoint();sheet('CONTINUE',dom.checkpoints);
+    };
+    dom.checkpoint.onchange=()=>{A.scroll();previewPoint();};
+    dom.deploy.onclick=()=>launch(null,null,selectedPoint());
+    dom.restartPoint.onclick=()=>launch(null,null,s.lastCheckpoint);
     dom.close.onclick=()=>s.mode==='result'?menu():(sheet(),applyUpdate());
     dom.pause.onclick=pause;dom.resume.onclick=resume;
     dom.end.onclick=()=>s.practice?menu():result(true);
@@ -494,6 +528,10 @@ window.IronGame.Game=(function({Data:D,Progression:P,Combat:C,Director,Score,Abi
         ready=Math.max(0,ready-dt);
         if(!ready)restartAudio();
       }else C.advance(s,dt,direction());
+      if(s.checkpointPending && P.checkpoint(save,s)){
+        persist();
+        s.savedUntil=s.elapsed+1.4;
+      }
       A.guidedBeam(s.mode==='playing'&&s.ray?s.power:0,!!s.ray?.port);
       Renderer.renderGame(s);
       if(ready)Renderer.readySignal(s,ready);

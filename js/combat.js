@@ -370,7 +370,7 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
   }
 
   const flights=window.IronGame.Flights.create({spawn,aim,fire,fan});
-  function start(save,{practice=null,review=null,seed=Math.floor(Math.random()*4294967296)}={}) {
+  function start(save,{practice=null,review=null,checkpoint=null,seed=Math.floor(Math.random()*4294967296)}={}) {
     // A review stop is a wave (even) or its boss entrance (odd).
     // Use the same route, spawners and enemy physics as a ranked flight.
     if(review && (!Number.isInteger(review.stop) || review.stop<0 || review.stop>=2*R.rounds.length))
@@ -396,6 +396,16 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
       s.pace=D.REVIEW_SPEEDS.includes(review.pace)?review.pace:D.REVIEW_DEFAULT;
       begin(s,Math.floor(review.stop/2));
       if(review.stop%2)approach(s);
+      return s;
+    }
+    const dest=!training && window.IronGame.Progression.destination(checkpoint);
+    if(dest){
+      Object.assign(s,{continued:true,lastCheckpoint:checkpoint,power:checkpoint.power,sp:checkpoint.sp,
+        sortie:dest.sortie,loop:dest.loop});
+      begin(s,dest.index);
+      sunlight(s,s.airAge);
+      // The fleet has already left the harbor by the second sea encounter.
+      if(s.encounter===1 && R.rounds[s.round-1]?.zone===1)s.harborStart=s.scroll-16*s.map.speed;
       return s;
     }
     begin(s,training?practice:0);

@@ -1886,3 +1886,68 @@ test('해상 지원은 호위함의 시차탄, 구축함의 순항미사일, 잠
     }
   }
 });
+
+test('Every boss opens the next wave, including orbit and loop rollover',()=>{
+  const save=P.load({sortie:11});
+  for(const [i,r] of R.rounds.entries()){
+    const s=C.start(save);
+    R.configure(s,i);
+    const b=boss(s,r.id);
+    s.power=8;s.sp=77;s.lives=1;
+    b.exposed=true;
+    if(r.id==='usa_raptor_mid')b.rear=true;
+    T.hit(s,b.parts[3],1e9);
+    assert.equal(P.checkpoint(save,s),true,r.id);
+    assert.equal(P.checkpoint(save,s),false);
+    const copy=P.load(JSON.parse(JSON.stringify(save))),points=P.unlocked(copy);
+    assert.equal(points.length,i+1);
+    assert.equal(points[0].after,r.id);
+    const t=C.start(copy,{checkpoint:points[0]});
+    const next=(i+1)%R.rounds.length;
+    assert.deepEqual([t.round,t.loop,t.sortie,t.phase,t.practice,t.continued],[next,next?1:2,next?11:0,'wave',false,true]);
+    assert.deepEqual([t.lives,t.power,t.sp,t.elapsed,t.score,t.cleared],[3,8,77,0,0,0]);
+    if(t.waveSeed==='usa_nighthawk')assert.equal(t.night,1);
+    if(t.waveSeed==='usa_x37b')assert.ok(t.space);
+    C.advance(t,.15);
+    assert.ok(t.elapsed>0);
+  }
+  const initial=C.start(save);
+  assert.deepEqual([initial.round,initial.loop,initial.power,initial.sp],[0,1,1,20]);
+});
+
+test('Checkpoints are isolated by difficulty and unranked runs still unlock later waves',()=>{
+  const save=P.load({}),s=C.start(save);
+  const clear=t=>{
+    const b=boss(t,t.waveSeed);b.exposed=true;
+    T.hit(t,b.parts[3],1e9);
+    return P.checkpoint(save,t);
+  };
+  assert.ok(clear(s));
+  const t=C.start(save,{checkpoint:P.unlocked(save)[0]});
+  assert.ok(clear(t));
+  t.mode='result';P.record(save,t);
+  assert.deepEqual(save.arcade.standard,[]);
+  assert.deepEqual(P.unlocked(save).map(p=>p.after),['usa_abrams','usa_apache']);
+  const old=JSON.stringify(save.checkpoints);
+  for(const options of [{practice:0},{review:{stop:1}}]){
+    const drill=C.start(save,options);
+    drill.boss={elapsed:1};Score.kill(drill,{part:'core'});
+    assert.equal(P.checkpoint(save,drill),false);
+  }
+  assert.equal(JSON.stringify(save.checkpoints),old);
+  save.difficulty=Object.keys(D.DIFFICULTIES)[1];
+  assert.deepEqual(P.unlocked(save),[]);
+});
+
+test('Invalid checkpoints are ignored, earlier laps cannot erase later ones',()=>{
+  const a={after:'usa_apache',loop:3,power:10,sp:0,sortie:9};
+  for(const bad of [null,{loop:0},{loop:2.2},{power:11},{sp:-1},{sp:151},{sortie:12},{after:'removed'}]){
+    const save=P.load({checkpoints:{standard:{usa_apache:bad&&{...a,...bad},removed:{...a,after:'removed'}}}});
+    assert.deepEqual(P.unlocked(save),[]);
+  }
+  const save=P.load({checkpoints:{standard:{usa_apache:a}}}),s=C.start(save);
+  s.checkpointPending={...a,loop:1};
+  assert.equal(P.checkpoint(save,s),false);
+  assert.equal(s.lastCheckpoint.loop,1);
+  assert.deepEqual(P.unlocked(save),[a]);
+});

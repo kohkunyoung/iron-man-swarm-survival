@@ -1,14 +1,16 @@
 # 인수인계 · 로스터 리프트
 
-## 현재 최신 상태 · v12.0.6 Endless Flight
+## 현재 최신 상태 · v12.0.7 Endless Flight
 
 **[Codex]** 기준 커밋 a358289 이후 사용자가 스토리 감상과 작전 선택을 없애고 한 판의 전투와 최고 기록에 집중하도록 요청했다. START는 키자루로 곧바로 출격한다. 18번째 보스를 격파하면 장비·잔기·점수를 이월해 같은 맵에서 다음 바퀴를 시작한다. BOSS DRILL은 보스 한 기를 선택하는 훈련이다. 기존 캐릭터와 예비 기체 자료는 보존한다. 과거 캠페인의 경로와 검사는 복원하지 않는다. 이전 인계는 `git show a358289:HANDOFF.md`에서 볼 수 있다.
 
 [게임 안내](README.md) · [편성표와 규칙](GDD.md) · [검증 결과와 남은 확인](TODO.md) · [공개판](https://roster-rift.geonyeonggo6.chatgpt.site/)
 
-보스가 등장하면 상단 체력계가 진행계 자리를 사용한다. 편대와 공격은 Director와 Combat, Flights, Orbital에서 출격 시드에 따라 결정한다.
+보스 격파 후 선택한 난이도에서 CONTINUE로 다음 편대를 시작할 수 있다. 보스가 등장하면 상단 체력계가 진행계 자리를 사용한다. 편대와 공격은 Director와 Combat, Flights, Orbital에서 출격 시드에 따라 결정한다.
 
 ## 최근 인계 로그
+
+- **[Codex] v12.0.7 보스 체크포인트**. 일반전과 이어하기의 Score.kill에서 본체 격파 시 checkpointPending을 만들고 game.js가 같은 프레임에 Progression.checkpoint로 한 번 저장한다. 저장 키는 유지하고 checkpoints[난이도][보스 ID]에 {after,loop,sortie,power,sp}를 둔다. Progression.destination은 다음 편대와 바퀴 및 지형을 계산하며 unlocked는 진행 역순으로 목록을 준다. Combat.start와 launch의 checkpoint 옵션은 이어하기 전용이다. continued는 훈련과 달리 계속 진행하고 기록에서는 제외한다. Data 키 추가 없음. DOM 추가는 continue, saved-wave, checkpoints, checkpoint, cleared-hull, loadout, deploy, restart-point. 편성표를 바꿀 때는 ID로 복원하는 규칙과 마지막 보스 다음 바퀴를 확인한다.
 
 - **[Codex] v12.0.6 피해 숫자 간소화**. renderer.js에서 폭발 배경과 치명타·연타 태그를 없애고 흰색과 금색 숫자를 실제 너비에 맞춰 표시한다. stages.js의 badges와 관련 원화를 제거했다. 치명타 섬광은 0.19초다. 피해량 계산, 합산 시간, 오디오, DOM과 저장 계약은 유지한다. 공유 검증은 임의 편대의 조기 격파를 고려해 첫 105프레임에서 교전 이력을 확인한다.
 
@@ -24,13 +26,13 @@
 
 - **[Codex] 전투 흐름**. `js/director.js`의 `Director.rounds`가 일반전, 훈련, 진행계와 다음 바퀴의 공통 편성표다. `Director.configure`에서 난이도와 반복 압박을 계산한다. 전투 시드와 보급 시드를 분리했다. `js/fleet.js`는 기체·무장·패턴 등록, `js/flights.js`는 편대와 교차 기동을 맡는다. 구 캠페인, 국가 선택, 대화 및 대사 전용 로딩 경로를 제거했다.
 - **[Codex] 전투 연출**. 지형은 `Stages`가 진행 중 겹쳐 그린다. 배경과 보스 시트를 미리 적재한다. `art/wings.webp`는 전투에 쓰는 기체 시트다. 새 이미지 추가 시 로더, 스프라이트 좌표와 충돌 마스크를 함께 점검한다. 기체별 무장의 예고, 총구, 이동 좌표와 발사 취소는 한 묶음으로 확인한다. F-22 반전, B-21 대피, X-37B 연결 광선, 트라이던트 결합, F-47 전용 비행을 공통 연출로 덮어쓰지 않는다.
-- **[Codex] 점수와 저장**. `Score`는 `director.js`에서 배율과 점수를 계산한다. `Progression.load`가 기존 `ironman_swarm_save_v1` 설정과 기록을 읽으며 과거 진행은 출격에 영향을 주지 않는다. `Progression.record(save,s)`는 결과 진입 시 한 번만 `arcade[난이도]`에 score, time, kills, bosses, combo를 기록한다. 훈련과 0점 경기는 제외한다. 편집판은 `?edit=1`과 저장 키 접미사 `_edit`를 쓴다.
+- **[Codex] 점수와 저장**. `Score`는 `director.js`에서 배율과 점수를 계산한다. `Progression.load`가 기존 `ironman_swarm_save_v1` 설정과 기록을 읽으며 과거 진행은 출격에 영향을 주지 않는다. `Progression.record(save,s)`는 결과 진입 시 한 번만 `arcade[난이도]`에 score, time, kills, bosses, combo를 기록한다. 이어하기, 훈련과 0점 경기는 제외한다. 편집판은 `?edit=1`과 저장 키 접미사 `_edit`를 쓴다.
 
 ## 연결 계약
 
 - 무빌드 일반 스크립트 32개를 HTML 순서대로 읽는다. `window.IronGame`과 Data, Audio, Renderer, Game을 유지한다. `Data.ARCADE_PILOTS`, `DEFAULT_SUIT`, `DIFFICULTIES`의 standard, overload, apocalypse, `BOSSES`, `FLEETS`가 출격과 등록의 기준이다. 예비 자료와 실제 편성 수는 다르다.
 - `Combat.start(save,{practice:null,seed})`는 새 기록전, practice에 0부터 시작하는 정수를 주면 해당 보스 훈련이다. `Combat.advance(s,elapsed,input)`의 elapsed 단위는 초이며 1/120초씩 시뮬레이션한다. `Game.getState()`의 mode는 lobby, loading, playing, paused, result다. phase는 wave → approach 또는 flyby → boss → down 또는 salvage로 흐른다. `Game.safeLobby()` 확인 전에는 자동 업데이트를 적용하지 않는다.
-- `index.html`의 ID 81개는 `js/game.js`의 `cacheDomElements()`와 일치해야 한다. 옛 작전 화면을 제거했다. 출격에는 lobby, level, launch, scores, practice를 사용한다. 전투는 field, game-canvas, score, best, clock, wave, rail, combo, bonus, hearts, power, sp, meter, q, w, e, r을 사용한다. sheet 안의 drill, settings, ranking, stats와 resume, retry, end, close를 공유한다. 전체 목록은 매핑 객체가 기준이다.
+- `index.html`의 ID 94개는 `js/game.js`의 `cacheDomElements()`와 일치해야 한다. 옛 작전 화면을 제거했다. 출격에는 lobby, level, launch, scores, practice를 사용한다. 전투는 field, game-canvas, score, best, clock, wave, rail, combo, bonus, hearts, power, sp, meter, q, w, e, r을 사용한다. sheet 안의 drill, settings, ranking, stats와 resume, retry, end, close를 공유한다. 전체 목록은 매핑 객체가 기준이다.
 - 이전 클라이언트가 새 파일을 받는 경로는 `release.json`이다. 버전, 쿼리, 한글 폰트 부분집합을 맞추고 배포 파일을 생성한 뒤 해시를 확정한다. GitHub main과 공개 Site는 별도 배포처이므로 두 쪽의 매니페스트와 런타임 자산을 맞춘다.
 
 ## 검증과 배포 순서

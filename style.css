@@ -47,6 +47,13 @@ h1 span+span:after{background-image:linear-gradient(#fffbc2,#ffdb57 38%,#ffb11f 
 .primary{width:100%;height:8.5cqh;min-height:42px;color:#161321;font:italic min(8cqw,4.7cqh) var(--head);letter-spacing:.055em;text-shadow:0 1px #fff482;border:1px solid #ffec93;border-radius:2cqw;background:linear-gradient(#fff296 0%,#ffcf51 14%,#ffbb2a 49%,#ffae1b 50%,#ff9111);box-shadow:inset 0 0 0 .55cqw #ffca57,0 .85cqw #aa4e08,0 1.3cqw #341902,0 6px 25px #ff872242;isolation:isolate;overflow:hidden}
 .primary:after,.primary:before{content:"";position:absolute;width:26%;top:0;bottom:0;left:-8%;background:repeating-linear-gradient(114deg,transparent 0 2%,#bd401838 3% 10%,transparent 11% 16%);mask-image:linear-gradient(90deg,#000,transparent);z-index:-1}
 .primary:after{left:auto;right:-8%;transform:rotate(180deg)}
+#continue,#restart-point{height:6cqh;min-height:34px;border-color:#45c7cf;background:linear-gradient(170deg,#126073,#0a2941 65%);color:#efffff}
+#continue{padding:0 4%;font:italic min(4.6cqw,2.6cqh) var(--head);gap:2.5cqw}
+#continue b{margin-left:auto;color:var(--ice);font:normal 3.6cqw var(--head)}
+#continue span{font-size:6cqw}
+#cleared-hull{justify-self:center;width:68%;height:19cqh;object-fit:contain;filter:drop-shadow(0 5px 8px #030a1c)}
+#checkpoints,#checkpoints .pick,#checkpoint{min-width:0}
+#checkpoint{font-size:3.9cqw}
 #launch i{border-style:solid;border-width:1.85cqw 0 1.85cqw 2.8cqw;border-color:transparent transparent transparent currentColor;margin-left:1cqw;transform:skew(-9deg)}
 .tools{margin-top:.55cqh}
 .tools button,.box>button:not(.primary){height:5.7cqh;font-size:3.65cqw;flex:1;white-space:nowrap}
