@@ -669,20 +669,22 @@ window.IronGame = window.IronGame || {};
         cue(t+.38,'gust',.23,1.77);
         cue(t+.92,'plate',.18,1.48);
       }
-      cue(5.2,'beam',.29,.63);
+      const {keel,yoke,left,right,bolt}=window.IronGame.Trident.contacts;
+      cue(5.2,'turbine',.18,.65);
       cue(6.53,'steel',.21,.74);
       cue(7.19,'gust',.27,1.03);
-      cue(8.07,'turbine',.22,.84);
+      cue(7.73,'groan',.14,1.32);
+      cue(8.56,'gust',.19,.94);
       cue(9.04,'steel',.21,1.29);
       cue(10.06,'gust',.37,.86);
-      for (const [i,t] of [6.44,6.66,7.69,8.3,9.46,9.86,10.94,11.36,11.75].entries()) {
-        const hard=i===2 || i===5 || i===8;
+      for (const [i,t] of [6.44,6.66,keel,yoke,9.46,left,10.94,11.36,bolt].entries()) {
+        const hard=t===keel || t===left || t===bolt;
         cue(t-.15,'skin',.14,1.35-(i%3)*.18);
         cue(t,'plate',hard?.41:.22,hard?.68:1.16);
         cue(t+.058,'steel',hard?.22:.11,1.49);
         if(hard)cue(t,'depth',.27,.77);
       }
-      cue(10.01,'plate',.32,.91);cue(10.085,'steel',.22,1.17);
+      cue(right,'plate',.32,.91);cue(right+.075,'steel',.22,1.17);
       for(let j=0;j<5;j++)cue(10.9+j*.106,'skin',.07+.04*(j%2),1.8-j*.1);
       cue(11.89,'beam',.49,1.08);cue(12.32,'gust',.51,.46);
       cue(12.74,'crush',.54,.68);

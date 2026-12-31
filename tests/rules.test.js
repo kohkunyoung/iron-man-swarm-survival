@@ -1420,6 +1420,28 @@ test('합체는 접힘, 동체 체결, 좌우 축 고정, 외장 폐쇄 순이�
   assert.equal(rig(11.79).axisX,180);
 });
 
+test('트라이던트 주익은 운반대에서 분리되지 않고 좌우 잠금과 외장 폐쇄가 순서대로 끝난다',()=>{
+  require('../js/trident.js');
+  const {contacts,wingPose,mechanism}=IronGame.Trident;
+  const {keel,yoke,left,right,bolt}=contacts;
+  assert.ok(keel<yoke && yoke<left && left<right && right<bolt);
+  for(const d of [-1,1]){
+    const at=d===-1?left:right;
+    assert.equal(wingPose(keel,d).deploy,0);
+    assert.equal(wingPose(yoke,d).axisY,-10);
+    assert.equal(wingPose(at,d).latch,1);
+    assert.equal(wingPose(at,d).axisX,180);
+    for(let i=0;i<1540;i++){
+      const t=i/100,p=wingPose(t,d),q=wingPose(t+.01,d);
+      assert.ok(Math.hypot(p.axisX-q.axisX,p.axisY-q.axisY)<9);
+      assert.ok(Math.cos(p.dihedral)>.28 && p.dihedral>=q.dihedral);
+      if(p.latch>0)assert.ok(p.pin===1 && p.spread===1);
+      if(mechanism(t).cover>0)assert.equal(p.latch,1);
+    }
+  }
+  assert.ok(wingPose(left,1).latch<1);
+});
+
 test('세 기체가 개별로 조준하고 사격한다. 무력화한 기체는 다시 조준하지 않는다',()=>{
   const s=C.start(P.load({}),{practice:16,seed:610});
   const wing=s.boss;

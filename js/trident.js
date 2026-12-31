@@ -50,7 +50,7 @@ window.IronGame.Trident=(function({Data:D,Stages,Operations:Ops}){
     const h=a.w*img.height/img.width;
     g.save();if(starts)g.globalAlpha*=1-ease((t-4.94)/.27);
     for(const d of [-1,1]){
-      const x=a.w*d*[.094,.082,.061][k];
+      const x=a.w*d*[.078,.078,.064][k];
       const l=1.08+.05*sin(42*t+k);
       g.fillStyle=accents[k]+'4a';g.beginPath();g.moveTo(x-3,-h*.41);
       g.lineTo(x,-h*l);g.lineTo(x+3,-h*.41);g.fill();
@@ -77,17 +77,29 @@ window.IronGame.Trident=(function({Data:D,Stages,Operations:Ops}){
     const at=rig.starts[k];
     return step(t,at+.36,at+1.19);
   }
+  // All joints use the same absolute clock, including after a seek.
+  const contacts=Object.freeze({keel:7.69,yoke:8.66,left:9.86,right:10.01,bolt:11.69});
+  function impulse(t,at){
+    const age=t-at;
+    return age<0?0:sin(age*29)*Math.exp(-age*10);
+  }
+  function wingPose(t,d){
+    const at=d<0?contacts.left:contacts.right, local=t-(at-contacts.left);
+    // The hard stop on the centre beam is shared. The second carriage
+    // trails the first only once it has reached the end of the guide.
+    const deploy=step(t,7.72,contacts.yoke), travel=step(local,7.81,8.65);
+    const spread=step(local,8.65,9.34),pin=step(local,9.02,9.42);
+    const latch=step(t,at-.43,at),slide=76*(1-latch);
+    return {deploy,travel,spread,pin,latch,slide,at,
+      axisX:mix(52,WING+slide,travel),axisY:mix(-471,AXLE,deploy),
+      sweep:(.105+.32*travel)*(1-spread), dihedral:1.27*(1-spread)};
+  }
   function mechanism(t,starts=foldAt){
-    const spread=step(t,8.04,9.36), latch=step(t,9.38,9.86);
-    const seat=step(t,7.07,7.69), reach=step(t,6.59,7.13);
-    const slide=76*(1-latch), deploy=step(t,7.32,8.3);
+    const reach=step(t,6.59,7.13), seat=step(t,7.07,contacts.keel);
     return {
       starts,fold:starts.map(a=>step(t,a,a+.93)),
-      gap:106*(1-seat), reach, seat, spread, latch,
-      slide,deploy,axisX:(WING+slide)*step(t,7.18,8.26),axisY:AXLE-461*(1-deploy),
-      pin:step(t,8.96,9.47),
-      sweep:.81*(1-spread)-.032*sin(PI*step(t,9.36,9.64)),
-      cover:step(t,10.02,10.94),seal:step(t,11.51,11.774)
+      gap:106*(1-seat), reach, seat,...wingPose(t,-1),
+      cover:step(t,10.05,10.94),seal:step(t,11.51,11.774)
     };
   }
   function scope(g,fn){g.save();fn();g.restore();}
@@ -99,10 +111,16 @@ window.IronGame.Trident=(function({Data:D,Stages,Operations:Ops}){
   // a ram are specified in mount coordinates, even as the wing rotates.
   function metal(g,x,y,w,h,gold=false){
     const shade=g.createLinearGradient(0,y,0,y+h);
-    const ink=gold?['#351823','#be691b','#fff3a5','#f2a335','#83331d','#241927']:
+    const ink=gold?['#211421','#88471d','#fff3b7','#cc832d','#74401b','#1b1323']:
       ['#070d1e','#63738c','#f6fcff','#94a4b7','#384155','#0c1020'];
     ink.forEach((v,i)=>shade.addColorStop([0,.19,.31,.48,.78,1][i],v));
     g.fillStyle=shade;g.fillRect(x,y,w,h);
+    if(w>22 && h>12){
+      const lip=Math.min(h*.09,2.1);
+      g.fillStyle='#060d1e98';g.fillRect(x,y,lip,h);g.fillRect(x+w-lip*2,y,lip,h);
+      g.fillStyle='#ffffff52';g.fillRect(x+lip,y,lip*.55,h);
+      g.fillStyle='#10172970';g.fillRect(x,y+h*.83,w,h*.08);
+    }
   }
   function ram(g,x,y,a,b,r){
     const len=Math.hypot(a-x,b-y);
@@ -123,7 +141,20 @@ window.IronGame.Trident=(function({Data:D,Stages,Operations:Ops}){
     if(!bearings[index]){
       const tile=document.createElement('canvas');
       tile.width=tile.height=144;
-      paintBearing(tile.getContext('2d'),72,72,60,lit);
+      const m=tile.getContext('2d');
+      const frame=sheet(Stages.hull('tridentFrame'));
+      if(frame){
+        // Match the steel, weathering and bolt circle to the load-bearing
+        // hub in the master drawing rather than painting a flat icon.
+        m.translate(72,72);
+        m.beginPath();m.arc(0,0,62,0,TAU);m.clip();
+        m.drawImage(frame,659,318,92,92,-64,-64,128,128);
+        for(let i=0;i<6;i++){
+          m.rotate(PI/3);
+          strip(m,40,0,53,0,lit?'#84fdff':'#ffe3a1',4);
+        }
+        if(lit)light(m,0,0,40,'#23e9ff',.95);
+      }else paintBearing(m,72,72,60,lit);
       bearings[index]=tile;
     }
     scope(g,()=>{
@@ -160,64 +191,111 @@ window.IronGame.Trident=(function({Data:D,Stages,Operations:Ops}){
       strip(g,x+cos(a)*l,y+sin(a)*l+84*age*age,x+cos(a)*l*.65,y+sin(a)*l*.65+54*age*age,'#ffe08ac9',2);
     }
   }
-  // Folding is about a fixed root, never about the wing's centre.
-  // Project the sweep and dihedral separately so the leading edge
-  // travels back while the wing tip rises towards the camera.
-  function donor(g,k,img,frame,fold,open,stow){
-    const h=img.height/img.width,root=[.162,.144,.17][k],row=[-.16,-.18,-.106][k]*h;
-    const span=.5-root;
-    if(!fold){g.drawImage(img,-.5,-h/2,1,h);return;}
-    // The F-22 carries two wing bearings inside its central bay.
-    if(open>0 && k===2)scope(g,()=>{
-      const port=root*open;
-      box(g,-port,-h*.5,2*port,h);
-      for(const d of [-1,1])half(g,d,()=>{
-        g.drawImage(frame,647,87,314,450,0,-h*.5,root,h);
-      });
-    });
+  // Hinge outlines in airframe coordinates (360 units across). Keep
+  // the canards, tail fins, nacelles and cockpit out of the wing mask.
+  const profiles=[
+    {root:67,row:143,edge:[[69,78],[61,133],[70,202],[62,239]],end:259,rim:[[62,239],[75,212],[179,130],[179,121],[166,110],[70,81]]},
+    {root:55,row:131,edge:[[57,54],[49,99],[54,165],[57,211]],end:221,rim:[[57,211],[174,128],[173,109],[57,66]]},
+    {root:62,row:211,edge:[[68,121],[57,169],[53,228],[64,295]],end:321,rim:[[64,308],[174,199],[174,178],[154,148],[67,123]]}
+  ];
+  function outline(g,points){
+    g.beginPath();
+    for(const [i,[x,y]] of points.entries())i?g.lineTo(x,y):g.moveTo(x,y);
+    g.closePath();
+  }
+  function donor(g,k,img,fold,open,stow){
+    const {root,row,edge,end,rim}=profiles[k],h=360*img.height/img.width;
+    const draw=()=>g.drawImage(img,-180,0,360,h);
+    if(!fold){g.drawImage(img,-.5,-h/720,1,h/360);return;}
+    g.scale(1/360,1/360);g.translate(0,-h/2);
+    const retract=step(stow,0,.94),doors=step(open,0,.84);
+    const panel=edge.concat(rim);
+    const fin=[[42,243],[51,231],[101,218],[101,288],[42,289]];
     for(const d of [-1,1])half(g,d,()=>{
-      // The two dorsal doors travel on short tracks, exposing the rack.
+      // Broad doors roll outboard on runners. Keep a single solid centre
+      // spine and feed it lengthwise under the lip of the exposed bay.
+      const doorX=40+12*doors;
       scope(g,()=>{
-        g.translate(root*open*.78,-.048*open);
-        g.scale(1-.74*open,1);
-        box(g,0,-h*.5,root+.001,h);
-        g.drawImage(img,-.5,-h/2,1,h);
+        g.translate(12*doors,0);
+        g.translate(40,0);g.scale(cos(doors*1.29),1);g.translate(-40,0);
+        outline(g,[[40,0],[180,0],[181,edge[0][1]],...edge,
+          [180,end],[180,h],[40,h]]);
+        if(k===1){
+          g.clip();g.beginPath();g.rect(0,0,180,h);
+          for(const [i,[x,y]] of fin.entries())i?g.lineTo(x,y):g.moveTo(x,y);
+          g.closePath();g.clip('evenodd');
+        }else g.clip();
+        draw();
       });
-      // The front plane folds on a second crank before the main wing
-      // turns edge-on. Its spar disappears inside the fuselage, not behind it.
-      if(k===1 && fold>0){
-        const sweep=step(fold,0,.74);
-        g.save();g.translate(root*.68,h*.217);g.rotate(-1.32*sweep);
-        const chord=.149*(1-.69*sweep);
-        g.globalAlpha*=Math.min(1,fold*7)*(1-stow);
-        g.drawImage(img,img.width*.58,img.height*.655,img.width*.18,img.height*.092,0,-.044,chord,.096);
-        strip(g,0,.023,chord*.9,-.009,'#9fcbdc',.004);
-        g.scale(.001,.001);lock(g,0,0,12,sweep*PI,false);g.restore();
+      if(doors>0){
+        strip(g,doorX,row-44,doorX,row+44,'#101624',6);
+        metal(g,doorX-2,row-43,4,86);
+        for(const y of [row-36,row+36])ram(g,doorX-28*doors,y,doorX+3,y,4);
       }
-      g.translate(root,row);
-      const theta=fold*1.34,depth=sin(theta),sweep=fold*[.34,.15,.41][k];
-      const pivot=cos(theta)*(1-stow*.87);
-      g.rotate(-sweep);
+      // Slide the nose and engine covers under opposite ends of the
+      // saddle. Their texture scale never changes during the stroke.
+      const split=h*(k===0?.39:.5);
+      // The cockpit stays on twin longitudinal guide rods throughout
+      // retraction, including while the Raptor carries its folded yoke.
+      if(open>0){
+        const ext=step(open,0,.81);
+        const x=10+6*ext;
+        for(const sign of [-1,1]){
+          const end=split+sign*ext*(sign>0?h-split:split)*.87;
+          ram(g,x,split,x,end,4.7*ext);
+          if(ext>.2)lock(g,x,end,5*ext,PI*ext,false);
+        }
+      }
+      for(const sign of [-1,1])scope(g,()=>{
+        const span=sign>0?h-split:split;
+        const slide=step(open,0,1);
+        const length=span*(1-slide*.69);
+        // Open from the middle of the back, towards the nose and tail.
+        // The root-side edge rides on the same rail as the outer skin.
+        const travel=span*.17*slide;
+        box(g,-.25,sign>0?h-length-travel:travel,40.65,length);
+        g.translate(0,-sign*travel);
+        draw();
+      });
+      if(k===1)scope(g,()=>{
+        const a=step(fold,.01,.69);
+        g.translate(47,251);g.rotate(-a*1.57);g.scale(cos(a*1.22),1);
+        g.translate(-47,-251);outline(g,fin);g.clip();draw();
+      });
+      // Outboard mass rotates on a fixed spar. The foreshortened top
+      // skin, exposed rib and piston rod share the same crank endpoint.
+      const theta=1.36*fold,depth=sin(theta);
+      const sweep=fold*[.31,.21,.38][k];
+      const x=root-19*retract,y=row-13*retract;
+      const dx=cos(theta)*86,dy=-depth*18;
       scope(g,()=>{
-        g.transform(pivot,-depth*.28,0,1-.22*fold,0,0);
-        box(g,0,-.5*h-row,span,h);
-        g.drawImage(img,-.5-root,-.5*h-row,1,h);
+        g.translate(x,y);g.rotate(-sweep);
+        const surface=()=>{
+          g.transform(cos(theta),-depth*.21,0,1,0,0);
+          g.translate(-root,-row);
+          outline(g,panel);g.clip();
+        };
+        scope(g,()=>{
+          g.translate(-4*depth,3*depth);surface();
+          g.fillStyle='#111931';g.fillRect(0,0,180,h);
+        });
+        scope(g,()=>{
+          surface();draw();
+          const shade=g.createLinearGradient(root,0,180,0);
+          shade.addColorStop(0,'#071220');shade.addColorStop(.74,'#28324c');shade.addColorStop(1,'#eaf6ff');
+          g.globalAlpha*=.5*depth;g.fillStyle=shade;g.fillRect(0,0,180,h);
+        });
+        if(depth>.015){
+          ram(g,-18,46,dx,dy,4.4*depth);
+          lock(g,dx,dy,5*depth,-theta,false);
+          lock(g,0,0,11*depth,theta,false);
+        }
       });
-      if(fold>.01){
-        g.scale(.001,.001);
-        ram(g,-47,102,pivot*174,-depth*53,9*depth);
-        lock(g,0,0,31*depth,theta*1.7,false);
-      }
     });
-    if(k===2 && open>.01){
-      const q=open*(1-stow);
-      lock(g,0,-.014,.084*q,open*1.21,q>.7);
-      light(g,0,-.014,.091,'#b5feff',q*.78);
-    }
   }
   function rack(g,t,rig,reduced){
     const {gap,reach,seat}=rig;
-    const engage=step(t,6.35,6.65)*(1-step(t,7.8,8.11));
+    const engage=step(t,6.35,6.65)*(1-step(t,7.84,8.18));
     if(!engage)return;
     scope(g,()=>{
       g.globalAlpha*=engage;
@@ -248,7 +326,7 @@ window.IronGame.Trident=(function({Data:D,Stages,Operations:Ops}){
             metal(g,68+reach*15,-8,12,16);
           });
           lock(g,x,46+gap/2,14,seat*PI*1.5,seat>.96);
-          burst(g,x,0,t-7.69,reduced);
+          burst(g,x,0,t-contacts.keel,reduced);
         }
       });
     });
@@ -262,12 +340,12 @@ window.IronGame.Trident=(function({Data:D,Stages,Operations:Ops}){
   // out of it, with no extra ship behind the original fuselage.
   function carriage(t,k,p){
     const approach=step(t,[5.04,5.35,5.19][k],[6.31,6.57,7.17][k]);
-    const pull=k===2?step(t,7.18,8.26):0;
-    const targetY=[-87,55,-66+pull*62][k];
-    const dy=k===2?-103*sin(PI*approach)-94*approach*(1-pull):0;
+    const pull=k===2?step(t,7.72,contacts.yoke):0;
+    const targetY=[-87,55,-140+pull*137][k];
+    const dy=k===2?-69*sin(PI*approach):0;
     return {x:mix(p.x,0,approach),y:mix(p.y,targetY,approach)+dy,r:p.r*(1-approach)};
   }
-  function chassis(g,frame,frames,jet,rig,t,w){
+  function chassis(g,frame,frames,jet,rig,t,w,reduced){
     for(const k of [0,1]){
       const open=openHatch(t,k,rig);
       if(open<=0)continue;
@@ -275,14 +353,20 @@ window.IronGame.Trident=(function({Data:D,Stages,Operations:Ops}){
       const u=step(t,k?5.42:5.13,k?6.66:6.44);
       const p=jet[k],src=carriage(t,k,p),unit=1050/w;
       const top=k?SEAT:-375,h=k?375-SEAT:375+SEAT,mid=top+h/2;
-      const target=mid+side*rig.gap*.5;
+      const compression=reduced?0:impulse(t,contacts.keel)*7;
+      const target=mid+side*(rig.gap*.5-compression);
       scope(g,()=>{
         g.translate(src.x*unit*(1-u),mix(src.y*unit,target,u));
         g.rotate(src.r*(1-u));
         g.scale(mix(p.w*unit*[.324,.288][k]/360,1,u),
           mix(p.w*unit*frames[k].height/frames[k].width/h,1,u));
         g.translate(0,-mid);
-        if(open<1)box(g,-180*open,top,360*open,h);
+        // The interior is recessed under the original silhouette before
+        // the telescoping keel clears it. Allow the nose to emerge last.
+        const shell=step(t,k?5.48:5.19,k?6.45:6.21);
+        const halfWidth=180*open;
+        const cap=h*(1-shell);
+        box(g,-halfWidth,top+cap*(k?.15:.04),2*halfWidth,h-cap*(k?.23:.19));
         g.drawImage(frame,345,375+top,360,h,-180,top,360,h);
         if(rig.seat<1 && u>0){
           g.globalAlpha*=u*(1-rig.seat);
@@ -294,49 +378,84 @@ window.IronGame.Trident=(function({Data:D,Stages,Operations:Ops}){
       });
     }
   }
-  function wings(g,frame,t,rig,reduced){
-    const deploy=rig.deploy;
-    if(!deploy)return;
-    for(const d of [-1,1]){
-      const side=d>0?.149:0;
-      const {sweep,pin,latch,spread,axisX:x,axisY:y}=side?mechanism(t-side,rig.starts):rig;
-      const shock=!reduced?.015*sin((t-9.86-side)*62)*Math.exp(-9*Math.max(0,t-9.86-side))*+(t>9.86+side):0;
-      const lift=1-.64*(1-spread);
-      scope(g,()=>{
-        g.translate(x*d,y);
-        g.rotate(-d*(sweep+shock));
-        g.scale(lift*deploy,deploy);
-        g.translate(-WING*d,-AXLE);
-        leaf(g,frame,d,WING,-375,345,750);
-      });
-      half(g,d,()=>{
-        const u=step(t,7.81,8.29)*(1-step(t,10.35,10.88));
-        if(u<=0)return;
+  // The yoke is carried inside the Raptor from the instant its bay
+  // opens. Each truss stays at full chord while rotating off the spine.
+  function wings(g,frame,t,rig,reduced,jet,unit){
+    const open=openHatch(t,2,rig);
+    if(!open)return;
+    const p=carriage(t,2,jet[2]),lift=step(t,5.28,7.17);
+    const origin=mix(p.y*unit,-471,lift);
+    const span=mix(.83,1,lift);
+    scope(g,()=>{
+      g.translate(p.x*unit,origin);
+      g.rotate(p.r);
+      g.scale(span,span);
+      if(lift<1){
+        const length=mix(255,430,lift);
+        const width=(115+220*lift)*open;
+        box(g,-width,-length,2*width,2*length);
+      }
+      const shroud=step(t,9.89,10.38);
+      for(const d of [-1,1])half(g,d,()=>{
+        const side=d<0?rig:wingPose(t,d),{sweep,pin,latch,spread,axisX:x,at}=side;
+        const y=side.axisY+471;
+        const shock=reduced?0:impulse(t,at);
+        const angle=sweep+.036*shock;
+        const projected=cos(side.dihedral);
+        const tip=(a,b)=>[x+projected*a*cos(angle)+b*sin(angle),
+          y-projected*a*sin(angle)+b*cos(angle)];
+        // A contact shadow tracks the overflying carriage. Narrow it
+        // onto the receiver as the yoke drops into the guide channels.
+        if(side.deploy>0 && latch<1)scope(g,()=>{
+          g.globalAlpha*=.52*side.deploy*(1-latch);
+          const r=88-23*side.travel;
+          const shade=g.createRadialGradient(x,y+14,0,x,y+14,r);
+          shade.addColorStop(0,'#010510');shade.addColorStop(1,'#01051000');
+          g.fillStyle=shade;g.fillRect(x-r,y+14-r,r*2,r*2);
+        });
+        // Telescoping outriggers are pinned to the moving crosshead.
+        if(shroud<1)scope(g,()=>{
+          g.globalAlpha*=1-shroud;
+          const base=step(t,8.05,8.64)*88;
+          for(const sign of [-1,1])ram(g,base,y+sign*29,x,y+sign*29,12);
+          metal(g,base-7,y-41,17,82);
+        });
+        scope(g,()=>{
+          g.translate(x,y);g.rotate(-angle);g.scale(projected,1);
+          g.translate(-WING,-AXLE);
+          if(d<0)g.scale(-1,1);
+          leaf(g,frame,d,WING,-375,345,750);
+        });
+        const u=1-step(t,10.36,10.78);
+        if(!u)return;
         g.globalAlpha*=u;
-        // One rigid cheek holds all three pins, including when extended.
+        // Piston mount points follow the painted hardpoints on the frame.
+        for(const sign of [-1,1]){
+          const [tx,ty]=tip(170,sign<0?-45:17);
+          ram(g,x,y+sign*35,tx,ty,9);
+          lock(g,tx,ty,10,3*spread,false);
+        }
         scope(g,()=>{
           g.translate(x,y);g.rotate(PI/2);
           metal(g,-72,-13,144,26);
-          for(const r of [-56,0,56]) metal(g,r-11,-18,22,36,true);
+          for(const r of [-56,0,56])metal(g,r-11,-18,22,36,true);
         });
-        // Actuator endpoints move with the crank at the wing bearing.
-        for(const sign of [-1,1]){
-          const a=105*lift*deploy,b=sign*60*deploy;
-          const tip=x+a*cos(sweep)+b*sin(sweep),ty=y-a*sin(sweep)+b*cos(sweep);
-          ram(g,x,y,tip,ty,10);
-          lock(g,tip,ty,9,3*spread,false);
-        }
-        for(const row of [-56,0,56]){
-          const yr=y+row;
-          metal(g,x-42-pin*89,yr-9,48+pin*89,18);
-          for(let j=0;j<4;j++)metal(g,x-34-pin*(j*18+19),yr-11,6,22,true);
-          for(const sign of [-1,1])metal(g,115,yr+sign*(15-5*latch)-4,61,8,true);
-        }
-        lock(g,x,y,38,-sweep*2.8+latch*PI*.75,latch>.97);
-        lock(g,x-47,y,14,(sweep*2.8-latch*PI*.75)*3,latch>.97);
-        burst(g,WING,y,t-9.86-side,reduced);
+        // Slot jaws are fixed on the fuselage. No rods crossing the
+        // opposite half or floating alongside the inbound assembly.
+        if(side.travel>.7)scope(g,()=>{
+          g.globalAlpha*=step(side.travel,.7,1);
+          for(const row of [-56,0,56]){
+            const yr=y+row;
+            const extend=step(pin,Math.abs(row)*.003,1);
+            metal(g,x-42-extend*89,yr-9,48+extend*89,18);
+            for(let j=0;j<4;j++)metal(g,x-34-extend*(j*18+19),yr-11,6,22,true);
+            for(const sign of [-1,1])metal(g,115,yr+sign*(15-5*latch)-4,61,8,true);
+          }
+        });
+        lock(g,x,y,38,-angle*2.8+latch*PI*.75,latch>.97);
+        burst(g,WING,y,t-at,reduced);
       });
-    }
+    });
   }
   function plating(g,img,rig,t){
     // Outboard skins hinge down first. The engine shutters and the
@@ -345,56 +464,41 @@ window.IronGame.Trident=(function({Data:D,Stages,Operations:Ops}){
       const {cover,seal}=rig;
       if(cover>0)scope(g,()=>{
         g.translate(d*WING,AXLE);
-        g.transform(sin(cover*PI/2),-d*.34*(1-cover),0,1,0,0);
+        const hinge=(1-cover)*PI/2;
+        g.transform(cos(hinge),-d*.18*sin(hinge),0,1,0,0);
         g.translate(-d*WING,-AXLE);
         leaf(g,img,d,WING,-375,345,750);
       });
       const u=step(t,10.49,11.36);
       if(u>0)scope(g,()=>{
-        g.translate(d*WING,0);g.scale(u,1);g.translate(-d*WING,0);
+        g.translate(d*WING,0);g.scale(sin(PI*u/2),1);g.translate(-d*WING,0);
         leaf(g,img,d,53,-375,WING-53,750);
       });
       if(seal>0)scope(g,()=>{
-        g.translate(d*53,0);g.scale(seal,1);g.translate(-d*53,0);
+        g.translate(d*53,0);g.scale(sin(PI*seal/2),1);g.translate(-d*53,0);
         leaf(g,img,d,0,-375,53,750);
       });
     }
-    // Retract the last pair of split doors along the rim of the reactor.
-    const door=step(t,10.34,10.95)*(1-step(t,11.08,11.71));
-    if(door>0)for(const d of [-1,1])scope(g,()=>{
-      g.translate(d*53*(1-door),0);g.globalAlpha*=step(t,10.34,10.71)*(1-step(t,11.07,11.7));
-      leaf(g,img,d,53,-180,48,216);
-    });
   }
   function assembly(g,t,img,frame,frames,jet,w,reduced,starts){
     const rig=mechanism(t,starts);
     scope(g,()=>{
       g.scale(w/1050,w/1050);
-      chassis(g,frame,frames,jet,rig,t,w);
+      chassis(g,frame,frames,jet,rig,t,w,reduced);
       rack(g,t,rig,reduced);
-      // The F-22 carries a telescoping yoke. Keep the folded wings
-      // captured on both rails until each locking pin bottoms out.
-      const yoke=step(t,7.18,8.26)*(1-step(t,9.91,10.31));
-      if(yoke>0)for(const d of [-1,1]){
-        const root=AXLE-461*(1-step(t,7.18,8.26));
-        for(const s of [-1,1]){
-          const start=step(t,7.8,8.25)*88;
-          ram(g,start*d,root+s*28,rig.axisX*d,rig.axisY+s*28,12*yoke);
-        }
-      }
-      wings(g,frame,t,rig,reduced);
-      // The last transverse bolt stays cocked until the third key.
-      if(t>10.02 && t<11.79) {
-        const travel=step(t,10.02,10.79)*.58+.42*step(t,11.49,11.72);
-        const halt=t>10.79 && t<11.5;
+      wings(g,frame,t,rig,reduced,jet,1050/w);
+      // The final bolt waits for both sleeves to cover the wing pins.
+      if(t>10.02 && t<11.77) {
+        const travel=step(t,10.02,10.79)*.58+.42*step(t,11.49,contacts.bolt);
         scope(g,()=>{
           g.translate(0,-58);
-          const x=-150*(1-travel)+(halt&&!reduced?2.5*sin(t*161):0);
-          metal(g,-116,-22,221,44);
-          metal(g,x-49,-13,103,26,true);
-          for(let k=0;k<3;k++)metal(g,x-48+k*12,-16,5,32);
-          lock(g,0,0,27,travel*PI,travel>.95);
-          if(travel>.98)burst(g,0,0,t-11.69,reduced);
+          const x=-106*(1-travel);
+          const lift=step(t,10.02,10.32)*(1-step(t,11.68,11.77));
+          g.scale(1,lift);
+          metal(g,-104,-15,208,30);
+          metal(g,x-28,-11,101,22,true);
+          for(let k=0;k<3;k++)metal(g,x-28+k*12,-13,5,26);
+          lock(g,0,0,25,travel*PI,travel>.95);
         });
       }
       plating(g,img,rig,t);
@@ -402,15 +506,20 @@ window.IronGame.Trident=(function({Data:D,Stages,Operations:Ops}){
     for(const k of [0,1,2]){
       if(!starts || t<starts[k])continue;
       const p=jet[k],src=carriage(t,k,p);
-      const retract=step(t,[5.26,5.51,7.29][k],[6.46,6.68,8.41][k]);
+      const retract=step(t,[5.26,5.51,7.37][k],[6.46,6.68,8.69][k]);
       if(retract>=1)continue;
       const fold=rig.fold[k];
       scope(g,()=>{
         g.translate(src.x,src.y);
         g.rotate(src.r);g.scale(p.w,p.w);
-        // The casings telescope lengthwise onto the exposed modules.
-        g.scale(1+.35*retract,1-retract);
-        donor(g,k,frames[k],frame,fold,openHatch(t,k,rig),retract);
+        // Withdraw the folded casing into the receiving collar.
+        const h=frames[k].height/frames[k].width;
+        const edge=.5*h*(1-retract);
+        box(g,-.51,-edge,1.02,2*edge);
+        if(retract>0){
+          g.translate(0,(k===0?1:-1)*retract*.085);
+        }
+        donor(g,k,frames[k],fold,openHatch(t,k,rig),retract);
       });
     }
   }
@@ -548,7 +657,7 @@ window.IronGame.Trident=(function({Data:D,Stages,Operations:Ops}){
     if(!img || frames.some(f=>!f))return;
 
     const zoomOut=ease((t-12.74)/1.42);
-    const shudder=s.reduced?0:Math.exp(-6*Math.abs(t-12.82))*6;
+    const shudder=s.reduced || t<12.74?0:Math.exp(-6*(t-12.74))*6;
     g.save();
     g.globalAlpha*=(.33*ease(t/.7))*(1-zoomOut);
     g.fillStyle='#00112b';g.fillRect(0,0,W,H);g.restore();
@@ -557,20 +666,23 @@ window.IronGame.Trident=(function({Data:D,Stages,Operations:Ops}){
     const titles=[];
     for(let i=0;i<3;i++){
       const phase=t-(starts[i]-.33);
-      const u=ease(phase/.39)*ease((1.32-phase)/.5);
+      const u=ease(phase/.34)*ease((1.34-phase)/.36);
       const factor=s.reduced?.29:1;
-      view+=u*factor*1.38;cx+=jet[i].x*u*factor;cy+=(jet[i].y-6)*u*factor;
+      view+=u*factor*1.58;cx+=jet[i].x*u*factor;cy+=(jet[i].y-6)*u*factor;
       roll+=u*[-.135,.11,.124][i]*factor;
       titles.push([u,names[i],['TWIN ENGINES COUPLING','CANARD HINGES DEPLOYING','WING ARMOR LOCKING'][i],accents[i]]);
     }
     // Track the transfer across both joints in one continuous move.
-    const travel=step(t,7.79,9.18);
+    const travel=step(t,7.55,9.38);
     const close=step(t,5.55,6.94)*(1-travel);
-    const pin=travel*(1-step(t,9.94,11.36));
+    // Pull wide to keep both tips visible. Follow the starboard
+    // lock only after the two spars have cleared the fuselage.
+    const pin=step(t,9.26,9.93)*(1-step(t,10.12,11.36));
+    const wide=step(t,8.27,8.88)*(1-step(t,9.3,9.57));
     const pan=s.reduced?0:1;
-    view+=pan*(2.16*close+1.82*pin-.58*sin(PI*travel));
-    cy-=pan*close*33;
-    cx+=pan*pin*57;
+    view+=pan*(1.88*close+1.84*pin-.48*sin(PI*travel)-.034*wide);
+    cy-=pan*(close*33+37*sin(PI*travel));
+    cx+=pan*pin*59;
     roll+=pan*(close*.105-pin*.08);
     {
       // Return to the last bolt before the recoil and wide reveal.
@@ -578,7 +690,13 @@ window.IronGame.Trident=(function({Data:D,Stages,Operations:Ops}){
       view+=pan*hold*1.55;
       cy-=pan*hold*17;
     }
-    const elapsed=Math.max(0,t-11.697);
+    if(!s.reduced){
+      const tap=impulse(t,contacts.left)-impulse(t,contacts.right);
+      cx+=tap*3.6;
+      roll+=tap*.028;
+      cy+=impulse(t,contacts.keel)*3.1+impulse(t,contacts.yoke)*2.6;
+    }
+    const elapsed=Math.max(0,t-contacts.bolt);
     const kick=!s.reduced?19*sin(elapsed*14)*Math.exp(-6.2*elapsed):0;
     const width=mix(312,w,zoomOut),base=mix(mid,top,zoomOut)+kick;
     g.save();g.translate(W/2+shudder*sin(t*147),base+shudder*cos(t*126));
@@ -606,6 +724,10 @@ window.IronGame.Trident=(function({Data:D,Stages,Operations:Ops}){
         }
       }
     }
+    if(t>=contacts.bolt && t<contacts.bolt+.37)scope(g,()=>{
+      g.scale(width/1050,width/1050);
+      burst(g,0,-58,t-contacts.bolt,s.reduced);
+    });
     g.restore();
     if(donors && t<.58)label(g,W/2,H*.595,'LINK UP','#86ffea',1-ease(t/.58),'TRIPLE FUSION');
     const alpha=ease(t/.5)*ease((14.97-t)/1.11);
@@ -614,5 +736,5 @@ window.IronGame.Trident=(function({Data:D,Stages,Operations:Ops}){
     label(g,W/2,H*.765,'TRIDENT','#ffcc74',ease((t-13.09)/.41)*ease((15.37-t)/.68),'TRIPLE FUSION');
     if(t>13.38)hp(g,null,ease((t-13.38)/.58));
   }
-  return {draw,hp,detail,pose,sheet,mechanism,formation,rendezvous};
+  return {draw,hp,detail,pose,sheet,mechanism,wingPose,contacts,formation,rendezvous};
 })(window.IronGame);
