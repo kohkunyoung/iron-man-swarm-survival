@@ -299,6 +299,16 @@ window.IronGame.WorldArt=(function({Data:D, Arsenal, Stages, Combat, Entrance, U
         for(let j=0;j<3;j++)for(const d of [-1,1]){
           g.fillStyle='#86929b';g.fillRect(d*2.3-1.8,-9+j*5,3.6,4.1);
         }
+      }else if(b.def.id==='link_su57'){
+        const span=1.4+glow*2.3;
+        const side=p.index?1:-1;
+        g.rotate(.1*side);
+        line(g,0,-14,0,3,span*2,'#121d30');
+        for(const d of [-1,1]){
+          line(g,d*span,-14,d*span,3,1.4,d===side?'#7d8fa9':'#cddae5');
+          line(g,d*span,-10,d*span,-7,1.5,'#354562');
+        }
+        if(glow>0)line(g,0,-6,0,2,1.55,'#ffc989');
       }else if(b.def.id==='link_j20'){
         const gap=.5+3*glow;
         line(g,0,-12,0,0,2*gap,'#1e2b38');

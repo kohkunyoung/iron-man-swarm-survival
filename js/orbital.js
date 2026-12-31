@@ -20,16 +20,22 @@ window.IronGame.Orbital=(function({Data:D,Tactics:T,Audio:A}) {
     const def=fleet[e.orbital];
     return point(e,e.orbital==='elytra'?side*.038*def.size:0,def.dy*def.size);
   }
-  function pose(t) {
+  const truss=[[-.21,-.004],[.21,-.004],[0,.211],[0,-.006]];
+  function pose(t,station=false) {
+    if(station){
+      const w=Math.min(D.WIDTH*.93,510,D.HEIGHT*.66);
+      return {width:w,height:w*.5,x:D.WIDTH*.5+(D.WIDTH-w)*.41*Math.sin(.53*t),
+        y:w*.27+32+14*Math.sin(.73*t),bank:.049*Math.sin(.63*t)};
+    }
     const w=Math.min(306,D.WIDTH*.78,D.HEIGHT*.415);
     return {x:D.WIDTH*(.5+.193*Math.sin(.91*t)),y:w*.5+23+20*Math.sin(.76*t),
       width:w,height:w,bank:.098*Math.sin(.91*t)};
   }
   function locate(b) {
-    Object.assign(b,pose(b.travel));
+    Object.assign(b,pose(b.travel,b.def.station));
     for (const p of b.parts) {
-      const [u,v]=slots[p.index],o=point(b,u*b.width,v*b.width);
-      p.x=o.x;p.y=o.y;p.r=b.width*(p.index===3?.086:.058);
+      const [u,v]=(b.def.station?truss:slots)[p.index],o=point(b,u*b.width,v*b.width);
+      p.x=o.x;p.y=o.y;p.r=b.width*(b.def.station?(p.index===3?.061:.038):p.index===3?.086:.058);
       Object.assign(p.ports[0],o);
     }
   }
@@ -40,16 +46,18 @@ window.IronGame.Orbital=(function({Data:D,Tactics:T,Audio:A}) {
     [15.65,'cygnus',.34,'P'],[17.3,'elytra',.82],[18.9,'cygnus',.69,'SP'],
     [20.62,'pair',.2],[22.4,'elytra',.22],[22.83,'elytra',.78]
   ];
+  const screen=[[.36,'elytra',.21],[1.02,'elytra',.74],[2.4,'pair',.29],
+    [3.26,'cygnus',.49,'SP'],[5.64,'pair',.16],[7.05,'elytra',.37],[7.74,'elytra',.68]];
   function begin(s,next,f,duel) {
-    const duration=27;
+    const second=s.waveSeed==='usa_x37b',waves=second?screen:events,duration=second?12:27;
     // Keep paired optical links together. Reroll each crossing separately
     // while preserving the tug and reinforcement windows and their cargo.
-    const passes=duel?[]:events.map(([at,id,x,prize])=>[
+    const passes=duel?[]:waves.map(([at,id,x,prize])=>[
       at+(s.rand()-.5)*.34,id,T.clamp((s.rand()<.5?x:1-x)+(s.rand()-.5)*.115,.14,.86),prize,
       .91+s.rand()*.18
     ]);
     return {next,origin:f?.orbit || (s.sortie%3===1?'usa_zone03':'usa_orbit'),
-      duration,time:duel?duration:0,age:duel?duration:0,cursor:duel?events.length:0,
+      duration,time:duel?duration:0,age:duel?duration:0,cursor:duel?waves.length:0,
       passes};
   }
   // A live link is a segment between two moving lenses, not a line across
@@ -162,6 +170,44 @@ window.IronGame.Orbital=(function({Data:D,Tactics:T,Audio:A}) {
           queue(p,delay+.32+i*.46,o=>fan(s,o,hot?5:3,171,spread,aim(s,o)));
       }
       A.signature('aperture');
+      if(b.def.station){
+        const deploy=(delay,dir)=>queue(bay,delay,o=>cube(s,o,dir,true));
+        const shift=(from,to,duration)=>{
+          for(const p of wings){
+            const dx=p===left?-.205:.205;
+            beam(p,from+dx,to+dx,duration);
+          }
+          if(!wings.length)beam(core,from,to,duration);
+        };
+        if(move==='curtain'){
+          shift(.5-sign*.19,.5+sign*.19,1.75);locks(2,.25,.49);
+        }else if(move==='relay'){
+          for(let i=0;i<9;i++){
+            const p=ports[i%ports.length];
+            queue(p,.29+.213*i,o=>fan(s,o,hot?5:3,178,.166,half+sign*(i-4)*.142));
+          }
+          wheel(3,.21,126,11);
+        }else if(move==='deployment'){
+          if(!bay.dead)for(let i=0;i<4;i++)deploy(.21+.44*i,i%2?sign:-sign);
+          else wheel(5,.17,146,12);
+          locks(3,.32);
+        }else if(move==='parallax'){
+          beam(core,.5+sign*.39,.5-sign*.12,1.55);
+          for(const p of ports)queue(p,.56,o=>fan(s,o,7,160,.19,aim(s,o)));
+        }else if(move==='equinox'){
+          for(const p of ports){
+            const k=p===left?-1:1;
+            beam(p,.5+k*.42,.5-k*.18,1.24,k===sign?.63:0);
+          }
+          deploy(.49,-sign);
+        }else{
+          b.rage={at:b.elapsed,end:b.elapsed+4.26};b.timer=4.52;
+          shift(.5+sign*.17,.5-sign*.17,1.74);
+          deploy(.38,sign);deploy(1.37,-sign);
+          wheel(6,.15,117,14);locks(3,.24,1.97);
+        }
+        return;
+      }
       if (move==='iris') {
         wheel(hot?9:7,.137,123,hot?18:16);
         locks(2,.31,.49);
@@ -212,5 +258,5 @@ window.IronGame.Orbital=(function({Data:D,Tactics:T,Audio:A}) {
     }
     return {waves,unit,salvo};
   }
-  return {create,begin,pose,locate,point,slots,port,fleet,track};
+  return {create,begin,pose,locate,point,slots,truss,port,fleet,track};
 })(window.IronGame);

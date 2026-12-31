@@ -145,7 +145,9 @@ async ({practice=null,seed=9384,drawEvery=300,until=2}={})=>{
     }else if(q?.phase==='chase'){
       x=s.boss.x*.45+IronGame.Pursuit.lane(s.boss,y)*.55;
     }
-    if(s.boss?.age>1.1 && !s.boss.cloak && !s.ultimateTime && !s.skills.length) {
+    const radar=document.getElementById('scan');
+    if(i%6===0 && !radar.hidden && radar.dataset.state==='ready'){key('KeyC',true);key('KeyC',false);}
+    if((radar.hidden || radar.dataset.state==='lock') && s.boss?.age>1.1 && !s.boss.cloak && !s.ultimateTime && !s.skills.length) {
       if(s.sp>=40)tap(3);
       else if(s.sp>=30)tap(2);
       else if(s.sp>=20)tap(1);

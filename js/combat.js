@@ -417,6 +417,11 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
     s.boss=s.falling=s.arrival=s.ray=null;
     s.nextDrop={P:0,SP:0};s.issuedPower=false;s.hazards=[];s.midDefeated=false;
     s.backdrop=r.sky||r.zone;
+    if(prior==='orbit' && s.backdrop==='orbit'){
+      const {time,origin}=s.space;
+      s.space=O.begin(s,null,{orbit:origin},false);
+      s.space.time=time;
+    }
     if(prior!==s.backdrop){
       s.rain=s.rand()<.28 && !r.sky;
       Object.assign(s,usRoute(s.sortie,s.encounter,s.sector,s.rain,r.sky==='sky'));
@@ -1110,7 +1115,7 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
   }
   // The Raider's paired bays feed a shared hull. Never shoot from the glass.
   function weaponPorts(id,index) {
-    if (id==='usa_x37b') return [{}];
+    if (id==='usa_x37b'||id==='iss') return [{}];
     return index===2 || (id==='usa_raider' && index===3) ? [{},{}] : [{}];
   }
   // [기체 폭, 높이/폭, 바깥 부위 X·Y, 안쪽 부위 X·Y, 코어 Y]. 좌표는 그림 중심 기준 폭 비율.

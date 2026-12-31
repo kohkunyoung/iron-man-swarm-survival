@@ -133,6 +133,13 @@ window.IronGame.Operations=(function ({Data:D,Tactics:T,Audio:A,Arsenal,Atlas}) 
       } else if (b.def.id==='link_maya') {
         b.bank=.081*arc;
         b.x=D.WIDTH/2+amp*.6*arc;
+      } else if (b.def.id==='link_su57') {
+        b.bank+=.16*sweep;
+        if(b.turn){
+          const u=Math.min(1,b.turn.time/1.65),lift=Math.sin(PI*u)**2;
+          b.x+=amp*.46*b.turn.dir*Math.sin(2*PI*u)*lift;
+          if(b.attack==='cobra')b.y-=D.HEIGHT*.18*lift;
+        }
       } else if (b.def.id==='link_foxhound') {
         b.bank+=.09*sweep;b.y+=17*arc;
       } else if (b.def.id==='link_hornet') b.bank+=.17*sweep;
@@ -306,6 +313,27 @@ window.IronGame.Operations=(function ({Data:D,Tactics:T,Audio:A,Arsenal,Atlas}) 
         return;
       }
       if (lead==='breach') { submerge(s,b);return; }
+      if(b.def.id==='link_su57'){
+        const split=lead==='splitS',cobra=lead==='cobra',mark=T.sight(s);
+        b.turn={time:0,dir:side,cross:!cobra};
+        // Commit to the initial vector. Only the late pass reacquires the player.
+        for(const rail of sides){
+          const d=rail.index?1:-1;
+          const h=payload(s,'intercept',rail,(cobra?1.02:.49)+(d===side?.34:0));
+          h.x1=T.clamp(mark.x+d*(split?-49:31),31,D.WIDTH-31);
+          h.y1=T.clamp(mark.y+(cobra?-42:24),78,D.HEIGHT-32);
+          h.bend=d*(split?103:cobra?39:69);h.flight=split?.99:.83;h.radius=42;
+        }
+        const count=cobra?9:5,a=aim(s,core);
+        for(let j=0;j<count;j++)queue.push({part:core,delay:(split?1.26:.39)+.083*j,emit:()=>{
+          const angle=a+side*(j-(count-1)/2)*(cobra?.081:.115);
+          fire(s,core,angle,v+49,'cross');A.signature('chain',false,true);
+        }});
+        if(hard || lead==='crank' || !sides.length)queue.push({part:core,delay:1.94,emit:()=>{
+          fan(s,core,hard?5:3,v,.182,aim(s,core));flash(core);
+        }});
+        b.timer=split?3.06:2.81;A.playEnemyLockOn();return;
+      }
       if(b.def.joint){
         const id=b.def.id,ship=id==='link_maya',stealth=id==='link_j20';
         const long=id==='link_foxhound',mark=T.sight(s);

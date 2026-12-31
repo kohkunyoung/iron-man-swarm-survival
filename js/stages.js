@@ -26,7 +26,7 @@ window.IronGame.Stages = (function () {
     usa_zone10:'art/usa_zone10.webp', usa_zone11:'art/usa_zone11.webp',
     usa_zone12:'art/usa_zone12.webp', usa_shores:'art/usa_shores.webp',
      usa_cape:'art/usa_cape.webp', usa_estuary:'art/usa_estuary.webp',
-    usa_terminator:'art/usa_terminator.webp',usa_x37b:'art/usa_x37b.webp',usa_orbitals:'art/usa_orbitals.webp',
+    usa_terminator:'art/usa_terminator.webp',iss:'art/iss.webp',usa_x37b:'art/usa_x37b.webp',usa_orbitals:'art/usa_orbitals.webp',
     usa_dawn:'art/usa_dawn.webp', usa_orbit:'art/usa_orbit.webp',
     titleA:'art/title-a.webp', titleB:'art/title-b.webp', titleC:'art/title-c.webp',
     akainuPortrait:'art/roster/akainu-portrait.webp',
@@ -254,7 +254,7 @@ window.IronGame.Stages = (function () {
     if(index===3)for(const key of ['usa_orbit','usa_zone03','usa_dawn','usa_sky','usa_terminator'])keys.add(key);
     if(first==='trident')for(const key of ['tridentFrame','felon','link_j20','usa_raptor'])keys.add(key);
     if(first==='usa_f47')keys.add(suit+'Reaction');
-    if(first==='usa_x37b')keys.add('usa_orbitals');
+    if(first==='usa_x37b'||first==='iss')keys.add('usa_orbitals');
     if(first)keys.add(fileFor(first));
     const total=keys.size+1;
     let done=0;
@@ -368,7 +368,7 @@ window.IronGame.Stages = (function () {
     n3:[114,347],n5:[108,338],n12:[118,357],usa_towers:[768,384],
     usa_blue_angel:[360,360],usa_mounts:[648,1296],usa_blackbird:[480,720],usa_nighthawk:[576,576],
     usa_hatch:[512,512],usa_liveries:[576,576],usa_motion:[640,640],
-    usa_orbitals:[960,960],usa_x37b:[760,760]
+    usa_orbitals:[960,960],iss:[1000,500],usa_x37b:[760,760]
   };
   const reserveKeys=Object.keys(reserveSizes);
   function reserve(key) {

@@ -140,13 +140,43 @@ window.IronGame.OrbitalArt=(function({Data:D,Orbital:O,Tactics:T,Stages,Horizon,
     }
     g.restore();
   }
+  function station(g,s,b,t,offline=false){
+    const img=Stages.hull('iss'),w=b.width;
+    if(!img)return;
+    g.save();g.translate(b.x,b.y);g.rotate(b.bank);
+    g.drawImage(img,-w/2,-w/4,w,w*.5);
+    if(b.parts && !offline)Stages.hitTint(g,img,T.hitAlpha(s,b),-w/2,-w/4,w,w*.5);
+    for(const [i,[dx,dy]] of O.truss.entries()){
+      const x=w*dx,y=w*dy,p=b.parts?.[i];
+      if(p?.dead || offline){casing(g,x,y,w*.031);continue;}
+      const ray=p && s.hazards.find(h=>h.mount===p);
+      const next=p && b.queue.find(q=>q.part===p);
+      const prep=ray?1-sat(ray.warn/ray.maxWarn):next?1-sat(next.delay/.38):0;
+      const pulse=s.reduced?.38:.31+.12*sin(5*t+i*1.8);
+      light(g,x,y,w*(.046+.084*prep),prep?heat:i<2?'#ffb348':ice,prep||pulse);
+      if(prep)light(g,x,y,w*.043,'#ffedbc',prep);
+      if(p?.flash>0)light(g,x,y,w*.16,'#fff7dd',sat(p.flash*7));
+    }
+    if(b.rage)for(const side of [-1,1])
+      light(g,side*w*.19,0,w*.25,heat,.37,.21);
+    g.restore();
+  }
   function boss(g,s,b) {
+    if(b.def.station)return station(g,s,b,b.elapsed);
     hull(g,s,b,b.elapsed,s.reduced?.14:.18+.12*sin(4*b.travel),.26);
   }
   function approach(g,s) {
     sky(g,s);
     const t=s.clock,u=ease(t/2.74),f=ease((t-.59)/2.78),b=O.pose(0);
     const w=D.WIDTH,h=D.HEIGHT;
+    if(s.waveSeed==='iss'){
+      const ship=O.pose(0,true),k=1-ease(t/3.14);
+      ship.y-=(ship.y+ship.width*.41)*k;
+      ship.x-=w*.24*k;ship.bank=-.39*k;ship.width*=1-.26*k;
+      station(g,s,ship,t);
+      Entrance.nameplate(g,s,w,h*.55,ease((t-.77)/.43));
+      return;
+    }
     b.x+=w*.27*(1-u);b.y-=h*.28*(1-u);
     b.width*=.105+.895*u;b.bank=.82*(1-u);
     if (!s.reduced) light(g,b.x,b.y,b.width*.89,ice,1-u,.54);
@@ -169,6 +199,15 @@ window.IronGame.OrbitalArt=(function({Data:D,Orbital:O,Tactics:T,Stages,Horizon,
     g.restore();
   }
   function fall(g,s,b,t) {
+    if(b.def.station){
+      // The disabled truss tumbles out of the flight path. Only the four
+      // defense modules rupture, with no atmospheric fire trail.
+      const k=ease(t/1.48),w=b.width;
+      g.save();g.translate(b.x,b.y-k*(b.y+w*.47));g.rotate(b.bank+(s.reduced?0:.33*k));
+      station(g,s,{...b,x:0,y:0,bank:0},t,true);
+      O.truss.forEach(([x,y],i)=>fragments(g,x*w,y*w,w*(i===3?.57:.32),(t-i*.19)/.68,s.reduced));
+      g.restore();return;
+    }
     const img=Stages.hull('usa_x37b'),w=b.width,k=ease((t-.12)/1.22),roll=s.reduced?0:k*.66*(b.roll||1);
     if (!img) return;
     g.save();g.translate(b.x+roll*w*.19,b.y+k*62);g.rotate(b.bank+roll);

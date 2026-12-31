@@ -67,6 +67,7 @@ window.IronGame.Game=(function({Data:D,Progression:P,Combat:C,Director,Score,Abi
       hpValue: 'hp-value',
       combo: 'combo',
       gameCanvas: 'game-canvas',
+      scan: 'scan',
       bonus: 'bonus',
       sp: 'sp',
       meter: 'meter',
@@ -355,7 +356,7 @@ window.IronGame.Game=(function({Data:D,Progression:P,Combat:C,Director,Score,Abi
   }
   // Track only actual hull damage. Weapon HP and scripted drill timing
   // must never subtract from the bar. Sample the delayed trail on game time.
-  const callSigns={kor_k3:'K3',usa_apache:'APACHE',usa_abrams:'ABRAMS',usa_sub:'VIRGINIA',
+  const callSigns={link_su57:"Su-57",iss:"ISS",kor_k3:'K3',usa_apache:'APACHE',usa_abrams:'ABRAMS',usa_sub:'VIRGINIA',
     link_j20:'J-20',usa_ford:'USS FORD',link_foxhound:'MiG-31',usa_raptor_mid:'F-22A',
     link_hornet:'CF-18',usa_blackbird:'SR-71',usa_nighthawk:'F-117',usa_raider:'B-21',
     usa_fury:'YFQ-44A',usa_af1:'AF ONE'};
@@ -392,6 +393,7 @@ window.IronGame.Game=(function({Data:D,Progression:P,Combat:C,Director,Score,Abi
     set(el,value);
   }
   function hud(){
+    window.IronGame.Radar.hud(s,dom.scan);
     bossMeter();
     set(dom.clock,D.clock(s.elapsed));
     if(s.review)return reviewHud();
@@ -485,6 +487,9 @@ window.IronGame.Game=(function({Data:D,Progression:P,Combat:C,Director,Score,Abi
     dom.retry.onclick=()=>s.review?watch(s.review.stop):launch(s.practice?training:null);
     dom.btnLoadBack.onclick=menu;
     const area=dom.gameCanvas.parentElement;
+    const scan=()=>{if(!ready && window.IronGame.Radar.scan(s))hud();};
+    dom.scan.onpointerdown=e=>{e.preventDefault();scan();};
+    dom.scan.onclick=e=>{if(!e.detail)scan();};
     area.onpointerdown=e=>{
       if(drag||ready||s.mode!=='playing'||e.button!==0)return;
       const rect=dom.gameCanvas.getBoundingClientRect();
@@ -515,9 +520,10 @@ window.IronGame.Game=(function({Data:D,Progression:P,Combat:C,Director,Score,Abi
         }
         return;
       }
-      if(!/^(Key[QWERASDF]|Arrow\w+|Shift\w+|Space|Enter)$/.test(k))return;
+      if(!/^(Key[QWERASDFC]|Arrow\w+|Shift\w+|Space|Enter)$/.test(k))return;
       e.preventDefault();
       if(!e.repeat){
+        if(k==='KeyC'){scan();return;}
         const i=['KeyQ','KeyW','KeyE','KeyR'].indexOf(k);
         if(i>=0 || k==='Space' || k==='KeyF')cast(k==='Space'?3:k==='KeyF'?1:i);
         keys.add(k);

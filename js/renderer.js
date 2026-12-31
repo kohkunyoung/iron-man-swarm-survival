@@ -1733,6 +1733,7 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
     if (domain) g.restore();
     if (s.stasis>0) Light.stun(g,s);
     US.lightSpill(g,s);
+    window.IronGame.Radar.draw(g,s,reversed);
     drawHazards(s);
     flightLayer(s,reversed,domain);
     if (shake) g.restore();

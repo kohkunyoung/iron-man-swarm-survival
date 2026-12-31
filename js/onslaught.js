@@ -116,6 +116,22 @@ window.IronGame.Onslaught=(function({Data:D,Audio:A,Tactics:T}) {
               {flight:.76,origin:bay?core.ports[j%2]:undefined,fragments:bay && (j===1 || j===6)?9:0});
           }
           break;
+        case 'vortex': {
+          b.turn={time:0,dir,cross:true};
+          // Two inward hooks followed by a late outward pair. The center
+          // lane opens again before the gun walks across the old sightline.
+          for(let k=0;k<2;k++){
+            const side=k?1:-1;
+            mark('intercept',port(k),.5-side*.16,.52,1.08+.17*k,48,{bend:side*108});
+            mark('intercept',port(k),.5+side*.30,.79,1.91+.16*k,52,{bend:-side*77});
+          }
+          const a=aim(s,core);
+          for(let j=0;j<9;j++)b.queue.push({part:core,delay:2.12+j*.103,emit:()=>{
+            fire(s,core,a+dir*(j-4)*.102,247,'cross');
+            A.signature('chain',false,true);
+          }});
+          break;
+        }
         case 'fence':
           // Long-range pairs bracket the incoming contact at two depths.
           for(let j=0;j<3;j++) for (const side of [-1,1]) {

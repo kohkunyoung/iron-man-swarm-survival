@@ -209,7 +209,7 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A, Score}) {
     const b=s.boss;
     const active=b && (!b.pursuit || b.pursuit.range) && !b.dead && !b.cloak && !b.turnCut && b.age>=1;
     const targets=active?s.enemies.concat(b.parts):s.enemies;
-    return targets.filter(e => !e.dead && !e.breakOff && !e.rail && !e.cloak && e.y>0 &&
+    return targets.filter(e => !e.dead && !e.breakOff && !e.rail && !e.cloak && e.y>0 && window.IronGame.Radar.canHit(s,e) &&
       (!e.lateral || (e.x>=8 && e.x<=D.WIDTH-8)));
   }
 
@@ -255,6 +255,7 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A, Score}) {
   // Isolate combat rolls from route/formation randomness. Scripted collapse,
   // equipment break damage and executions call hit() directly and never roll.
   function strike(s,t,damage,port,point) {
+    if(t && !window.IronGame.Radar.canHit(s,t))return;
     if(t?.part && s.boss?.pursuit && !s.boss.pursuit.range)return;
     if (damage<=0 || !t || t.civilian || t.dead || t.cloak || (t.part && (s.boss?.dead || s.boss?.turnCut || s.boss?.cloak))) return;
     s.critSeed=(Math.imul(s.critSeed,1664525)+1013904223)>>>0;
@@ -295,6 +296,7 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A, Score}) {
     return peak*(s.reduced ? .32 : 1)*(1-fade*fade*(3-2*fade));
   }
   function hit(s,t,damage,port,point,critical=false) {
+    if(t && !s.review && !window.IronGame.Radar.canHit(s,t))return;
     if(t?.part && s.boss?.pursuit && !s.boss.pursuit.range)return;
     if (damage<=0 || !t || t.civilian || t.dead || t.cloak || (t.part && (!s.boss || s.boss.dead || s.boss.turnCut || s.boss.cloak))) return;
     const before=t.hp;

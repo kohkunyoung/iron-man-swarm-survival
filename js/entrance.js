@@ -333,6 +333,7 @@ const contacts={
   link_foxhound:'HIGH ALTITUDE INTERCEPTOR',usa_raptor_mid:'AIR SUPERIORITY',
   link_hornet:'MULTIROLE FIGHTER',usa_blackbird:'RECONNAISSANCE',
   usa_nighthawk:'STEALTH ATTACK',usa_raider:'STRATEGIC BOMBER',
+  iss:'ORBITAL DEFENSE ARRAY',link_su57:'VECTOR INTERCEPTOR',
   usa_fury:'CONCEPT LOADOUT',usa_x37b:'FICTIONAL VARIANT',
   link_rafale:'NAVAL STRIKE',trident:'TRIPLE FUSION',usa_f47:'AIR DOMINANCE',usa_af1:'COMMAND AIRCRAFT'
 };

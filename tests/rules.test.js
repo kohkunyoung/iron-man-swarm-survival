@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 global.window=global;
 global.document={addEventListener() {}};
-for (const file of ['data','fleet','atlas','progression','audio','director','tactics','arsenal','roster','abilities','operations','onslaught','formations','orbital','flights','interceptors','k3','pursuit','combat','entrance']) {
+for (const file of ['data','fleet','atlas','progression','audio','director','radar','tactics','arsenal','roster','abilities','operations','onslaught','formations','orbital','flights','interceptors','k3','pursuit','combat','entrance']) {
   require('../js/'+file+'.js');
 }
 const {Data:D,Progression:P,Tactics:T,Combat:C,Score,Director:R,Arsenal:G,Abilities:A}=IronGame;
@@ -21,7 +21,7 @@ function fresh(id='kizaru'){
 }
 function usaEncounter(branch,cutIns=true){
   const s=fresh();
-  R.configure(s,[1,6,12,17][branch]);
+  R.configure(s,[1,6,12,19][branch]);
   s.cutIns=cutIns;
   return s;
 }
@@ -31,12 +31,21 @@ function target(s,x=210,y=200) {
   t.hp=100000;
   return t;
 }
+// Advance only the radar clock in fixed-position attack fixtures.
+function acquire(s){
+  const radar=IronGame.Radar;
+  for(let i=0;i<3 && radar.contacts(s).some(t=>!radar.canHit(s,t));i++){
+    if(s.nextScan>s.elapsed)s.elapsed=s.nextScan;
+    assert.ok(radar.scan(s));
+  }
+}
 function boss(s,id='kor_aegis') {
   s.waveSeed=id;
   s.hullHP=D.BOSSES[id].hp;
   const b=C.spawnBoss(s);
   b.age=1.2;
   C.locate(b);
+  acquire(s);
   return b;
 }
 function bullet(s,dx,dy=0,vx=0,vy=0) {
@@ -211,7 +220,7 @@ test('F-47은 상단에서 사격하고 편대를 호출한다',()=>{
   s.fire=20;b.deck=['split','escort','pulse','barrage','meteor','escort'];
   let drones=false, barrage=false;
   for(let i=0;i<120;i++){
-    if(i===64) T.hit(s,b.parts[3],b.parts[3].max*.7);
+    if(i===64){acquire(s);T.hit(s,b.parts[3],b.parts[3].max*.7);}
     const {x,y}=b;
     C.advance(s,.1);
     drones ||= s.enemies.some(e=>e.launched && e.model==='valkyrie');
@@ -335,8 +344,9 @@ test('보스 피격 시 선체는 한 번 점멸하고 편대는 피격 기체�
   C.advance(s,.18);
   T.hit(s,b.parts[1],1);
   assert.ok(T.hitAlpha(s,b)>0);
-  const triad=C.start(P.load({}),{practice:16,seed:54});
+  const triad=C.start(P.load({}),{practice:18,seed:54});
   const [a,j,f]=triad.boss.parts;
+  C.advance(triad,1.4);acquire(triad);
   T.hit(triad,j,1);
   assert.ok(T.hitAlpha(triad,j)>0);
   for(const p of [a,f,triad.boss])assert.equal(T.hitAlpha(triad,p),0);
@@ -437,6 +447,7 @@ test('연속 타격은 실제 피해량과 부위의 명중 위치를 묶어 표
   assert.ok(s.effects.every(f=>f.kind!=='damage' && f.kind!=='contact'));
   for(const [kind,hull,sea] of [['fighter','j3',false],['turret','a5',false],['gunboat','f1',true]]) {
     const e=C.spawn(s,kind,120,100,{hull});
+    acquire(s);
     T.hit(s,e,1e5);
     const burst=s.effects.filter(f=>f.kind==='detonation').at(-1);
     assert.equal(burst.sea,sea);assert.ok(burst.duration>.5 && burst.size>45);
@@ -706,6 +717,7 @@ test('포드 사출대는 기체를 갑판에 고정하고 발진한 뒤에만 �
   C.advance(s,.36);
   assert.ok(a.rail.u>0 && a.rail.u<1 && a.y>a.rail.port.y && !a.lock && !z.lock);
   C.advance(s,.25);
+  acquire(s);
   assert.ok(!a.rail && !z.rail && T.live(s).includes(a));
   C.salvo(s,Object.assign(b,{deck:['catapult']}));
   const waiting=s.enemies.filter(e=>e.rail);
@@ -808,6 +820,7 @@ test('랩터 최종 광분은 과잉 피해에도 한 번만 상하를 바꾸며
   assert.equal(s.player.y,start-22);
   s.player.safe=0;T.damagePlayer(s);C.advance(s,1.51);
   assert.ok(D.reversed(s) && s.player.shield>2.8);
+  acquire(s);
   s.power=10;s.fire=0;C.advance(s,.2);
   assert.ok(s.ray?.port && s.ray.points[0].y>s.ray.port.y);
   s.fire=80;
@@ -939,6 +952,7 @@ test('호위기의 조준선은 사격보다 먼저 보이고 격추해도 이�
   C.advance(s,e.fire+.02);
   const m=s.bullets[0];assert.ok(m && m.steer && e.muzzle);
   const y=m.y;
+  acquire(s);
   T.hit(s,e,1e9);C.advance(s,.14);
   assert.ok(e.dead && s.bullets.includes(m) && m.y>y);
 });
@@ -1140,7 +1154,7 @@ test('미국 천총운검은 오른쪽부터 검날과 0.12초 잔광에 닿은 
 test('미국에서 키자루가 사라지면 마지막 목격 위치를 향해 교전하고 착지 때 조준을 갱신한다',()=>{
   for (const mode of ['fall','terminal','mirror','ultimate']) {
     const s=fresh('kizaru',1), b=boss(s,'usa_raider');
-    const p=s.player;
+    const p=s.player,atHit=s.elapsed;
     p.entry=p.safe=0;p.x=111;p.y=558;
     s.sp=150;s.fire=22;s.shots=[];
     b.deck=['carpetRun'];C.salvo(s,b);
@@ -1158,7 +1172,7 @@ test('미국에서 키자루가 사라지면 마지막 목격 위치를 향해 �
     C.advance(s,.62);
     if (mode==='terminal') {
       assert.equal(b.elapsed,0);
-      assert.equal(s.elapsed,0);
+      assert.equal(s.elapsed,atHit);
       assert.equal(s.stage.misses,1);
       C.advance(s,.24);
       assert.equal(s.mode,'result');
@@ -1187,7 +1201,7 @@ test('미국에서 키자루가 사라지면 마지막 목격 위치를 향해 �
 test('미국 신규 공격 9종은 각기 다른 무장·기동과 명중 규칙을 사용한다',()=>{
   const ids=R.rounds.map(r=>r.id);
   const moves=['hammerhead','flechette','crossWake','deckTrap','echoPass','forkBomb','orbit','relayBeam','diamondBreak'];
-  assert.equal(new Set(ids).size,19);
+  assert.equal(new Set(ids).size,21);
   for (const [i,id] of ids.filter(id=>!D.BOSSES[id].raid).entries()) {
     const s=fresh('kizaru',1), b=boss(s,id),move=moves[i];
     s.fire=s.player.safe=30;b.deck=[move];
@@ -1253,6 +1267,7 @@ test('미국 신규 공격 9종은 각기 다른 무장·기동과 명중 규칙
         const [a,b]=s.hazards.filter(h=>h.reflector);
         assert.ok(a.fired && b.fired && a.reflector!==b.reflector);
         assert.ok(T.distance(C.unitMuzzle(a.reflector),{x:a.x0,y:a.y0})<.01);
+        acquire(s);
         T.hit(s,a.reflector,1e8);
         assert.ok(!s.hazards.includes(a) && s.hazards.includes(b));
         break;
@@ -1491,12 +1506,13 @@ test('트라이던트 주익은 운반대에서 분리되지 않고 좌우 잠�
 });
 
 test('세 기체가 개별로 조준하고 사격한다. 무력화한 기체는 다시 조준하지 않는다',()=>{
-  const s=C.start(P.load({}),{practice:16,seed:610});
+  const s=C.start(P.load({}),{practice:18,seed:610});
   const wing=s.boss;
   assert.ok(wing.trio);
   assert.equal(A.use(s,1),false);
   s.fire=s.player.safe=90;
   C.advance(s,2.55);
+  acquire(s);
   assert.deepEqual(T.live(s).map(p=>p.def.name),['SU-57','J-20','F-22']);
   assert.ok(wing.parts.every(p=>p.volley && p.racks.every(o=>Number.isFinite(o.x+o.y))));
   C.advance(s,.71);
@@ -1520,9 +1536,9 @@ test('세 기체가 개별로 조준하고 사격한다. 무력화한 기체는 
 });
 
 test('야타의 거울은 세 기체를 각각 추적하고 검은 즉사 대신 보스 피해를 준다',()=>{
-  const s=C.start(P.load({}),{practice:16,seed:587});
+  const s=C.start(P.load({}),{practice:18,seed:587});
   s.fire=s.player.safe=90;
-  C.advance(s,1.6);
+  C.advance(s,1.6);acquire(s);
   assert.ok(A.use(s,1));
   C.advance(s,1.1);
   assert.ok(s.boss.parts.every(p=>p.hp>0 && p.hp<p.max));
@@ -1532,11 +1548,12 @@ test('야타의 거울은 세 기체를 각각 추적하고 검은 즉사 대신
 
 test('세 기체의 마지막 위치에서 합체해 트라이던트로 이어진다',()=>{
   const save=P.load({selectedSuit:'kizaru',selectedStage:1});
-  const s=C.start(save,{practice:16});
+  const s=C.start(save,{practice:18});
   s.fire=s.player.safe=90;
   C.advance(s,1.6);
   const wing=s.boss;
   s.misses++;
+  acquire(s);
   for(const p of wing.parts)T.hit(s,p,p.max);
   assert.ok(!s.bullets.length && !s.cleared && !s.checkpointPending);
   assert.equal(A.use(s,3),false);
@@ -1554,7 +1571,7 @@ test('세 기체의 마지막 위치에서 합체해 트라이던트로 이어�
   assert.equal(s.waveSeed,'trident');
   assert.equal(s.arrival.duration,15.4);
   const index=s.round;
-  assert.equal(R.rounds[index-1].id,'link_rafale');
+  assert.equal(R.rounds[index-1].id,'link_su57');
   assert.equal(R.rounds[index+1].id,'usa_f47');
   for(let n=0;n<461;n++) {
     C.advance(s,1/30/s.entryRate);
@@ -1607,9 +1624,9 @@ test('이전 저장과 음량을 보존하고 난이도별 5개 기록을 중복
   assert.deepEqual(loaded.arcade.overload,[]);
 });
 
-test('19개 훈련은 축약 등장에서도 실제 부위와 공격 목록을 가진다. 점수는 기록하지 않는다',()=>{
+test('21개 훈련은 축약 등장에서도 실제 부위와 공격 목록을 가진다. 점수는 기록하지 않는다',()=>{
   const save=P.load({cutIns:false});
-  assert.equal(new Set(R.rounds.map(r=>r.id)).size,19);
+  assert.equal(new Set(R.rounds.map(r=>r.id)).size,21);
   for (let practice=0;practice<R.rounds.length;practice++) {
     const s=C.start(save,{practice,seed:127});
     assert.equal(s.sp,150);
@@ -1722,7 +1739,7 @@ test('P5에서 P6로 강화해도 이미 입힌 피해를 회복시키지 않고
 });
 
 test('F-47 축약 등장도 폭격기가 아닌 플라이바이 감속 기동으로 바로 연결한다',()=>{
-  const s=C.start(P.load({cutIns:false}),{practice:17});
+  const s=C.start(P.load({cutIns:false}),{practice:19});
   assert.equal(s.phase,'flyby');
   assert.ok(s.clock>=3.66 && s.clock<4);
   C.advance(s,2.6);
@@ -1837,7 +1854,7 @@ test('Developer mode plays the full ordered deck, including rage, rear ambush an
 
 test('Review entry, single encounter, invulnerability, attack seek and drill isolation',()=>{
   const save=P.load({});
-  assert.throws(()=>C.start(save,{review:{stop:38}}),RangeError);
+  assert.throws(()=>C.start(save,{review:{stop:42}}),RangeError);
   const s=C.start(save,{review:{stop:1,single:true,pace:6}});
   assert.equal(s.pace,6);
   assert.equal(s.phase,'approach');
@@ -1910,7 +1927,7 @@ test('측면 기습기는 화면에 진입한 뒤 조준되고 발사 전에 경
     if(!e)continue;
     lanes.add(e.path.side);
     assert.ok(!T.live(s).includes(e));
-    for(let i=0;i<300 && !T.live(s).includes(e);i++) C.advance(s,1/120);
+    for(let i=0;i<300 && !T.live(s).includes(e);i++){C.advance(s,1/120);acquire(s);}
     assert.ok(T.live(s).includes(e) && e.fire>.41);
     C.advance(s,e.fire+.02);
     assert.ok(e.muzzle && e.x>8 && e.x<D.WIDTH-8);
@@ -2079,7 +2096,7 @@ test('Virginia always starts submerged, even with short intros, in review or on 
 });
 
 test('실전 보스 전부의 장비를 표시하고 실존 기체는 일반전과 광폭에서 빔을 쓰지 않는다',()=>{
-  const concepts=new Set(['usa_fury','usa_f47','usa_x37b','trident']);
+  const concepts=new Set(['usa_fury','usa_f47','usa_x37b','iss','trident']);
   for(const {id} of R.rounds){
     assert.ok(D.EQUIPMENT[id],id);
     if(concepts.has(id))continue;
@@ -2624,4 +2641,99 @@ test('K3 siege sequence leaves a normal-speed dodge through all eight locks on e
     }
     assert.ok(locks===8 && !s.misses && b.ventUntil>b.elapsed,difficulty+' '+x);
   }
+});
+
+test('스텔스 편대는 기체별 반사 등급만큼 펄스를 받아야 하며 잠금이 끝나면 피격되지 않는다',()=>{
+  const s=C.start(P.load({}),{practice:R.rounds.findIndex(r=>r.id==='trident')});
+  const radar=IronGame.Radar;
+  s.fire=s.player.safe=90;
+  C.advance(s,1.55);
+  const [su,j,f]=s.boss.parts;
+  assert.deepEqual(T.live(s),[]);
+  const sp=s.sp;
+  for(const p of [su,j,f]){
+    T.strike(s,p,500);
+    assert.equal(p.hp,p.max);
+  }
+  assert.ok(radar.scan(s));
+  assert.deepEqual(T.live(s),[su]);
+  assert.equal(radar.scan(s),false);
+  C.advance(s,.44);radar.scan(s);
+  assert.deepEqual(T.live(s),[su,j]);
+  C.advance(s,.44);radar.scan(s);
+  assert.deepEqual(T.live(s),[su,j,f]);
+  assert.equal(s.sp,sp);
+  C.advance(s,5.01);
+  assert.deepEqual(T.live(s),[su,j]);
+  T.strike(s,f,500);
+  assert.equal(f.hp,f.max);
+  T.strike(s,j,500);assert.ok(j.hp<j.max);
+  C.advance(s,2.2);assert.deepEqual(T.live(s),[]);
+});
+
+test('스텔스 외피와 무장 잠금 공유, 미완료 탐색 만료, 일반기와 독립',()=>{
+  const s=fresh(),radar=IronGame.Radar;
+  s.waveSeed='usa_raptor_mid';s.hullHP=40000;
+  const b=C.spawnBoss(s);
+  b.age=1.4;C.locate(b);
+  const ordinary=C.spawn(s,'fighter',54,191,{model:'f16'});
+  const ghost=C.spawn(s,'fighter',92,191,{model:'f35c'});
+  assert.deepEqual(T.live(s),[ordinary]);
+  for(const p of b.parts){T.strike(s,p,700);T.hit(s,p,700);assert.equal(p.hp,p.max);}
+  assert.ok(radar.scan(s));assert.deepEqual(T.live(s),[ordinary,ghost]);
+  s.elapsed+=2.51;radar.scan(s);
+  s.elapsed+=.44;radar.scan(s);
+  assert.ok(!T.live(s).includes(b.parts[3]));
+  s.mode='paused';s.elapsed+=.45;
+  assert.equal(radar.scan(s),false);
+  s.mode='playing';radar.scan(s);
+  assert.ok(b.parts.every(p=>T.live(s).includes(p)));
+  T.strike(s,b.parts[3],700);
+  assert.ok(b.parts[3].hp<b.parts[3].max);
+});
+
+test('ISS 양쪽 렌즈의 광선이 실제 포구를 따르고 파괴 시 해당 빔만 중단된다',()=>{
+  const s=C.start(P.load({}),{practice:R.rounds.findIndex(r=>r.id==='iss')});
+  C.advance(s,3.98);
+  const b=s.boss;
+  s.player.safe=s.fire=40;
+  b.deck=['curtain'];C.salvo(s,b);
+  assert.equal(s.hazards.length,2);
+  C.advance(s,.41);
+  for(const h of s.hazards){
+    assert.equal(h.x0,h.mount.x);
+    assert.equal(h.y0,h.mount.y);
+  }
+  T.hit(s,b.parts[0],1e6);
+  assert.equal(s.hazards.length,1);
+  assert.equal(s.hazards[0].mount,b.parts[1]);
+});
+
+test('Su-57 단독전은 내부 무장 두 곳에서 경로를 예고하고 광폭에서 두 쌍의 요격탄을 쏜다',()=>{
+  const s=fresh(),b=boss(s,'link_su57');
+  b.deck=['cobra'];s.player.safe=s.fire=20;
+  C.salvo(s,b);
+  assert.deepEqual(s.hazards.map(h=>h.source),b.parts.slice(0,2));
+  assert.notEqual(s.hazards[0].warn,s.hazards[1].warn);
+  C.advance(s,.54);
+  assert.ok(s.bullets.length && b.turn);
+  T.clear(s);b.queue=[];b.deck=['rage'];C.salvo(s,b);
+  assert.equal(b.rage.role,'vortex');
+  assert.equal(s.hazards.filter(h=>h.kind==='intercept').length,4);
+  assert.equal(b.queue.length,9);
+});
+
+test('ISS에서 X-37B로 넘어갈 때 궤도 배경 시계는 이어지고 새 편대가 출현한다',()=>{
+  const s=C.start(P.load({}),{checkpoint:{after:'usa_fury',power:8,loop:1,sp:20,sortie:1}});
+  s.fire=s.player.safe=80;
+  assert.equal(s.waveSeed,'iss');
+  C.advance(s,32);
+  const {time,origin}=s.space;
+  assert.equal(s.boss.def.id,'iss');
+  T.hit(s,s.boss.parts[3],1e7);T.hit(s,s.boss.parts[3],1e7);
+  C.advance(s,2.41);
+  assert.equal(s.waveSeed,'usa_x37b');
+  assert.equal(s.space.origin,origin);
+  assert.ok(s.space.time>time && s.space.age<1 && s.space.cursor>0);
+  assert.ok(!s.blend && s.enemies.some(e=>e.orbital==='elytra'));
 });

@@ -133,6 +133,7 @@
   // Cinematic attacks stay outside each boss's shuffled repertoire.
   D.rageProfile=def=>{
     if (def.fusion) return 'trident';
+    if (def.id==='link_su57') return 'vortex';
     if (def.id==='link_foxhound') return 'fence';
     if (def.id==='link_hornet') return 'handoff';
     if (def.id==='link_rafale') return 'convoy';
@@ -154,7 +155,7 @@
     return 'break';
   };
   const fullFire={
-    trident:'Three-body lock',
+    trident:'Three-body lock',vortex:'Vector reversal',
     fence:'Radar barrier', handoff:'Intercept handoff', convoy:'Convoy screen',
     orbiter:'Solar eclipse',
     recon:'Mach three exposure', blackout:'Eclipse cascade',
@@ -164,6 +165,8 @@
   };
   // The keys here are also the live shuffle bag and developer's playlist.
   D.FLIGHT_PLANS={
+    iss:{curtain:'Twin light curtains',relay:'Relay cascade',deployment:'Satellite deployment',
+      parallax:'Parallax sweep',equinox:'Equinox crossing'},
     usa_x37b:{iris:'Rotating aperture',shear:'Crossed vectors',scan:'Ground track',
       seed:'CubeSat train',gate:'Narrow pass',pulse:'Pulse echo'},
     usa_blackbird:{snapshots:'Double exposure',parallax:'Parallax',sideLook:'Side-looking radar',
@@ -182,6 +185,7 @@
   };
   // Public roles and representative stores. Do not infer classified fits.
   D.EQUIPMENT={
+    iss:'International Space Station · Fictional defense array',link_su57:'Internal interceptors · 30 mm',
     usa_apache:'M230 · Hydra 70 · Hellfire',usa_abrams:'120 mm M256 · Roof MGs',
     kor_k3:'Concept · Deployable railguns',
     link_maya:'127 mm gun · Mk 41 VLS',usa_sub:'Mk 48 · Tomahawk',
@@ -194,6 +198,8 @@
     usa_f47:'Concept · Drone control',usa_af1:'VC-25A · F-16 / F-22 cover'
   };
   const calls={
+    iss:{rage:'Orbital lockdown'},
+    link_su57:{cobra:'Cobra reversal',crank:'Offset intercept',splitS:'Split-S pursuit'},
     usa_sub:{launch:'Nuclear launch'},
     kor_k3:{railShot:'Railgun',bracketFire:'Walking salvo',crossLock:'Cross lock',
       splitDart:'Airburst dart',doubleTap:'Double tap',outrider:'Flank barrage',thunderclap:'Thunderclap',
@@ -547,6 +553,16 @@
     mid:false,raid:true,railgun:true,hp:54000,intro:3.45,
     moves:['railShot','bracketFire','crossLock','splitDart','doubleTap','outrider','thunderclap'],
     siegeMoves:['crossfire','shatter','siege']};
+  fleet.iss='spaceplane';
+  D.BOSSES.iss={...D.BOSSES.usa_x37b,id:'iss',name:'ISS',hull:'iss',station:true,
+    index:serial++,hp:116000,intro:3.8,arms:'Truss optics · CubeSat bay'};
+  fleet.felon='jet';
+  D.BOSSES.link_su57={id:'link_su57',name:'Su-57 Felon',hull:'felon',kind:'jet',medium:'air',
+    pattern:'hunt',arms:arms.hunt,moves:['cobra','crank','splitS'],
+    index:serial++,country:'RUS',world:true,mid:true,raid:true,joint:true,hp:119000,
+    intro:3.35,branch:3,ratio:549/579,ports:[[-.19,.144],[.19,.144],[-.106,-.38],[0,.33]]};
+  stealth.add('felon');
+  D.STEALTH.felon={color:'#ffba83',cut:'split',period:2.95,n:18};
   stealth.add('link_j20');
   D.STEALTH.link_j20={color:'#fcd7a4',cut:'shard',period:2.46,n:19};
 })(window.IronGame.Data);

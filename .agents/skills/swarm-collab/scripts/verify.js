@@ -13,7 +13,7 @@ const {createHash} = require('node:crypto');
 const ROOT = path.resolve(__dirname, '../../../..');
 const SCRIPTS = [
   'js/data.js', 'js/fleet.js', 'js/atlas.js', 'js/progression.js', 'js/samples.js', 'js/anthem.js',
-  'js/synthesis.js', 'js/audio.js', 'js/director.js', 'js/tactics.js', 'js/arsenal.js', 'js/roster.js',
+  'js/synthesis.js', 'js/audio.js', 'js/director.js', 'js/radar.js', 'js/tactics.js', 'js/arsenal.js', 'js/roster.js',
   'js/abilities.js', 'js/operations.js', 'js/onslaught.js', 'js/formations.js', 'js/orbital.js', 'js/flights.js', 'js/interceptors.js',
   'js/k3.js', 'js/pursuit.js', 'js/combat.js', 'js/stages.js', 'js/ordnance.js', 'js/entrance.js', 'js/us-scenes.js', 'js/light.js', 'js/world-art.js',
   'js/roster-art.js', 'js/horizon.js', 'js/orbital-art.js', 'js/trident.js', 'js/renderer.js', 'js/portable.js',
@@ -274,7 +274,7 @@ if (failures.length === 0) {
     const assets=IG.Stages.paths;
     const roster=Object.values(D.BOSSES);
     const route=IG.Director.rounds;
-    assert(route.length>=19 && new Set(route.map(r=>r.id)).size===route.length,'Missing or duplicated bosses');
+    assert(route.length>=21 && new Set(route.map(r=>r.id)).size===route.length,'Missing or duplicated bosses');
     assert(roster.length>=354 && D.FLEETS.length===43, 'Reserve profiles changed');
     assert(new Set(roster.map(b=>b.hull)).size===roster.length,'Dedicated hulls required');
     for(const b of roster){
@@ -295,6 +295,11 @@ if (failures.length === 0) {
       if(r.id==='trident'){
         assert(s.boss?.trio && s.boss.parts.length===3,'Missing interceptor phase');
         IG.Combat.advance(s,1.7);
+        assert(!IG.Tactics.live(s).length,"Stealth targets exposed before scan");
+        for(let i=1;i<=3;i++){
+          assert(IG.Radar.scan(s) && IG.Tactics.live(s).length===i,"Radar echo "+i);
+          IG.Combat.advance(s,.44);
+        }
         for(const jet of s.boss.parts)IG.Tactics.hit(s,jet,jet.max);
         IG.Combat.advance(s,1.05);
         assert(s.phase==='approach' && s.arrival?.donors.length===3 && !s.cleared,'Cannot assemble Trident');
