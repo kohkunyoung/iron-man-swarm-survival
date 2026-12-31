@@ -1453,6 +1453,7 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
       const u=s.boss.cloak.age;
       text(u<(s.boss.def.world?2.46:2.84)?'RADAR CONTACT LOST':'TARGET REACQUIRED',cx,43,15,'#85faff');
     }
+    if(s.boss?.def.railgun && !s.boss.dead)window.IronGame.K3.readout(g,s,text);
     if (s.boss?.pursuit && !s.boss.dead) window.IronGame.Pursuit.overlay(g,s,text);
     else if (s.boss?.run && !s.boss.dead) {
       const r=s.boss.run,won=r.success!=null;
@@ -1725,6 +1726,7 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
       else if (hull) US.apache(g,b,hull,s.time,s.reduced,age,s);
       if (!b.def.orbital && !b.def.joint) US.pressure(g,b,age,s.reduced);
     }
+    if(s.boss?.def.railgun && !s.boss.dead)window.IronGame.K3.ground(g,s);
     boss(s.boss,s.time,s.reduced,s);
     // Flight-deck launches must pass over the hull, including the dive telegraph.
     for (const e of s.enemies) if (e.fromBay || e.emals || e.role || e.flight?.escort || (e.launched && !e.ground)) enemy(e,s);

@@ -1451,6 +1451,9 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
       if (b.def.railgun && !b.attack) {
         const i=b.deck.indexOf('railShot');
         [b.deck[0],b.deck[i]]=[b.deck[i],b.deck[0]];
+        // Teach the straight rail first, then the two-stage ground burst.
+        const j=b.deck.indexOf('thunderclap');
+        [b.deck[1],b.deck[j]]=[b.deck[j],b.deck[1]];
       }
       if (b.deck[0]===b.attack) [b.deck[0],b.deck[1]]=[b.deck[1],b.deck[0]];
     }

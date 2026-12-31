@@ -2422,3 +2422,93 @@ test('SR-71 DEV missile demonstration and pattern seek both preserve the pursuit
   C.advance(s,80);
   assert.ok(s.mode==='result' && s.cleared===1 && !s.defeat);
 });
+
+test('K3 follows the opening shot with Thunderclap and keeps a fixed mark after lock',()=>{
+  const {s,b}=railFight();
+  assert.equal(b.deck[0],'thunderclap');
+  while(b.attack==='railShot' && s.time<6)C.advance(s,.025);
+  assert.equal(b.attack,'thunderclap');
+  const h=b.railCycle.h;
+  const before=h.x1;
+  T.move(s,130,0);C.advance(s,.25);
+  assert.ok(h.thunder && h.x1>before+125 && !h.locked);
+  C.advance(s,.79);
+  const mark=[h.x1,h.y1,h.gap];
+  assert.ok(h.locked && !h.launched);
+  T.move(s,-165,0);
+  const m=IronGame.K3.muzzle(b);
+  C.advance(s,.63);
+  assert.ok(h.launched && !h.done);
+  assert.ok(Math.hypot(m.x-h.x0,m.y-h.y0)<.001);
+  assert.deepEqual([h.x1,h.y1,h.gap],mark);
+  C.advance(s,.3);
+  assert.equal(s.bullets.length,h.count+1);
+  for(const shot of s.bullets){
+    const delta=Math.atan2(shot.vy,shot.vx)-h.gap;
+    assert.ok(Math.cos(delta)<=Math.cos(h.half)+1e-6);
+  }
+  assert.equal(s.surfaceMarks.length,1);
+});
+
+test('K3 echo travels with its crater, pauses with play and leaves a timed core opening',ctx=>{
+  baseDamage(ctx);
+  const {s,b}=railFight('thunderclap');
+  C.advance(s,3.66);
+  const h=b.railCycle.h;
+  assert.ok(h.final && h.done && !h.echo);
+  assert.ok(Math.cos(h.gap)*Math.cos(h.echoGap)<0);
+  s.mode='paused';const age=h.age;C.advance(s,5);
+  assert.equal(age,h.age);
+  s.mode='playing';
+  while(!h.echo && s.time<6)C.advance(s,1/120);
+  assert.ok(h.echo && h.age>=h.after && h.age<h.after+.01);
+  const impact=s.surfaceMarks.at(-1);
+  for(const shot of s.bullets.slice(-h.count-1)){
+    assert.ok(Math.abs(shot.x-shot.vx/120-impact.x)<.001);
+    assert.ok(Math.abs(shot.y-shot.vy/120-(impact.y+s.scroll))<.001);
+    assert.ok(Math.cos(Math.atan2(shot.vy,shot.vx)-h.echoGap)<=Math.cos(h.half)+1e-6);
+  }
+  C.advance(s,.16);
+  const core=b.parts[3],hp=core.hp;
+  assert.ok(!b.railCycle && b.ventUntil-b.elapsed>1.61);
+  T.strike(s,core,100);assert.equal(core.hp,hp-140);
+  const left=b.parts[0],plate=left.hp;
+  T.strike(s,left,100);assert.equal(left.hp,plate-100);
+  C.advance(s,1.7);T.strike(s,core,100);assert.equal(core.hp,hp-240);
+});
+
+test('K3 power bank delays the next dart and lethal damage cancels the buried fuse',()=>{
+  const {s,b,h}=railFight('thunderclap');
+  T.hit(s,b.parts[2],1e6);
+  assert.equal(h.maxWarn,1.65);
+  C.advance(s,2.35);
+  const last=b.railCycle.h;
+  assert.ok(last.final && Math.abs(last.maxWarn-1.5)<.001);
+  C.advance(s,1.78);
+  assert.ok(last.done && !last.echo);
+  T.hit(s,b.parts[3],1e6);T.hit(s,b.parts[3],1e6);
+  C.advance(s,1.4);
+  assert.ok(b.dead && !last.echo && !s.bullets.length && !s.hazards.length);
+});
+
+test('Thunderclap can be dodged on all difficulties with normal movement and a timed reversal',()=>{
+  for(const difficulty of Object.keys(D.DIFFICULTIES))for(const x of [12,210,408]){
+    const s=C.start({...P.load({}),difficulty},{practice:2,seed:9384});
+    C.advance(s,3.5);
+    const b=s.boss;
+    s.player.x=x;b.deck=['thunderclap'];C.salvo(s,b);
+    let reversed=false;
+    for(let i=0;i<360 && b.railCycle;i++){
+      const h=b.railCycle.h;
+      let dx=0;
+      if(h.locked){
+        const turn=h.final && h.done && h.age>.67;
+        reversed ||= turn;
+        dx=h.x1+Math.sign(Math.cos(turn?h.echoGap:h.gap))*(turn?49:114)-s.player.x;
+      }
+      C.advance(s,1/60,{x:Math.abs(dx)>3?Math.sign(dx):0,y:0});
+    }
+    C.advance(s,.86);
+    assert.ok(reversed && s.misses===0 && b.ventUntil>b.elapsed,difficulty+' '+x);
+  }
+});

@@ -3,10 +3,10 @@
 // collision segment and the trajectory. Angles are measured from screen down.
 window.IronGame.K3=(function({Data:D,Tactics:T,Audio:A}){
   const clamp=T.clamp, sat=u=>clamp(u,0,1), ease=u=>sat(u)**2*(3-2*sat(u));
-  const scale=.342, length=716*scale;
+  const scale=.342, length=716*scale, turnCue=.58, cooling=1.65;
   function mount(b){
     const kick=1-sat((b.elapsed-(b.discharge??-1))/.27);
-    return {x:b.x,y:b.y-116*scale,a:b.barrel,reach:length-15*kick*kick};
+    return {x:b.x,y:b.y-116*scale,a:b.barrel,reach:length-(b.heavyKick?25:15)*kick*kick};
   }
   function muzzle(b){
     const m=mount(b);
@@ -63,6 +63,12 @@ window.IronGame.K3=(function({Data:D,Tactics:T,Audio:A}){
       if(pods.length)A.playEnemyLockOn();
       if(move==='outrider' && pods.length){b.timer=2.83;return;}
     }
+    if(move==='thunderclap'){
+      const cycle=b.railCycle={move,index:0,side:mark.x>D.WIDTH/2?-1:1,
+        tier:s.level==='apocalypse'?2:s.level==='overload'?1:0};
+      charge(s,b,cycle);
+      return;
+    }
     const offsets=rage?[0,-sign*88,sign*58]:
       move==='bracketFire'?[-sign*65,0,sign*65]:move==='doubleTap'?[0,0]:[0];
     const cycle=b.railCycle={offsets,index:0,x:mark.x,y:mark.y,move};
@@ -70,6 +76,17 @@ window.IronGame.K3=(function({Data:D,Tactics:T,Audio:A}){
   }
   function charge(s,b,cycle){
     const {index,move,offsets}=cycle;
+    if(move==='thunderclap'){
+      const delay=(index?1.18:1.65)-cycle.tier*.105+(b.parts[2].dead?.32:0);
+      const h=cycle.h={kind:'railShot',railShot:true,signature:true,source:b.parts[3],
+        thunder:true,final:!!index,maxWarn:delay,warn:delay,radius:0,
+        freeze:(index?.57:.67)-cycle.tier*.045,age:0,after:1.18-cycle.tier*.055,
+        life:.26,duration:.26};
+      aimBurst(s,b,h,cycle);
+      s.hazards.push(h);
+      A.signature(index?'railFeed':'railBrace');
+      return;
+    }
     const p=move==='doubleTap'?T.sight(s):cycle;
     const m=mount(b),split=move==='splitDart';
     const dx=clamp(p.x+offsets[index],14,D.WIDTH-14)-m.x;
@@ -84,21 +101,57 @@ window.IronGame.K3=(function({Data:D,Tactics:T,Audio:A}){
     cycle.h=h;s.hazards.push(h);
     A.signature('railCharge');
   }
+  // A ring is a discrete set of bearings, not a damaging disk. The two
+  // outermost rounds bound the opening drawn by the sight and the buried fuse.
+  function aimBurst(s,b,h,cycle){
+    const p=T.sight(s),m=mount(b),W=D.WIDTH,H=D.HEIGHT;
+    const x=clamp(p.x,44,W-44),y=clamp(p.y-158,m.y+length+35,H-189);
+    h.a=clamp(Math.atan2(x-m.x,y-m.y),-.82,.82);
+    h.x0=m.x+length*Math.sin(h.a);h.y0=m.y+length*Math.cos(h.a);
+    h.x1=m.x+(y-m.y)*Math.tan(h.a);h.y1=y;
+    const side=x<W*.28?1:x>W*.72?-1:cycle.side*(h.final?-1:1);
+    h.gap=Math.PI/2-side*.65;
+    h.half=.55-cycle.tier*.067;
+    h.count=22+cycle.tier*3;
+    h.velocity=222+cycle.tier*15;
+  }
+  function scatter(s,h,fire,echo){
+    const gap=echo?h.echoGap:h.gap;
+    const y=h.y1+s.scroll-h.impactScroll;
+    for(let i=0;i<=h.count;i++){
+      const a=gap+h.half+(Math.PI*2-2*h.half)*i/h.count;
+      // Preserve one expanding front even for close misses.
+      fire(s,{x:h.x1,y},a,h.velocity,'cross');
+    }
+    A.signature(echo?'railEcho':'railImpact');
+    T.effect(s,'burst',h.x1,y,'#ffaf55',echo?42:54,.31);
+  }
   function move(b,s,dt){
     b.sceneTime=s.time;b.trackScroll=s.scroll;
     const cycle=b.railCycle;
     if(!cycle){
+      if(b.ventUntil>b.elapsed){
+        b.timer=b.ventUntil-b.elapsed;
+        b.barrel+=clamp(-b.barrel,-dt*.61,dt*.61);
+        return;
+      }
       b.travel+=dt*(b.parts[2].dead?.42:.86);
       b.barrel+=clamp(-b.barrel,-dt*1.75,dt*1.75);
       return;
     }
     const h=cycle.h;
+    if(h.thunder && !h.locked)aimBurst(s,b,h,cycle);
     b.barrel+=clamp(h.a-b.barrel,-dt*3.9,dt*3.9);
-    if(h.done && b.elapsed-b.discharge>.31){
-      if(++cycle.index<cycle.offsets.length)charge(s,b,cycle);
+    if(!h.done)return;
+    const ready=h.thunder ? h.age>(h.final?h.after+.14:.25) : b.elapsed-b.discharge>.31;
+    if(ready){
+      if(++cycle.index<(h.thunder?2:cycle.offsets.length))charge(s,b,cycle);
       else {
         b.railCycle=null;
-        b.timer=b.exposed?.41:.65;
+        if(h.thunder){
+          b.timer=cooling;b.ventUntil=b.elapsed+b.timer;
+          A.signature('railVent');
+        }else b.timer=b.exposed?.41:.65;
       }
     }
   }
@@ -106,23 +159,40 @@ window.IronGame.K3=(function({Data:D,Tactics:T,Audio:A}){
     const b=s.boss;
     if(!b||b.dead)return false;
     h.liveStep=!h.done;
+    if(h.done && h.thunder){
+      h.age+=dt;
+      if(h.final && h.age-dt<turnCue && h.age>=turnCue)A.signature('railFuse');
+      if(h.final && !h.echo && h.age>=h.after){
+        h.echo=true;
+        scatter(s,h,fire,true);
+        b.shock=.17;
+      }
+    }
     if(h.done)return (h.life-=dt)>0;
     if(!h.launched){
       h.warn-=dt;
-      if(!h.locked && h.warn<=.42) {h.locked=true;A.signature('railLock');}
+      if(!h.locked && h.warn<=(h.freeze??.42)) {h.locked=true;A.signature('railLock');}
       if(h.warn>0 || Math.abs(b.barrel-h.a)>.001)return true;
       const o=muzzle(b);
       h.x=h.x0=o.x;h.y=h.y0=o.y;
       h.launched=true;b.discharge=b.elapsed;b.shock=.31;
-      h.speed=1510+190*s.rank;h.radius=9;
-      A.signature('railShot');
+      b.heavyKick=!!h.thunder;
+      h.speed=1510+190*s.rank;h.radius=h.thunder?12:9;
+      A.signature(h.thunder?'railBreak':'railShot');
     }
     h.lastX=h.x;h.lastY=h.y;
     const step=Math.min(h.speed*dt,Math.hypot(h.x1-h.x,h.y1-h.y));
     h.x+=step*Math.sin(h.a);h.y+=step*Math.cos(h.a);
     if(h.y>=h.y1-.01 || h.x< -14 || h.x>D.WIDTH+14){
       h.done=true;h.x1=h.x;h.y1=h.y;
-      if(h.split){
+      if(h.thunder){
+        h.impactScroll=s.scroll;
+        h.life=h.duration=h.final?h.after+.59:.64;
+        h.echoGap=Math.PI/2+Math.sign(Math.cos(h.gap))*.86;
+        scatter(s,h,fire,false);
+        crater(s,{x1:h.x,y1:h.y,radius:h.final?53:42});
+        b.shock=.23;
+      }else if(h.split){
         T.effect(s,'burst',h.x,h.y,'#c4faff',57,.34);
         for(const i of [-3,-2,-1,1,2,3])fire(s,h,Math.PI/2-h.a+i*.185,211,'cross');
         A.signature('separate');
@@ -153,7 +223,168 @@ window.IronGame.K3=(function({Data:D,Tactics:T,Audio:A}){
     g.strokeStyle='#26cbff9a';g.lineWidth=3.4;g.stroke();
     g.strokeStyle='#d8ffff';g.lineWidth=1.1;g.stroke();
   }
+  // Short spokes map the live fragment bearings. The open sector stays
+  // clear of red, even when bloom and particles are switched off.
+  function burstSight(g,s,h){
+    const echo=h.done, t=echo?h.age:0;
+    if(echo && (!h.final || h.echo))return;
+    const gap=echo?h.echoGap:h.gap;
+    const u=echo?sat(t/h.after):sat(1-h.warn/h.maxWarn);
+    const ready=echo || h.locked, r=echo?54:62;
+    g.save();g.translate(h.x1,h.y1+(echo?s.scroll-h.impactScroll:0));g.rotate(gap);
+    g.globalAlpha=echo?.34+.66*ease((t-.25)/(turnCue-.25)):ready?1:.61;
+    const open=h.half,turn=2*Math.PI;
+    g.beginPath();g.arc(0,0,r,open,turn-open);
+    g.strokeStyle='#240b23c9';g.lineWidth=4;g.stroke();
+    g.strokeStyle=echo?'#ff793c':'#ff3655';g.lineWidth=2;g.stroke();
+    for(let i=0;i<=h.count;i++){
+      const a=open+(turn-open*2)*i/h.count,x=Math.cos(a),y=Math.sin(a);
+      const out=r+6+u*12;
+      stroke(g,r*x,r*y,out*x,out*y,2.8,'#220a22ce');
+      stroke(g,r*x,r*y,out*x,out*y,1.5,ready?'#ff96a1':'#ff4962');
+    }
+    g.beginPath();g.moveTo(0,0);g.arc(0,0,r+32,-open,open);g.closePath();
+    const glass=g.createLinearGradient(0,0,r+32,0);
+    glass.addColorStop(0,'#55ffed00');glass.addColorStop(.65,'#55ffdf41');glass.addColorStop(1,'#55ffed00');
+    g.fillStyle=glass;g.fill();
+    for(const sign of [-1,1]){
+      const a=sign*open,x=Math.cos(a),y=Math.sin(a);
+      stroke(g,x*23,y*23,x*r,y*r,2,'#ff5770');
+      if(echo && t<turnCue)continue;
+      const dx=r+(s.reduced?10:(s.time*57)%24);
+      stroke(g,dx-9,sign*8,dx,0,6,'#081826');
+      stroke(g,dx-9,sign*8,dx,0,2.5,'#82fff0');
+    }
+    if(echo){
+      // The second fuse travels with the crater. A double chevron marks
+      // the moment the first ring has spread far enough to turn back.
+      if(t>=turnCue)for(const sign of [-1,1]){
+        stroke(g,r-20,sign*8,r-10,0,6,'#081826');
+        stroke(g,r-20,sign*8,r-10,0,2.5,'#82fff0');
+      }
+    }
+    const fuse=14+25*(1-u);
+    g.beginPath();g.arc(0,0,fuse,open,turn-open);
+    g.strokeStyle='#ffe7cb';g.lineWidth=1.8;g.stroke();
+    if(!echo)for(const k of [-1,1])stroke(g,k*5,0,k*12,0,2,'#fff0ce');
+    g.restore();
+  }
+  function dust(g,x,y,t,s,large){
+    if(t<0 || t>.66)return;
+    const age=t/.66,wet=s.weather==='Rain',snow=s.weather==='Snow';
+    const shade=wet?'#9baebc':snow?'#e5f6ff':'#e4b179';
+    const front=(large?121:66)*(1-(1-age)**3);
+    g.save();g.translate(x,y);
+    if(!s.reduced){
+      for(let i=0;i<21;i++){
+        const a=i*2.4,f=.73+.26*Math.sin(i*639);
+        const px=Math.cos(a)*front*f,py=Math.sin(a)*front*f*.74-13*age;
+        const r=5+(wet?13:24)*age;
+        const air=g.createRadialGradient(px,py,0,px,py,r);
+        air.addColorStop(0,shade);air.addColorStop(1,shade+'00');
+        g.globalAlpha=.48*(1-age);
+        g.fillStyle=air;g.fillRect(px-r,py-r,2*r,2*r);
+        const dx=px*1.32,dy=py*1.12-20*Math.sin(age*Math.PI);
+        g.globalAlpha=(1-age)**2;
+        stroke(g,dx,dy,dx-px*.16,dy-py*.16,2.4,wet?'#c0dce6':'#492e2d');
+        stroke(g,dx,dy,dx-px*.07,dy-py*.07,1.6,wet?'#d9f4ff':'#ffcb87');
+      }
+    }
+    g.globalAlpha=(1-age)**2*.82;
+    g.strokeStyle=shade;g.lineWidth=1+2*(1-age);
+    g.beginPath();g.ellipse(0,0,front,front*.74,0,0,Math.PI*2);g.stroke();
+    g.restore();
+  }
+  // Paint ground light and debris below the player and the red cores.
+  function ground(g,s){
+    const b=s.boss;
+    for(const h of s.hazards){
+      if(!h.thunder || !h.launched)continue;
+      const t=b.elapsed-b.discharge;
+      if(b.railCycle?.h===h && t<.44){
+        for(const sign of [-1,1]){
+          const d=sign*89*ease(t/.36);
+          dust(g,h.x0+d*Math.cos(h.a),h.y0-d*Math.sin(h.a),t,s,false);
+        }
+      }
+      if(!h.done)continue;
+      const y=h.y1+s.scroll-h.impactScroll,u=h.echo?h.age-h.after:h.age;
+      dust(g,h.x1,y,u,s,true);
+      g.save();g.translate(h.x1,y);
+      glow(g,0,0,118,'#ff8d34',.51*(1-sat(u/.41))**2);
+      window.IronGame.USScenes.blast(g,u*1.42,h.echo?45:56,false,s.reduced);
+      g.restore();
+    }
+  }
+  function capacitors(g,s,b,h,charging){
+    const vent=sat(((b.ventUntil||0)-b.elapsed)/cooling);
+    const t=b.elapsed;
+    // Back deck louvres and cheek-mounted charge indicators are in
+    // separate frames: the rear bank must not rotate with the turret.
+    for(const side of [-1,1]){
+      if(!b.parts[2].dead){
+        g.save();g.translate(b.x+side*20,b.y-130);
+        const heat=vent || (h.final?.74:.25)+charging*.32;
+        for(let i=0;i<6;i++){
+          const y=i*4;
+          stroke(g,-13,y,13,y,2.6,'#19161b');
+          glow(g,0,y,21,'#ff650e',.17*heat);
+          stroke(g,-12,y,12,y,1.4,heat>.65?'#ffbe67':'#bf6540');
+        }
+        if(vent && !s.reduced){
+          for(let i=0;i<11;i++){
+            const u=(t*1.55+i/11)%1,x=side*u*(28+10*Math.sin(i*4)),y=-u*72;
+            const r=5+u*18;
+            const fog=g.createRadialGradient(x,y,0,x,y,r);
+            fog.addColorStop(0,'#dff6ff77');fog.addColorStop(1,'#94d7f500');
+            g.fillStyle=fog;g.globalAlpha=(1-u)*vent;
+            g.fillRect(x-r,y-r,2*r,2*r);
+          }
+        }
+        g.restore();
+      }
+      const m=mount(b);
+      g.save();g.translate(m.x,m.y);g.rotate(-m.a);g.translate(0,m.reach-length);
+      for(let j=0;j<8;j++){
+        const y=78+j*20;
+        const level=vent || sat(charging*10-j);
+        if(!level)continue;
+        const x=side*11;
+        stroke(g,x,y,x,y+13,3.4,'#101820');
+        stroke(g,x,y,x,y+13,1.7,vent?'#ff8941':'#99f9ff');
+        glow(g,x,y+6,15,vent?'#ff7421':'#009aff',level*.47);
+      }
+      if(h?.locked && !h.launched && !s.reduced){
+        arc(g,side*10,length-39,-side*10,length-8,t+side,8);
+      }
+      g.restore();
+    }
+  }
+  function readout(g,s,text){
+    const b=s.boss,h=b.railCycle?.h,vent=b.ventUntil-b.elapsed;
+    if(!h?.thunder && !(vent>0))return;
+    const echo=h?.done && h.final;
+    const label=vent>0?'VENTING   /   CORE ×1.4':echo?
+      (h.age>=turnCue && !h.echo?'ECHO   /   SWITCH SIDE':'THUNDERCLAP   /   ECHO'):
+      'THUNDERCLAP   /   0'+(h.final?2:1);
+    const tone=vent>0?'#92ffe3':echo?'#ffb969':'#ffb7a1';
+    const fill=vent>0?vent/cooling:echo?sat(h.age/h.after):1-sat(h.warn/h.maxWarn);
+    g.save();g.translate(D.WIDTH/2,s.player.y<74?D.HEIGHT-32:27);
+    g.fillStyle='#0b101cf0';g.beginPath();g.moveTo(-113,-14);g.lineTo(123,-14);
+    g.lineTo(113,14);g.lineTo(-123,14);g.closePath();g.fill();
+    stroke(g,-113,14,-113+226*fill,14,2.3,tone);
+    for(const d of [-1,1])for(let j=0;j<3;j++){
+      const x=d*(124+5*j);
+      stroke(g,x-4,10,x+4,-10,2,tone);
+    }
+    text(label,0,0,14,tone,'center',221);
+    g.restore();
+  }
   function trail(g,s,h){
+    if(h.thunder){
+      burstSight(g,s,h);
+      if(h.done && h.age>=.23)return;
+    }
     const d=Math.hypot(h.x1-h.x0,h.y1-h.y0),t=s.time;
     const turning=!h.launched && s.boss;
     const origin=turning?muzzle(s.boss):{x:h.x0,y:h.y0};
@@ -161,10 +392,10 @@ window.IronGame.K3=(function({Data:D,Tactics:T,Audio:A}){
     if(!h.launched){
       const u=sat(1-h.warn/h.maxWarn);
       g.globalAlpha*=h.locked?.92:.43+.42*u;
-      stroke(g,0,0,0,d,18,'#ff123e33');
+      stroke(g,0,0,0,d,h.thunder?24:18,'#ff123e33');
       g.setLineDash(h.locked?[]:[9,7]);g.lineDashOffset=-t*42;
       for(const sign of [-1,1]){
-        const x=sign*(9+16*(1-ease(u*1.6)));
+        const x=sign*((h.thunder?12:9)+16*(1-ease(u*1.6)));
         stroke(g,x,0,x,d,1.3,'#ff3754');
       }
       stroke(g,0,0,0,d,2,h.locked?'#ffced2':'#ff6078');
@@ -177,7 +408,7 @@ window.IronGame.K3=(function({Data:D,Tactics:T,Audio:A}){
       }
     }else{
       const dist=Math.hypot(h.x-h.x0,h.y-h.y0);
-      const fade=h.done?h.life/h.duration:1;
+      const fade=h.done?h.thunder?sat(1-h.age/.23):h.life/h.duration:1;
       g.globalAlpha*=fade;
       stroke(g,0,0,0,dist,15,'#26bbff35');
       stroke(g,0,0,0,dist,3.1,'#78ecffcd');
@@ -235,10 +466,11 @@ window.IronGame.K3=(function({Data:D,Tactics:T,Audio:A}){
       }
     }
     if(!fall){
-      const glowColor=hot?'#ff7135':'#46caff';
+      if(h?.thunder || b.ventUntil>t)capacitors(g,s,b,h,charging);
+      const glowColor=hot || b.ventUntil>t?'#ff7135':'#46caff';
       for(const side of [-1,1]){
         glow(g,b.x+side*38,b.y+98,16,'#14eeff',.48);
-        if(hot&&!b.parts[2].dead)for(let j=0;j<6;j++){
+        if(hot&&!b.parts[2].dead && !h?.thunder && !(b.ventUntil>t))for(let j=0;j<6;j++){
           const y=b.y-133+4*j;
           stroke(g,b.x+side*6,y,b.x+side*32,y,1.3,'#ff873cba');
           glow(g,b.x+side*20,y,17,glowColor,.13);
@@ -286,5 +518,5 @@ window.IronGame.K3=(function({Data:D,Tactics:T,Audio:A}){
     g.restore();
     window.IronGame.Entrance.nameplate(g,s,D.WIDTH,D.HEIGHT*.61,ease((u-.12)/.14));
   }
-  return {salvo,locate,railContact,move,track,muzzle,draw,trail,approach};
+  return {salvo,locate,railContact,move,track,muzzle,draw,trail,approach,ground,readout};
 })(window.IronGame);

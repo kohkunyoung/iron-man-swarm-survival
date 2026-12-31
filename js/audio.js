@@ -1127,6 +1127,40 @@ window.IronGame = window.IronGame || {};
         foley('plate',.14,1.42);
         playNoise(.27,.075,'bandpass',270,1550,.02);
         break;
+      case 'railBrace':
+      case 'railFeed': {
+        const fast=kind==='railFeed',span=fast?.72:1.1;
+        foley('plate',.29,fast?1.24:.76);
+        foley('steel',.16,1.43,.085);
+        playTone('sine',49,110,span,.12,.025);
+        playTone('triangle',133,1250,span,.055,.078);
+        playNoise(span,.09,'bandpass',180,5450,.042);
+        break;
+      }
+      case 'railBreak':
+        foley('bore',.44,.92);
+        playNoise(.083,.29,'highpass',4700,1100,0);
+        playTone('triangle',2030,87,.17,.14,0);
+        playTone('sine',126,34,.56,.24,.006);
+        foley('steel',.16,.95,.08);
+        break;
+      case 'railImpact':
+      case 'railEcho':
+        foley('rupture',.4,kind==='railEcho'?1.41:.87);
+        foley('thunder',.21,1.23,.066);
+        playNoise(.36,.13,'bandpass',1950,410,.036);
+        for(let i=0;i<4;i++) playNoise(.043,.062,'highpass',5600,2500,.069*i);
+        break;
+      case 'railFuse':
+        for(const delay of [0,.093]){
+          playTone('sine',1320,730,.078,.081,delay);
+          foley('plate',.072,1.83,delay);
+        }
+        break;
+      case 'railVent':
+        foley('plate',.16,.78);
+        playNoise(.89,.11,'bandpass',4700,710,.074);
+        break;
       case 'railCharge':
         playTone('sine',94,689,.54,.085,0);
         playTone('triangle',181,1420,.55,.032,.025);

@@ -196,7 +196,7 @@
   const calls={
     usa_sub:{launch:'Nuclear launch'},
     kor_k3:{railShot:'Railgun',bracketFire:'Walking salvo',crossLock:'Cross lock',
-      splitDart:'Airburst dart',doubleTap:'Double tap',outrider:'Flank barrage',rage:'Capacitor overload'},
+      splitDart:'Airburst dart',doubleTap:'Double tap',outrider:'Flank barrage',thunderclap:'Thunderclap',rage:'Capacitor overload'},
     usa_af1:{rage:'Escort surge'},usa_raider:{pincer:'Cross drop',curtain:'Rolling release'},
     link_j20:{veil:'Low signature',hounds:'Paired intercept',bank:'Crossing missiles'},
     link_maya:{aegis:'Area defense',vls:'Vertical launch',salvo:'Gun and missile salvo'},
@@ -544,7 +544,7 @@
   D.BOSSES.kor_k3={id:'kor_k3',name:'K3 Shadow',hull:'kor_k3',kind:'tank',medium:'land',
     pattern:'railgun',arms:'Railgun · Twin pods',index:serial++,country:'KOR',branch:0,
     mid:false,raid:true,railgun:true,hp:54000,intro:3.45,
-    moves:['railShot','bracketFire','crossLock','splitDart','doubleTap','outrider']};
+    moves:['railShot','bracketFire','crossLock','splitDart','doubleTap','outrider','thunderclap']};
   stealth.add('link_j20');
   D.STEALTH.link_j20={color:'#fcd7a4',cut:'shard',period:2.46,n:19};
 })(window.IronGame.Data);
