@@ -1,6 +1,6 @@
 /* 화면 비율에 맞춘 정수 픽셀 버퍼. 국가별 실존 전투기·무인기 도트와 기습 무기 예고선을 렌더링한다. */
 'use strict';
-window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, WorldArt, Light, RosterArt, Tactics:T, Abilities:Skills}) {
+window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, WorldArt, Light, RosterArt, Ordnance, Tactics:T, Abilities:Skills}) {
   const Orbit=window.IronGame.OrbitalArt;
   const tau=Math.PI*2;
   const round=Math.round, sin=Math.sin, cos=Math.cos;
@@ -1526,46 +1526,6 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
     }
     g.restore();
   }
-  // Cache one opaque keyline and a narrow luminous rim at native canvas
-  // resolution. A ring stays visible on bright snow AND over a dark cloud.
-  // Keep the white center and the threat red independent of player opacity.
-  let threatLens=null;
-  function threatSprite() {
-    if (threatLens) return threatLens;
-    const tile=document.createElement('canvas');
-    tile.width=tile.height=24;
-    const pen=tile.getContext('2d');
-    const aura=pen.createRadialGradient(12,12,5,12,12,12);
-    aura.addColorStop(0,'#ff004dc9');aura.addColorStop(.52,'#ff064446');aura.addColorStop(1,'#ff004400');
-    pen.fillStyle=aura;pen.fillRect(0,0,24,24);
-    for (const [r,ink] of [[8,'#160721'],[6.5,'#ff92ab'],[5.7,D.THREAT],[3.2,'#ffffff']]) {
-      pen.beginPath();pen.arc(12,12,r,0,tau);pen.fillStyle=ink;pen.fill();
-    }
-    const glass=pen.createRadialGradient(12,12,0,12,12,5.8);
-    glass.addColorStop(0,'#fff');glass.addColorStop(.47,'#fff');
-    glass.addColorStop(.58,'#ff91a4');glass.addColorStop(.68,D.THREAT);glass.addColorStop(1,D.THREAT);
-    pen.fillStyle=glass;pen.beginPath();pen.arc(12,12,5.8,0,tau);pen.fill();
-    pen.fillStyle='#ffeaf1';pen.fillRect(8,8,2,1);
-    return threatLens=tile;
-  }
-  function liveMissile(b,reduced) {
-    // Point the nose along velocity, including the turn while tracking.
-    const a=Math.atan2(b.vy,b.vx);
-    g.save();g.translate(b.x,b.y);g.rotate(a);
-    if (!reduced) {
-      line(-11,0,-35,0,6,'#f74d667d');
-      line(-13,0,-27,0,2.5,'#ffe4aa');
-    }
-    g.beginPath();g.moveTo(12,0);g.lineTo(2,5);g.lineTo(-7,5);
-    g.lineTo(-14,9);g.lineTo(-11,0);g.lineTo(-14,-9);
-    g.lineTo(-7,-5);g.lineTo(2,-5);g.closePath();
-    g.strokeStyle='#160d24';g.lineWidth=3.5;g.lineJoin='round';g.stroke();
-    g.fillStyle='#e9114c';g.fill();
-    for(const d of [-1,1]) line(-11,6*d,-6,3*d,1.8,'#ffb7aa');
-    line(-6,-3,3,-3,1.2,'#ffb1b1');
-    line(-4,0,7,0,3,'#fffdf1');disc(0,0,3.1,'#fff');
-    g.restore();
-  }
   function liveMine(b,reduced) {
     const {x,y,count=8,fuse=0}=b;
     const t=T.clamp(1-fuse/.8,0,1);
@@ -1590,8 +1550,8 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
       if (casing) g.drawImage(casing,-7,-21,14,36);
       g.restore();
     } else {
-      disc(x,y,11.5,'#170e27');
-      ring(x,y,9.7,'#f52c55',2.4);
+      g.save();g.translate(x,y);g.rotate(reduced?0:fuse*1.45);
+      Ordnance.weapon(g,'mine',1,0,reduced);g.restore();
     }
     // Spokes are the actual headings of the fragments, right down
     // to the half-step offset of an even-sized fan.
@@ -1632,33 +1592,27 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
           for (const d of [-1,1]) line(x,y+d*26,x-side*10,y+d*26,2,color);
         }
       }
-      // Large cast frames cannot hide the dangerous in-flight contact.
-      for(const h of s.hazards) {
-        if (D.flightContact(h) && h.launched && !h.fired) US.flightBadge(g,h.x,h.y,true);
-      }
     }
     if (s.space) Orbit.links(g,s);
-    const bright=s.map.code==='USA' && s.bullets.length?threatSprite():null;
+    // All luminous tails sit behind the projectile layer, even in tight salvos.
+    if(!s.reduced)for(const b of s.bullets){
+      if(b.kind!=='rocket' && b.kind!=='mine' && !b.slow)Ordnance.tracer(g,b);
+    }
+    for(const h of s.hazards){
+      if (D.flightContact(h) && h.launched && !h.fired) Ordnance.live(g,h,s.reduced);
+    }
+    for(const b of s.bullets){
+      if(b.kind==='rocket')Ordnance.rocket(g,b,s.time,s.reduced);
+      else if(b.kind==='mine')liveMine(b,s.reduced);
+    }
+    // A late rocket's fins must not obscure an earlier round's contact point.
+    for(const h of s.hazards){
+      if(D.flightContact(h) && h.launched && !h.fired)Ordnance.marker(g,h.x,h.y,D.CONTACT_RADIUS);
+    }
     for (const b of s.bullets) {
-      const {x,y}=b, c=D.THREAT;
-      if (bright && b.kind==='rocket') { liveMissile(b,s.reduced); continue; }
-      if (bright && b.kind==='mine') { liveMine(b,s.reduced); continue; }
-      if (b.kind==='mine') {
-        ring(x,y,10,c,2);
-        for (let k=0;k<6;k++) {
-          const a=k*tau/6+s.time*3;
-          line(x+7*cos(a),y+7*sin(a),x+13*cos(a),y+13*sin(a),2,c);
-        }
-        if (b.depth && !s.reduced) {
-          const u=1-b.fuse%.52/.52;
-          ring(x,y,12+u*36,'#affeef88',2);
-        }
-        if(b.fuse<.46) ring(x,y,12+5*sin(b.fuse*27),'#fff2f8',1);
-      }
-      if (b.kind==='rocket') {
-        line(x,y,x-b.vx*.085,y-b.vy*.085,6,'#ff3062ba');
-        line(x,y,x-b.vx*.066,y-b.vy*.066,2,'#ffdba1');
-      }
+      const {x,y}=b;
+      if (b.kind==='rocket') {Ordnance.marker(g,x,y,b.r);continue;}
+      if (b.kind==='mine') continue;
       if (b.slow) {
         if (!s.reduced) {
           const t=.068*Math.sqrt(b.slow);
@@ -1667,19 +1621,7 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
         }
         ring(x,y,8+2*b.slow,'#a8faffda',1+b.slow);
       }
-      if (bright) {
-        if ((b.vx || b.vy) && !s.reduced) {
-          const length=Math.min(.052,22/Math.hypot(b.vx,b.vy));
-          line(x,y,x-b.vx*length,y-b.vy*length,4,'#ff154970');
-          line(x,y,x-b.vx*length*.74,y-b.vy*length*.74,1.6,'#ff9bafbd');
-        }
-        g.drawImage(bright,round(x)-12,round(y)-12);
-        continue;
-      }
-      rect(x-5,y-5,11,11,'#26091c');
-      rect(x-6,y-3,13,7,'#26091c'); rect(x-3,y-6,7,13,'#26091c');
-      rect(x-4,y-4,9,9,c); rect(x-5,y-2,11,5,c); rect(x-2,y-5,5,11,c);
-      rect(x-2,y-2,5,5,'#ffffff');
+      Ordnance.pellet(g,b);
     }
     const p=s.player;
     if(p.precision && !s.ultimateTime && !T.returning(s) && !s.mirror) {

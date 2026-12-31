@@ -97,7 +97,7 @@ window.IronGame.Data = (function () {
       const y=Math.max(r+40,Math.min(this.HEIGHT-r-12,a.v*this.HEIGHT));
       return {x,y,r};
     },
-    META: {title: 'ROSTER RIFT', version: '12.0.1'}, CONFIG: {saveKey:'ironman_swarm_save_v1'},
+    META: {title: 'ROSTER RIFT', version: '12.0.2'}, CONFIG: {saveKey:'ironman_swarm_save_v1'},
     AUDIO: {master: .80, music: .84, sfx: .82},
     BASE_WIDTH: 420, BASE_HEIGHT: 740, WIDTH: 420, HEIGHT: 740, CORE: 5.5, GRAZE: 24, TRACKING: 1.15,
     COMMAND_FINISH:{hold:.18,slow:.09,chain:[.22,.78,1.37,1.95,2.44,2.91],burst:3.48,recover:4.12,end:5.45},
@@ -107,6 +107,7 @@ window.IronGame.Data = (function () {
     REAR_CUT:2.24,
     SP_CAP:150, RETURN_TIME:.58, SHIELD_TIME:3,
     GUIDED:12, MIRROR_HITS:6, MIRROR_DAMAGE:930,
+    CONTACT_RADIUS:6,
     // A solid chevron is a live round. Other payloads are hazardous only on impact.
     payloadX(h,u,bend=h.bend) {
       const turn=h.wire?Math.sin(u*2*Math.PI)*h.wire:0;

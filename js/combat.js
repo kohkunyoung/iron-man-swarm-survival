@@ -798,6 +798,10 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
     return {x:x+rail*Math.cos(a)-fore*Math.sin(a),y:y+rail*Math.sin(a)+fore*Math.cos(a)};
   }
   function fire(s,origin,angle,speed,kind='aim') {
+    // Keep the launcher's silhouette when the rack is destroyed or guidance ends.
+    const skin=kind==='rocket' && (origin.serial!=null
+      ?origin.ground?'cruise':'intercept'
+      :s.boss?.def.id==='usa_apache'?'hydra':s.encounter===1?'cruise':'intercept');
     if (s.map.code==='USA') {
       if (origin.serial!=null) {
         // The bore turns with the sprite. Keep speed, spread and target choice.
@@ -828,7 +832,9 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
     const v=Math.min(velocity,405+56*s.rank,Math.max(105,T.distance(origin,s.player)*3.8));
     s.bullets.push({x:origin.x,y:origin.y,vx:Math.cos(angle)*v,vy:Math.sin(angle)*v,
       kind,r:kind==='mine'?8:kind==='aim'?4.5:4,grazed:false});
-    return s.bullets[s.bullets.length-1];
+    const shot=s.bullets[s.bullets.length-1];
+    if(skin)shot.skin=skin;
+    return shot;
   }
   function fan(s,origin,count,speed,spread,angle,kind='fan') {
     for (let i=0;i<count;i++) fire(s,origin,angle+(i-(count-1)/2)*spread,speed,kind);
@@ -2383,7 +2389,7 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
     if (!s.mirror && !T.returning(s) && p.safe<=0 && s.mode==='playing') {
       for (const h of s.hazards) {
         if (D.flightContact(h) && h.launched && !h.fired &&
-            G.separation({x:h.lastX,y:h.lastY},h,p)<D.CORE+6) {
+            G.separation({x:h.lastX,y:h.lastY},h,p)<D.CORE+D.CONTACT_RADIUS) {
           T.damagePlayer(s);break;
         }
         if (!h.fired || (!h.signature && !h.ordnance && h.kind!=='carrier') || !h.radius) continue;

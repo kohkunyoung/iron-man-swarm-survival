@@ -1,7 +1,7 @@
 'use strict';
 // US intermissions. Pose and particles are functions of elapsed time, so a
 // paused frame is stable and drawing never changes combat state or its RNG.
-window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
+window.IronGame.USScenes=(function({Data:D,Stages,Entrance,Ordnance}) {
   const sat=x=>Math.max(0,Math.min(1,x));
   const smooth=x=>sat(x)**2*(3-2*sat(x));
   const seed=i=>Math.abs(Math.sin(i*143.67+7.72)*1372.4)%1;
@@ -1695,7 +1695,7 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
   }
   function payload(g,h,reduced,usa,shadow) {
     const {x1:x,y1:y,radius:r,travel:u}=h;
-    const shell=h.kind==='shell'||h.direct,wet=h.kind==='torpedo';
+    const wet=h.kind==='torpedo';
     g.save();
     if (h.fired) {
       if (h.bayBomb) {hotFootprint(g,x,y,r,1-h.life/(h.child?.25:.29));g.restore();return;}
@@ -1780,81 +1780,42 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
         circle(g,h.x0,h.y0,2+3*lock,'#fffbdb');
       }
     } else {
-      if (usa && wet && !reduced) {
-        // Both foam ridges follow the actual wake of the turning torpedo.
-        const dx=x-h.x0,dy=y-h.y0;
-        const wake=(q,d)=>{
-          const k=u-q,vx=dx+4*h.bend*(1-2*k),len=Math.hypot(vx,dy)||1;
-          return [h.x0+dx*k+4*h.bend*k*(1-k)+d*dy/len,
-            h.y0+dy*k-d*vx/len];
-        };
-        for(const side of [-1,1]) for(let j=0;j<12;j++) {
-          const q=j*.016;
-          if(q+.016>u) break;
-          const a=wake(q,side*(3+q*124)),b=wake(q+.016,side*(5+q*124));
-          g.globalAlpha=(1-j/12)*.64;
-          ray(g,...a,...b,5,'#6bffff76');ray(g,...a,...b,1.5,'#f0ffff');
+      if (!reduced && !h.bayBomb) {
+        // Resample the flown segment, including the sinusoidal wire-guided turn.
+        // Build both bow waves from the tangent of that same curve.
+        const glide=h.kind==='glide',dy=y-h.y0;
+        const span=Math.min(u,glide?.081:wet?.235:.18);
+        g.lineCap='round';
+        let px=h.x,py=h.y,nx=0,ny=0;
+        for(let i=1;i<=18;i++){
+          const a=i/18,k=u-a*span;
+          const qx=D.payloadX(h,k),qy=h.y0+dy*k-4*h.arc*k*(1-k);
+          const dx=px-qx,dv=py-qy,dist=Math.hypot(dx,dv)||1;
+          g.globalAlpha=(1-a)*(wet?.72:glide?.33:.55);
+          if(wet){
+            const width=(u-k)*95,ox=width*dv/dist,oy=-width*dx/dist;
+            for(const d of [-1,1]){
+              ray(g,px+d*nx,py+d*ny,qx+d*ox,qy+d*oy,4,'#71faff83');
+              ray(g,px+d*nx,py+d*ny,qx+d*ox,qy+d*oy,1.25,'#e3ffff');
+            }
+            nx=ox;ny=oy;
+          }
+          ray(g,px,py,qx,qy,3+7*a,wet?'#caffff':glide?'#acd7fd':a<.38?'#ffc15b':'#e4e1d9');
+          px=qx;py=qy;
         }
+        g.globalAlpha=1;
       }
-      if (!reduced && !h.bayBomb) for (let i=1;i<=16;i++) {
-        const v=u-i*.009;
-        if (v<=0) break;
-        const point=h.x0+(x-h.x0)*v+4*h.bend*v*(1-v);
-        const altitude=h.y0+(y-h.y0)*v-4*h.arc*v*(1-v);
-        const spread=i*(wet?.88:.37);
-        g.globalAlpha=.86*(1-i/17);
-        circle(g,point+Math.sin(i*2.6)*spread,altitude,2+spread*.69,
-          wet?'#d8ffff':h.kind==='glide'?'#b6defc':i<7?'#ffbc56':'#e0dbd4');
-      }
-      g.globalAlpha=1;
       g.translate(h.x,h.y);
       g.rotate(Math.atan2(h.y-h.lastY,h.x-h.lastX)-Math.PI/2);
-      const sheet=Stages.hull('battery');
       if (h.bayBomb && Stages.hull('usa_bomb')) {
         const n=(h.child?37:h.cluster?64:58)*(.68+.32*u);
         g.translate(0,n*.45);bomb(g,n,u,reduced);
-      } else if (h.kind==='glide') {
-        // Fin-guided gravity bomb, without a rocket motor.
-        for (const side of [-1,1]) {
-          ray(g,0,-7,9*side,-14,4,'#d8deef');
-          ray(g,0,7,6*side,5,3,'#f6b13a');
-        }
-        ray(g,0,-14,0,13,9,'#292635');
-        ray(g,-1,-12,-1,12,4,'#899898');
-        ray(g,-4,8,4,8,2,'#ffe389');
-        circle(g,0,13,4,'#ff4961');
-      } else if (h.kind==='hellfire') {
-        g.fillStyle='#ff8125';
-        g.beginPath();g.moveTo(-4,-17);g.lineTo(0,-31);g.lineTo(4,-17);g.fill();
-        for (const side of [-1,1]) {
-          ray(g,0,-7,10*side,-16,4,'#a6abbc');
-          ray(g,0,6,8*side,2,3,'#b9c1d7');
-        }
-        g.fillStyle='#242534';g.fillRect(-4,-18,8,32);
-        g.fillStyle='#eee8af';g.fillRect(-3,-16,6,4);
-        g.fillStyle='#888f85';g.fillRect(-3,-11,2,21);
-        circle(g,0,14,4,'#fbcb98');
-      } else if (shell || !sheet) {
-        if (h.bore) {
-          const z=h.loft?Math.sin(Math.PI*u):0;
-          g.save();g.scale(1+.68*z,1+.68*z);
-          for (const [w,c] of [[9,'#250f1a'],[6.5,'#ff8828'],[3,'#fffccb']])
-            ray(g,0,-12,0,8,w,c);
-          ray(g,-3,-6,3,-6,2,'#551919');
-          circle(g,0,8,3.4,'#fff6ca');
-          g.restore();
-        } else {
-          circle(g,0,0,9,'#552031');circle(g,0,0,7,'#ff9b37');
-        }
-      } else {
-        const height=wet?69:55;
-        g.drawImage(sheet,wet?1024:512,0,512,1024,-height/4,-height/2,height/2,height);
+      } else if (!live) {
+        const size=h.loft?1+.56*Math.sin(Math.PI*u):1;
+        Ordnance.weapon(g,h.kind,size,u*h.flight,reduced);
+        flightBadge(g,0,0,false,8);
       }
-      if (usa) {if (!live) flightBadge(g,0,0,false);}
-      else {
-        circle(g,0,0,8,'#ff1154',3);
-        circle(g,0,0,4,'#fffbd9');
-      }
+      // Contact weapons are painted once in the danger foreground.
     }
     g.restore();
   }
@@ -2020,12 +1981,9 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
         }
         else if (usa) {
           const a=Math.atan2(y-oy-4*arc*(1-2*v),x-ox+4*bend*(1-2*v));
-          g.save();g.translate(px,py);g.rotate(a);
-          const r=big?12:8;
-          ray(g,-r*1.7,0,r,0,r*.94,'#412e23');
-          ray(g,-r*1.4,0,r*.84,0,r*.55,wet?'#a1dbe4':'#ffbf62');
-          for (const d of [-1,1]) ray(g,-r*.66,0,-r*1.65,d*r*.69,3,'#fcdb9c');
-          flightBadge(g,0,0,false,r);g.restore();
+          g.save();g.translate(px,py);g.rotate(a-Math.PI/2);
+          Ordnance.weapon(g,h.kind,big?1.45:1,v*h.flight,reduced);
+          flightBadge(g,0,0,false,big?12:8);g.restore();
         }
         else {
           circle(g,px,py,big?13:8,'#ff114c');
@@ -2427,8 +2385,10 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance}) {
               ray(g,...o,...p,(12-j)*1.6,'#ff884d87');
               ray(g,...o,...p,Math.max(1,7-j*.49),'#fff7da');
             }
-            circle(g,px,py,10,'#ffb027');circle(g,px,py,6,'white');
-            if (s.map.code==='USA') flightBadge(g,px,py,false,12);
+            g.save();g.translate(px,py);
+            g.rotate(Math.atan2(h.x0-x-4*bend*(1-2*v),y-h.y0));
+            Ordnance.weapon(g,h.kind,1,v*h.flight,s.reduced);
+            flightBadge(g,0,0,false,10);g.restore();
           }
         }
       } else {

@@ -1675,3 +1675,36 @@ test('새 바퀴는 압박을 유지하고 한 편대가 사격한 뒤 첫 경�
   C.advance(s,.65);
   assert.ok(b.attack);
 });
+
+test('연발탄은 발사한 기체의 탄체를 유지하고 외형과 무관하게 중심점만 맞는다',()=>{
+  const s=fresh(),apache=boss(s,'usa_apache');
+  const rocket=C.fire(s,apache.parts[0],Math.PI/2,205,'rocket');
+  const jet=C.spawn(s,'fighter',100,100);
+  const aa=C.fire(s,jet,Math.PI/2,210,'rocket');
+  const ship=C.spawn(s,'gunboat',230,140,{ground:true});
+  const cruise=C.fire(s,ship,Math.PI/2,194,'rocket');
+  assert.deepEqual([rocket.skin,aa.skin,cruise.skin],['hydra','intercept','cruise']);
+  apache.parts[0].dead=true;
+  assert.equal(rocket.skin,'hydra');
+  assert.equal(rocket.r,4);
+  s.bullets=[rocket];
+  s.player.safe=0;
+  rocket.x=s.player.x+rocket.r+D.CORE+.01;rocket.y=s.player.y;
+  C.incoming(s,1/120);
+  assert.equal(s.lives,3);
+  rocket.x-=.02;rocket.y=s.player.y;
+  C.incoming(s,1/120);
+  assert.equal(s.lives,2);
+});
+
+test('헬파이어는 밝은 중심의 반경 6을 따라 움직이고 꼬리와 날개에는 판정이 없다',()=>{
+  assert.equal(D.CONTACT_RADIUS,6);
+  for(const offset of [-.01,.01]){
+    const s=fresh(),{x,y}=s.player;
+    s.player.safe=0;
+    const px=x+D.CORE+D.CONTACT_RADIUS+offset;
+    s.hazards=[{kind:'hellfire',ordnance:true,launched:true,x:px,lastX:px,lastY:y-6,y:y+6}];
+    C.incoming(s,1/120);
+    assert.equal(s.lives,offset>0?3:2);
+  }
+});

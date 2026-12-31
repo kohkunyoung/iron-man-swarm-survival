@@ -1,12 +1,14 @@
 # 인수인계 · 로스터 리프트
 
-## 현재 최신 상태 · v12.0.1 Endless Flight
+## 현재 최신 상태 · v12.0.2 Endless Flight
 
 **[Codex]** 기준 커밋 a358289 이후 사용자가 스토리 감상과 작전 선택을 없애고 한 판의 전투와 최고 기록에 집중하도록 요청했다. START는 키자루로 곧바로 출격한다. 18번째 보스를 격파하면 장비·잔기·점수를 이월해 같은 맵에서 다음 바퀴를 시작한다. BOSS DRILL은 보스 한 기를 선택하는 훈련이다. 기존 캐릭터와 예비 기체 자료는 보존한다. 과거 캠페인의 경로와 검사는 복원하지 않는다. 이전 인계는 `git show a358289:HANDOFF.md`에서 볼 수 있다.
 
 [게임 안내](README.md) · [편성표와 규칙](GDD.md) · [검증 결과와 남은 확인](TODO.md) · [공개판](https://roster-rift.geonyeonggo6.chatgpt.site/)
 
 ## 최근 인계 로그
+
+- **[Codex] v12.0.2 적탄 원화**. `tools/ordnance.svg`의 5열 3행을 1280×1152 투명 무손실 WebP로 출력해 `art/ordnance.webp`로 사용한다. `Stages`가 공통 적재하고 `js/ordnance.js`에서 한 번 축소해 캐시한다. 비행 공격의 예고와 후류는 us-scenes.js, 접촉 탄체와 중심은 renderer.js 전경에서 그린다. `Combat.fire`가 소형 로켓에 skin을 고정하며 `Data.CONTACT_RADIUS`는 기존 비행 중 판정 반경 6을 표시와 공유한다. 기존 DOM ID와 저장 형식은 유지한다.
 
 - **[Codex] v12.0.1 전장과 기술 버튼**. 세로 전투 중에만 화면 폭 제한을 해제한다. 전투 영역을 표시한 뒤 Combat.start 전에 Renderer.resize를 호출해 최초 좌표를 확정하고 ResizeObserver로 크기 변경에 대응한다. CSS가 캔버스 크기를 결정한다. 버튼의 장식용 SVG는 입력을 통과시키며 기존 q, w, e, r 및 span의 비용·대기 시간 계약을 유지한다. DOM ID, Data 키와 저장 형식 변경은 없다.
 
@@ -16,7 +18,7 @@
 
 ## 연결 계약
 
-- 무빌드 일반 스크립트 31개를 HTML 순서대로 읽는다. `window.IronGame`과 Data, Audio, Renderer, Game을 유지한다. `Data.ARCADE_PILOTS`, `DEFAULT_SUIT`, `DIFFICULTIES`의 standard, overload, apocalypse, `BOSSES`, `FLEETS`가 출격과 등록의 기준이다. 예비 자료와 실제 편성 수는 다르다.
+- 무빌드 일반 스크립트 32개를 HTML 순서대로 읽는다. `window.IronGame`과 Data, Audio, Renderer, Game을 유지한다. `Data.ARCADE_PILOTS`, `DEFAULT_SUIT`, `DIFFICULTIES`의 standard, overload, apocalypse, `BOSSES`, `FLEETS`가 출격과 등록의 기준이다. 예비 자료와 실제 편성 수는 다르다.
 - `Combat.start(save,{practice:null,seed})`는 새 기록전, practice에 0부터 시작하는 정수를 주면 해당 보스 훈련이다. `Combat.advance(s,elapsed,input)`의 elapsed 단위는 초이며 1/120초씩 시뮬레이션한다. `Game.getState()`의 mode는 lobby, loading, playing, paused, result다. phase는 wave → approach 또는 flyby → boss → down 또는 salvage로 흐른다. `Game.safeLobby()` 확인 전에는 자동 업데이트를 적용하지 않는다.
 - `index.html`의 ID 62개는 `js/game.js`의 `cacheDomElements()`와 일치해야 한다. 옛 작전 화면을 제거했다. 출격에는 lobby, level, launch, scores, practice를 사용한다. 전투는 field, game-canvas, score, best, clock, wave, rail, combo, bonus, hearts, power, sp, meter, q, w, e, r을 사용한다. sheet 안의 drill, settings, ranking, stats와 resume, retry, end, close를 공유한다. 전체 목록은 매핑 객체가 기준이다.
 - 이전 클라이언트가 새 파일을 받는 경로는 `release.json`이다. 버전, 쿼리, 한글 폰트 부분집합을 맞추고 배포 파일을 생성한 뒤 해시를 확정한다. GitHub main과 공개 Site는 별도 배포처이므로 두 쪽의 매니페스트와 런타임 자산을 맞춘다.

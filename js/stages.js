@@ -4,7 +4,7 @@ window.IronGame.Stages = (function () {
   'use strict';
 
   var paths = {
-    wings:'art/wings.webp',
+    wings:'art/wings.webp', ordnance:'art/ordnance.webp',
     trident:'art/trident.webp', tridentFrame:'art/trident-frame.webp', felon:'art/felon.webp', loadout:'art/loadout.webp',
     usa_rage:'art/usa_rage.webp', usa_towers:'art/usa_towers.webp',
     usa_wear:'art/usa_wear.webp',
@@ -162,7 +162,7 @@ window.IronGame.Stages = (function () {
   }
   // Only keep the selected operation and its active branch decoded. The
   // browser HTTP cache still serves a fast replay. A chart holds four tiles.
-  const common=['wings','runway','blast','foam','flare','usa_clouds'];
+  const common=['ordnance','wings','runway','blast','foam','flare','usa_clouds'];
   const crossings=[
     ['usa_shores','usa_clouds'],
     ['usa_clouds'],
@@ -245,7 +245,7 @@ window.IronGame.Stages = (function () {
 
   async function preload(map,index,chart,suit,first,signal,progress){
     const sector=map.sectors[index];
-    const keys=new Set([chart,suit+'Flight','combat','blast','flare','badges','wings','techniques','sunburst','yasakani']);
+    const keys=new Set([chart,'ordnance',suit+'Flight','combat','blast','flare','badges','wings','techniques','sunburst','yasakani']);
     if(index===1)for(const key of ['usa_ocean','outlet','foam','link_sub','link_corvette','link_lander'])keys.add(key);
     if(index===2)keys.add('usa_estuary');
     if(index===3)for(const key of ['usa_orbit','usa_zone03','usa_dawn','usa_sky','usa_terminator'])keys.add(key);
