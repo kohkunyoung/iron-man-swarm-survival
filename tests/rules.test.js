@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 global.window=global;
 global.document={addEventListener() {}};
-for (const file of ['data','fleet','atlas','progression','audio','director','tactics','arsenal','roster','abilities','operations','onslaught','formations','orbital','flights','interceptors','combat','entrance']) {
+for (const file of ['data','fleet','atlas','progression','audio','director','tactics','arsenal','roster','abilities','operations','onslaught','formations','orbital','flights','interceptors','k3','combat','entrance']) {
   require('../js/'+file+'.js');
 }
 const {Data:D,Progression:P,Tactics:T,Combat:C,Score,Director:R,Arsenal:G,Abilities:A}=IronGame;
@@ -21,7 +21,7 @@ function fresh(id='kizaru'){
 }
 function usaEncounter(branch,cutIns=true){
   const s=fresh();
-  R.configure(s,[1,5,11,16][branch]);
+  R.configure(s,[1,6,12,17][branch]);
   s.cutIns=cutIns;
   return s;
 }
@@ -263,7 +263,7 @@ test('포드의 RAM은 예고 후 이탈하고 정지·궁극기·회피 규칙�
 
 test('B-21 원형 엄폐는 코어 바깥 테두리까지 포함하면 보너스를 준다',()=>{
   for (const offset of [0,1]) {
-    const s=C.start(P.load({}),{practice:11,seed:123});
+    const s=C.start(P.load({}),{practice:12,seed:123});
     s.player.safe=60;
     const {x,y,r}=D.cover(s.arrival);
     const d=r-D.CORE+offset;
@@ -1139,7 +1139,7 @@ test('미국에서 키자루가 사라지면 마지막 목격 위치를 향해 �
 test('미국 신규 공격 9종은 각기 다른 무장·기동과 명중 규칙을 사용한다',()=>{
   const ids=R.rounds.map(r=>r.id);
   const moves=['hammerhead','flechette','crossWake','deckTrap','echoPass','forkBomb','orbit','relayBeam','diamondBreak'];
-  assert.equal(new Set(ids).size,18);
+  assert.equal(new Set(ids).size,19);
   for (const [i,id] of ids.filter(id=>!D.BOSSES[id].raid).entries()) {
     const s=fresh('kizaru',1), b=boss(s,id),move=moves[i];
     s.fire=s.player.safe=30;b.deck=[move];
@@ -1233,6 +1233,7 @@ test('미국 광폭은 원래 공격과 보조 공격이 같은 시간대에 이
       assert.equal(s.hazards.length,1);
       continue;
     }
+    if (b.def.railgun) {assert.ok(b.rage && s.hazards.some(h=>h.railShot));continue;}
     if (b.def.joint) {assert.ok(b.rage && s.hazards.length,id);continue;}
     if (b.def.raid) {
       assert.ok(b.rage && b.run && b.run.move==='rage');
@@ -1420,7 +1421,7 @@ test('합체는 접힘, 동체 체결, 좌우 축 고정, 외장 폐쇄 순이�
 });
 
 test('세 기체가 개별로 조준하고 사격한다. 무력화한 기체는 다시 조준하지 않는다',()=>{
-  const s=C.start(P.load({}),{practice:15,seed:610});
+  const s=C.start(P.load({}),{practice:16,seed:610});
   const wing=s.boss;
   assert.ok(wing.trio);
   assert.equal(A.use(s,1),false);
@@ -1449,7 +1450,7 @@ test('세 기체가 개별로 조준하고 사격한다. 무력화한 기체는 
 });
 
 test('야타의 거울은 세 기체를 각각 추적하고 검은 즉사 대신 보스 피해를 준다',()=>{
-  const s=C.start(P.load({}),{practice:15,seed:587});
+  const s=C.start(P.load({}),{practice:16,seed:587});
   s.fire=s.player.safe=90;
   C.advance(s,1.6);
   assert.ok(A.use(s,1));
@@ -1461,7 +1462,7 @@ test('야타의 거울은 세 기체를 각각 추적하고 검은 즉사 대신
 
 test('세 기체의 마지막 위치에서 합체해 트라이던트로 이어진다',()=>{
   const save=P.load({selectedSuit:'kizaru',selectedStage:1});
-  const s=C.start(save,{practice:15});
+  const s=C.start(save,{practice:16});
   s.fire=s.player.safe=90;
   C.advance(s,1.6);
   const wing=s.boss;
@@ -1536,9 +1537,9 @@ test('이전 저장과 음량을 보존하고 난이도별 5개 기록을 중복
   assert.deepEqual(loaded.arcade.overload,[]);
 });
 
-test('18개 훈련은 축약 등장에서도 실제 부위와 공격 목록을 가진다. 점수는 기록하지 않는다',()=>{
+test('19개 훈련은 축약 등장에서도 실제 부위와 공격 목록을 가진다. 점수는 기록하지 않는다',()=>{
   const save=P.load({cutIns:false});
-  assert.equal(new Set(R.rounds.map(r=>r.id)).size,18);
+  assert.equal(new Set(R.rounds.map(r=>r.id)).size,19);
   for (let practice=0;practice<R.rounds.length;practice++) {
     const s=C.start(save,{practice,seed:127});
     assert.equal(s.sp,150);
@@ -1651,7 +1652,7 @@ test('P5에서 P6로 강화해도 이미 입힌 피해를 회복시키지 않고
 });
 
 test('F-47 축약 등장도 폭격기가 아닌 플라이바이 감속 기동으로 바로 연결한다',()=>{
-  const s=C.start(P.load({cutIns:false}),{practice:16});
+  const s=C.start(P.load({cutIns:false}),{practice:17});
   assert.equal(s.phase,'flyby');
   assert.ok(s.clock>=3.66 && s.clock<4);
   C.advance(s,2.6);
@@ -1765,7 +1766,7 @@ test('Developer mode plays the full ordered deck, including rage, rear ambush an
 
 test('Review entry, single encounter, invulnerability, attack seek and drill isolation',()=>{
   const save=P.load({});
-  assert.throws(()=>C.start(save,{review:{stop:36}}),RangeError);
+  assert.throws(()=>C.start(save,{review:{stop:38}}),RangeError);
   const s=C.start(save,{review:{stop:1,single:true,pace:6}});
   assert.equal(s.pace,6);
   assert.equal(s.phase,'approach');
@@ -1791,9 +1792,9 @@ test('Review entry, single encounter, invulnerability, attack seek and drill iso
   assert.ok(drill.shots.length>0);
   drill.mode='paused';
   assert.equal(C.seekAttack(drill,2),false);
-  for(const stop of [26,27]){
+  for(const stop of [28,29]){
     const orbit=C.start(save,{review:{stop}});
-    assert.equal(orbit.space.time,stop===26?0:27);
+    assert.equal(orbit.space.time,stop===28?0:27);
   }
 });
 
@@ -1812,7 +1813,7 @@ test('첫 출몰과 순서가 바뀌며 같은 시드에서는 출현과 좌우 
       assert.ok(s.plan.at(-1).at<=round.span-3);
       for(let k=1;k<s.plan.length;k++)assert.ok(s.plan[k].at-s.plan[k-1].at>.7);
     }
-    const orbit=C.start(P.load({}),{review:{stop:26},seed}).space.passes;
+    const orbit=C.start(P.load({}),{review:{stop:28},seed}).space.passes;
     assert.equal(orbit.length,15);
     assert.ok(orbit.every(([at,,u],j)=>u>=.14 && u<=.86 && (!j || at>orbit[j-1][0])));
     passes.add(orbit[0][2]);
@@ -1958,7 +1959,7 @@ test('Invalid checkpoints are ignored, earlier laps cannot erase later ones',()=
 
 test('JS Maya keeps her last pose and destroyed mounts through the magazine burst and flooding',()=>{
   for(const reducedEffects of [false,true]){
-    const s=C.start(P.load({reducedEffects}),{practice:2,seed:420});
+    const s=C.start(P.load({reducedEffects}),{practice:3,seed:420});
     s.practice=false;s.player.safe=s.fire=50;
     C.advance(s,4.45);
     const b=s.boss;
@@ -1984,7 +1985,7 @@ test('JS Maya keeps her last pose and destroyed mounts through the magazine burs
 
 test('Virginia always starts submerged, even with short intros, in review or on lap two',()=>{
   for(const cutIns of [true,false]){
-    for(const options of [{practice:3},{review:{stop:7,pace:2}},{checkpoint:{loop:2,after:'link_maya',sp:32,power:5,sortie:2}}]){
+    for(const options of [{practice:4},{review:{stop:9,pace:2}},{checkpoint:{loop:2,after:'link_maya',sp:32,power:5,sortie:2}}]){
       const s=C.start(P.load({cutIns}),options);
       if(options.checkpoint){
         s.fire=s.player.safe=50;
@@ -2114,4 +2115,75 @@ test('M230 장갑 파손 후 12+13발, 날개와 독립, 일시정지와 전탄 
   T.clear(s);C.advance(s,.81);
   assert.equal(b.chin,null);
   assert.equal(b.queue.length+s.bullets.length,0);
+});
+
+function railFight(move) {
+  const s=fresh(),b=boss(s,'kor_k3');
+  s.fire=s.player.safe=20;s.player.x=95;
+  if(move)b.deck=[move];
+  C.salvo(s,b);
+  return {s,b,h:b.railCycle?.h};
+}
+
+test('K3 opens with a locked muzzle, a moving contact and a harmless wake',()=>{
+  const {s,b,h}=railFight();
+  assert.equal(b.attack,'railShot');
+  C.advance(s,.85);
+  const m=IronGame.K3.muzzle(b);
+  assert.ok(h.locked && !h.launched && h.radius===0);
+  assert.ok(Math.hypot(h.x0-m.x,h.y0-m.y)<.001);
+  const contact=IronGame.K3.railContact(b,{x:m.x,y:m.y+35},m,0);
+  assert.ok(contact.rail && Math.abs(contact.y-m.y)<.01);
+  s.player.x+=105;
+  C.advance(s,.32);
+  assert.ok(h.launched && h.liveStep && h.y>m.y);
+  assert.ok(Math.hypot(h.x0-m.x,h.y0-m.y)<.001);
+  assert.ok(IronGame.K3.muzzle(b).y<m.y);
+  s.player.x=95;
+  C.advance(s,.28);
+  assert.ok(h.done && !h.liveStep && s.hazards.includes(h));
+  s.player.safe=0;C.incoming(s,0);
+  assert.equal(s.lives,3);
+  const direct=railFight();
+  direct.s.player.safe=0;
+  C.advance(direct.s,1.4);
+  assert.equal(direct.s.lives,2);
+});
+
+test('K3 cycles through adjacent lanes, reacquires on double tap and splits at altitude',()=>{
+  const walk=railFight('bracketFire');
+  const tracks=new Set();
+  for(let i=0;i<55 && walk.b.railCycle;i++){
+    tracks.add(walk.b.railCycle.h.a); C.advance(walk.s,.1);
+  }
+  assert.equal(tracks.size,3);
+  const {s,b,h}=railFight('doubleTap');
+  s.player.x=D.WIDTH-50;
+  C.advance(s,1.6);
+  assert.ok(h.a<0 && b.railCycle.h.a>0);
+  T.clear(s);assert.ok(!b.railCycle && !s.hazards.length);
+  const split=railFight('splitDart');
+  C.advance(split.s,1.22);
+  assert.equal(split.s.bullets.length,6);
+  assert.ok(split.h.done);
+});
+
+test('K3 power loss slows the next charge and a broken pod only cancels pending launches',()=>{
+  const {s,b}=railFight('outrider');
+  C.advance(s,.9);
+  const fired=s.hazards.find(h=>h.k3Pod && h.launched);
+  assert.equal(fired.source,b.parts[0]);
+  T.hit(s,b.parts[0],1e6);
+  C.advance(s,.05);
+  assert.ok(s.hazards.includes(fired));
+  assert.equal(s.hazards.filter(h=>h.k3Pod && h.source===b.parts[0]).length,1);
+  T.hit(s,b.parts[2],1e6);
+  T.clear(s);b.deck=['crossLock'];C.salvo(s,b);
+  assert.equal(s.hazards.filter(h=>h.k3Pod).length,1);
+  assert.ok(Math.abs(b.railCycle.h.warn-1.68)<1e-6);
+  T.clear(s);T.hit(s,b.parts[3],1e6);C.advance(s,.55);
+  assert.equal(b.attack,'rage');
+  assert.equal(b.railCycle.offsets.length,3);
+  T.hit(s,b.parts[3],1e6);
+  assert.ok(s.wreck && !s.hazards.length);
 });

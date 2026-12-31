@@ -1121,6 +1121,23 @@ window.IronGame = window.IronGame || {};
         foley('plate',.14,1.42);
         playNoise(.27,.075,'bandpass',270,1550,.02);
         break;
+      case 'railCharge':
+        playTone('sine',94,689,.54,.085,0);
+        playTone('triangle',181,1420,.55,.032,.025);
+        playNoise(.45,.052,'bandpass',570,4900,.04);
+        break;
+      case 'railLock':
+        foley('plate',.19,1.62);
+        playTone('sine',1060,1380,.07,.07,0);
+        break;
+      case 'railShot':
+        playNoise(.089,.24,'highpass',2800,1050,0);
+        playTone('triangle',1580,103,.14,.15,0);
+        playTone('sine',119,32,.46,.24,.009);
+        foley('rupture',.38,1.45);
+        foley('steel',.14,1.26,.067);
+        foley('thunder',.19,1.18,.126);
+        break;
       case 'm230':
         // Fire from the simulation clock. No scheduled loop can outlive a cancelled burst.
         playNoise(.044,.145,'bandpass',4700,780,0);

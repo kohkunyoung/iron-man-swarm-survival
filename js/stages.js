@@ -13,6 +13,7 @@ window.IronGame.Stages = (function () {
     usa_blackbird:'art/usa_blackbird.webp',usa_nighthawk:'art/usa_nighthawk.webp',
     usa_clouds:'art/usa_clouds.webp', usa_af1:'art/usa_af1.webp',
     usa_blue_angel:'art/usa_blue_angel.webp', usa_mounts:'art/usa_mounts.webp',
+    kor_k3:'art/k3-parts.webp',k3Preview:'art/k3.webp',
     link_maya:'art/link_maya.webp',
     link_j20:'art/link_j20.webp',
     link_foxhound:'art/link_foxhound.webp',
@@ -246,6 +247,7 @@ window.IronGame.Stages = (function () {
   async function preload(map,index,chart,suit,first,signal,progress){
     const sector=map.sectors[index];
     const keys=new Set([chart,'ordnance',suit+'Flight','combat','blast','flare','wings','techniques','sunburst','yasakani']);
+    if(index===0)keys.add('kor_k3');
     if(index===1)for(const key of ['usa_ocean','outlet','foam','link_sub','link_corvette','link_lander'])keys.add(key);
     if(index===2)keys.add('usa_estuary');
     if(index===3)for(const key of ['usa_orbit','usa_zone03','usa_dawn','usa_sky','usa_terminator'])keys.add(key);

@@ -59,6 +59,7 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A, Score}) {
       if (s.boss?.cloak) s.boss.cloak.cancelled=true;
       if (s.boss?.ambush) s.boss.ambush.cancelled=true;
       if (s.boss?.queue) {s.boss.queue=[];s.boss.response=null;}
+      if (s.boss?.def.railgun) s.boss.railCycle=null;
       if (s.boss?.tempo) {
         s.boss.chin=null;
         for (const part of s.boss.parts) {part.sweep=null;part.track=null;}
@@ -334,7 +335,7 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A, Score}) {
     Score.kill(s,t);
     const {x,y} = t;
     const cinematic=s.sector && t.part==='core';
-    if (t.part && s.boss.def.country==='USA') t.brokenAt=s.time;
+    if (t.part && (s.boss.def.country==='USA' || s.boss.def.railgun)) t.brokenAt=s.time;
     if (t.part && t.index!==3) {
       // A broken gun cancels reservations and sustained beams, never a round already in flight.
       s.hazards=s.hazards.filter(h=>(h.mount!==t && h.source!==t) || (h.launched && !h.line));

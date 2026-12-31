@@ -139,7 +139,7 @@ window.IronGame.Game=(function({Data:D,Progression:P,Combat:C,Director,Score,Abi
   function selectedPoint(){return save.checkpoints[save.difficulty][dom.checkpoint.value];}
   function previewPoint(){
     const point=selectedPoint(),def=D.BOSSES[point.after];
-    dom.clearedHull.src=Stages.paths[def.id==='usa_fury'?def.id:def.hull];
+    dom.clearedHull.src=Stages.paths[def.railgun?'k3Preview':def.id==='usa_fury'?def.id:def.hull];
     dom.loadout.replaceChildren(table([
       [D.DIFFICULTIES[save.difficulty].name,waveLabel(P.destination(point))],
       ['Loadout','P '+point.power+'  /  '+point.sp+' SP']
@@ -191,7 +191,7 @@ window.IronGame.Game=(function({Data:D,Progression:P,Combat:C,Director,Score,Abi
     if(delta)A.scroll();
     training=(training+delta+rounds.length)%rounds.length;
     const def=D.BOSSES[rounds[training].id];
-    dom.target.src=Stages.paths[def.id==='usa_fury'?def.id:def.hull];
+    dom.target.src=Stages.paths[def.railgun?'k3Preview':def.id==='usa_fury'?def.id:def.hull];
     set(dom.armament,D.EQUIPMENT[def.id]);
     set(dom.ordinal,'BOSS '+String(training+1).padStart(2,'0')+' / '+rounds.length);
     set(dom.opponent,def.fusion?'TRIAD → TRIDENT':def.name);
@@ -354,7 +354,7 @@ window.IronGame.Game=(function({Data:D,Progression:P,Combat:C,Director,Score,Abi
   }
   // Track only actual hull damage. Weapon HP and scripted drill timing
   // must never subtract from the bar. Sample the delayed trail on game time.
-  const callSigns={usa_apache:'APACHE',usa_abrams:'ABRAMS',usa_sub:'VIRGINIA',
+  const callSigns={kor_k3:'K3',usa_apache:'APACHE',usa_abrams:'ABRAMS',usa_sub:'VIRGINIA',
     link_j20:'J-20',usa_ford:'USS FORD',link_foxhound:'MiG-31',usa_raptor_mid:'F-22A',
     link_hornet:'CF-18',usa_blackbird:'SR-71',usa_nighthawk:'F-117',usa_raider:'B-21',
     usa_fury:'YFQ-44A',usa_af1:'AF ONE'};

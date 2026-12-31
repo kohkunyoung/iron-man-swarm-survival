@@ -626,6 +626,7 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
   }
   function boss(b,time,reduced,s) {
     if (!b || b.dead) return;
+    if (b.def.railgun) return window.IronGame.K3.draw(g,s,b);
     if (b.trio) return window.IronGame.Trident.formation(g,s,b,shadow);
     if (b.def.orbital) return Orbit.boss(g,s,b);
     const image=Stages.hull(b.def.id);
@@ -1636,7 +1637,8 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
       if (s.waveSeed==='trident') return window.IronGame.Trident.draw(g,s,player,shadow);
       if (s.waveSeed==='usa_af1') return commandEntry(s);
       const def=D.BOSSES[s.waveSeed];
-      if (def.orbital) Orbit.approach(g,s);
+      if (def.railgun) window.IronGame.K3.approach(g,s);
+      else if (def.orbital) Orbit.approach(g,s);
       else if (def.world || ['virginia','emals'].includes(def.pattern)) WorldArt.approach(g,s,shadow);
       else US.approach(g,s,shadow);
       player(s); drawEnemyDangerForeground(s);

@@ -20,6 +20,8 @@ window.IronGame.Arsenal = (function ({Data:D, Audio:A, Tactics:T}) {
   // 32 x 32 occupancy masks sampled from each sprite's alpha (BOX, cutoff
   // 64/255, bit 0 on the left). No canvas readback, including on file://.
   const hulls={
+    kor_k3:[0x37ffe80,0x3ffffffc,0x7ffffffe,0x7ffffffe,0x7ffffffe,0x7ffffffe,
+      ...Array(21).fill(0xffffffff),0x7ffffffe,0x7ffffffe,0x3ffffffc,0x3f0000fc,0x1f0000f8],
     felon:[0xc00300,0xce7300,0x6e7600,0x7ffe00,0xffff00,0x3ffffc0,0x7ffffc0,0x7ffffe0,0x3ffffffc,0x7ffffffe,0xffffffff,0xffffffff,0x3ffffffc,0x1ffffff8,0xffffff0,0x7ffffe0,0x1ffffc0,0xffff00,0x7ffe00,0x7ffe00,0x3ffc00,0x1ff800,0x1ff800,0xff000,0x7e000,0x7c000,0x3c000,0x3c000,0x3c000,0x18000,0x18000,0x18000],
     trident:[0x466200,0x6ff600,0x3ffc00,0x3ffc00,0xffff00,0xffff00,0xffff00,0x7ffffe0,0x1ffffff8,0x7ffffffe,0x7ffffffe,0xffffffff,0xffffffff,0x7ffffffe,0x3ffffffc,0xffffff0,0x7ffffe0,0x3ffffc0,0x1ffff80,0xffff00,0x7ffe00,0x3ffc00,0x3ffc00,0x1ff800,0xff000,0x3c000,0x3c000,0x18000,0x18000,0x18000,0x18000,0x0],
     link_rafale:[0x0,0x18000,0x18000,0x18000,0x7e000,0xff000,0x1ff800,0xfffe00,0xffffffff,0xffffffff,0xffffffff,0xffffffff,0xffffffff,0x5ffffffa,0xffffff0,0xffffff0,0xffffff0,0x3ffffc0,0x3ffffc0,0x3bffdc0,0xbffd00,0x1ff800,0xff000,0x7e000,0x3c000,0x3c000,0x3c000,0x3c000,0x18000,0x18000,0x18000,0x0],
@@ -56,6 +58,13 @@ window.IronGame.Arsenal = (function ({Data:D, Audio:A, Tactics:T}) {
     return window.IronGame.Atlas[key]?.mask || hulls[key];
   }
   function hullContact(b,a,z,r) {
+    if (b.def.railgun) {
+      const hull=traceHull(b,a,z,r), rail=window.IronGame.K3.railContact(b,a,z,r);
+      return rail && (!hull || rail.u<hull.u)?rail:hull;
+    }
+    return traceHull(b,a,z,r);
+  }
+  function traceHull(b,a,z,r) {
     // Test a rolling airframe in its local plane, then return a point
     // on the original world-space trace for the impact flash and ray tip.
     const start=a, end=z;
@@ -90,6 +99,7 @@ window.IronGame.Arsenal = (function ({Data:D, Audio:A, Tactics:T}) {
   // main body. The body still blocks fire after every mount has broken.
   function hullTarget(b,point) {
     let target=b.parts[3],port=point,dist=Infinity;
+    if(point.rail)return {target,port,point};
     for (const t of b.parts) if (!t.dead && t.index!==3) for (const o of t.ports) {
       const dx=Math.abs(o.x-point.x);
       if (dx<=t.r && dx<dist) { target=t;port=o;dist=dx; }

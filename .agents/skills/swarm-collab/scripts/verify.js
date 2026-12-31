@@ -15,7 +15,7 @@ const SCRIPTS = [
   'js/data.js', 'js/fleet.js', 'js/atlas.js', 'js/progression.js', 'js/samples.js', 'js/anthem.js',
   'js/synthesis.js', 'js/audio.js', 'js/director.js', 'js/tactics.js', 'js/arsenal.js', 'js/roster.js',
   'js/abilities.js', 'js/operations.js', 'js/onslaught.js', 'js/formations.js', 'js/orbital.js', 'js/flights.js', 'js/interceptors.js',
-  'js/combat.js', 'js/stages.js', 'js/ordnance.js', 'js/entrance.js', 'js/us-scenes.js', 'js/light.js', 'js/world-art.js',
+  'js/k3.js', 'js/combat.js', 'js/stages.js', 'js/ordnance.js', 'js/entrance.js', 'js/us-scenes.js', 'js/light.js', 'js/world-art.js',
   'js/roster-art.js', 'js/horizon.js', 'js/orbital-art.js', 'js/trident.js', 'js/renderer.js', 'js/portable.js',
   'js/game.js',
 ];
@@ -264,7 +264,7 @@ if (failures.length === 0) {
     const assets=IG.Stages.paths;
     const roster=Object.values(D.BOSSES);
     const route=IG.Director.rounds;
-    assert(route.length>=18 && new Set(route.map(r=>r.id)).size===route.length,'Missing or duplicated bosses');
+    assert(route.length>=19 && new Set(route.map(r=>r.id)).size===route.length,'Missing or duplicated bosses');
     assert(roster.length>=354 && D.FLEETS.length===43, 'Reserve profiles changed');
     assert(new Set(roster.map(b=>b.hull)).size===roster.length,'Dedicated hulls required');
     for(const b of roster){

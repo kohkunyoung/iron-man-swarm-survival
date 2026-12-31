@@ -354,6 +354,7 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance,Ordnance}) {
   function remains(g,b,t,reduced) {
     const ship=Stages.hull(b.def.id);
     if (!ship || t>=1) return;
+    if (b.def.railgun) return window.IronGame.K3.draw(g,{time:b.sceneTime??b.elapsed,scroll:b.trackScroll,reduced},b,t);
     if (b.def.raid) return interceptLoss(g,b,ship,t*1.48,reduced);
     const w=b.width||(b.exposed?252:296), h=b.height||(b.exposed?178:210);
     g.save();g.translate(b.x,b.y);g.rotate(b.bank||0);
@@ -2259,6 +2260,7 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance,Ordnance}) {
   function signatures(g,s,shadow) {
     for (const h of s.hazards) {
       if (!h.signature || h.pending || h.orbital) continue;
+      if (h.railShot) {window.IronGame.K3.trail(g,s,h);continue;}
       const {x1:x,y1:y,radius:r}=h;
       const t=sat(h.fired?1-h.life/h.duration:1-h.warn/h.maxWarn);
       g.save();

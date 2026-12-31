@@ -16,6 +16,13 @@ async ({practice=null,seed=9384,drawEvery=300,until=2}={})=>{
   // A telegraphed explosion stays dangerous even after its projectile vanishes.
   // Evaluate the marked circle or beam at the time we'd reach this position.
   function zoneRisk(h,t,px,py) {
+    // Clear a locked rail before release. The luminous wake is harmless.
+    if (h.railShot) {
+      if (!h.locked || h.done || h.warn>t+.12) return 0;
+      const start=h.launched?h:{x:h.x0,y:h.y0};
+      const d=IronGame.Arsenal.separation(start,{x:h.x1,y:h.y1},{x:px,y:py});
+      return Math.max(0,34-d)*120;
+    }
     if (!h.radius) return 0;
     const impact=h.fired?0:Math.max(0,h.warn)+(h.ordnance?h.flight*(1-h.travel):0);
     const elapsed=t-impact;
@@ -41,7 +48,7 @@ async ({practice=null,seed=9384,drawEvery=300,until=2}={})=>{
       if (Math.abs(b.x-p.x)>114+.25*Math.abs(b.vx) || Math.abs(b.y-p.y)>114+.25*Math.abs(b.vy)) continue;
       threats.push([b.x,b.y,b.vx,b.vy,D.CORE+b.r+4]);
     }
-    const zones=s.hazards.filter(h=>h.radius);
+    const zones=s.hazards.filter(h=>h.radius || h.railShot);
     // A missile crossing the ship can hit before the marked blast.
     for(const h of s.hazards) if(D.flightContact(h) && h.launched && !h.fired) {
       threats.push([h.x,h.y,(h.x-h.lastX)*120,(h.y-h.lastY)*120,D.CORE+12]);

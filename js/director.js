@@ -6,6 +6,7 @@ window.IronGame.Director=(function({Data:D}) {
     // Hull             Terrain   HP (k)   Wave (s)     flight deck
     ['usa_apache',      0, 26, 17, 'strafe P column strafe heavy sweep'],
     ['usa_abrams',      0, 44, 16, 'column wing P hazard strafe heavy column'],
+    ['kor_k3',          0, 54, 13, 'wing strafe heavy column hazard sweep'],
     ['link_maya',       1, 43, 15, 'screen ships P airWing subs screen'],
     ['usa_sub',         1, 55, 16, 'subs ships airWing hazard subs P heavy'],
     ['link_j20',        1, 59, 12, 'airWing P wing ships hook screen'],

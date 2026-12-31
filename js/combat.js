@@ -2,6 +2,7 @@
 /* Single flight. Branch numbers index background and music transitions. */
 window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abilities:Skills, Director:R, Score}) {
   const stepTime=1/120;
+  const K3=window.IronGame.K3;
   const Ops=window.IronGame.Operations;
   const heavy=window.IronGame.Onslaught.create({spawn,fire,fan,aim,signal,tankGun,chainGun,auxiliary,furyLaunch,deckRun,chinPass,flankPass,payload,burst,fordShot,fordMissiles,sortie});
   const wings=window.IronGame.Formations.create({spawn,fire,aim,fan});
@@ -738,6 +739,7 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
     // Do not overwrite them with the array produced by filter().
     const released=[];
     s.hazards=s.hazards.filter(h=>{
+      if (h.railShot) return K3.track(s,h,dt,fire,crater);
       if (h.orbital) return O.track(s,h,dt);
       if (h.ordnance) return updatePayload(s,h,dt,released);
       if (h.impact) return (h.life-=dt)>0;
@@ -1421,7 +1423,7 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
     usa_fury:'orbit',usa_f47:'relayBeam',usa_af1:'diamondBreak'
   };
   function patterns(def) {
-    const moves=def.joint?def.moves.slice():def.raid?[]:def.world?Ops.deck(def):repertoires[def.pattern].slice();
+    const moves=def.railgun || def.joint?def.moves.slice():def.raid?[]:def.world?Ops.deck(def):repertoires[def.pattern].slice();
     if (specials[def.id]) moves.push(specials[def.id]);
     if (D.FLIGHT_PLANS[def.id]) moves.push(...Object.keys(D.FLIGHT_PLANS[def.id]));
     return moves;
@@ -1441,6 +1443,10 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
           const slot=i%2;
           [b.deck[slot],b.deck[i]]=[b.deck[i],b.deck[slot]];
         }
+      }
+      if (b.def.railgun && !b.attack) {
+        const i=b.deck.indexOf('railShot');
+        [b.deck[0],b.deck[i]]=[b.deck[i],b.deck[0]];
       }
       if (b.deck[0]===b.attack) [b.deck[0],b.deck[1]]=[b.deck[1],b.deck[0]];
     }
@@ -2168,6 +2174,7 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
     });
   }
   function locate(b) {
+    if (b.def.railgun) return K3.locate(b);
     if (b.def.orbital) return O.locate(b);
     if (b.def.pattern==='emals') return locateDeck(b);
     if (b.def.world) return Ops.locate(b);
@@ -2206,6 +2213,12 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
     b.deck=b.deck.filter(move=>move!=='rage');
   }
   function salvo(s,b) {
+    if(b.def.railgun) {
+      const move=nextAttack(b);
+      b.round++;
+      K3.salvo(s,b,move,payload);
+      return;
+    }
     if(b.def.id==='usa_ford' && b.parts[0].dead && b.parts[1].dead){
       const move=nextAttack(b),sign=b.round++%2?1:-1;
       if(move==='rage'){b.ragedExposed=b.exposed;b.nextRage=b.elapsed+10;b.sinceRage=0;}
@@ -2278,7 +2291,7 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
   // Run each authored move once. Don't cut a dive, salvo or the Raptor's
   // reverse pass short. The final scripted hit uses the normal wreck path.
   function reviewBoss(s,b) {
-    if(b.timer>0 || b.hold || b.ambush || b.cloak || b.run || b.queue.length || b.launches?.length)return;
+    if(b.railCycle || b.timer>0 || b.hold || b.ambush || b.cloak || b.run || b.queue.length || b.launches?.length)return;
     if(b.round>=b.exposeAt)b.exposed=true;
     if(b.deck.length){
       salvo(s,b);
@@ -2297,6 +2310,7 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
     if (b.rage && b.elapsed>=b.rage.end) b.rage=null;
     if (b.tempo && b.exposed) b.overheatAt??=b.elapsed;
     for (const p of b.parts) p.flash=Math.max(0,p.flash-dt);
+    if (b.def.railgun) K3.move(b,s,dt);
     if (b.def.world) field.update(s,b,dt);
     else if (b.def.country!=='USA') field.flush(s,b,dt);
     if (b.cloak?.type==='deep') {
@@ -2340,7 +2354,7 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
     }
     locate(b);
     // Refresh the live locks after motion. No changes to trajectories past release.
-    if (b.def.country==='USA' || b.def.joint) for (const h of s.hazards) {
+    if (b.def.country==='USA' || b.def.joint || b.def.railgun) for (const h of s.hazards) {
       if (h.ordnance && h.source.part && !h.bore && !h.launched) {
         const o=h.rail==null?h.source:h.source.ports[h.rail];
         h.x0=o.x+h.dx;h.y0=o.y+h.dy;
@@ -2354,13 +2368,13 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
     if (b.def.country==='USA') field.flush(s,b,dt);
     if (b.def.pattern==='emals') launchDeck(s,b,dt);
     if(s.review)return reviewBoss(s,b);
-    if (!b.breakAway && b.timer<=0 && !b.hold && !b.ambush && !b.cloak && !b.run && !b.queue.length && !b.launches?.length) {
+    if (!b.breakAway && !b.railCycle && b.timer<=0 && !b.hold && !b.ambush && !b.cloak && !b.run && !b.queue.length && !b.launches?.length) {
       const phaseChange=b.exposed && !b.ragedExposed;
       const due=phaseChange || b.elapsed>=(b.nextRage??(b.mid?9:12));
       const order=b.def.id==='usa_af1' && commandOrder(b);
       if (order) b.deck.unshift(order);
       else if (due  &&
-          ((b.tempo && phaseChange && b.attack!=='rage') || b.sinceRage>=(phaseChange?2:b.exposed?3:4)))
+          (((b.tempo || b.def.railgun) && phaseChange && b.attack!=='rage') || b.sinceRage>=(phaseChange?2:b.exposed?3:4)))
         b.deck.unshift('rage');
       salvo(s,b);
       bossRhythm(s,b);
@@ -2385,6 +2399,10 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
     s.bullets=s.bullets.filter(b=>!b.spent && b.x>-15 && b.x<W+15 && b.y>-15 && b.y<H+15);
     if (!s.review && !s.mirror && !T.returning(s) && p.safe<=0 && s.mode==='playing') {
       for (const h of s.hazards) {
+        if (h.railShot && h.launched && h.liveStep &&
+            G.separation({x:h.lastX,y:h.lastY},h,p)<=D.CORE+h.radius) {
+          T.damagePlayer(s);break;
+        }
         if (D.flightContact(h) && h.launched && !h.fired &&
             G.separation({x:h.lastX,y:h.lastY},h,p)<D.CORE+D.CONTACT_RADIUS) {
           T.damagePlayer(s);break;

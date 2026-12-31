@@ -328,7 +328,7 @@ function breach(g,kind,x,u,entry,snow) {
   g.restore();
 }
 const contacts={
-  usa_apache:'ATTACK HELICOPTER',usa_abrams:'HEAVY ARMOR',link_maya:'AEGIS DESTROYER',
+  usa_apache:'ATTACK HELICOPTER',usa_abrams:'HEAVY ARMOR',kor_k3:'ROK  //  RAILGUN CONCEPT',link_maya:'AEGIS DESTROYER',
   usa_sub:'HUNTER SUBMARINE',link_j20:'STEALTH INTERCEPTOR',usa_ford:'SUPERCARRIER',
   link_foxhound:'HIGH ALTITUDE INTERCEPTOR',usa_raptor_mid:'AIR SUPERIORITY',
   link_hornet:'MULTIROLE FIGHTER',usa_blackbird:'RECONNAISSANCE',

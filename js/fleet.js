@@ -183,6 +183,7 @@
   // Public roles and representative stores. Do not infer classified fits.
   D.EQUIPMENT={
     usa_apache:'M230 · Hydra 70 · Hellfire',usa_abrams:'120 mm M256 · Roof MGs',
+    kor_k3:'Concept · Railgun & twin pods',
     link_maya:'127 mm gun · Mk 41 VLS',usa_sub:'Mk 48 · Tomahawk',
     link_j20:'Internal air-to-air missiles',usa_ford:'RAM · ESSM · CIWS · Air wing',
     link_foxhound:'Long-range intercept · 23 mm',usa_raptor_mid:'Internal missiles · M61A2',
@@ -193,6 +194,8 @@
     usa_f47:'Concept · Drone control',usa_af1:'VC-25A · F-16 / F-22 cover'
   };
   const calls={
+    kor_k3:{railShot:'Railgun',bracketFire:'Walking salvo',crossLock:'Cross lock',
+      splitDart:'Airburst dart',doubleTap:'Double tap',outrider:'Flank barrage',rage:'Capacitor overload'},
     usa_af1:{rage:'Escort surge'},usa_raider:{pincer:'Cross drop',curtain:'Rolling release'},
     link_j20:{veil:'Low signature',hounds:'Paired intercept',bank:'Crossing missiles'},
     link_maya:{aegis:'Area defense',vls:'Vertical launch',salvo:'Gun and missile salvo'},
@@ -535,6 +538,12 @@
     index:serial++,country:'INT',world:true,mid:true,raid:true,joint:true,fusion:true,
     hp:19200*D.BOSS_SCALE,intro:15.4,branch:3,ratio:1.4,
     ports:[[-.163,-.013],[.163,-.013],[-.061,-.447],[0,-.078]]};
+  // Fictional electromagnetic variant. Keep the reserve country indices intact.
+  fleet.kor_k3='tank';
+  D.BOSSES.kor_k3={id:'kor_k3',name:'K3 Shadow',hull:'kor_k3',kind:'tank',medium:'land',
+    pattern:'railgun',arms:'Railgun · Twin pods',index:serial++,country:'KOR',branch:0,
+    mid:false,raid:true,railgun:true,hp:54000,intro:3.45,
+    moves:['railShot','bracketFire','crossLock','splitDart','doubleTap','outrider']};
   stealth.add('link_j20');
   D.STEALTH.link_j20={color:'#fcd7a4',cut:'shard',period:2.46,n:19};
 })(window.IronGame.Data);
