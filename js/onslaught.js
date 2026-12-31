@@ -132,14 +132,6 @@ window.IronGame.Onslaught=(function({Data:D,Audio:A,Tactics:T}) {
           }});
           break;
         }
-        case 'handoff':
-          // The first wing marks an interception. Its partner trails the sighting.
-          for(let j=0;j<3;j++) {
-            const u=T.clamp(px+(j-1)*dir*.24,.1,.9);
-            mark('intercept',port(0),u,py,1.22+j*.64,44,{bend:-62});
-            mark('intercept',port(1),1-u,.49,1.54+j*.64,41,{bend:76});
-          }
-          break;
         case 'convoy':
           // Protect a moving convoy lane. Its gap travels with the formation.
           for(let j=0;j<3;j++) for(const side of [-1,1]) {

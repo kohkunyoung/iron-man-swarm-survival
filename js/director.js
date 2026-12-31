@@ -12,7 +12,6 @@ window.IronGame.Director=(function({Data:D}) {
     ['link_j20',        1, 59, 12, 'airWing P wing ships hook screen'],
     ['usa_ford',        1, 74, 17, 'ships subs airWing heavy hazard wing airWing hook'],
     ['usa_raptor_mid',  2, 76, 14, 'drones hook P hazard split sweep wing'],
-    ['link_hornet',     2, 76, 13, 'hook wing heavy P split drones hazard'],
     ['usa_blackbird',   2, 91, 14, 'split drones sweep pincer hazard wing heavy'],
     ['usa_nighthawk',   2, 94, 13, 'stealth heavy pincer drones stealth hazard wing'],
     ['usa_raider',      2,115, 16, 'stealth hook P hazard split wing stealth pincer'],
@@ -25,6 +24,8 @@ window.IronGame.Director=(function({Data:D}) {
     ['usa_f47',         3,162, 15, 'stealth split drones pincer P hook hazard wing', 'sky'],
     ['usa_af1',         3,192, 16, 'wing pincer drones split hazard stealth hook pincer', 'sky']
   ].map(([id,zone,hp,span,cards,sky])=>({id,zone,hp:hp*1000,span,cards:cards?cards.split(' '):[],sky}));
+  // Anchor dusk to the first night raid even if the air roster changes.
+  const nightRaid=rounds.findIndex(r=>r.id==='usa_nighthawk');
   function random(seed) {
     let v=seed>>>0;
     return ()=>((v=(Math.imul(v,1664525)+1013904223)>>>0)/4294967296);
@@ -72,8 +73,7 @@ window.IronGame.Director=(function({Data:D}) {
     s.waveSeed=round.id;
     s.encounter=round.zone;
     s.sector=s.map.sectors[round.zone];
-    // Start the shorter air leg at dusk so the Nighthawk still arrives at night.
-    s.airAge=round.zone===2?5.7*(1+rounds.slice(0,index).filter(r=>r.zone===2).length):0;
+    s.airAge=round.zone===2?5.7*(4+index-nightRaid):0;
     s.index=D.BOSSES[round.id].index;
     const tier=Object.keys(D.DIFFICULTIES).indexOf(s.level);
     const progress=index/Math.max(1,rounds.length-1);

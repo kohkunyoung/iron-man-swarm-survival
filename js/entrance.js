@@ -331,7 +331,7 @@ const contacts={
   usa_apache:'ATTACK HELICOPTER',usa_abrams:'HEAVY ARMOR',kor_k3:'ROK  //  RAILGUN CONCEPT',link_maya:'AEGIS DESTROYER',
   usa_sub:'HUNTER SUBMARINE',link_j20:'LOW ALTITUDE  //  ECM',usa_ford:'SUPERCARRIER',
   usa_raptor_mid:'AIR SUPERIORITY',
-  link_hornet:'MULTIROLE FIGHTER',usa_blackbird:'RECONNAISSANCE',
+  usa_blackbird:'RECONNAISSANCE',
   usa_nighthawk:'STEALTH ATTACK',usa_raider:'STRATEGIC BOMBER',
   iss:'ORBITAL DEFENSE ARRAY',link_su57:'VECTOR INTERCEPTOR',
   usa_fury:'CONCEPT LOADOUT',usa_x37b:'FICTIONAL VARIANT',

@@ -140,8 +140,7 @@ window.IronGame.Operations=(function ({Data:D,Tactics:T,Audio:A,Arsenal,Atlas}) 
           b.x+=amp*.46*b.turn.dir*Math.sin(2*PI*u)*lift;
           if(b.attack==='cobra')b.y-=D.HEIGHT*.18*lift;
         }
-      } else if (b.def.id==='link_hornet') b.bank+=.17*sweep;
-      else if (b.def.id==='link_rafale') {
+      } else if (b.def.id==='link_rafale') {
         b.x+=.12*amp*sweep;b.bank-=.22*arc;
       }
     }

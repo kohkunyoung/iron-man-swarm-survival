@@ -158,7 +158,7 @@ def verify(browser, url, full, drills):
     page.tap('#train')
     page.wait_for_function(PLAY)
     page.evaluate('steps(79)')
-    assert page.evaluate(STATE+'.round')==19 and page.inner_text('#best')=='UNRANKED'
+    assert page.evaluate(STATE+'.round')==18 and page.inner_text('#best')=='UNRANKED'
     # Exercise the live hull, armor gate and delayed damage in a drill.
     page.evaluate("""()=>{
       const s=IronGame.Game.getState();
@@ -316,7 +316,7 @@ def verify(browser, url, full, drills):
     page.tap('#dev')
     page.wait_for_selector('#pace', state='visible')
     assert page.inner_text('#pace')=='2×'
-    for area,start in [('NAVY','3'),('AIR FORCE','7'),('FINAL','12'),('ARMY','0')]:
+    for area,start in [('NAVY','3'),('AIR FORCE','7'),('FINAL','11'),('ARMY','0')]:
         page.tap('#branches button:text-is("'+area+'")')
         assert page.input_value('#encounter')==start
     page.tap('#single')
@@ -434,7 +434,7 @@ def verify(browser, url, full, drills):
     assert page.is_hidden('#continue')
     page.tap('#prev')
     page.tap('#continue')
-    assert '02/20' in page.inner_text('#loadout')
+    assert '02/19' in page.inner_text('#loadout')
     assert page.evaluate("document.querySelector('#cleared-hull').decode().then(()=>true)")
     page.tap('#deploy')
     page.wait_for_function(PLAY)
@@ -535,9 +535,9 @@ def verify(browser, url, full, drills):
     page.wait_for_function("IronGame.Game.safeLobby()")
     baseline=page.evaluate(KEY)
     page.tap('#waves')
-    assert page.locator('#wave-select option').count()==20
+    assert page.locator('#wave-select option').count()==19
     page.tap('#wave-prev')
-    assert page.input_value('#wave-select')=='19'
+    assert page.input_value('#wave-select')=='18'
     page.tap('#wave-next')
     page.select_option('#wave-power','4')
     page.select_option('#wave-sp','150')
@@ -559,7 +559,7 @@ def verify(browser, url, full, drills):
     assert page.evaluate(STATE+'.seed')!=123456
     page.tap('#pause')
     page.tap('#wave-edit')
-    page.select_option('#wave-select','14')
+    page.select_option('#wave-select','13')
     assert page.input_value('#wave-power')=='4'
     page.tap('#wave-start')
     page.wait_for_function(PLAY)
@@ -568,7 +568,7 @@ def verify(browser, url, full, drills):
     page.tap('#pause')
     page.tap('#wave-advance')
     page.wait_for_function(PLAY)
-    assert page.evaluate(STATE+'.round===15')
+    assert page.evaluate(STATE+'.round===14')
     page.tap('#pause')
     page.tap('#end')
     assert page.evaluate(KEY)==baseline
@@ -580,29 +580,29 @@ def verify(browser, url, full, drills):
     print('English manual and combat overlays, dev navigation, attack seek, replay and score isolation OK',flush=True)
     print(browser.browser_type.name,'input, audio, settings, loss, retry, records, drill OK',loss,flush=True)
     bot=(ROOT/'tests/arcade.js').read_text()
-    for i in range(20 if drills else 0):
+    for i in range(19 if drills else 0):
         page.reload()
         r=page.evaluate(bot,dict(practice=i,seed=9384+i,drawEvery=120))
         assert not r['failed'] and r['cleared']==1 and r['mode']=='result',r
         assert not errors,errors[:4]
     if drills:
-        print('20 boss drill clears OK',flush=True)
-        for i in range(20):
+        print('19 boss drill clears OK',flush=True)
+        for i in range(19):
             page.reload()
             r=page.evaluate(bot,dict(wave=i,seed=180054+i,drawEvery=60))
             assert not r['failed'] and not r['cleared'] and r['mode']=='result' and r['spawned']>0,r
             assert r['victory'] and page.inner_text('#heading')=='WAVE CLEAR',r
-            assert page.is_disabled('#wave-advance')==(i==19)
+            assert page.is_disabled('#wave-advance')==(i==18)
             assert page.evaluate(KEY)==baseline
             assert not errors,errors[:4]
-        print('20 wave drill clears OK',flush=True)
+        print('19 wave drill clears OK',flush=True)
     for level in full:
         page.reload()
         for _ in range(level):
             page.tap('#next')
         name=page.inner_text('#level')
         r=page.evaluate(bot,dict(seed=9388+level,drawEvery=238))
-        assert not r['failed'] and r['loop']==2 and r['cleared']==20,r
+        assert not r['failed'] and r['loop']==2 and r['cleared']==19,r
         assert {'rear','rage','orbit','ray','blend','triad','fusion','trident'}<=set(r['events']),r
         assert set(r['loot'])=={'P','SP'}
         print(name, {k:r[k] for k in ['score','time','frames','draws','misses','kills','combo','grazes','skills']},
@@ -613,7 +613,7 @@ def verify(browser, url, full, drills):
         page.tap('#close')
         page.reload()
         page.tap('#continue')
-        assert page.locator('#checkpoint option').count()==20
+        assert page.locator('#checkpoint option').count()==19
         assert page.input_value('#checkpoint')=='usa_af1'
         page.tap('#deploy')
         page.wait_for_function(PLAY)

@@ -5,6 +5,8 @@ window.IronGame.Progression = (function (D) {
   const integer = n => Math.floor(number(n));
   const map = o => o && typeof o === 'object' && !Array.isArray(o) ? o : {};
 
+  // Retired clears share the preceding boss's new destination.
+  const retired=[['link_foxhound','usa_ford'],['link_hornet','usa_raptor_mid']];
   function load(raw) {
     const s = map(raw);
     s.version = D.META.version;
@@ -44,13 +46,13 @@ window.IronGame.Progression = (function (D) {
       for(const [id,p] of Object.entries(saved)){
         if(p?.after===id && destination(p))points[id]=snapshot(p);
       }
-      // Both clears now lead to the Raptor. Prefer the latest lap,
-      // then the farther of the two original checkpoints on that lap.
-      const legacy=saved.link_foxhound;
-      if(legacy?.after==='link_foxhound'){
-        const next=snapshot({...legacy,after:'usa_ford'});
-        if(destination(next) && (!points.usa_ford || next.loop>=points.usa_ford.loop))
-          points.usa_ford=next;
+      // Prefer the latest lap, then the farther original clear on that lap.
+      for(const [id,previous] of retired){
+        const legacy=saved[id];
+        if(legacy?.after!==id)continue;
+        const next=snapshot({...legacy,after:previous});
+        if(destination(next) && (!points[previous] || next.loop>=points[previous].loop))
+          points[previous]=next;
       }
       s.arcade[level]=(Array.isArray(tables[level])?tables[level]:[])
         .filter(r=>r && typeof r==='object' && integer(r.score)>0)

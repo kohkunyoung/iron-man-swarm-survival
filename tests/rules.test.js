@@ -1202,7 +1202,7 @@ test('미국에서 키자루가 사라지면 마지막 목격 위치를 향해 �
 test('미국 신규 공격 9종은 각기 다른 무장·기동과 명중 규칙을 사용한다',()=>{
   const ids=R.rounds.map(r=>r.id);
   const moves=['hammerhead','flechette','crossWake','deckTrap','echoPass','forkBomb','orbit','relayBeam','diamondBreak'];
-  assert.equal(new Set(ids).size,20);
+  assert.equal(new Set(ids).size,19);
   for (const [i,id] of ids.filter(id=>!D.BOSSES[id].raid).entries()) {
     const s=fresh('kizaru',1), b=boss(s,id),move=moves[i];
     s.fire=s.player.safe=30;b.deck=[move];
@@ -1625,9 +1625,9 @@ test('이전 저장과 음량을 보존하고 난이도별 5개 기록을 중복
   assert.deepEqual(loaded.arcade.overload,[]);
 });
 
-test('20개 훈련은 축약 등장에서도 실제 부위와 공격 목록을 가진다. 점수는 기록하지 않는다',()=>{
+test('19개 훈련은 축약 등장에서도 실제 부위와 공격 목록을 가진다. 점수는 기록하지 않는다',()=>{
   const save=P.load({cutIns:false});
-  assert.equal(new Set(R.rounds.map(r=>r.id)).size,20);
+  assert.equal(new Set(R.rounds.map(r=>r.id)).size,19);
   for (let practice=0;practice<R.rounds.length;practice++) {
     const s=C.start(save,{practice,seed:127});
     assert.equal(s.sp,150);
@@ -2862,7 +2862,7 @@ test('J-20 all four attacks allow ordinary lateral evasion without radar, invuln
 
 test('포드함 다음은 F-22 편대와 보스이며 구형 MiG-31 기록은 장비를 유지한다',()=>{
   const ids=R.rounds.map(r=>r.id);
-  assert.deepEqual(ids.slice(6,9),['usa_ford','usa_raptor_mid','link_hornet']);
+  assert.deepEqual(ids.slice(6,9),['usa_ford','usa_raptor_mid','usa_blackbird']);
   assert.ok(!ids.includes('link_foxhound') && !D.BOSSES.link_foxhound);
   const old={after:'link_foxhound',loop:2,sortie:4,power:9,sp:72};
   const ford={...old,after:'usa_ford',power:7,sp:42};
@@ -2882,4 +2882,29 @@ test('포드함 다음은 F-22 편대와 보스이며 구형 MiG-31 기록은 �
   const read=legacy=>P.unlocked(P.load({checkpoints:{standard:{usa_ford:ford,link_foxhound:legacy}}}));
   assert.deepEqual(read({...old,loop:1}),[ford]);
   assert.deepEqual(read({...old,sp:151}),[ford]);
+});
+
+test('호넷 격파 기록은 랩터 다음 SR-71 추격전으로 이어지고 구버전 두 지점을 함께 이전한다',()=>{
+  assert.ok(!D.BOSSES.link_hornet && roundIndex('link_hornet')===-1);
+  const old={after:'link_hornet',loop:2,sortie:7,power:9,sp:76};
+  const raptor={...old,after:'usa_raptor_mid',power:7,sp:12};
+  const mig={...old,after:'link_foxhound',sp:55};
+  for(const difficulty of Object.keys(D.DIFFICULTIES)){
+    const load=legacy=>P.load({difficulty,checkpoints:{[difficulty]:{
+      link_hornet:legacy,usa_raptor_mid:raptor,link_foxhound:mig
+    }}});
+    const save=load(old),points=P.unlocked(save);
+    assert.deepEqual(points,[{...old,after:'usa_raptor_mid'},{...mig,after:'usa_ford'}]);
+    assert.deepEqual(P.unlocked(P.load(JSON.parse(JSON.stringify(save)))),points);
+    assert.deepEqual(P.unlocked(load({...old,loop:1}))[0],raptor);
+    assert.deepEqual(P.unlocked(load({...old,sp:151}))[0],raptor);
+    const s=C.start(save,{checkpoint:points[0]});
+    assert.deepEqual([s.waveSeed,s.phase,s.loop,s.sortie,s.power,s.sp],['usa_blackbird','wave',2,7,9,76]);
+    s.player.safe=s.fire=40;
+    C.advance(s,s.waveLength+1);
+    assert.equal(s.phase,'approach');
+    C.advance(s,s.arrival.duration/s.entryRate);
+    assert.equal(s.boss.def.id,'usa_blackbird');
+    assert.equal(s.boss.pursuit.phase,'evade');
+  }
 });

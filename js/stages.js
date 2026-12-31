@@ -16,7 +16,6 @@ window.IronGame.Stages = (function () {
     kor_k3:'art/k3-parts.webp',k3Preview:'art/k3.webp',k3Wing:'art/k3-outrigger.webp',
     link_maya:'art/link_maya.webp',
     link_j20:'art/link_j20.webp',
-    link_hornet:'art/link_hornet.webp',
     link_sub:'art/link_sub.webp',link_corvette:'art/link_corvette.webp',link_lander:'art/link_lander.webp',
     link_rafale:'art/link_rafale.webp',
     usa_fury:'art/usa_fury.webp',
@@ -212,7 +211,6 @@ window.IronGame.Stages = (function () {
         if (branch===3) { add('tridentFrame'); add('felon');add('link_j20'); }
         add('loadout');
         for (const r of window.IronGame.Director.rounds) if(r.zone===branch)add(r.id);
-        if (branch===2) add('link_hornet');
         add('fordGun'); add('usa_mounts');add('usa_liveries');add('usa_motion');
         add('usa_cargo');add('usa_wear');add('usa_rage');
         if (branch===2 && suit==='kizaru') add('kizaruReaction');
