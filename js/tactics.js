@@ -194,6 +194,7 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A, Score}) {
     s.power = Math.max(1, s.power-1);
     s.reflected=false;
     s.stage.misses++; s.misses++;
+    if(s.waveDrill)s.waveHits.push(s.elapsed);
     if (s.chain) s.chain=null;
     if (!s.lives) { s.victory=false; return; }
     if (fall) {

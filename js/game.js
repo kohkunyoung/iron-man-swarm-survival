@@ -30,6 +30,25 @@ window.IronGame.Game=(function({Data:D,Progression:P,Combat:C,Director,Score,Abi
       loadout: 'loadout',
       deploy: 'deploy',
       restartPoint: 'restart-point',
+      waves: 'waves',
+      waveDrill: 'wave-drill',
+      waveChart: 'wave-chart',
+      waveArea: 'wave-area',
+      waveSpan: 'wave-span',
+      wavePrev: 'wave-prev',
+      waveSelect: 'wave-select',
+      waveNext: 'wave-next',
+      waveIntel: 'wave-intel',
+      wavePower: 'wave-power',
+      waveSp: 'wave-sp',
+      waveSeed: 'wave-seed',
+      waveRoll: 'wave-roll',
+      waveRules: 'wave-rules',
+      waveStart: 'wave-start',
+      waveActions: 'wave-actions',
+      waveEdit: 'wave-edit',
+      waveNew: 'wave-new',
+      waveAdvance: 'wave-advance',
       practice: 'practice',
       guide: 'guide',
       dev: 'dev',
@@ -165,11 +184,12 @@ window.IronGame.Game=(function({Data:D,Progression:P,Combat:C,Director,Score,Abi
   function sheet(title,pane){
     dom.sheet.hidden=!title;
     dom.lobby.inert=dom.field.inert=!!title;
-    for(const el of [dom.settings,dom.manual,dom.ranking,dom.checkpoints,dom.drill,dom.review,dom.stats])el.hidden=el!==pane;
+    for(const el of [dom.settings,dom.manual,dom.ranking,dom.checkpoints,dom.drill,dom.waveDrill,dom.review,dom.stats])el.hidden=el!==pane;
     const result=s.mode==='result',paused=s.mode==='paused';
     dom.jump.hidden=true;
     dom.end.hidden=dom.resume.hidden=!paused;
-    dom.retry.hidden=!result;
+    dom.waveActions.hidden=!(s.waveDrill && (result || paused));
+    dom.retry.hidden=!result && !(paused && s.waveDrill);
     dom.restartPoint.hidden=!(result && !s.practice && s.lastCheckpoint);
     if(!dom.restartPoint.hidden)set(dom.restartPoint,'CONTINUE  •  '+waveLabel(P.destination(s.lastCheckpoint)));
     dom.close.hidden=paused;
@@ -197,6 +217,102 @@ window.IronGame.Game=(function({Data:D,Progression:P,Combat:C,Director,Score,Abi
     set(dom.armament,D.EQUIPMENT[def.id]);
     set(dom.ordinal,'BOSS '+String(training+1).padStart(2,'0')+' / '+rounds.length);
     set(dom.opponent,def.fusion?'TRIAD → TRIDENT':def.name);
+  }
+  const waveNo=i=>String(i+1).padStart(2,'0');
+  const waveName=id=>callSigns[id]||({link_maya:'JS MAYA',usa_x37b:'X-37B',link_rafale:'RAFALE',
+    trident:'TRIAD',usa_f47:'F-47'})[id]||D.BOSSES[id].name;
+  function freshSeed(previous){
+    const n=Math.floor(Math.random()*900000)+100000;
+    return n===Number(previous)?(n===999999?100000:n+1):n;
+  }
+  function wavePreview(){
+    const i=Number(dom.waveSelect.value),r=rounds[i],orbital=r.sky==='orbit';
+    const seed=Number(dom.waveSeed.value);
+    dom.waveStart.disabled=dom.waveSeed.value==='';
+    const sector=D.FLEETS.find(m=>m.code==='USA').sectors[r.zone];
+    const route=C.usRoute(seed%12,r.zone,sector,false,r.sky==='sky');
+    const atSea=r.zone===1 && rounds[i-1]?.zone===1;
+    const chart=orbital?'usa_terminator':atSea?'usa_ocean':
+      ['usa_nighthawk','usa_raider'].includes(r.id)?'usa_estuary':route.chart;
+    if(dom.waveChart.dataset.chart!==chart){
+      dom.waveChart.dataset.chart=chart;
+      dom.waveChart.src=Stages.paths[chart];
+    }
+    set(dom.waveArea,orbital?'LOW EARTH ORBIT':r.sky?'SUNRISE':branches[r.zone]);
+    set(dom.waveSpan,r.span+' SEC');
+    const types={strafe:'Strafing runs',column:'Armor',wing:'Wings',sweep:'Fighter sweep',heavy:'Heavy units',
+      ships:'Warships',subs:'Submarines',airWing:'Carrier jets',screen:'Escorts',hook:'Hook turns',
+      split:'Split flights',pincer:'Pincers',stealth:'Stealth jets',drones:'Drones',hazard:'Air support'};
+    const priority=['stealth','subs','airWing','column','drones','ships','pincer','strafe','split','hook','sweep','wing','heavy','hazard','screen'];
+    set(dom.waveIntel,orbital?'Satellite links · Tugs · CubeSats':
+      priority.filter(k=>r.cards.includes(k)).slice(0,3).map(k=>types[k]).join(' · '));
+    set(dom.waveRules,D.DIFFICULTIES[save.difficulty].name+' · 3 lives · Unranked');
+  }
+  function chooseWave(i,config=null){
+    dom.waveSelect.value=String(i);
+    dom.wavePower.value=String(config?.power??Math.min(i+1,D.SUITS[D.DEFAULT_SUIT].maxPower));
+    dom.waveSp.value=String(config?.sp??20);
+    dom.waveSeed.value=String(config?.seed??freshSeed());
+    wavePreview();
+    sheet('WAVE DRILL',dom.waveDrill);
+  }
+  function flyWave(i,config){
+    return launch(i,null,null,config);
+  }
+  function repeatWave(shuffle=false,next=false){
+    const i=s.round+Number(next);
+    return flyWave(i,{...s.waveDrill,seed:shuffle||next?freshSeed(s.seed):s.seed});
+  }
+  function waveControls(){
+    rounds.forEach((r,i)=>{
+      const opt=document.createElement('option');
+      opt.value=String(i);opt.textContent=waveNo(i)+' · Before '+waveName(r.id);
+      dom.waveSelect.append(opt);
+    });
+    for(let i=1;i<=D.SUITS[D.DEFAULT_SUIT].maxPower;i++){
+      const opt=document.createElement('option');opt.value=String(i);opt.textContent='P '+i;
+      dom.wavePower.append(opt);
+    }
+    dom.waves.onclick=()=>{autoPower=true;chooseWave(Number(dom.waveSelect.value)||0);};
+    let autoPower=true;
+    dom.wavePower.onchange=()=>{autoPower=false;};
+    function change(delta){
+      A.scroll();
+      const i=(Number(dom.waveSelect.value)+delta+rounds.length)%rounds.length;
+      dom.waveSelect.value=String(i);
+      if(autoPower)dom.wavePower.value=String(Math.min(i+1,D.SUITS[D.DEFAULT_SUIT].maxPower));
+      wavePreview();
+    }
+    dom.waveSelect.onchange=()=>change(0);
+    dom.wavePrev.onclick=()=>change(-1);dom.waveNext.onclick=()=>change(1);
+    dom.waveSeed.oninput=()=>{
+      dom.waveSeed.value=dom.waveSeed.value.replace(/[^0-9]/g,'').slice(0,6);
+      wavePreview();
+    };
+    dom.waveRoll.onclick=()=>{dom.waveSeed.value=String(freshSeed(dom.waveSeed.value));A.scroll();wavePreview();};
+    dom.waveStart.onclick=()=>flyWave(Number(dom.waveSelect.value),{
+      power:Number(dom.wavePower.value),sp:Number(dom.waveSp.value),
+      seed:Number(dom.waveSeed.value)
+    });
+    dom.waveEdit.onclick=()=>{
+      const {round,waveDrill}=s;
+      menu();chooseWave(round,waveDrill);
+    };
+    dom.waveNew.onclick=()=>repeatWave(true);
+    dom.waveAdvance.onclick=()=>repeatWave(false,true);
+  }
+  function waveReport(){
+    const hits=s.waveHits.map(t=>t.toFixed(1)+'s').join(' · ');
+    dom.waveAdvance.disabled=s.round===rounds.length-1;
+    set(dom.retry,'RETRY WAVE');
+    set(dom.end,'EXIT DRILL');
+    dom.stats.replaceChildren(table([
+      ['Wave '+waveNo(s.round),waveName(s.waveSeed)],
+      [s.difficulty.name,'P '+s.waveDrill.power+' · '+s.waveDrill.sp+' SP'],
+      ['Seed',s.seed],['Time',D.clock(s.elapsed,true)],
+      ['Kills / Spawned',s.kills+' / '+s.stage.spawned],
+      ['Hit times',hits||'No hits'],['Grazes',s.grazes],['Score',fmt(s.score)]
+    ]));
   }
   const branches=['ARMY','NAVY','AIR FORCE','FINAL'];
   const moveTitle=key=>(s.boss && !s.boss.trio && D.attackName(s.boss.def,key) || key).replace(/([a-z])([A-Z])/g,'$1 $2').toUpperCase();
@@ -271,17 +387,17 @@ window.IronGame.Game=(function({Data:D,Progression:P,Combat:C,Director,Score,Abi
     fill(dom.rail,(s.round+progress)/rounds.length);
     dom.bonus.hidden=true;
   }
-  async function launch(practice=null,review=null,checkpoint=null){
+  async function launch(practice=null,review=null,checkpoint=null,waveDrill=null){
     if(loader||suspended)return;
     A.unlock();A.title(false);A.stopBgm();sheet();
     dom.lobby.hidden=dom.field.hidden=true;
     s={mode:'loading'};
     const job=loader=new AbortController();
     dom.loading.hidden=false;dom.btnLoadBack.hidden=false;dom.btnLoadRetry.hidden=true;
-    set(dom.loadTitle,review?'DEV MODE':'LAUNCH');set(dom.loadStatus,'Loading flight systems');
+    set(dom.loadTitle,waveDrill?'WAVE DRILL':review?'DEV MODE':'LAUNCH');set(dom.loadStatus,'Loading flight systems');
     const dest=P.destination(checkpoint);
     const map=D.FLEETS.find(m=>m.code==='USA'),r=rounds[review?Math.floor(review.stop/2):practice??dest?.index??0];
-    const chart=C.usRoute(dest?.sortie??Math.abs(save.sortie|0)%12,r.zone,map.sectors[r.zone],false,r.sky==='sky').chart;
+    const chart=C.usRoute(dest?.sortie??(waveDrill?.seed??Math.abs(save.sortie|0))%12,r.zone,map.sectors[r.zone],false,r.sky==='sky').chart;
     try{
       await Stages.preload(map,r.zone,chart,D.DEFAULT_SUIT,r.id,job.signal,(n,total)=>{
         dom.loadBar.value=Math.round(n/total*100);
@@ -290,7 +406,7 @@ window.IronGame.Game=(function({Data:D,Progression:P,Combat:C,Director,Score,Abi
     }catch(err){
       if(job.signal.aborted)return;
       loader=null;set(dom.loadStatus,'Art unavailable. Check your files.');
-      dom.btnLoadRetry.hidden=false;dom.btnLoadRetry.onclick=()=>launch(practice,review,checkpoint);
+      dom.btnLoadRetry.hidden=false;dom.btnLoadRetry.onclick=()=>launch(practice,review,checkpoint,waveDrill);
       return;
     }
     if(job.signal.aborted)return;
@@ -301,7 +417,9 @@ window.IronGame.Game=(function({Data:D,Progression:P,Combat:C,Director,Score,Abi
     set(dom.bestLabel,review?'ATTACK':dest?'CONTINUE':practice===null?'BEST':'DRILL');
     dom.field.hidden=false;
     Renderer.resize(dom.gameCanvas);
-    s=C.start(save,{practice,review,checkpoint});
+    s=C.start(save,{practice,review,checkpoint,waveDrill});
+    dom.rail.style.setProperty('--unit',waveDrill?'100%':100/rounds.length+'%');
+    if(waveDrill)set(dom.bestLabel,'KILLS');
     if(!s.practice && !s.continued){save.sortie=((Math.abs(save.sortie|0)%12)+1)%12;persist();}
     dom.loading.hidden=true;
     restartAudio();hud();Renderer.renderGame(s);
@@ -311,6 +429,7 @@ window.IronGame.Game=(function({Data:D,Progression:P,Combat:C,Director,Score,Abi
     if(s.mode!=='playing')return;
     s.mode='paused';A.stopBgm();keys.clear();drag=null;
     sheet('PAUSED',dom.stats);
+    if(s.waveDrill)return waveReport();
     if(s.review){
       dom.stats.replaceChildren(table([['DEV MODE',s.pace+'×'],['Encounter',D.BOSSES[s.waveSeed].name]]));
       set(dom.end,'EXIT DEV MODE');
@@ -344,6 +463,10 @@ window.IronGame.Game=(function({Data:D,Progression:P,Combat:C,Director,Score,Abi
       dom.stats.replaceChildren(table([['Mode','DEV MODE'],['Bosses',s.cleared],['Time',D.clock(s.elapsed)],['High scores','Unranked']]));
       set(dom.retry,'REPLAY');
       return;
+    }
+    if(s.waveDrill){
+      sheet(s.victory?'WAVE CLEAR':'WAVE OVER',dom.stats);
+      return waveReport();
     }
     set(dom.retry,s.continued?'START OVER':'RETRY');
     P.record(save,s);if(!s.practice)persist();
@@ -398,14 +521,14 @@ window.IronGame.Game=(function({Data:D,Progression:P,Combat:C,Director,Score,Abi
     set(dom.clock,D.clock(s.elapsed));
     if(s.review)return reviewHud();
     readout(dom.score,fmt(s.score));
-    readout(dom.best,s.practice||s.continued?'UNRANKED':fmt(Math.max(best(),s.score)));
-    set(dom.wave,s.savedUntil>s.elapsed?'CHECKPOINT':waveLabel({loop:s.loop,index:s.round}));
+    readout(dom.best,s.waveDrill?s.kills+' / '+s.stage.spawned:s.practice||s.continued?'UNRANKED':fmt(Math.max(best(),s.score)));
+    set(dom.wave,s.waveDrill?'WAVE '+waveNo(s.round)+' · '+Math.max(0,Math.ceil(s.waveLength-s.clock))+'s':s.savedUntil>s.elapsed?'CHECKPOINT':waveLabel({loop:s.loop,index:s.round}));
     const progress=s.phase==='wave'?.5*Math.min(1,s.clock/s.waveLength):
       s.boss?.trio ? .7-.2*s.boss.hp/s.boss.max :
       s.arrival?.donors ? .7 :
       s.boss?.parts?.length?1-(s.boss.def.fusion ? .3 : .5)*Math.max(0,s.boss.parts[3].hp/s.boss.parts[3].max):
       s.phase==='down'||s.phase==='salvage'?1:.5;
-    fill(dom.rail,(s.round+progress)/rounds.length);
+    fill(dom.rail,s.waveDrill?Math.min(1,s.clock/s.waveLength):(s.round+progress)/rounds.length);
     set(dom.combo,s.combo+' ×'+s.mult);fill(dom.combo,s.remain/Score.windowTime);
     set(dom.power,s.power===s.suit.maxPower?'P MAX':'P '+s.power);
     set(dom.sp,String(s.sp).padStart(3,'0'));fill(dom.meter,s.sp/D.SP_CAP);
@@ -447,7 +570,7 @@ window.IronGame.Game=(function({Data:D,Progression:P,Combat:C,Director,Score,Abi
       if(e.target.closest('button:not(.tech)'))A.playUiClick();
     },true);
     document.addEventListener('pointerover',e=>{if(e.pointerType==='mouse'&&e.target.matches('button'))A.hover();});
-    reviewControls();
+    reviewControls();waveControls();
     dom.setup.onclick=()=>sheet('SETTINGS',dom.settings);
     dom.guide.onclick=()=>sheet('HOW TO PLAY',dom.manual);
     dom.scores.onclick=()=>{
@@ -484,7 +607,7 @@ window.IronGame.Game=(function({Data:D,Progression:P,Combat:C,Director,Score,Abi
     dom.close.onclick=()=>s.mode==='result'?menu():(sheet(),applyUpdate());
     dom.pause.onclick=pause;dom.resume.onclick=resume;
     dom.end.onclick=()=>s.practice?menu():result(true);
-    dom.retry.onclick=()=>s.review?watch(s.review.stop):launch(s.practice?training:null);
+    dom.retry.onclick=()=>s.waveDrill?repeatWave():s.review?watch(s.review.stop):launch(s.practice?training:null);
     dom.btnLoadBack.onclick=menu;
     const area=dom.gameCanvas.parentElement;
     const scan=()=>{if(!ready && window.IronGame.Radar.scan(s))hud();};
@@ -509,7 +632,7 @@ window.IronGame.Game=(function({Data:D,Progression:P,Combat:C,Director,Score,Abi
     document.addEventListener('keydown',e=>{
       if(suspended||e.ctrlKey||e.metaKey||e.altKey)return;
       const k=e.code;
-      if(e.target.closest?.('select'))return;
+      if(e.target.closest?.('select,input'))return;
       if(k==='Escape'&&!e.repeat){
         if(s.mode==='paused')resume();else if(s.mode==='playing')pause();else if(s.mode==='lobby'){sheet();applyUpdate();}
         return;

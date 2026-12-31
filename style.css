@@ -55,7 +55,7 @@ h1 span+span:after{background-image:linear-gradient(#fffbc2,#ffdb57 38%,#ffb11f 
 #checkpoints,#checkpoints .pick,#checkpoint{min-width:0}
 #checkpoint{font-size:3.9cqw}
 #launch i{border-style:solid;border-width:1.85cqw 0 1.85cqw 2.8cqw;border-color:transparent transparent transparent currentColor;margin-left:1cqw;transform:skew(-9deg)}
-.tools{margin-top:.55cqh}
+.tools{margin-top:.55cqh;gap:1.35cqw}
 .tools button,.box>button:not(.primary){height:5.7cqh;font-size:3.65cqw;flex:1;white-space:nowrap}
 .tools svg{color:#83edff;height:4.7cqw}
 .sheet,#loading{display:grid;place-items:center;z-index:4;background:#010815bd;backdrop-filter:blur(7px)}
@@ -262,3 +262,30 @@ canvas{position:absolute;inset:0;display:block;width:100%;height:100%;touch-acti
   background:radial-gradient(transparent 33%,currentColor 36%,transparent 42%),conic-gradient(transparent 68%,currentColor 99%)}
 #scan[data-state=ping]{color:#b7c7d4}
 #scan[data-state=lock]{color:#71fff0;background:#041423ba;pointer-events:none}
+
+/* Flight practice */
+.tools button{min-width:0;height:max(44px,7.25cqh);flex-direction:column;gap:.4cqh;font-size:3.35cqw}
+#wave-drill{min-width:0;gap:1.45cqh}
+.wave-preview{position:relative;isolation:isolate;height:15cqh;border-radius:1.5cqw;border:1px solid #487698;overflow:hidden}
+#wave-chart,.wave-preview:after{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
+.wave-preview:after{content:'';z-index:-1;background:linear-gradient(transparent 20%,#031021ef),repeating-linear-gradient(#bfeaff18 0 1px,transparent 1px 4px)}
+.wave-preview div{position:absolute;bottom:1.1cqh;inset-inline:3cqw;display:flex;align-items:baseline;justify-content:space-between;font:italic 4cqw var(--head);text-shadow:0 2px 4px #001020}
+#wave-span{color:var(--sun);font:3.6cqw var(--head)}
+.wave-picker,.wave-setup,.wave-code,#wave-actions{display:grid;gap:1.6cqw;align-items:center}
+.wave-picker{grid-template-columns:11cqw minmax(0,1fr) 11cqw}
+.wave-picker button{font:7cqw Arial;color:var(--ice)}
+#wave-drill select,#wave-seed{width:100%;min-width:0;color:white;font:inherit;padding-inline:2cqw;background:#071728;border:1px solid #487698;border-radius:1.5cqw;cursor:pointer}
+#wave-drill select,#wave-seed,#wave-drill button:not(.primary),#wave-actions button{height:max(40px,5.85cqh)}
+#wave-drill .wave-picker select{font-size:3.88cqw;text-overflow:ellipsis}
+#wave-intel{font-size:3.68cqw;color:#cedeec}
+.wave-setup{grid-template-columns:repeat(2,minmax(0,1fr));gap:3cqw}
+.wave-setup label,.wave-code{display:grid;gap:.4cqh;font-size:3.6cqw;text-align:left;color:var(--ice);letter-spacing:.07em}
+#wave-drill .wave-setup select{font:4.25cqw var(--head)}
+.wave-code{grid-template-columns:auto 1fr 28cqw;gap:2cqw}
+#wave-drill #wave-seed{font: max(16px,4.4cqw) var(--head);user-select:text;cursor:text;letter-spacing:.075em;text-align:center}
+#wave-actions{grid-template-columns:repeat(3,minmax(0,1fr));font-size:3.65cqw}
+#wave-start:disabled,#wave-actions button:disabled{opacity:.4;cursor:default}
+#wave-rules{font-size:3.85cqw}
+#wave-start{font-size:6cqw}
+.box:has(#wave-actions:not([hidden])){gap:1.45cqh;padding-block:2.5cqh}
+.box:has(#wave-actions:not([hidden])) .row{padding:.68cqh 0}

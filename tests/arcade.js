@@ -1,6 +1,6 @@
 // Run from a page with the animation clock under test control. All steering,
 // trigger and pickup inputs are the same as in live play.
-async ({practice=null,seed=9384,drawEvery=300,until=2}={})=>{
+async ({practice=null,wave=null,seed=9384,drawEvery=300,until=2}={})=>{
   const {Game,Data:D,Renderer,Tactics:T}=IronGame;
   const click=sel=>document.querySelector(sel).click();
   let s,p;
@@ -95,7 +95,14 @@ async ({practice=null,seed=9384,drawEvery=300,until=2}={})=>{
   const rng=IronGame.Director.random(seed);
   const real=Math.random;
   Math.random=rng;
-  if(practice!==null){
+  if(wave!==null){
+    click('#waves');
+    const select=document.querySelector('#wave-select');
+    select.value=String(wave);
+    select.dispatchEvent(new Event('change'));
+    document.querySelector('#wave-seed').value=String(seed);
+    click('#wave-start');
+  }else if(practice!==null){
     click('#practice');
     for(let i=0;i<practice;i++)click('#after');
     click('#train');
@@ -161,7 +168,7 @@ async ({practice=null,seed=9384,drawEvery=300,until=2}={})=>{
   }
   for(const code of held)key(code,false);
   Renderer.renderGame=render;
-  return {visits,score:s.score,lives:s.lives,loop:s.loop,time:s.elapsed,misses:s.misses,hitCount:s.misses,hits,kills:s.kills,
+  return {visits,victory:s.victory,spawned:s.stage.spawned,score:s.score,lives:s.lives,loop:s.loop,time:s.elapsed,misses:s.misses,hitCount:s.misses,hits,kills:s.kills,
     grazes:s.grazes,skills:s.uses,combo:s.bestCombo,round:s.round,cleared:s.cleared,mode:s.mode,
     loot:[...lootTypes],events:[...events],attacks:[...attacks],frames,draws,failed,pictures};
 }

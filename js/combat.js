@@ -365,14 +365,18 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
   }
 
   const flights=window.IronGame.Flights.create({spawn,aim,fire,fan});
-  function start(save,{practice=null,review=null,checkpoint=null,seed=Math.floor(Math.random()*4294967296)}={}) {
+  function start(save,{practice=null,waveDrill=null,review=null,checkpoint=null,seed=waveDrill?.seed??Math.floor(Math.random()*4294967296)}={}) {
     // A review stop is a wave (even) or its boss entrance (odd).
     // Use the same route, spawners and enemy physics as a ranked flight.
     if(review && (!Number.isInteger(review.stop) || review.stop<0 || review.stop>=2*R.rounds.length))
       throw new RangeError('Invalid review stop');
     const training=!review && Number.isInteger(practice) && !!R.rounds[practice];
+    // A wave drill shares the flight director but never the ranked save.
+    if(waveDrill && (!training || !Number.isInteger(seed) || seed<0 || seed>4294967295 || !Number.isInteger(waveDrill.power) || waveDrill.power<1 ||
+        waveDrill.power>D.SUITS[D.DEFAULT_SUIT].maxPower || ![20,D.SP_CAP].includes(waveDrill.sp)))
+      throw new RangeError('Invalid wave drill');
     const s={
-      mode:'playing',practice:training||!!review,review,level:save.difficulty,difficulty:D.DIFFICULTIES[save.difficulty],
+      mode:'playing',practice:training||!!review,waveDrill,review,level:save.difficulty,difficulty:D.DIFFICULTIES[save.difficulty],
       suit:D.SUITS[D.DEFAULT_SUIT],map:D.FLEETS.find(m=>m.code==='USA'),
       seed,rand:R.random(seed),loot:R.random(seed^91281),critSeed:seed,criticals:0,
       sortie:Math.abs(save.sortie|0)%12,rain:false,pace:1,cutIns:save.cutIns,
@@ -403,8 +407,13 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
       if(s.encounter===1 && R.rounds[s.round-1]?.zone===1)s.harborStart=s.scroll-16*s.map.speed;
       return s;
     }
+    if(waveDrill) {
+      s.waveHits=[];
+      s.power=waveDrill.power;s.sp=waveDrill.sp;
+      s.sortie=seed%12;
+    }
     begin(s,training?practice:0);
-    if(training)approach(s);
+    if(training && !waveDrill)approach(s);
     return s;
   }
   function begin(s,index) {
@@ -426,7 +435,7 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
       s.rain=s.rand()<.28 && !r.sky;
       Object.assign(s,usRoute(s.sortie,s.encounter,s.sector,s.rain,r.sky==='sky'));
       s.estuary=0;s.harborStart=s.scroll;s.surfaceMarks=[];s.vapor=[];
-      const bossOnly=s.review ? s.review.stop===index*2+1 : s.practice;
+      const bossOnly=s.review ? s.review.stop===index*2+1 : s.practice && !s.waveDrill;
       s.space=r.sky==='orbit'?O.begin(s,null,null,bossOnly):null;
       if(prev.space)prev.space.exit=prev.space.time;
       if(prior!==undefined)s.blend={old:prev,age:0,duration:3.25};
@@ -434,7 +443,9 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
     }
     if(s.practice){
       sunlight(s,s.airAge);
-      if(s.waveSeed==='usa_sub')s.harborStart=s.scroll-16*s.map.speed;
+      if(s.waveSeed==='usa_sub' || (s.waveDrill && s.encounter===1 && R.rounds[index-1]?.zone===1))
+        s.harborStart=s.scroll-16*s.map.speed;
+      if(s.waveDrill && s.space && R.rounds[index-1]?.sky==='orbit')s.space.time=R.rounds[index-1].span;
     }
     A.setSector(s.sector.title,'normal');
     A.setBgmIntensity('normal');
@@ -498,7 +509,13 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
           T.clear(s);
           for(const e of s.enemies)e.exit=e.x>D.WIDTH/2?1:-1;
         }
-        if(s.clock>=s.exitAt || !s.enemies.length)approach(s);
+        if(s.clock>=s.exitAt || !s.enemies.length){
+          if(s.waveDrill){
+            s.victory=true;s.mode='result';s.ray=null;
+            return;
+          }
+          approach(s);
+        }
       }
     } else if(s.boss?.trio && !s.boss.left){
       if(s.boss.elapsed-s.boss.linkAt>=.94 && !s.ultimateTime && !s.skills.length && !T.returning(s))

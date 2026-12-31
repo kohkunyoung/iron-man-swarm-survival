@@ -2737,3 +2737,44 @@ test('ISS에서 X-37B로 넘어갈 때 궤도 배경 시계는 이어지고 새 
   assert.ok(s.space.time>time && s.space.age<1 && s.space.cursor>0);
   assert.ok(!s.blend && s.enemies.some(e=>e.orbital==='elytra'));
 });
+
+test('wave drills play the real formations, including both orbital passes, then stop before the boss',()=>{
+  for(const difficulty of Object.keys(D.DIFFICULTIES)){
+    const save=P.load({difficulty}),snapshot=JSON.stringify(save);
+    for(const [practice,round] of R.rounds.entries()){
+      const options={practice,waveDrill:{seed:451200+practice,power:4,sp:20}};
+      const s=C.start(save,options),copy=C.start(save,options);
+      assert.ok(s.practice && !s.review && s.phase==='wave' && !s.boss);
+      assert.deepEqual([s.power,s.sp,s.lives,s.waveLength,s.waveSeed],[4,20,3,round.span,round.id]);
+      assert.equal(s.seed,options.waveDrill.seed);
+      assert.deepEqual(s.plan,copy.plan);
+      if(round.sky==='orbit'){
+        assert.ok(s.space.passes.length && !s.space.cursor);
+        assert.deepEqual(s.space.passes,copy.space.passes);
+      }else assert.ok(s.plan.length);
+      s.player.safe=60;
+      C.advance(s,round.span+2);
+      assert.ok(s.stage.spawned>0 && s.mode==='result' && s.victory,round.id);
+      assert.ok(!s.boss && !s.arrival && !s.cleared && !s.checkpointPending);
+      P.record(save,s);
+    }
+    assert.equal(JSON.stringify(save),snapshot);
+  }
+});
+test('wave drill settings, attack input and loss stay separate from spectator and boss practice',()=>{
+  const save=P.load({}),waveDrill={seed:123456,power:10,sp:150};
+  const s=C.start(save,{practice:0,waveDrill});
+  assert.deepEqual(s.plan,C.start(save,{seed:waveDrill.seed}).plan);
+  assert.equal(s.sp,150);
+  assert.equal(s.power,10);
+  assert.equal(C.start(save,{practice:0}).phase,'approach');
+  assert.throws(()=>C.start(save,{waveDrill}),RangeError);
+  assert.throws(()=>C.start(save,{practice:5,waveDrill:{...waveDrill,power:11}}),RangeError);
+  C.advance(s,3,{x:1,y:0});
+  assert.ok(s.player.x>D.WIDTH/2 && s.stage.spawned>0 && s.kills+s.shots.length+(s.ray?1:0)>0);
+  s.player.safe=0;s.lives=1;
+  T.damagePlayer(s);
+  assert.deepEqual(s.waveHits,[s.elapsed]);
+  C.advance(s,3);
+  assert.ok(s.mode==='result' && !s.victory);
+});

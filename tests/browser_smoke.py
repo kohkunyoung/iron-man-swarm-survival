@@ -48,7 +48,7 @@ def verify(browser, url, full, drills):
     page.wait_for_function("IronGame.Game.safeLobby() && document.querySelector('.poster').naturalWidth>0")
     for width,height in [(320,568),(390,844),(430,932),(768,1024)]:
         page.set_viewport_size(dict(width=width,height=height))
-        assert page.evaluate("""()=>['launch','level','record','scores','sound','guide','practice','dev'].every(k=>{
+        assert page.evaluate("""()=>['launch','level','record','scores','sound','guide','waves','practice','dev'].every(k=>{
           const r=document.getElementById(k).getBoundingClientRect();
           return r.x>=0 && r.right<=innerWidth+.1 && r.y>=0 && r.bottom<=innerHeight+.1 && r.width>0;
         })"""),(width,height)
@@ -531,6 +531,49 @@ def verify(browser, url, full, drills):
     page.tap('#close')
     page.evaluate("v=>localStorage.setItem('ironman_swarm_save_v1_edit',JSON.stringify(v))",before)
     page.reload()
+    page.wait_for_function("IronGame.Game.safeLobby()")
+    baseline=page.evaluate(KEY)
+    page.tap('#waves')
+    assert page.locator('#wave-select option').count()==21
+    page.tap('#wave-prev')
+    assert page.input_value('#wave-select')=='20'
+    page.tap('#wave-next')
+    page.select_option('#wave-power','4')
+    page.select_option('#wave-sp','150')
+    page.fill('#wave-seed','123456')
+    page.tap('#wave-start')
+    page.wait_for_function(PLAY)
+    plan=page.evaluate(STATE+'.plan')
+    assert page.evaluate(STATE+'.power===4 && '+STATE+'.sp===150')
+    page.evaluate('steps(35)')
+    page.tap('#pause')
+    assert '123456' in page.inner_text('#stats')
+    page.tap('#retry')
+    page.wait_for_function(PLAY)
+    assert page.evaluate(STATE+'.plan')==plan
+    page.evaluate('steps(25)')
+    page.tap('#pause')
+    page.tap('#wave-new')
+    page.wait_for_function(PLAY)
+    assert page.evaluate(STATE+'.seed')!=123456
+    page.tap('#pause')
+    page.tap('#wave-edit')
+    page.select_option('#wave-select','15')
+    assert page.input_value('#wave-power')=='4'
+    page.tap('#wave-start')
+    page.wait_for_function(PLAY)
+    page.evaluate('steps(20)')
+    assert page.evaluate(STATE+'.space.passes.length>0')
+    page.tap('#pause')
+    page.tap('#wave-advance')
+    page.wait_for_function(PLAY)
+    assert page.evaluate(STATE+'.round===16')
+    page.tap('#pause')
+    page.tap('#end')
+    assert page.evaluate(KEY)==baseline
+    assert not errors,errors[:4]
+    page.reload()
+    print('Wave settings, retry, shuffle, setup, orbit, advance and save isolation OK',flush=True)
     print('Maya sinking, pause, Virginia surfacing, countdown, blast and drill defeat OK',flush=True)
     print('Boss checkpoint, reload, continue, restart, difficulty and score isolation OK',flush=True)
     print('English manual and combat overlays, dev navigation, attack seek, replay and score isolation OK',flush=True)
@@ -542,7 +585,16 @@ def verify(browser, url, full, drills):
         assert not r['failed'] and r['cleared']==1 and r['mode']=='result',r
         assert not errors,errors[:4]
     if drills:
-        print('21 drill clears OK',flush=True)
+        print('21 boss drill clears OK',flush=True)
+        for i in range(21):
+            page.reload()
+            r=page.evaluate(bot,dict(wave=i,seed=180054+i,drawEvery=60))
+            assert not r['failed'] and not r['cleared'] and r['mode']=='result' and r['spawned']>0,r
+            assert r['victory'] and page.inner_text('#heading')=='WAVE CLEAR',r
+            assert page.is_disabled('#wave-advance')==(i==20)
+            assert page.evaluate(KEY)==baseline
+            assert not errors,errors[:4]
+        print('21 wave drill clears OK',flush=True)
     for level in full:
         page.reload()
         for _ in range(level):

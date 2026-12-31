@@ -1,9 +1,9 @@
 {
-  "version": "12.7.0",
+  "version": "12.8.0",
   "files": {
     "fonts/arcade.css": "b3ade9b47818977e99d0944b1b457b8fa73efaf5a5ca954b3cee688e6e4ffc0f",
-    "style.css": "117e760d620f71f652912b12b8fc32f6fecd1572a28a53d6721dcd1bb5d77763",
-    "js/data.js": "09a4abca0c183d54494ec29811a54df84b4e543e2fdccc1ab836590b1cfa0cb9",
+    "style.css": "867bc90000f81d59bd1f3222affd8b979ed3ff8ce82252a7e73f2b537dec5ce2",
+    "js/data.js": "c538cb1a3dbfda07c8e589d0d6d87fba749340dccf88c4305be7c28bc56a5231",
     "js/fleet.js": "26b8f31e27f63a23175d525bea8bbe26b027c809d406c2e569f89facb875f1fd",
     "js/atlas.js": "bc6a175fd84dd7e1433bac1f37a59f6bcdb45a17033b817cdd9d80add18d3253",
     "js/progression.js": "712d54afaabedd2f478d46ec8aa9b27d000602383a28e6a3f3560ea742bc2336",
@@ -13,7 +13,7 @@
     "js/audio.js": "50025a5a58e4a2673297ba073d5a846834355aabd1175037b39d9a3d9482b5f0",
     "js/director.js": "72cab72578652b08306e14064ac1a8301875e9cf2e860b9bb2c5bf8a4d0bad1e",
     "js/radar.js": "b20abd650703a3a7e995905ea5bc18e75880bf9fe971ffd5e7c4c18bfb069a8d",
-    "js/tactics.js": "1b80a87f247fcdb9620d8307edf20d1e213ad2d3c488aae548376a67321f29e4",
+    "js/tactics.js": "8b622ab7f6fa953d6b4cd1cd3e29ec2dab7abdec2e123b33994a2387bd48d254",
     "js/arsenal.js": "4e406585a3f33fad949ef52d3a7ce74434a7fee3829cb14b4b42dd1fd8171992",
     "js/roster.js": "beba200e13fd415873f51717fb0c8c51f00d9187c0ce0a0b82ec5ded88c67876",
     "js/abilities.js": "330fdc1691e128a9832f2686672a1379ec31e36d3d9c6df882d83660df2b96f4",
@@ -25,8 +25,8 @@
     "js/interceptors.js": "f94fea736e0f9ae846fb2f53ce031cc1d5c5e0bcd90dc26b8d83fcea844694d2",
     "js/k3.js": "78f843c73b3b9e189b8e3322bf0edba546a0ccbc786997c72a6f8f00cb8bc176",
     "js/pursuit.js": "acb87392027166d35491f1940401a6c11a4fdda5921eaf821a2364e937b453b1",
-    "js/combat.js": "995945458c19a32c33d902294c7d1dd6a1babcd531f4fa6df64eb78044b3fd7f",
-    "js/stages.js": "13661474adf9038a8da3d85478e83b97bc0e28a0242244f927f5757acab0fd88",
+    "js/combat.js": "f59fddb726b8814b1788becfedb9eeeee01c4ce0cb361e366b824f60e363a579",
+    "js/stages.js": "731f6866ba9bd7129adb35768517b925778e0015f4a10e2e7f15e368dc74ccfa",
     "js/ordnance.js": "4a6f76169a06840a1b339054c88d08d15a1209b071b6725b68e545b64b907449",
     "js/entrance.js": "8fe703bc1d29aa8813e85efab8cd14c58ba1333ff4fee068b2a56c1a8cd84512",
     "js/us-scenes.js": "d41347bc2863a9d73c3bff5709a13ccde48785b85f6ed21b4292b442147f7e5d",
@@ -38,7 +38,7 @@
     "js/trident.js": "3a92361abca25d58956949ba4d396ca6e149b8c1bd9f283958d8b613711a5ce9",
     "js/renderer.js": "9ad1e75cf3ceecbea0bf0905a935fe3d6f6c3537dc60d512ffcac8dd916b3e9d",
     "js/portable.js": "0b09de965a9ceb7017a634bbe9bfd917ae24baacb375ab68c9ccd4df768c4a4e",
-    "js/game.js": "03f13f7537574e77bdfb6d20366a3cf01e1214a402e2b909d8cd6b10428b3ba1",
+    "js/game.js": "37ed7166f6e19abef66af89c1d47b63eb2d79ece129d5a330716e675c515f94b",
     "art/wings.webp": "68cca030952987bfe7a38371128fc33f1a2cae98d470a4d3fbbdde535688bd09",
     "art/ordnance.webp": "a81fe2d75dbdb1e7ac3a0c18a7fb0d6f78cff3e6196f35411049a1590de82a97",
     "art/trident.webp": "0b1de39c9cf00131a019f9cce980825cacff7241829127cbf5aa5e36efbc99d9",
@@ -227,6 +227,6 @@
     "art/kizaru-flight.webp": "ddb13050ee916cfb1920cd5b785e910ba3c52c651ac0d767d7b9587018a9532b",
     "art/gojo-portrait.webp": "98e7a1778541003c5203d1fada1bcab0048b90503d6154531cc77e608f5ee31a",
     "art/gojo-flight.webp": "3e16be9b00c403a59b450c92965bc0bbe6386a130b76d186ad677b32185bf8b5",
-    "index.html": "464cb592280e57b8cd5606501254cbb695300cf652f0062685c323317d7824d1"
+    "index.html": "d98488596bc61c452302700ff5dd1b70b4d364bf395b34389ad5d5e7fd280f07"
   }
 }

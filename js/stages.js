@@ -175,7 +175,7 @@ window.IronGame.Stages = (function () {
     ['k3Wing','usa_units','usa_stryker','usa_bradley','usa_af1','usa_raptor'],
     ['whiteout','outlet','usa_ocean','link_sub','link_corvette','link_lander','n3','n5','n12','usa_burke','usa_hornet','usa_units','usa_deck'],
     ['usa_units','usa_raptor','usa_valkyrie','usa_f117','usa_bomb','usa_impact','usa_blackbird','usa_nighthawk'],
-    ['usa_units','usa_raptor','usa_valkyrie','usa_f47_escort','usa_af1','usa_clouds','usa_hatch','usa_blue_angel']
+    ['usa_units','usa_raptor','usa_valkyrie','usa_f117','usa_f47_escort','usa_af1','usa_clouds','usa_hatch','usa_blue_angel']
   ];
   function fileFor(id) {
     const key=id==='usa_fury'?id:D.BOSSES[id]?.hull || id;
