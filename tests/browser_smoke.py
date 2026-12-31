@@ -213,6 +213,40 @@ def verify(browser, url, full, drills):
     page.tap('#review-replay')
     page.wait_for_function(PLAY)
     assert page.evaluate(STATE+".phase==='approach'")
+    # Tower surfaces and the wreck must receive the terrain grade exactly once.
+    # Inspect draw order instead of reading pixels from a file:// canvas.
+    assert page.evaluate("""()=>{
+      const {Combat,Game,Renderer,Stages}=IronGame;
+      const canvas=document.querySelector('#game-canvas'),g=canvas.getContext('2d');
+      const paint=g.drawImage,fill=g.fillRect,stage=Stages.draw;
+      const s=Game.getState(),original=s.weather;
+      let layers,mark;
+      g.drawImage=function(...args){
+        if(mark && this.globalCompositeOperation==='source-over')layers.push('surface');
+        paint.apply(this,args);
+      };
+      g.fillRect=function(...args){
+        if(this.globalCompositeOperation==='saturation')layers.push('grade');
+        fill.apply(this,args);
+      };
+      Stages.draw=(ctx,state,scenery)=>stage(ctx,state,scenery && ((...args)=>{
+        mark=true;try{scenery(...args)}finally{mark=false}
+      }));
+      try{
+        for(const dt of [.3,.74,.68]){
+          Combat.advance(s,dt);
+          for(const weather of ['Day','Rain','Snow','Haze']){
+            s.weather=weather;layers=[];Renderer.renderGame(s);
+            if(layers.join()!=='surface,surface,surface,surface,grade')return false;
+          }
+        }
+        return !!s.boss?.ruins;
+      }finally{
+        s.weather=original;Stages.draw=stage;g.fillRect=fill;g.drawImage=paint;
+      }
+    }""")
+    page.tap('#review-replay')
+    page.wait_for_function(PLAY)
     page.tap('#review-speed')
     assert page.inner_text('#review-speed')=='4×'
     page.evaluate("IronGame.Combat.advance(IronGame.Game.getState(),1.5);steps(1)")

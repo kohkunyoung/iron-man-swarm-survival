@@ -575,7 +575,7 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
     }
     g.restore();
   }
-  function drawUSABoss(b,ship,time,reduced,open) {
+  function drawUSABoss(b,ship,time,reduced,open,s) {
     if (b.cloak) { US.stealth(g,b,ship,reduced);return; }
     const {x,y,width:w,height:h}=b;
     const wing=b.def.pattern==='pincer';
@@ -607,7 +607,7 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
     if (submarine) {
       US.submarine(g,b,ship,time,reduced);
       if (b.age<1) return;
-    } else if (b.mid) US.apache(g,b,ship,time,reduced);
+    } else if (b.mid) US.apache(g,b,ship,time,reduced,0,s);
     else if (b.def.pattern==='cannon') US.tank(g,b,ship);
     else {
       if (b.def.id==='usa_af1') {
@@ -664,7 +664,7 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
     if (b.def.raid && !b.def.joint) US.interceptHull(g,s,b,skin,shadow,open);
     else if (b.def.pattern==='emals') fujian(b,image,time,reduced);
     else if (b.def.world) WorldArt.hull(g,b,skin,time,reduced,shadow,false,open);
-    else drawUSABoss(b,skin,time,reduced,open);
+    else drawUSABoss(b,skin,time,reduced,open,s);
     if (b.def.fusion) window.IronGame.Trident.detail(g,b,time,reduced);
     if (open) US.rageDetail(g,b,reduced,open,s);
     // Hot exhaust remains visible through partial stealth. Full cloak
@@ -1655,10 +1655,9 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
       const k=s.boss.shock*14;
       g.save();g.translate(k*Math.sin(s.time*82),k*Math.cos(s.time*67));
     }
-    Stages.draw(g,s);
+    Stages.draw(g,s,s.boss?.ruins && US.runwayDamage);
     if (s.boss?.run || s.falling?.run) US.interceptSky(g,s);
     escortShadow(s);
-    if (s.boss?.ruins) US.runwayDamage(g,s,s.boss.ruins);
     if (s.surfaceMarks?.length) US.terrainScars(g,s);
     if (s.vapor?.length) US.seaWake(g,s);
     if (s.boss?.turnCut) {rearCut(s);if(shake)g.restore();return;}
@@ -1677,7 +1676,8 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
       else if (b.def.sinking) WorldArt.sink(g,s,b,hull,age,shadow);
       else if (b.def.joint) WorldArt.withdraw(g,b,hull,age,s.reduced);
       else if (b.def.world || b.def.raid) US.remains(g,b,age/1.48,s.reduced);
-      else if (hull) (b.def.pattern==='virginia'?US.submarine:US.apache)(g,b,hull,s.time,s.reduced,age);
+      else if (hull && b.def.pattern==='virginia') US.submarine(g,b,hull,s.time,s.reduced,age);
+      else if (hull) US.apache(g,b,hull,s.time,s.reduced,age,s);
       if (!b.def.orbital && !b.def.joint) US.pressure(g,b,age,s.reduced);
     }
     boss(s.boss,s.time,s.reduced,s);

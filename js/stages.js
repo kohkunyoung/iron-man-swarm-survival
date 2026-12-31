@@ -640,7 +640,7 @@ window.IronGame.Stages = (function () {
     else {g.fillStyle=night?'#ffeabf91':'#eafeffb8';g.fill();}
     g.restore();
   }
-  function terrain(g,state) {
+  function terrain(g,state,scenery) {
     if(state.space)return window.IronGame.OrbitalArt.sky(g,state);
 
     const D=window.IronGame.Data;
@@ -717,6 +717,9 @@ window.IronGame.Stages = (function () {
     }
     g.fillStyle=key==='usa_harbor' ? (combat?'#00234929':'#0039630a') : (combat?'#03051a72':'#04051c3c');
     g.fillRect(0,0,w,h);
+    // Near-field scenery sits in front of the distant terrain tint, but
+    // behind moving cloud shadows, precipitation and the shared color grade.
+    if(scenery)scenery(g,state);
     if (state.map.code==='USA') {
       weather(g,state,w,h);
       // Grade the finished terrain, including rain and whitecaps. This layer
@@ -762,8 +765,8 @@ window.IronGame.Stages = (function () {
   // Both surfaces scroll under one live playfield. Moving a soft frontier
   // down the screen keeps HUD, projectiles and pilot on the same clock.
   let front;
-  function draw(g,s) {
-    if(!s.blend)return terrain(g,s);
+  function draw(g,s,scenery) {
+    if(!s.blend)return terrain(g,s,scenery);
     const {old,age,duration}=s.blend,w=D.WIDTH,h=D.HEIGHT;
     old.scroll=s.scroll;old.time=s.time;old.reduced=s.reduced;
     if(old.space)old.space.time=old.space.exit+age;
@@ -773,7 +776,7 @@ window.IronGame.Stages = (function () {
       front=c.getContext('2d');
     }
     const u=age/duration,reach=h*.23,y=-reach+(h+2*reach)*u;
-    front.save();terrain(front,s);
+    front.save();terrain(front,s,scenery);
     const mask=front.createLinearGradient(0,y-reach,0,y+reach);
     mask.addColorStop(0,'#fff');mask.addColorStop(1,'#fff0');
     front.globalCompositeOperation='destination-in';front.fillStyle=mask;

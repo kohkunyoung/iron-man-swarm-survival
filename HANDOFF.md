@@ -1,14 +1,16 @@
 # 인수인계 · 로스터 리프트
 
-## 현재 최신 상태 · v12.0.8 Endless Flight
+## 현재 최신 상태 · v12.0.9 Endless Flight
 
 **[Codex]** 기준 커밋 a358289 이후 사용자가 스토리 감상과 작전 선택을 없애고 한 판의 전투와 최고 기록에 집중하도록 요청했다. START는 키자루로 곧바로 출격한다. 18번째 보스를 격파하면 장비·잔기·점수를 이월해 같은 맵에서 다음 바퀴를 시작한다. BOSS DRILL은 보스 한 기를 선택하는 훈련이다. 기존 캐릭터와 예비 기체 자료는 보존한다. 과거 캠페인의 경로와 검사는 복원하지 않는다. 이전 인계는 `git show a358289:HANDOFF.md`에서 볼 수 있다.
 
 [게임 안내](README.md) · [편성표와 규칙](GDD.md) · [검증 결과와 남은 확인](TODO.md) · [공개판](https://roster-rift.geonyeonggo6.chatgpt.site/)
 
-보스 격파 후 선택한 난이도에서 CONTINUE로 다음 편대를 시작할 수 있다. 해상 3·4번 전투에는 마야의 침몰과 버지니아의 수중 접근 장면이 있다. 보스가 등장하면 상단 체력계가 진행계 자리를 사용한다. 편대와 공격은 Director와 Combat, Flights, Orbital에서 출격 시드에 따라 결정한다.
+보스 격파 후 선택한 난이도에서 CONTINUE로 다음 편대를 시작할 수 있다. 아파치 구조물과 잔해는 지형의 날씨와 명암 보정을 공유한다. 해상 3·4번 전투에는 마야의 침몰과 버지니아의 수중 접근 장면이 있다. 보스가 등장하면 상단 체력계가 진행계 자리를 사용한다. 편대와 공격은 Director와 Combat, Flights, Orbital에서 출격 시드에 따라 결정한다.
 
 ## 최근 인계 로그
+
+- **[Codex] v12.0.9 아파치 구조물 조명**. Stages.draw(g,s,scenery)는 선택 인자로 현재 지형에 그릴 함수를 받는다. USScenes.runwayDamage가 등장 중과 교전 직후 같은 위치에서 지형의 기상·채도 보정 전에 실행된다. 발광부만 네 번째 인자 emission=true로 보정 후 합성한다. USScenes.apache의 마지막 선택 인자는 상태 s이며 진입과 교전, 격추까지 같은 로터 바람 색을 쓴다. DOM과 저장, 전투 수치는 그대로다.
 
 - **[Codex] v12.0.8 해상 연출**. link_maya.sinking은 Data.MAYA_FINISH의 burst 0.91초와 end 2.4초를 공유한다. Combat의 down 구간은 s.clock을 한 번만 진행하며 월드만 감속한다. WorldArt.sink는 격파 직전의 자세와 파괴된 장비를 이어받는다. 자체 격파음은 Audio.defeat에서, 일시정지·배속 변경 복구는 Game.restartAudio에서 처리한다. usa_sub 전용 부상은 4.6초, 단축 시에도 0초부터 1.85배로 재생한다. 훈련에서는 이미 항구를 벗어난 곳에서 시작한다. 저장과 DOM 계약은 그대로다.
 
