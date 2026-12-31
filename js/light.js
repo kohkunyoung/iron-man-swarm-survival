@@ -278,70 +278,184 @@ window.IronGame.Light=(function({Data:D,Stages,Abilities:Skills,USScenes:US}) {
     return true;
   }
 
-  function reflections(g,s,c) {
-    g.save();
-    g.globalAlpha=Math.max(.7,s.opacity);
-    const t=c.elapsed, path=c.trail.slice();
-    if (c.back && c.back!==path.at(-1)) path.push(c.back);
-    path.push(c);
-    const fade=sat(c.remaining/.26);
-    g.lineCap='round';
-    for(let i=1;i<path.length;i++) {
-      const a=path[i-1],b=path[i];
-      const age=Math.max(0,t-a.at);
-      const life=sat(1-age/(s.reduced ? .21 : .46));
-      if (!life) continue;
-      g.save();
-      g.globalAlpha*=life*fade;
-      for (const [w,col] of [[21,'#ff932122'],[10,'#ffbc36aa'],[5,'#ffe85f'],[2,'#fffff8']])
-        stroke(g,a.x,a.y,b.x,b.y,w,col);
-      g.translate(a.x,a.y);
-      if (a.turn) {
-        // A faceted mirror at the bounce, a circular shock front at contact.
-        g.rotate(Math.atan2(a.y-b.y,a.x-b.x));
-        g.scale(.37,1);
-        const r=22+age*31;
-        g.rotate(Math.PI/4);
-        g.fillStyle='#ffe16877';g.fillRect(-r,-r,2*r,2*r);
-        g.lineWidth=4;g.strokeStyle='#fff6b7';g.strokeRect(-r,-r,2*r,2*r);
-        glint(g,0,0,27,0);
-      } else if (a.hit && age<.2) {
-        g.rotate(Math.atan2(a.vy,a.vx));
-        g.globalAlpha*=1-age/.2;
-        ring(g,0,0,12+age*215,3,'#fff8bd');
-        if (!s.reduced) {
-          for (let j=-2;j<=2;j++) {
-            const d=(27+age*180)*(j%2?.74:1);
-            stroke(g,d*.38,j*d*.13,d,j*d*.34,3,'#ffda54');
-          }
-          glint(g,0,0,38,.75);
+  // A narrow bevel, two planes of glass and a travelling specular reflection.
+  // Keep its long axis perpendicular to the incoming ray at a reversal.
+  function facet(g,x,y,angle,age,size,reduced) {
+    const open=sat((age+.075)/.075), fade=1-sat(age/.24);
+    if (!open || !fade) return;
+    g.save();g.translate(x,y);g.rotate(angle);
+    const a=g.globalAlpha*fade*open;
+    g.globalAlpha=a;
+    g.scale(size*(.06+.94*open),size*(.35+.65*open));
+    const rim=g.createLinearGradient(-10,-32,12,31);
+    rim.addColorStop(0,'#fffde5');rim.addColorStop(.31,'#ffcb54');
+    rim.addColorStop(.55,'#fff');rim.addColorStop(1,'#c07a1e');
+    const glass=g.createLinearGradient(0,-30,0,30);
+    glass.addColorStop(0,'#ffcf49');glass.addColorStop(.29,'#fff4a2');
+    glass.addColorStop(.3,'#678985');glass.addColorStop(.72,'#173745');
+    glass.addColorStop(1,'#ffb127');
+    const edge=()=>{
+      g.beginPath();g.moveTo(0,-36);g.lineTo(10,-20);g.lineTo(12,14);
+      g.lineTo(1,36);g.lineTo(-10,20);g.lineTo(-12,-14);g.closePath();
+    };
+    g.save();g.translate(4,0);edge();g.fillStyle='#734006';g.fill();
+    g.strokeStyle='#ffb532';g.lineWidth=1.5;g.stroke();g.restore();
+    edge();g.fillStyle=glass;g.fill();g.strokeStyle=rim;g.lineWidth=2.6;g.stroke();
+    g.save();g.clip();
+    g.fillStyle='#bffffd6c';g.fillRect(-12,-33,10,68);
+    if(!reduced){
+      const v=-34+sat((age+.055)/.15)*78;
+      stroke(g,-13,v+12,13,v-12,6,'#ffffedbd');
+      stroke(g,-13,v+20,13,v-4,1.5,'white');
+    }
+    g.restore();
+    stroke(g,0,-34,1,33,1.4,'#fffbe3');
+    if (!reduced && age>0) {
+      for(const side of [-1,1]){
+        const d=36+age*50;
+        stroke(g,1,side*d,1,side*(d+8),1.4,'#fff5b8');
+        for(let j=0;j<3;j++){
+          const u=age*(85+seed(j)*76), px=9+u*seed(j+5),py=side*(6+j*6+u);
+          stroke(g,px,py,px+4*fade,py+7*side*fade,2.1*fade,'#ffe776');
         }
       }
-      g.restore();
     }
-    ring(g,c.origin.x,c.origin.y,21+6*Math.sin(12*t),2,'#fff5ad');
-    const form=sat(1-t/.12)+sat(1-c.remaining/.13);
-    const contact=path.at(-2);
-    const flash=contact.hit?sat(1-(t-contact.at)/.08):0;
+    glint(g,0,0,8+19*sat(1-Math.abs(age)/.11),0);
+    g.restore();
+  }
+
+  function lightPath(g,a,b,life,reduced) {
+    const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy);
+    if(d<1 || life<=0)return;
+    g.save();g.translate(a.x,a.y);g.rotate(Math.atan2(dy,dx));
+    g.globalAlpha*=life;
+    const h=life*(reduced?3:6);
+    if(!reduced){
+      stroke(g,0,0,d,0,6*h,'#ff8a1230');
+      stroke(g,0,0,d,0,3*h,'#ffb62562');
+      // Dispersed edge colors pull apart as the beam cools.
+      const split=(1-life)*7+2;
+      stroke(g,0,0,d*.82,split,1.25,'#9affed');
+      stroke(g,d*.16,-split,d,0,1.7,'#ffbb39');
+    }
+    stroke(g,0,0,d,0,h*1.7,'#ffbd2a');
+    stroke(g,0,0,d,0,h,'#fff785');
+    stroke(g,0,0,d,0,h*.47,'#fff');
+    if(!reduced){
+      for(let i=0;i<Math.min(13,d/18);i++){
+        const u=(seed(2*i)+.32*(1-life))%1;
+        const y=(i%2?1:-1)*(6+seed(i+3)*14)*(1-u*.72);
+        stroke(g,d*u,y,d*u+Math.min(d*(1-u),5+seed(i)*26),y*.7,1.4,i%3?'#ffe479':'#fff');
+      }
+    }
+    g.restore();
+  }
+
+  function mirrorStrike(g,hit,age,reduced) {
+    const k=sat(age/(hit.finisher?.29:.165));
+    if(k>=1)return;
+    const u=1-(1-k)**3,r=(hit.finisher?78:44)*(reduced?.62:1);
+    g.save();g.translate(hit.x,hit.y);g.rotate(Math.atan2(hit.vy,hit.vx));
+    g.globalAlpha*=(1-k);
+    // The luminous point punches beyond the actual contact. The trailing
+    // pressure front spreads across the incoming vector, never ahead of it.
+    g.save();g.scale(.45+u*.21,1);
+    ring(g,0,0,r*(.24+u*.69),1+3*(1-k),'#fff39d');
+    if(hit.finisher && !reduced)ring(g,0,0,r*(.35+u*.75),1.6,'#ffbf40');
+    g.restore();
+    if(!reduced){
+      for(let j=0;j<(hit.finisher?19:10);j++){
+        const a=(seed(j*3+5)-.5)*3.3,dx=Math.cos(a),dy=Math.sin(a);
+        const d=r*(.26+seed(j+3))*(.18+u);
+        const tail=d*(.28+.7*k);
+        stroke(g,dx*tail,dy*tail,dx*d,dy*d,1+seed(j)*2,j%3?'#ffd858':'#ffffe5');
+      }
+    }
+    g.globalCompositeOperation='lighter';
+    glint(g,0,0,r*(1-k)*.84,.08+k*.5);
+    g.restore();
+  }
+
+  // The same scan edge consumes and reconstructs the flight pose. The loop
+  // samples no background pixels and can be run at any point in the cast.
+  function reform(g,s,c,visible) {
     const art=Stages.hull('kizaruFlight');
-    if (art && !s.reduced) {
-      // Reassemble the flight sprite out of the same streak that left the player.
-      g.save();
-      g.translate(c.x,c.y);
-      if (D.reversed(s)) g.scale(-1,1);
-      g.globalAlpha*=.76+.24*form;
-      const size=D.PILOT_SIZE*(.87+.13*Math.max(form,flash));
-      g.drawImage(art,264,0,264,264,-size/2,-size/2,size,size);
-      g.restore();
+    if (!art || visible<=0)return;
+    const size=D.PILOT_SIZE,top=-size/2,edge=top+size*visible;
+    g.save();g.translate(c.origin.x,c.origin.y);
+    if(D.reversed(s))g.scale(-1,1);
+    g.globalAlpha=1;
+    g.drawImage(art,264,0,264,264*visible,top,top,size,size*visible);
+    if(!s.reduced){
+      g.globalCompositeOperation='lighter';
+      g.globalAlpha=s.opacity*Math.sin(Math.PI*visible);
+      glow(g,0,edge,24,'#ffb82d');
+      stroke(g,-25,edge,25,edge,2.2,'#fffbdc');
+      for(let j=0;j<13;j++){
+        const u=(seed(j)+1-visible)%1;
+        const x=(seed(j+3)-.5)*48;
+        stroke(g,x,edge+u*26,x*.92,edge+u*26+3+u*9,1.6,'#ffdd6e');
+      }
     }
-    g.globalAlpha*=1-.83*Math.max(form,flash);
-    if (!s.reduced) for(let i=0;i<16;i++) {
-      const a=seed(i)*tau+t*4,d=12+seed(i+9)*36;
-      const x=c.x+Math.cos(a)*d,y=c.y+Math.sin(a)*d;
-      stroke(g,x,y,x+6*Math.sin(a),y-6*Math.cos(a),2,'#ffe679');
+    g.restore();
+  }
+
+  function reflections(g,s,c) {
+    const t=c.elapsed, reduced=s.reduced;
+    const returning=c.back?sat((t-c.back.at)/c.home):0;
+    const form=Math.max(1-sat(t/c.wind),sat((returning-.7)/.30));
+    const path=c.trail.slice();
+    if(c.back && c.back!==path.at(-1))path.push(c.back);
+    path.push(c);
+    g.save();
+    g.globalAlpha=s.opacity;
+    g.lineCap='round';
+    // Dim the home mark while away, then draw its arcs back to the pilot.
+    const {x,y}=c.origin;
+    const radius=19+11*(1-form);
+    for(let j=0;j<4;j++){
+      const a=j*tau/4+(reduced?0:t*2);
+      g.beginPath();g.arc(x,y,radius,a,a+.95);
+      g.strokeStyle='#fff4a9';g.lineWidth=1.6;g.stroke();
+      if(!reduced)stroke(g,x+Math.cos(a)*(radius-4),y+Math.sin(a)*(radius-4),
+        x+Math.cos(a)*(radius+3),y+Math.sin(a)*(radius+3),1.7,'#ffba23');
     }
-    glow(g,c.x,c.y,36,'#ffb119');
-    glint(g,c.x,c.y,24,s.reduced?0:t*4);
+    const tail=reduced?.11:.315;
+    for(let i=1;i<path.length;i++){
+      const a=path[i-1],b=path[i];
+      // Age a segment from the instant its tip arrives, not its launch.
+      const age=Math.max(0,t-(b.at??t));
+      const life=sat(1-age/tail)*(1-returning**3);
+      lightPath(g,a,b,life,reduced);
+    }
+    if(c.via){
+      const a=c.trail.at(-1),v=c.via;
+      facet(g,v.x,v.y,Math.atan2(v.y-a.y,v.x-a.x),t-v.at,1,reduced);
+    }
+    for(let i=1;i<c.trail.length;i++){
+      const a=c.trail[i-1],p=c.trail[i],age=t-p.at;
+      if(age>.30)continue;
+      const angle=Math.atan2(p.y-a.y,p.x-a.x);
+      if(p.turn)facet(g,p.x,p.y,angle,age,1,reduced);
+      if(p.hit){
+        // A change of target reflects directly off the contact. A single
+        // hull instead uses the outboard mirrors drawn above.
+        if(!reduced && p.normal!=null)facet(g,p.x,p.y,p.normal,age,.64,false);
+        mirrorStrike(g,p,age,reduced);
+      }
+    }
+    const last=path.at(-2),angle=Math.atan2(c.y-last.y,c.x-last.x);
+    g.save();g.translate(c.x,c.y);g.rotate(angle);
+    g.globalAlpha=Math.max(.65,s.opacity)*(1-form);
+    g.globalCompositeOperation='lighter';
+    const length=Math.min(74,Math.hypot(c.x-last.x,c.y-last.y));
+    if(!reduced && length>2){
+      g.beginPath();g.moveTo(-length,0);g.lineTo(-4,-7);g.lineTo(13,0);
+      g.lineTo(-4,7);g.closePath();g.fillStyle='#fff8a4';g.fill();
+    }
+    glint(g,0,0,reduced?14:23,0);
+    g.restore();
+    reform(g,s,c,form);
     g.restore();
   }
   function skill(g,s,c) {

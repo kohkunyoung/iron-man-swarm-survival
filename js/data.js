@@ -97,7 +97,7 @@ window.IronGame.Data = (function () {
       const y=Math.max(r+40,Math.min(this.HEIGHT-r-12,a.v*this.HEIGHT));
       return {x,y,r};
     },
-    META: {title: 'ROSTER RIFT', version: '12.0.3'}, CONFIG: {saveKey:'ironman_swarm_save_v1'},
+    META: {title: 'ROSTER RIFT', version: '12.0.4'}, CONFIG: {saveKey:'ironman_swarm_save_v1'},
     AUDIO: {master: .80, music: .84, sfx: .82},
     BASE_WIDTH: 420, BASE_HEIGHT: 740, WIDTH: 420, HEIGHT: 740, CORE: 5.5, GRAZE: 24, TRACKING: 1.15,
     COMMAND_FINISH:{hold:.18,slow:.09,chain:[.22,.78,1.37,1.95,2.44,2.91],burst:3.48,recover:4.12,end:5.45},

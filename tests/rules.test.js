@@ -606,6 +606,25 @@ test('야타의 거울은 단독 보스를 하나로 보고 화면 안 다섯 �
   }
 });
 
+test('야타의 거울 효과음은 실제 반사 위치와 마지막 타격, 복귀에 한 번씩 맞춰진다',ctx=>{
+  const cues=[],old=IronGame.Audio.lightSound;
+  ctx.after(()=>{ IronGame.Audio.lightSound=old; });
+  IronGame.Audio.lightSound=(id,x)=>cues.push([id,x]);
+  const s=fresh();boss(s,'usa_ford');
+  s.sp=30;
+  assert.ok(A.use(s,2));
+  const c=s.mirror;
+  for(let i=0;i<170 && s.mirror;i++)A.update(s,1/120);
+  assert.equal(c.hits,6);
+  assert.equal(c.trail.filter(p=>p.finisher).length,1);
+  assert.equal(c.trail.filter(p=>p.turn).length,5);
+  assert.deepEqual(cues,[
+    ['mirror',c.origin.x/D.WIDTH],
+    ...c.trail.slice(1).map(p=>[p.turn?'facet':p.finisher?'mirrorBreak':'reflect',p.x/D.WIDTH]),
+    ['recall',c.trail.at(-1).x/D.WIDTH],['reform',c.origin.x/D.WIDTH]
+  ]);
+});
+
 test('야타의 거울은 이동 중 사라진 적을 건너뛰고 마지막 적이 숨으면 즉시 복귀한다',()=>{
   const s=fresh(),a=target(s,100,370),b=target(s,230,120);
   s.sp=30;A.use(s,2);
@@ -620,7 +639,7 @@ test('야타의 거울은 이동 중 사라진 적을 건너뛰고 마지막 적
   assert.ok(c.hits===1 && c.via);
   b.cloak=true;
   A.update(s,.01);
-  assert.ok(c.back);
+  assert.ok(c.back && !c.via && !c.target);
   A.update(s,.3);
   assert.ok(!s.mirror && c.hits===1 && T.distance(c,s.player)===0);
 });

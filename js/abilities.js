@@ -329,18 +329,18 @@ window.IronGame.Abilities = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, R
     const limit=Math.max(D.MIRROR_HITS,initial.size);
     const damage=s.map.code==='USA'?1650+Math.ceil(lightBudget(s,duration)/limit):D.MIRROR_DAMAGE;
     const c=s.mirror={id:'mirror',origin,duration,damage,remaining:duration,elapsed:0,hits:0,limit,initial,
-      visited:new Set(),trail:[{...origin,at:wind}],...origin};
+      visited:new Set(),wind,home,trail:[{...origin,at:wind}],...origin};
     s.ray=null;
     s.skills.push(c);
-    A.lightSound('mirror');
+    A.lightSound('mirror',origin.x/D.WIDTH);
     return true;
   }
   function rebound(o,index,at) {
     // Cross the hull from alternating flanks. Bias away from the nearest edge.
     const [dx,dy]=[[.91,-.66],[-1,.33],[.68,.95],[-.58,-.95],[1,.12]][index%5];
     const reach=Math.min(D.WIDTH*.39,o.part?166:120);
-    const x=T.clamp(o.x,reach+16,D.WIDTH-reach-16);
-    const y=T.clamp(o.y,reach+16,D.HEIGHT-reach-16);
+    const x=T.clamp(o.x,reach+26,D.WIDTH-reach-26);
+    const y=T.clamp(o.y,reach+26,D.HEIGHT-reach-26);
     return {x:x+dx*reach,y:y+dy*reach,at,turn:true};
   }
   function reflect(s,c) {
@@ -350,7 +350,8 @@ window.IronGame.Abilities = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, R
       if (!live.length) {
         const last=c.trail.at(-1);
         c.back=last.hit && last.at>c.previous ? last : {x:c.x,y:c.y,at:c.elapsed};
-        A.lightSound('mirror');
+        c.via=c.target=null;
+        A.lightSound('recall',c.back.x/D.WIDTH);
         break;
       }
       const at=wind+step*(c.hits+1);
@@ -364,8 +365,16 @@ window.IronGame.Abilities = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, R
         const pending=fresh.filter(o=>c.initial.has(o));
         c.target=(pending.length?pending:fresh).reduce((a,b)=>T.distance(from,b)<T.distance(from,a)?b:a);
         c.via=c.target===c.last ? rebound(c.target,c.hits-1,from.at+(at-from.at)*.48) : null;
+        // Lock the reflection plane before the first outbound frame. The
+        // target can keep moving without swivelling the fading glass.
+        if (from.hit && !c.via) {
+          const incoming=Math.atan2(from.vy,from.vx);
+          const outgoing=Math.atan2(c.target.y-from.y,c.target.x-from.x);
+          from.normal=(incoming+outgoing+Math.PI)/2;
+        }
       }
       if (c.via && c.elapsed>=c.via.at) {
+        A.lightSound('facet',c.via.x/D.WIDTH);
         c.trail.push(c.via);
         c.via=null;
       }
@@ -400,8 +409,9 @@ window.IronGame.Abilities = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, R
           T.strike(s,part,Math.round(c.damage*.52),port);
         }
       }
-      T.effect(s,'spark',hit.x,hit.y,'#ffed7b',38,.22);
-      A.lightSound('reflect');
+      // Keep a contact on the path even if its victim dies immediately.
+      hit.finisher=c.hits===c.limit || !mirrorTargets(s).length;
+      A.lightSound(hit.finisher?'mirrorBreak':'reflect',hit.x/D.WIDTH);
     }
     const t=ramp((c.elapsed-c.back.at)/home);
     c.x=c.back.x+(c.origin.x-c.back.x)*t;
@@ -409,7 +419,8 @@ window.IronGame.Abilities = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, R
     if (t>=1 || c.remaining<1e-9) {
       c.x=c.origin.x;c.y=c.origin.y;
       c.remaining=0;s.mirror=null;
-      T.effect(s,'wave',c.origin.x,c.origin.y,'#ffea72',64,.25);
+      T.effect(s,'wave',c.origin.x,c.origin.y,'#ffea72',42,.19);
+      A.lightSound('reform',c.origin.x/D.WIDTH);
     }
   }
   function update(s,dt) {

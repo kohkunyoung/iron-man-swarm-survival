@@ -1286,16 +1286,48 @@ window.IronGame = window.IronGame || {};
   // Short cues triggered on combat ticks, without a second playback clock.
   function lightSound(kind,prop,pace=1) {
     if (!canPlay('light-'+(kind==='mast'?prop:kind),kind==='shatter'?105:70)) return;
-    if (kind==='mirror' || kind==='return') {
+    // Yata's pulse, glass edge and contact are separate events. Place each
+    // transient in the same part of the stereo field as the visible bounce.
+    if (['mirror','facet','reflect','mirrorBreak','recall','reform'].includes(kind)) {
+      let out=sfxGain;
+      if (Number.isFinite(prop) && ctx.createStereoPanner) {
+        out=ctx.createStereoPanner();
+        out.pan.value=Math.max(-.78,Math.min(.78,(prop-.5)*1.6));
+        out.connect(sfxGain);
+      }
+      const tone=(type,f,end,span,gain,delay=0)=>playTone(type,f,end,span,gain,delay,out);
+      const air=(span,gain,from,to)=>playNoise(span,gain,'bandpass',from,to,0,out);
+      if(kind==='mirror'){
+        air(.22,.16,450,6600);
+        tone('sine',270,2290,.21,.18);
+        tone('triangle',810,3550,.14,.069,.075);
+      }else if(kind==='facet'){
+        tone('sine',3530,2280,.094,.052);
+        tone('sine',1870,1860,.14,.04);
+      }else if(kind==='recall'){
+        air(.29,.13,4700,380);
+        tone('sine',1550,215,.32,.10);
+      }else if(kind==='reform'){
+        tone('sine',920,889,.34,.087);
+        tone('sine',1810,1802,.24,.052,.022);
+      }else{
+        const last=kind==='mirrorBreak';
+        air(last?.24:.12,last?.23:.12,3500,420);
+        tone('triangle',last?270:490,last?52:118,last?.29:.115,last?.21:.12);
+        tone('sine',last?2540:2040,1090,.135,.074);
+        if(last)tone('sine',113,45,.37,.24,.03);
+      }
+      return;
+    }
+    if (kind==='return') {
       playNoise(.29,.17,'bandpass',310,5300,0);
       playTone('sine',340,1890,.28,.21,0);
       playTone('triangle',790,2760,.22,.11,.05);
       return;
     }
-    if (kind==='reflect' || kind==='guard') {
-      const guard=kind==='guard';
-      playTone('triangle',guard?735:1660,guard?1540:720,.22,.16,0);
-      playTone('sine',guard?1480:2580,guard?1680:1770,.28,.085,.015);
+    if (kind==='guard') {
+      playTone('triangle',735,1540,.22,.16,0);
+      playTone('sine',1480,1680,.28,.085,.015);
       playNoise(.15,.14,'highpass',1900,780,.01);
       return;
     }
