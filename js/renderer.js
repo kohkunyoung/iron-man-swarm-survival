@@ -115,11 +115,11 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
     rect(x-1,y-r,3,r*2+1,color); rect(x-r,y-1,r*2+1,3,color);
     rect(x-2,y-2,5,5,'#fffed6');
   }
-  function text(value,x,y,size,color,align='center') {
-    g.font='400 '+size+'px "Rift Hangul", "Russo One", "Arial Black", sans-serif';
+  function text(value,x,y,size,color,align='center',maxWidth=D.WIDTH-16) {
+    g.font='400 '+size+'px "Russo One", "Arial Black", sans-serif';
     g.textAlign=align; g.textBaseline='middle';
     g.lineWidth=3.5; g.strokeStyle='#06021a';
-    const limit=Math.max(1,D.WIDTH-16);
+    const limit=Math.max(1,Math.min(maxWidth,D.WIDTH-16));
     g.strokeText(value,round(x),round(y),limit); g.fillStyle=color; g.fillText(value,round(x),round(y),limit);
   }
   function panel(y,height,c) {
@@ -784,7 +784,7 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
         const dx=side*(22+j*9),v=H-23-j*10-(s.reduced?0:14*sin(t*15));
         line(origin+dx,v,origin,v-14,3,j===0?'#fff':'#ff5574');
       }
-      text('후방 주의',W/2,H-85,20,'#fff2b5');
+      text('CHECK SIX!',W/2,H-85,20,'#fff2b5');
       g.restore();
     }
     if(ship && t>.76) {
@@ -1458,7 +1458,7 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
     const W=D.WIDTH, H=D.HEIGHT, cx=W/2;
     if (s.boss?.cloak && !s.boss.cloak.type) {
       const u=s.boss.cloak.age;
-      text(u<(s.boss.def.world?2.46:2.84)?'신호 소실':'레이더 포착',cx,43,15,'#85faff');
+      text(u<(s.boss.def.world?2.46:2.84)?'RADAR CONTACT LOST':'TARGET REACQUIRED',cx,43,15,'#85faff');
     }
     if (s.boss?.run && !s.boss.dead) {
       const r=s.boss.run,won=r.success!=null;
@@ -1467,9 +1467,9 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
       const color=won?'#81ffdd':focus || !r.recon?'#ffe8a2':'#bcefff';
       // Keep the text off the pilot even during close passes above the wing.
       const height=s.player.y<100?H-29:s.boss.rage && r.age<1.17?60:23;
-      const label=won?(r.recon?'촬영 회피':'폭탄 투하 저지')+(r.reward?'  /  '+r.reward+' SP':''):
-        r.recon?(r.photos===r.frames.length?'호위기 사격':'촬영 회피  '+(r.photos+1)+'/'+r.frames.length):
-          released?'폭탄 투하':'그림자 아래를 따라가세요';
+      const label=won?(r.recon?'SCAN EVADED':'DROP BLOCKED')+(r.reward?'  /  '+r.reward+' SP':''):
+        r.recon?(r.photos===r.frames.length?'ESCORT FIRE':'DODGE SCAN  '+(r.photos+1)+'/'+r.frames.length):
+          released?'BOMBS AWAY':'STAY UNDER THE SHADOW';
       g.save();g.globalAlpha=Math.min(1,r.age*6,(r.end-r.age)*5);
       g.translate(cx,height);g.fillStyle='#051327db';g.fillRect(-119,-14,238,28);
       g.fillStyle=color;
@@ -1478,7 +1478,7 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
         g.fillRect(118*side,-14,-side*12,2);
         g.fillRect(118*side,12,-side*12,2);
       }
-      text(label,0,0,15,color);
+      text(label,0,0,15,color,'center',222);
       g.restore();
     }
     if(s.boss?.rage && !s.boss.dead) {

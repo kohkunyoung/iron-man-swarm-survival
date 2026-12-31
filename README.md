@@ -1,6 +1,6 @@
 # ROSTER RIFT · Endless Flight
 
-한 번 출격해 얼마나 오래 버티고 얼마나 높은 배율을 유지할 수 있을까요? 활주로에서 시작해 해상과 밤하늘, 저궤도를 지나 새벽으로 돌아오는 종스크롤 슈팅 게임입니다. v12.3.1은 전투 중 임무 선택이나 대화 없이 이어집니다.
+한 번 출격해 얼마나 오래 버티고 얼마나 높은 배율을 유지할 수 있을까요? 활주로에서 시작해 해상과 밤하늘, 저궤도를 지나 새벽으로 돌아오는 종스크롤 슈팅 게임입니다. v12.3.2은 전투 중 임무 선택이나 대화 없이 이어집니다.
 
 [바로 플레이](https://roster-rift.geonyeonggo6.chatgpt.site/) · [전체 소스 내려받기](https://codeload.github.com/kohkunyoung/iron-man-swarm-survival/zip/refs/heads/main)
 
@@ -29,7 +29,8 @@
   연출만 보려면 DEV MODE → NAVY → 05 Virginia-class Submarine → BOSS에서 시작하세요. 부상 후 일시정지하고 Jump to attack에서 **8 · NUCLEAR LAUNCH**를 선택하면 마지막 10초부터 재생됩니다. 배속을 1×로 맞추면 본래 속도로 볼 수 있습니다.
 
 - **07 포드함**의 양쪽 방어대에는 각각 근접방어포와 미사일 발사대가 있습니다. 한쪽을 먼저 부수면 그쪽에서 준비 중이던 공격을 막을 수 있습니다. 이미 발진한 함재기는 계속 공격합니다.
-- **12 F-117**은 한 번에 최대 두 발을 싣고 접근합니다. 탐조등으로 추적해 아직 투하하지 않은 폭탄을 끊으세요. **13 B-21**은 두 무장창에서 시차를 두고 투하하므로 착탄 순서를 보고 이동하세요.
+- **12 F-117**은 한 번에 최대 두 발을 싣고 접근합니다. 탐조등으로 추적해 아직 투하하지 않은 폭탄을 끊으세요.
+- **13 B-21**이 레이더에서 사라지면 `RADAR CONTACT LOST`, 다시 포착되면 `TARGET REACQUIRED`가 뜹니다. 두 무장창에서 시차를 두고 투하하므로 착탄 순서를 보고 이동하세요.
 - **17 TRIAD**에서 Su-57은 미사일 두 발을 동시에, J-20은 좌우 교대로 발사합니다. F-22의 기관포는 조준선을 따라 짧게 연사합니다.
 - **19 에어포스 원**과 교전할 때는 본체 양옆에서 들어오는 호위기의 조준선을 보세요. 미사일이 발사되기 전에 호위기를 격추하면 길이 열립니다.
 
@@ -79,6 +80,6 @@ python3 tests/browser_smoke.py --engine firefox --file
 python3 tests/portable.py firefox '' index.html
 ```
 
-검사 도구는 Node.js, Python과 Playwright를 사용합니다. 한글을 바꿨다면 fontTools와 Noto Sans CJK KR Bold가 있는 환경에서 `python3 tools/hangul.py --refresh`를 실행하세요. 배포할 때는 HTML의 버전과 리소스 쿼리 및 `js/data.js` 버전을 맞추고 `python3 tools/release.py --out dist`로 해시와 단일 파일판을 만든 뒤 검증합니다.
+검사 도구는 Node.js, Python과 Playwright를 사용합니다. 게임 화면은 미국 영어로 표시합니다. 브라우저 테스트는 전투 중 캔버스에 잠깐 나타나는 경고 문구도 검사합니다. 배포할 때는 HTML의 버전과 리소스 쿼리 및 `js/data.js` 버전을 맞추고 `python3 tools/release.py --out dist`로 해시와 단일 파일판을 만든 뒤 검증합니다.
 
-Russo One, Rajdhani, Noto Sans CJK KR 기반 Rift Hangul과 SIL OFL 고지는 [fonts/arcade.css](fonts/arcade.css)에 있습니다. 기존 미국 국가 연주는 [1918년판 악보](https://imslp.org/wiki/Special:ReverseLookup/54846)를 바탕으로 제작한 [동봉 음원](tools/anthem.py)을 사용합니다. 모든 플레이용 그림과 소리는 로컬 자산입니다.
+Russo One과 Rajdhani 글꼴 및 SIL OFL 고지는 [fonts/arcade.css](fonts/arcade.css)에 있습니다. 기존 미국 국가 연주는 [1918년판 악보](https://imslp.org/wiki/Special:ReverseLookup/54846)를 바탕으로 제작한 [동봉 음원](tools/anthem.py)을 사용합니다. 모든 플레이용 그림과 소리는 로컬 자산입니다.

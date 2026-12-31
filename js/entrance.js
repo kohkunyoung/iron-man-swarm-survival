@@ -250,7 +250,7 @@ function plate(g,edge,name,label,tone,open) {
     g.restore();
   }
   g.textAlign='center';g.textBaseline='middle';
-  g.fillStyle=tone;g.font='900 14px "Rift Hangul","Rajdhani",sans-serif';
+  g.fillStyle=tone;g.font='900 14px "Rajdhani",sans-serif';
   g.fillText(label,0,-23,edge*2-39);
   g.font='400 36px "Russo One",sans-serif';
   g.lineWidth=5;g.strokeStyle='#02091f';
@@ -337,7 +337,7 @@ const contacts={
   link_rafale:'NAVAL STRIKE',trident:'TRIPLE FUSION',usa_f47:'AIR DOMINANCE',usa_af1:'COMMAND AIRCRAFT'
 };
 function contact(id) {
-  return contacts[id] || '레이더 포착';
+  return contacts[id] || 'RADAR CONTACT';
 }
 function nameplate(g,s,width,y,open) {
   if (open<=0) return;

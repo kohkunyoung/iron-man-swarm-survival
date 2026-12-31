@@ -421,7 +421,7 @@ window.IronGame.Trident=(function({Data:D,Stages,Operations:Ops}){
     strip(g,-130,-9,130,-9,accent,2);strip(g,-130,41,130,41,accent);
     g.textAlign='center';g.textBaseline='middle';
     g.font='900 22px "Arial",sans-serif';g.fillStyle='#fff6db';g.fillText(str,0,7);
-    g.font='bold 13px "Rift Hangul",monospace';g.fillStyle=accent;g.fillText(sub,0,28);
+    g.font='900 15px "Rajdhani",sans-serif';g.fillStyle=accent;g.fillText(sub,0,28,240);
     g.restore();
   }
   function hp(g,b,a=1){
@@ -561,7 +561,7 @@ window.IronGame.Trident=(function({Data:D,Stages,Operations:Ops}){
       const factor=s.reduced?.29:1;
       view+=u*factor*1.38;cx+=jet[i].x*u*factor;cy+=(jet[i].y-6)*u*factor;
       roll+=u*[-.135,.11,.124][i]*factor;
-      titles.push([u,names[i],['쌍발 엔진 결합','카나드 연결축 전개','주익 장갑 체결'][i],accents[i]]);
+      titles.push([u,names[i],['TWIN ENGINES COUPLING','CANARD HINGES DEPLOYING','WING ARMOR LOCKING'][i],accents[i]]);
     }
     // Track the transfer across both joints in one continuous move.
     const travel=step(t,7.79,9.18);

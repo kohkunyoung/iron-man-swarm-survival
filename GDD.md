@@ -1,4 +1,6 @@
-# 로스터 리프트 v12.3.1 · Endless Flight
+# 로스터 리프트 v12.3.2 · Endless Flight
+
+게임 내 언어는 미국 영어(en-US)로 통일한다. B-21의 스텔스 진입과 재포착을 각각 RADAR CONTACT LOST와 TARGET REACQUIRED로 표시한다. F-22의 후방 기습 경고는 CHECK SIX!다.
 
 ## 한 판의 흐름
 

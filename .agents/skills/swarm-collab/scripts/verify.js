@@ -48,6 +48,16 @@ const html = fs.readFileSync(htmlPath, 'utf8');
 assert(!/type\s*=\s*["']module["']/i.test(html), 'index.html must not use type="module" (breaks file:// execution)');
 assert(!/<(?:script|link|img|audio)\b[^>]*(?:src|href)\s*=\s*["']https?:\/\//i.test(html), 'index.html must not depend on external http(s) assets/CDNs');
 
+// Combat warnings are drawn directly to canvas, outside the DOM. Check
+// runtime sources too, including fallback strings on rarely used paths.
+assert(/<html\s+lang="en-US"/.test(html),'The game locale must be en-US');
+for(const [name,body] of Object.entries({...sources,'index.html':html,
+    'style.css':fs.readFileSync(path.join(ROOT,'style.css'),'utf8')})) {
+  const code=body.replace(/\/\*[\s\S]*?\*\//g,'').replace(/^\s*\/\/.*$/gm,'');
+  const match=/\p{Script=Hangul}+/u.exec(code);
+  assert(!match,'Untranslated game text in '+name+': '+match?.[0]);
+}
+
 const version=html.match(/<meta name="roster-version" content="(\d+\.\d+\.\d+)"/)?.[1];
 assert(version && sources['js/data.js'].includes("version: '"+version+"'"),'Release marker does not match Data.META.version');
 for (const css of ['style.css','fonts/arcade.css']) {

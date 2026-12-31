@@ -215,6 +215,55 @@ def verify(browser, url, full, drills):
       return m.closest('[lang]').lang==='en-US' && !/[가-힣]/.test(m.textContent) &&
         ['3.25','P10','150','50%','ULT','Shift'].every(k=>m.textContent.includes(k))}""")
     page.tap('#close')
+    # Verify what the player sees, including transient text outside the DOM.
+    assert page.evaluate(r'''async()=>{
+      const {Combat:C,Renderer,Director,Progression,Stages}=IronGame;
+      const g=document.querySelector('#game-canvas').getContext('2d');
+      const paint=g.fillText, seen=new Set();
+      const battle=id=>{
+        const i=Director.rounds.findIndex(r=>r.id===id);
+        const s=C.start(Progression.load({}), {practice:i,seed:23});
+        s.fire=s.player.safe=100;
+        C.advance(s,s.arrival.duration+.05);
+        return s;
+      };
+      g.fillText=function(label,...args){
+        seen.add(String(label));
+        paint.call(this,label,...args);
+      };
+      try{
+        const s=battle('usa_raider'),b=s.boss;
+        b.deck=['ghost']; C.salvo(s,b);
+        C.advance(s,.21); Renderer.renderGame(s);
+        C.advance(s,2.75); Renderer.renderGame(s);
+        const f=battle('usa_raptor_mid');
+        f.boss.turnCut={age:.8,x:.5,y:.8};
+        Renderer.renderGame(f);
+        for(const [id,attack] of [['usa_blackbird','snapshots'],['usa_nighthawk','paveway']]){
+          const r=battle(id);
+          r.boss.deck=[attack];C.salvo(r,r.boss);
+          C.advance(r,.2);Renderer.renderGame(r);
+          const run=r.boss.run;
+          if(run.recon)run.photos=run.frames.length;
+          else r.hazards=[];
+          Renderer.renderGame(r);
+          run.success=.2;run.reward=12;
+          Renderer.renderGame(r);
+        }
+        const i=Director.rounds.findIndex(r=>r.id==='trident');
+        const t=C.start(Progression.load({}),{practice:i,seed:23});
+        await Stages.preload(t.map,t.encounter,t.chart,t.suit.id,t.waveSeed,new AbortController().signal,()=>{});
+        t.phase='approach';t.boss=null;
+        for(const time of [2.2,3.32,4.44]){t.clock=time;Renderer.renderGame(t);}
+        return ['TWIN ENGINES COUPLING','CANARD HINGES DEPLOYING','WING ARMOR LOCKING',
+          'ESCORT FIRE','BOMBS AWAY','RADAR CONTACT LOST','TARGET REACQUIRED','CHECK SIX!','STAY UNDER THE SHADOW',
+          'DROP BLOCKED  /  12 SP','SCAN EVADED  /  12 SP'].every(k=>seen.has(k)) &&
+          [...seen].some(k=>k.startsWith('DODGE SCAN')) &&
+          !/\p{Script=Hangul}/u.test(document.body.innerText+[...seen].join(''));
+      }finally{g.fillText=paint;}
+    }''')
+    page.reload()
+    page.wait_for_function("IronGame.Game.safeLobby()")
     stored=page.evaluate(KEY)
     page.tap('#dev')
     assert page.inner_text('#pace')=='2×'
@@ -414,7 +463,7 @@ def verify(browser, url, full, drills):
     page.reload()
     print('Maya sinking, pause, Virginia surfacing, countdown, blast and drill defeat OK',flush=True)
     print('Boss checkpoint, reload, continue, restart, difficulty and score isolation OK',flush=True)
-    print('English manual, dev navigation, attack seek, replay and score isolation OK',flush=True)
+    print('English manual and combat overlays, dev navigation, attack seek, replay and score isolation OK',flush=True)
     print(browser.browser_type.name,'input, audio, settings, loss, retry, records, drill OK',loss,flush=True)
     bot=(ROOT/'tests/arcade.js').read_text()
     for i in range(19 if drills else 0):
