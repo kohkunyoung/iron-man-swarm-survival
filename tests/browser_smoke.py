@@ -383,11 +383,36 @@ def verify(browser, url, full, drills):
     page.evaluate('sample(65)')
     assert page.is_visible('#boss-hp')
     assert page.inner_text('#boss-name')=='VIRGINIA'
+    # Keep the drill going for the full launch clock without an early kill.
+    assert page.evaluate('''()=>{
+      const s=IronGame.Game.getState(), b=s.boss;
+      if(!IronGame.Stages.hull('whiteout') || b.launch<59 || b.launch>60)return false;
+      s.player.safe=s.fire=100;
+      IronGame.Combat.advance(s,b.launch-9.6);
+      sample(3);
+      return b.launch>9 && b.launch<10;
+    }''')
     page.tap('#pause')
-    page.tap('#end')
+    page.tap('#resume')
+    page.evaluate('sample(68)')
+    assert page.evaluate('''()=>{
+      const {Game,Combat,Renderer}=IronGame,s=Game.getState();
+      Combat.advance(s,s.boss.launch+.12);
+      if(!s.strike || s.boss.dead || s.shots.length || s.bullets.length)return false;
+      const clock=s.elapsed;
+      for(const dt of [.28,.64,.81,.36,.79,1.13,1.52,1.8]){
+        Combat.advance(s,dt);
+        Renderer.renderGame(s);
+      }
+      return s.elapsed===clock && s.strike.age>7 && !s.cleared;
+    }''')
+    page.evaluate('sample(60)')
+    assert page.inner_text('#heading')=='NUCLEAR STRIKE'
+    assert not errors,errors[:4]
+    page.tap('#close')
     page.evaluate("v=>localStorage.setItem('ironman_swarm_save_v1_edit',JSON.stringify(v))",before)
     page.reload()
-    print('Maya sinking, pause, Virginia short approach and combat handoff OK',flush=True)
+    print('Maya sinking, pause, Virginia surfacing, countdown, blast and drill defeat OK',flush=True)
     print('Boss checkpoint, reload, continue, restart, difficulty and score isolation OK',flush=True)
     print('English manual, dev navigation, attack seek, replay and score isolation OK',flush=True)
     print(browser.browser_type.name,'input, audio, settings, loss, retry, records, drill OK',loss,flush=True)

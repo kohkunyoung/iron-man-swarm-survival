@@ -1294,6 +1294,45 @@ window.IronGame = window.IronGame || {};
         break;
     }
   }
+  function strike(cue,pace=1) {
+    if (!canPlay('strike-'+cue,0)) return;
+    const k=1/pace;
+    if (cue==='warn' || cue==='alarm' || cue==='critical') {
+      // A rising klaxon with a lower, slightly detuned horn under each pulse.
+      const pitch=cue==='warn'?620:cue==='alarm'?755:915;
+      const duration=(cue==='critical'?.16:.3)*k;
+      playTone('triangle',pitch,pitch*1.24,duration,.32,0);
+      playTone('sine',pitch*.51,pitch*.62,duration,.22,0);
+      playTone('sine',pitch*1.27,pitch*1.21,duration*.61,.19,duration*.29);
+    } else if (cue==='launch') {
+      playTone('triangle',950,1440,.78*k,.24,0);
+      foley('spray',.53,1.16*pace);
+      playNoise(.86*k,.27,'bandpass',240,2300,.03*k);
+      playTone('sine',48,208,.54*k,.35,0);
+    } else if (cue==='dive') {
+      playTone('triangle',1170,456,1.02*k,.23,0);
+      foley('depth',.56,1.09*pace);
+      playTone('sine',581,97,.74*k,.23,.02*k);
+    } else if (cue==='fall') {
+      playNoise(.65*k,.23,'highpass',2900,70,0);
+      playTone('triangle',1710,92,.65*k,.14,0);
+    } else if (cue==='blast') {
+      foley('burst',.82,.73*pace);
+      foley('depth',.72,.62*pace,.11*k);
+      playNoise(1.65*k,.43,'lowpass',2970,40,.05*k);
+      playTone('sine',110,28,2.35*k,.59,0);
+    } else if (cue==='surf') {
+      foley('spray',.42,.67*pace);
+      foley('depth',.46,.53*pace,.28*k);
+      playNoise(2.64*k,.29,'lowpass',1450,82,.04*k);
+      playTone('sine',52,29,2.62*k,.29,0);
+    } else {
+      foley('gust',.39,.65*pace);
+      playNoise(1.62*k,.28,'bandpass',460,47,0);
+      playTone('sine',1840,1345,1.48*k,.041,0);
+    }
+  }
+
   function stopBgm(keepAnthem=false) {
     guidedBeam();
     rotor(false);
@@ -1495,7 +1534,7 @@ window.IronGame = window.IronGame || {};
   }
 
   window.IronGame.Audio = {
-    overdrive, breach, identify, scroll,
+    overdrive, strike, breach, identify, scroll,
     critical() {
       if (!canPlay('critical',157)) return;
       playNoise(.053,.12,'highpass',1450,7200,0);

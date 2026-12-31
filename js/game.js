@@ -346,7 +346,7 @@ window.IronGame.Game=(function({Data:D,Progression:P,Combat:C,Director,Score,Abi
     set(dom.retry,s.continued?'START OVER':'RETRY');
     P.record(save,s);if(!s.practice)persist();
     if(s.newBest)A.rankUp(9);
-    sheet(s.practice?(s.victory?'DRILL CLEAR':'DRILL OVER'):s.newBest?'NEW RECORD':retired?'RUN ENDED':'GAME OVER',dom.stats);
+    sheet(s.defeat==='nuclear'?'NUCLEAR STRIKE':s.practice?(s.victory?'DRILL CLEAR':'DRILL OVER'):s.newBest?'NEW RECORD':retired?'RUN ENDED':'GAME OVER',dom.stats);
     const points=document.createElement('h3');
     points.textContent=fmt(s.score);
     const record=s.continued?'CONTINUE · Unranked':s.practice?'Unranked':s.difficulty.name+(s.place?'  #'+s.place:'');
@@ -361,7 +361,7 @@ window.IronGame.Game=(function({Data:D,Progression:P,Combat:C,Director,Score,Abi
   let tracked=null,trail=1,trailTime=0;
   function bossMeter(){
     const b=s.boss,box=dom.bossHp;
-    if(!b || b.dead || s.phase!=='boss'){
+    if(!b || b.dead || s.strike || s.phase!=='boss'){
       if(tracked){tracked=null;box.hidden=true;dom.wave.hidden=false;}
       return;
     }

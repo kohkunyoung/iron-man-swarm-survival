@@ -1753,6 +1753,7 @@ test('Developer mode plays the full ordered deck, including rage, rear ambush an
   assert.equal(stops.size,2*R.rounds.length);
   for(const [i,r] of R.rounds.entries()){
     const expected=[...C.patterns(D.BOSSES[r.id]),'rage'];
+    if(r.id==='usa_sub')expected.push('launch');
     if(r.id==='usa_af1')expected.push('wingLock','thunderRun','lastDirective');
     assert.deepEqual(seen[i],expected,r.id);
   }
@@ -2186,4 +2187,87 @@ test('K3 power loss slows the next charge and a broken pod only cancels pending 
   assert.equal(b.railCycle.offsets.length,3);
   T.hit(s,b.parts[3],1e6);
   assert.ok(s.wreck && !s.hazards.length);
+});
+
+test('Virginia starts at 60 after surfacing. Alarms accelerate and stop at launch',ctx=>{
+  const cues=[];
+  ctx.mock.method(IronGame.Audio,'strike',cue=>cues.push(cue));
+  const s=C.start(P.load({}),{practice:4,seed:911});
+  s.fire=s.player.safe=100;
+  C.advance(s,4.5);
+  assert.ok(!s.boss);
+  C.advance(s,.1);
+  const b=s.boss;
+  assert.equal(b.launch,60);
+  b.timer=100;
+  C.advance(s,49.95);
+  assert.deepEqual(cues,[]);
+  C.advance(s,.05);
+  assert.equal(b.launch,10);
+  assert.deepEqual(cues,['warn']);
+  s.mode='paused';C.advance(s,4);s.mode='playing';
+  assert.equal(cues.length,1);
+  C.advance(s,9.95);
+  assert.ok(!s.strike && b.launch>0);
+  C.advance(s,.05);
+  assert.ok(s.strike);
+  assert.deepEqual(cues,[...Array(5).fill('warn'),...Array(6).fill('alarm'),...Array(8).fill('critical'),'launch']);
+  const {score,elapsed}=s,x=s.player.x;
+  T.move(s,34,-12);
+  assert.equal(s.player.x,x);
+  assert.ok(!A.use(s,0) && !A.use(s,3));
+  s.mode='paused';C.advance(s,4);s.mode='playing';
+  assert.equal(s.strike.age,0);
+  C.advance(s,5.5);
+  assert.deepEqual(cues.slice(-5),['dive','fall','blast','surf','echo']);
+  assert.equal(s.mode,'playing');
+  C.advance(s,2.62);
+  assert.deepEqual([s.score,s.elapsed,s.mode,s.defeat,s.cleared,s.victory],[score,elapsed,'result','nuclear',0,false]);
+  assert.ok(!s.checkpointPending && !s.hitStop);
+});
+
+test('Virginia launch can be prevented until the deadline on every difficulty, even after a pause or stun',()=>{
+  for(const difficulty of Object.keys(D.DIFFICULTIES)){
+    const s=C.start(P.load({difficulty}),{seed:111});
+    R.configure(s,4);
+    const b=boss(s,'usa_sub');
+    s.player.safe=s.fire=b.timer=100;
+    s.pace=2;
+    C.advance(s,29);
+    assert.equal(b.launch,2);
+    s.stasis=.5;C.advance(s,.25);
+    assert.equal(b.launch,2);
+    s.sp=150;assert.ok(A.use(s,3));
+    C.advance(s,.25);assert.equal(b.launch,2);
+    const next=C.start(P.load({difficulty}),{seed:42});
+    R.configure(next,4);
+    const sub=boss(next,'usa_sub');
+    sub.launch=.025;sub.deck=['breach'];
+    C.salvo(next,sub);
+    assert.ok(!sub.cloak);
+    T.hit(next,sub.parts[3],1e7);T.hit(next,sub.parts[3],1e7);
+    C.advance(next,2);
+    assert.ok(!next.strike && next.cleared===1 && next.checkpointPending.after==='usa_sub');
+    assert.equal(next.waveSeed,'link_j20');
+  }
+  for(const r of R.rounds.filter(r=>r.id!=='usa_sub')){
+    assert.equal(boss(fresh(),r.id).launch,undefined);
+  }
+});
+
+test('Virginia DEV MODE launch is seekable and can be replayed or left mid-blast',()=>{
+  const s=C.start(P.load({}),{review:{stop:9,single:true,pace:1},seed:774});
+  C.advance(s,5);
+  const jump=i=>{s.mode='paused';assert.ok(C.seekAttack(s,i));s.mode='playing';};
+  assert.equal(s.boss.program[7],'launch');
+  jump(7);C.advance(s,.5);
+  assert.ok(s.boss.launch>9 && s.boss.launch<=10);
+  C.advance(s,13);
+  assert.ok(s.strike && s.strike.age>2.13);
+  jump(0);
+  assert.ok(!s.strike && s.boss.launch==null);
+  C.advance(s,.6);assert.equal(s.boss.attack,'tubes');
+  jump(7);C.advance(s,19);
+  assert.ok(s.mode==='result' && s.victory && !s.defeat && !s.strike && !s.falling);
+  assert.equal(s.kills,0);
 });

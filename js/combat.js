@@ -1081,9 +1081,10 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
     const boss=s.boss={def,mid,deck:[],barrel:0,x:W/2,y:-130,age:0,exposed:false,shed:0,timer:1.35,round:0,travel:0,queue:[],elapsed:0};
     if (def.country==='USA') boss.tempo=D.US_TEMPO[id==='usa_af1'?4:def.branch];
     Object.assign(boss,{rand:s.rand,supportKills:0,skims:0});
+    if(id==='usa_sub' && !s.review)boss.launch=D.VIRGINIA.limit;
     if(s.review){
       const deck=patterns(def);
-      boss.program=deck.concat('rage',id==='usa_af1'?directives:[]);
+      boss.program=deck.concat('rage',id==='usa_af1'?directives:id==='usa_sub'?['launch']:[]);
       boss.deck=boss.program.slice();
       boss.exposeAt=Math.ceil(deck.length/2);
     }
@@ -1546,7 +1547,13 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
     const [port,starboard,,core]=b.parts;
     const silos=[port,starboard].filter(p=>!p.dead);
     const bow=core;
-    if (move==='breach' ) { submerge(s,b);return; }
+    // The timed finisher is never shuffled into the ordinary attack deck.
+    if(move==='launch'){
+      b.launch=10;
+      A.strike('warn',s.pace);
+      return;
+    }
+    if (move==='breach' && !(b.launch<7)) { submerge(s,b);return; }
     if (move==='silos' && silos.length) {
       for (const [i,p] of silos.entries()) {
         const side=p===port?-1:1;
@@ -2275,7 +2282,7 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
     if(!s.review || s.mode!=='paused' || !old || old.dead || !Number.isInteger(index) ||
         index<0 || index>=old.program.length)return false;
     if(old.rear || old.turnCut)s.player.y=D.HEIGHT-118;
-    s.player.motion=null;
+    s.strike=null;s.player.motion=null;
     s.enemies=[];s.bullets=[];s.effects=[];s.surfaceMarks=[];s.vapor=[];s.notice=null;
     if(old.trio){
       s.retreat=false;
@@ -2291,7 +2298,7 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
   // Run each authored move once. Don't cut a dive, salvo or the Raptor's
   // reverse pass short. The final scripted hit uses the normal wreck path.
   function reviewBoss(s,b) {
-    if(b.railCycle || b.timer>0 || b.hold || b.ambush || b.cloak || b.run || b.queue.length || b.launches?.length)return;
+    if(b.launch!=null || b.railCycle || b.timer>0 || b.hold || b.ambush || b.cloak || b.run || b.queue.length || b.launches?.length)return;
     if(b.round>=b.exposeAt)b.exposed=true;
     if(b.deck.length){
       salvo(s,b);
@@ -2301,6 +2308,44 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
     b.exitAt??=b.elapsed+1.05;
     if(b.elapsed>=b.exitAt)T.hit(s,b.parts[3],b.parts[3].max);
   }
+  // The launch is a fictional US-only fail state. In review it is a
+  // seekable finale with exactly the same timeline and no loss of progress.
+  function startStrike(s,b) {
+    T.clear(s);
+    b.cloak=b.rage=null;b.shock=0;s.vapor=[];s.payout=null;
+    // Keep the impact in the playfield even if the pilot hugs an edge.
+    const px=s.player.x/D.WIDTH,py=s.player.y/D.HEIGHT;
+    s.strike={age:0,x:b.x/D.WIDTH,y:b.y/D.HEIGHT,
+      impactX:.5+(px-.5)*.52,impactY:T.clamp(py-.21,.30,.68)};
+    s.player.safe=s.player.shield=s.player.entry=0;
+    s.skills=[]; s.mirror=s.lightLock=s.player.lastSeen=null; s.ultimateTime=0; s.hitStop=null;
+    s.player.descent=0;
+    s.ray=null;s.shots=[];s.effects=[];s.notice=null;
+    s.enemies=[];s.items=[];
+    A.strike('launch',s.pace);
+  }
+  function strike(s,dt) {
+    const k=s.strike, old=k.age;
+    k.age+=dt;
+    const step=D.seaTime(k.age)-D.seaTime(old);
+    s.time+=step;s.scroll+=step*s.map.speed*.18;
+    for (const [t,sound] of [[.56,'dive'],[1.43,'fall'],[D.VIRGINIA.impact,'blast'],[3.32,'surf'],[5.36,'echo']]) {
+      if (old<t && k.age>=t) A.strike(sound,s.pace);
+    }
+    if (k.age<D.VIRGINIA.end) return;
+    if (!s.review) {
+      s.victory=false;s.defeat='nuclear';s.mode='result';
+      return;
+    }
+
+    // Finish the demonstration without awarding a kill or producing a second wreck.
+    s.strike=s.boss=null;
+    s.cleared++; // In review this counts completed demonstrations only.
+    s.player.safe=2;s.player.entry=.45;
+    A.setBgmIntensity('normal');
+    s.phase='salvage';s.clock=1.08;
+    flow(s,0);
+  }
   function bossMotion(s,dt) {
     const b=s.boss;
     if (b.dead) return;
@@ -2309,6 +2354,21 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
     b.shock=Math.max(0,(b.shock||0)-dt);
     if (b.rage && b.elapsed>=b.rage.end) b.rage=null;
     if (b.tempo && b.exposed) b.overheatAt??=b.elapsed;
+    if (b.launch!=null && !s.hitStop?.terminal && !s.ultimateTime) {
+      const before=b.launch;
+      // Snap away accumulated frame error so the HUD and alarm switch at exactly 10 s.
+      const remaining=Math.max(0,b.launch-dt);
+      const quarter=Math.round(remaining*4)/4;
+      b.launch=Math.abs(remaining-quarter)<1e-8?quarter:remaining;
+      if (b.launch<1e-8) {startStrike(s,b);return;}
+      // Cross thresholds on the same simulation clock as launch. Never queue future beeps.
+      if (b.launch<=10) {
+        const rate=b.launch<=2?4:b.launch<=5?2:1;
+        if (Math.ceil(before*rate)!==Math.ceil(b.launch*rate))
+          A.strike(rate===1?'warn':rate===2?'alarm':'critical',s.pace);
+      }
+    }
+    for (const p of b.parts) p.flash=Math.max(0,p.flash-dt);
     for (const p of b.parts) p.flash=Math.max(0,p.flash-dt);
     if (b.def.railgun) K3.move(b,s,dt);
     if (b.def.world) field.update(s,b,dt);
@@ -2373,7 +2433,7 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
       const due=phaseChange || b.elapsed>=(b.nextRage??(b.mid?9:12));
       const order=b.def.id==='usa_af1' && commandOrder(b);
       if (order) b.deck.unshift(order);
-      else if (due  &&
+      else if (due && !(b.launch<7) &&
           (((b.tempo || b.def.railgun) && phaseChange && b.attack!=='rage') || b.sinceRage>=(phaseChange?2:b.exposed?3:4)))
         b.deck.unshift('rage');
       salvo(s,b);
@@ -2426,6 +2486,7 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
     }
   }
   function update(s,dt,input) {
+    if (s.strike) {strike(s,dt);return;}
     // Resolve the last fall against a frozen battlefield. A projectile
     // already in flight cannot grant a posthumous extend or record.
     if(s.hitStop?.terminal) {
@@ -2575,7 +2636,7 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
         if (s.boss) bossMotion(s,step);
         // Track both live lenses after their motion, ahead of collision.
         if (s.space) updateHazards(s,step);
-        if(s.boss?.turnCut)return;
+        if(s.strike || s.boss?.turnCut)return;
       }
       if(!s.review){
         Skills.update(s,dt);

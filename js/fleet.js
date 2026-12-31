@@ -194,6 +194,7 @@
     usa_f47:'Concept · Drone control',usa_af1:'VC-25A · F-16 / F-22 cover'
   };
   const calls={
+    usa_sub:{launch:'Nuclear launch'},
     kor_k3:{railShot:'Railgun',bracketFire:'Walking salvo',crossLock:'Cross lock',
       splitDart:'Airburst dart',doubleTap:'Double tap',outrider:'Flank barrage',rage:'Capacitor overload'},
     usa_af1:{rage:'Escort surge'},usa_raider:{pincer:'Cross drop',curtain:'Rolling release'},

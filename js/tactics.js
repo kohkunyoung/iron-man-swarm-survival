@@ -35,7 +35,7 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A, Score}) {
   }
   function move(s, dx, dy) {
     const p = s.player;
-    if (s.mode !== 'playing' || s.boss?.turnCut || s.falling?.rear || returning(s) || charging(s) || s.hitStop?.terminal || s.phase==='flyby' || s.wreck?.age<.10) return;
+    if (s.mode !== 'playing' || s.strike || s.boss?.turnCut || s.falling?.rear || returning(s) || charging(s) || s.hitStop?.terminal || s.phase==='flyby' || s.wreck?.age<.10) return;
     const x=clamp(p.x+dx,12,D.WIDTH-12);
     const y=clamp(p.y+(D.reversed(s)?-dy:dy),24,D.HEIGHT-23);
     turnTrail(s,p,x-p.x,y-p.y);
@@ -174,7 +174,7 @@ window.IronGame.Tactics = (function ({Data:D, Audio:A, Score}) {
   function damagePlayer(s) {
     if(s.review)return;
     const p = s.player;
-    if (!['wave','boss'].includes(s.phase) || s.boss?.dead || s.boss?.turnCut || s.mirror || returning(s) || s.stasis>0 || s.hitStop?.terminal || s.mode !== 'playing' || p.safe>0) return;
+    if (s.strike || !['wave','boss'].includes(s.phase) || s.boss?.dead || s.boss?.turnCut || s.mirror || returning(s) || s.stasis>0 || s.hitStop?.terminal || s.mode !== 'playing' || p.safe>0) return;
     s.lives=Math.max(0,s.lives-1);
     Score.reset(s);
     s.skills=s.skills.filter(c=>!s.suit.tech && (c.id!=='lance' || c.released));

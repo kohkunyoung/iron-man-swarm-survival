@@ -1485,7 +1485,7 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
       const a=s.boss.elapsed-s.boss.rage.at;
       const t=Math.min(1,a*7,(1.17-a)*4);
       if (t>0) {
-        const y=s.boss.run && s.player.y<100?H-64:23;
+        const y=s.boss.run && s.player.y<100?H-64:s.boss.launch!=null && s.player.y>=90?68:23;
         g.save();g.globalAlpha=t;
         const stripe=g.createLinearGradient(0,0,W,0);
         for(const [i,c] of [[0,'#71002900'],[.31,'#890329d4'],[.5,'#38051df7'],[.69,'#890329d4'],[1,'#71002900']])stripe.addColorStop(i,c);
@@ -1495,6 +1495,30 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
         text((order?'ORDER  /  ':'RAGE  /  ')+move.toUpperCase(),cx,y,19,'#ffdf9e');
         g.restore();
       }
+    }
+    if (s.boss?.launch!=null && !s.boss.dead) {
+      const n=Math.ceil(s.boss.launch), urgent=n<=10;
+      g.save();
+      const y=s.player.y<90?H-48:24;
+      g.translate(cx,y);
+      const tone=urgent?'#ff3962':'#ffd769';
+      g.fillStyle='#060d20df';g.strokeStyle=tone;g.lineWidth=2;
+      g.beginPath();g.moveTo(-119,-16);g.lineTo(119,-16);g.lineTo(105,15);g.lineTo(-105,15);
+      g.closePath();g.fill();g.stroke();
+      for (const k of [-1,1]) for(let i=0;i<3;i++) {
+        const x=k*(122+9*i);
+        line(x,10,x+10*k,-11,5,tone);
+      }
+      text('NUCLEAR LAUNCH',-37,0,14,'#ffedd7');
+      if (urgent) {
+        for (let j=0;j<10;j++) rect(-100+20*j,18,18,4,j<n?tone:'#201a28');
+      }
+      text(D.clock(n),66,0,22,urgent?'#ff715f':tone);
+      if (urgent && !s.reduced) {
+        g.globalAlpha=.12+.29*(s.boss.launch%1)**3;
+        g.strokeStyle='#ff2546';g.lineWidth=12;g.strokeRect(-cx,-y,W,H);
+      }
+      g.restore();
     }
     if (s.notice && !(s.ultimateTime && s.cutIns)) text(s.notice.text,cx,H-21,15,s.notice.color);
   }
@@ -1650,6 +1674,31 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
       const k=5*Math.exp(-9*Math.abs(s.clock-sink.burst))+2*Math.exp(-14*s.clock);
       g.save();g.translate(k*(sin(88*s.clock)-1),k*(cos(69*s.clock)-1));
       g.scale(1+2*k/W,1+2*k/H);
+    }
+    if (s.strike) {
+      g.save();US.strikeCamera(g,s);
+      Stages.draw(g,s);
+      US.whiteout(g,s,player);g.restore();
+      const t=s.strike.age;
+      g.save();
+      if (t<1.43) {
+        g.globalAlpha=Math.min(1,t*9,(1.43-t)*4);
+        const y=H*(s.player.y>H*.78?.65:.87);
+        rect(0,y-20,W,40,'#100f18cf');
+        for (const side of [-1,1]) {
+          rect(0,y+side*20,W,2,'#ff6534');
+          for (let j=0;j<4;j++) {
+            const x=W/2+side*(142+j*11);
+            line(x,y-13,x-8*side,y+13,5,'#ff9a2e');
+          }
+        }
+        text('MISSILE AWAY',W/2,y,23,'#fff4d8');
+      } else if (t>D.VIRGINIA.caption && s.mode!=='result') {
+        g.globalAlpha=Math.min(1,(t-D.VIRGINIA.caption)*3,(D.VIRGINIA.end-t)*5);
+        text(s.review?'SIMULATION END':'SIGNAL LOST',W/2,H*.52,32,'#fff2c7');
+      }
+      g.restore();
+      return;
     }
     const shake=s.boss?.shock && !s.reduced;
     if (shake) {

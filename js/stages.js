@@ -45,7 +45,7 @@ window.IronGame.Stages = (function () {
     doraemonReaction: 'art/roster/doraemon-reaction.webp',
     rush:'art/roster/rush.webp',
     tricks:'art/roster/techniques.webp',
-    sorcery:'art/sorcery.webp', pilots:'art/pilots.webp',  heavyFX:'art/heavy-effects.webp',
+    sorcery:'art/sorcery.webp', pilots:'art/pilots.webp', whiteout:'art/whiteout.webp', heavyFX:'art/heavy-effects.webp',
     sheet_aces:'art/world/aces.webp',
     foam:'art/world/foam.webp',
     flags:'art/world/flags.webp',
@@ -172,7 +172,7 @@ window.IronGame.Stages = (function () {
   ];
   const usAssets=[
     ['usa_units','usa_stryker','usa_bradley','usa_af1','usa_raptor'],
-    ['outlet','usa_ocean','link_sub','link_corvette','link_lander','n3','n5','n12','usa_burke','usa_hornet','usa_units','usa_deck'],
+    ['whiteout','outlet','usa_ocean','link_sub','link_corvette','link_lander','n3','n5','n12','usa_burke','usa_hornet','usa_units','usa_deck'],
     ['usa_units','usa_raptor','usa_valkyrie','usa_f117','usa_bomb','usa_impact','usa_blackbird','usa_nighthawk'],
     ['usa_units','usa_raptor','usa_valkyrie','usa_f47_escort','usa_af1','usa_clouds','usa_hatch','usa_blue_angel']
   ];
@@ -248,7 +248,7 @@ window.IronGame.Stages = (function () {
     const sector=map.sectors[index];
     const keys=new Set([chart,'ordnance',suit+'Flight','combat','blast','flare','wings','techniques','sunburst','yasakani']);
     if(index===0)keys.add('kor_k3');
-    if(index===1)for(const key of ['usa_ocean','outlet','foam','link_sub','link_corvette','link_lander'])keys.add(key);
+    if(index===1)for(const key of ['whiteout','usa_ocean','outlet','foam','link_sub','link_corvette','link_lander'])keys.add(key);
     if(index===2)keys.add('usa_estuary');
     if(index===3)for(const key of ['usa_orbit','usa_zone03','usa_dawn','usa_sky','usa_terminator'])keys.add(key);
     if(first==='trident')for(const key of ['tridentFrame','felon','link_j20','usa_raptor'])keys.add(key);
@@ -535,7 +535,8 @@ window.IronGame.Stages = (function () {
     const ocean=surface('usa_ocean'), exit=hull('outlet');
     if (!ocean || !exit) { tileMap(g,harbor,w,h,state.scroll);return; }
     const elapsed=(state.scroll-state.harborStart)/state.map.speed;
-    const y=Math.round(h*(-1.65+elapsed*.165));
+    const follow=state.strike?window.IronGame.Data.seaFollow(state.strike):0;
+    const y=Math.round(h*(-1.65+elapsed*.165))+follow;
     tileMap(g,ocean,w,h,y);
     if (y<h*.62) g.drawImage(channel(harbor,exit,w,h),0,y);
     else route=null;

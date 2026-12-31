@@ -67,6 +67,19 @@ window.IronGame.Data = (function () {
   };
   const FLEETS=[], BOSSES={};
   return {
+    // Integrate the time ramp analytically so pause, speed changes and replay
+    // all advance the sea, pressure front and pilot by exactly the same amount.
+    VIRGINIA:{limit:60,impact:2.13,end:8.1,caption:7.05},
+    seaTime(age) {
+      const t=age-this.VIRGINIA.impact;
+      if(t<=0) return t;
+      const start=Math.min(t,.1), release=Math.max(0,t-2.6), ramp=Math.min(1.4,release);
+      return .16*t+.84*(start-5*start*start+ramp*ramp/2.8+release-ramp);
+    },
+    seaFollow(k) {
+      const t=Math.min(1,Math.max(0,this.seaTime(k.age)/1.36));
+      return Math.max(0,.70-k.impactY)*this.HEIGHT*t*t*(3-2*t);
+    },
     FLYBY_DURATION:7.2, BREAK_TIME:1.02,
     // Combat multipliers, applied exactly once to freshly emitted
     // hostile rounds and the pause between attacks, never the whole clock.
@@ -97,7 +110,7 @@ window.IronGame.Data = (function () {
       const y=Math.max(r+40,Math.min(this.HEIGHT-r-12,a.v*this.HEIGHT));
       return {x,y,r};
     },
-    META: {title: 'ROSTER RIFT', version: '12.3.0'}, CONFIG: {saveKey:'ironman_swarm_save_v1'},
+    META: {title: 'ROSTER RIFT', version: '12.3.1'}, CONFIG: {saveKey:'ironman_swarm_save_v1'},
     AUDIO: {master: .80, music: .84, sfx: .82},
     BASE_WIDTH: 420, BASE_HEIGHT: 740, WIDTH: 420, HEIGHT: 740, CORE: 5.5, GRAZE: 24, TRACKING: 1.15,
     MAYA_FINISH:{burst:.91,end:2.4},
