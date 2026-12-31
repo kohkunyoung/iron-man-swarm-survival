@@ -1,6 +1,6 @@
 # 인수인계 · 로스터 리프트
 
-## 현재 최신 상태 · v12.2.0 Endless Flight
+## 현재 최신 상태 · v12.2.1 Endless Flight
 
 **[Codex]** 기준 커밋 a358289 이후 사용자가 스토리 감상과 작전 선택을 없애고 한 판의 전투와 최고 기록에 집중하도록 요청했다. START는 키자루로 곧바로 출격한다. 18번째 보스를 격파하면 장비·잔기·점수를 이월해 같은 맵에서 다음 바퀴를 시작한다. BOSS DRILL은 보스전을 선택하는 훈련이다. 16번에서는 세 기체를 먼저 상대한다. 기존 캐릭터와 예비 기체 자료는 보존한다. 과거 캠페인의 경로와 검사는 복원하지 않는다. 이전 인계는 `git show a358289:HANDOFF.md`에서 볼 수 있다.
 
@@ -9,6 +9,8 @@
 보스 격파 후 선택한 난이도에서 CONTINUE로 다음 편대를 시작할 수 있다. 아파치 구조물과 잔해는 지형의 날씨와 명암 보정을 공유한다. 해상 3·4번 전투에는 마야의 침몰과 버지니아의 수중 접근 장면이 있다. 보스가 등장하면 상단 체력계가 진행계 자리를 사용한다. 편대와 공격은 Director와 Combat, Flights, Orbital에서 출격 시드에 따라 결정한다.
 
 ## 최근 인계 로그
+
+- **[Codex] v12.2.1 아파치 연속 점사**. Combat의 longbow 목록 네 번째 항목 m230은 기존 chain 횡사격과 별개다. b.chin.bursts일 때만 trainChin(s,b,dt)에서 두 표적을 차례로 잡고 발사 큐의 core를 통해 사격한다. 시각 효과는 USScenes와 Ordnance에서만 그린다. DEV MODE는 기존 헬파이어 다음에 표시한다. DOM, 저장, 스크립트 순서는 그대로다.
 
 - **[Codex] v12.2.0 기종별 무장**. BOSS DRILL에 #armament를 추가했다. Data.EQUIPMENT는 실전 18종의 영문 설명이며 개발자 모드도 Data.attackName을 쓴다. Combat의 ramSalvo, seaSparrow, crossWake는 기존 포드 레이저·갑판 순항미사일·어뢰 기뢰 패턴을 대체한다. Onslaught.create에 fordMissiles를 전달한다. 전용기는 Combat.commandSalvo에서 guard가 있는 호위기를 호출하며 사격은 guardPass만 맡는다. 기존 합체·체크포인트·저장 키와 스크립트 순서는 유지했다. 장비 추가 시 GDD의 공개 사양과 창작 설정 구분을 따른다.
 

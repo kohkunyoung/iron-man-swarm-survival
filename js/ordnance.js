@@ -62,12 +62,36 @@ window.IronGame.Ordnance=(function({Stages}){
   function tracer(g,b){
     const speed=Math.hypot(b.vx,b.vy);
     if(speed<20||!prepare())return;
+    if(b.kind==='m230'){
+      // Tracer streaks are decorative. The red pellet remains the hit marker.
+      const len=Math.min(b.tracer?28:13,speed*.071);
+      g.save();g.translate(b.x,b.y);g.rotate(Math.atan2(-b.vx,b.vy));
+      g.drawImage(stamp.tail,-3,-len-3,6,len);
+      if(b.tracer){
+        g.fillStyle='#ffb254';g.fillRect(-1,-len+2,2,len-5);
+        g.fillStyle='#fff1b6';g.fillRect(-.6,-len*.62,1.2,len*.62-3);
+      }
+      g.restore();
+      return;
+    }
     const len=Math.min(29,speed*.073);
     g.save();g.translate(b.x,b.y);g.rotate(Math.atan2(-b.vx,b.vy));
     g.drawImage(stamp.tail,-4,-len-3,8,len);g.restore();
   }
   function pellet(g,b){
     if(!prepare())return marker(g,b.x,b.y,b.r);
+    if(b.kind==='m230'){
+      g.save();g.translate(b.x,b.y);g.rotate(Math.atan2(-b.vx,b.vy));
+      // Compress the painted halo across the bore. Keep the lethal centre at (0,0).
+      g.drawImage(stamp.shot,-8,-12,16,22);
+      g.beginPath();g.ellipse(0,-1,4.9,7,0,0,Math.PI*2);
+      g.strokeStyle='#390d1d';g.lineWidth=2;g.stroke();
+      g.fillStyle='#ff103f';g.fill();
+      g.beginPath();g.ellipse(0,0,2.45,4.2,0,0,Math.PI*2);
+      g.fillStyle='#fffce9';g.fill();
+      g.restore();
+      return;
+    }
     g.drawImage(stamp.shot,Math.round(b.x)-12,Math.round(b.y)-12);
   }
   // Draw the actual airframe over friendly flashes. Bomb casings already have

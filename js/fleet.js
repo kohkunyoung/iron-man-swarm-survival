@@ -125,7 +125,7 @@
     flanks:'Roof guns',salvoArc:'Ranging shells',canister:'Muzzle spread',
     seaSparrow:'Sea Sparrow',ciws:'Phalanx fire',overwatch:'Combat air patrol',
     pods:'Glide pair',carpetRun:'Bomb train',scatter:'Fragmentation',twist:'Helical volley',
-    tubes:'Bow torpedoes',silos:'Vertical launch',rockets:'Rocket pods',chain:'Chain gun',scissors:'Crossfire',
+    tubes:'Bow torpedoes',silos:'Vertical launch',rockets:'Rocket pods',chain:'Gun sweep',m230:'M230 bursts',scissors:'Crossfire',
     hellfire:'Hellfire',cannon:'Main gun',triple:'Triple traverse',shrapnel:'Canister shot',ramSalvo:'RAM salvo',
     catapult:'Deck launch',broadside:'Broadside',ghost:'Stealth run',pincer:'Pincer',curtain:'Wing barrage',
     split:'Split beams',pulse:'Pulse rings',meteor:'Meteor salvo',scramble:'Flight scramble'

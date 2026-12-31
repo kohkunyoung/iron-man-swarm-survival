@@ -2143,8 +2143,21 @@ window.IronGame.USScenes=(function({Data:D,Stages,Entrance,Ordnance}) {
           for (const d of [-1,1]) ray(g,42,0,33,d*5,2.2,'#ffdae0');
           g.restore();
         }
-        heat(g,gun.x,gun.y,18,.58*lead);
-        muzzle(g,gun.x,gun.y,a,29,gun.kick,s.reduced);
+        if (sight.bursts) {
+          const t=b.elapsed-sight.start, decay=sat(1-(b.elapsed-sight.stop)/.16);
+          const smoke=!s.reduced && Stages.hull('usa_wear');
+          if (smoke && t>0) {
+            g.save();g.translate(gun.x,gun.y);
+            soot(g,smoke,13,winds.rotor,b.elapsed,3,.27*sat(t*6)*decay);
+            g.restore();
+          }
+          // Keep the barrel hot between reports, but extinguish each flash.
+          heat(g,gun.x,gun.y,21,.47*lead*decay);
+          muzzle(g,gun.x,gun.y,a,33,Math.max(0,gun.kick*2.1-1.1),s.reduced);
+        } else {
+          heat(g,gun.x,gun.y,18,.58*lead);
+          muzzle(g,gun.x,gun.y,a,29,gun.kick,s.reduced);
+        }
       }
     }
     if (id==='usa_sub') {

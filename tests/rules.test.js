@@ -2057,3 +2057,61 @@ test('F-117은 한 항과에 두 발 이하로 제한하고 무장창을 잃으�
   T.hit(s,b.parts[1],1e8);
   assert.equal(s.hazards.length,0);
 });
+
+test('M230 두 점사 사이에서만 재조준하고 총구 방향과 발사음이 실제 발사에 맞는다',ctx=>{
+  const s=fresh(),b=boss(s,'usa_apache'),sounds=[];
+  ctx.mock.method(IronGame.Audio,'signature',kind=>sounds.push(kind));
+  s.fire=s.player.safe=12;
+  s.player.x=105;s.player.y=D.HEIGHT-110;
+  b.deck=['m230'];C.salvo(s,b);
+  assert.equal(D.attackName(b.def,'m230'),'M230 bursts');
+  assert.ok(C.patterns(b.def).includes('chain'));
+  const shots=[],seen=new Set();
+  for(let frame=0;frame<372;frame++){
+    if(frame===91)s.player.x=D.WIDTH-65;
+    if(frame===246)s.player.x=42;
+    C.advance(s,1/120);
+    for(const t of s.bullets){
+      if(seen.has(t))continue;
+      seen.add(t);
+      assert.equal(t.kind,'m230');
+      assert.ok(T.cuttable(t) && !t.steer);
+      const gun=C.chainGun(b),angle=Math.atan2(t.vx,t.vy);
+      assert.ok(Math.abs(gun.turn-angle)<1e-6);
+      // Incoming already advanced one tick. The pose at emission predates recoil.
+      const length=b.height*.085;
+      assert.ok(Math.abs(t.x-t.vx/120-b.x-length*Math.sin(angle))<1e-5);
+      assert.ok(Math.abs(t.y-t.vy/120-gun.pivot-length*Math.cos(angle))<1e-5);
+      shots.push({at:b.elapsed,mark:b.chin.x,tracer:t.tracer});
+    }
+  }
+  assert.equal(shots.length,20);
+  assert.ok(shots[0].at>=.54 && shots[9].at-shots[8].at>.55);
+  shots.forEach(({at,mark,tracer},i)=>{
+    assert.equal(mark,i<9?105:D.WIDTH-65);
+    assert.equal(tracer,(i<9?i:i-9)%3===0);
+    if(i && i!==9)assert.ok(Math.abs(at-shots[i-1].at-.096)<.009);
+  });
+  assert.equal(sounds.filter(x=>x==='m230').length,20);
+  assert.equal(sounds.filter(x=>x==='feed').length,2);
+  assert.equal(sounds.filter(x=>x==='gunTail').length,2);
+  assert.equal(b.chin,null);
+});
+
+test('M230 장갑 파손 후 12+13발, 날개와 독립, 일시정지와 전탄 소거 시 대기열 처리',()=>{
+  const s=fresh(),b=boss(s,'usa_apache');
+  s.fire=s.player.safe=10;
+  T.hit(s,b.parts[0],1e7);T.hit(s,b.parts[1],1e7);
+  b.exposed=true;b.deck=['m230'];C.salvo(s,b);
+  assert.equal(b.queue.length,25);
+  assert.ok(b.queue.every(q=>q.part===b.parts[3]));
+  C.advance(s,1.8);
+  assert.equal(b.queue.length,13);
+  const t=b.elapsed;
+  s.mode='paused';C.advance(s,1);assert.equal(b.elapsed,t);
+  s.mode='playing';C.advance(s,.56);
+  assert.ok(b.queue.length>0 && b.queue.length<13);
+  T.clear(s);C.advance(s,.81);
+  assert.equal(b.chin,null);
+  assert.equal(b.queue.length+s.bullets.length,0);
+});

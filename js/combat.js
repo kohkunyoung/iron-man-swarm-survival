@@ -1407,7 +1407,7 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
   // Draw once from a shuffled bag per boss. No repeats across bag boundaries.
   const repertoires={
     virginia:['tubes','silos','breach'],
-    longbow:['rockets','chain','hellfire'],
+    longbow:['rockets','chain','hellfire','m230'],
     cannon:['cannon','triple','shrapnel','flanks','salvoArc','canister'],
     emals:['relay','scissors','scramble','lattice','stagger','gunline'],
     carrier:['ramSalvo','catapult','broadside','seaSparrow','ciws','overwatch'],
@@ -1434,6 +1434,14 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
         const j=Math.floor(b.rand()*(i+1));
         [b.deck[i],b.deck[j]]=[b.deck[j],b.deck[i]];
       }
+      // Give the opening helicopter time to demonstrate the gun before its armor breaks.
+      if (b.def.id==='usa_apache' && !b.attack) {
+        const i=b.deck.indexOf('m230');
+        if (i>1) {
+          const slot=i%2;
+          [b.deck[slot],b.deck[i]]=[b.deck[i],b.deck[slot]];
+        }
+      }
       if (b.deck[0]===b.attack) [b.deck[0],b.deck[1]]=[b.deck[1],b.deck[0]];
     }
   }
@@ -1450,9 +1458,29 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
     const length=b.height*.085-3*kick;
     return {x:b.x+length*Math.sin(turn),y:pivot+length*Math.cos(turn),pivot,turn,kick,length};
   }
-  function trainChin(b,dt) {
+  // The sight cue is a point in the scrolling playfield. The turret compensates
+  // for the helicopter's lateral drift, but cannot follow a dodge after lock.
+  function spotChin(s,b,pass) {
+    const mark=T.sight(s);
+    pass.x=mark.x;
+    pass.y=Math.max(mark.y,chainGun(b).pivot+58);
+    A.signature('feed');
+  }
+  function trainChin(s,b,dt) {
     const sweep=b.chin;
-    if (sweep && (!b.queue.length || b.elapsed>sweep.end+.07)) b.chin=null;
+    if (sweep && (sweep.bursts ? b.elapsed>sweep.end+.18 : !b.queue.length || b.elapsed>sweep.end+.07)) b.chin=null;
+    if (b.chin?.bursts) {
+      if (sweep.next && b.elapsed>=sweep.next.acquire) {
+        Object.assign(sweep,sweep.next,{next:null});
+        spotChin(s,b,sweep);
+      }
+      const gun=chainGun(b), t=b.elapsed-sweep.start;
+      const angle=Math.atan2(sweep.x-b.x,Math.max(40,sweep.y-gun.pivot));
+      const vibration=t<0?0:.009*Math.sin(43*t)+.005*Math.sin(81*t);
+      const target=T.clamp(angle+vibration,-1.12,1.12);
+      b.chinTurn=gun.turn+T.clamp(target-gun.turn,-4.9*dt,4.9*dt);
+      return;
+    }
     const aim=b.chin?T.clamp((b.elapsed-sweep.start)/(sweep.end-sweep.start),0,1):0;
     const progress=b.chin?.reverse?1-Math.abs(2*aim-1):aim;
     const target=b.chin?sweep.bearing+sweep.sign*(progress-.5)*sweep.arc:0;
@@ -1462,7 +1490,29 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
   function apache(s,b,move) {
     const [left,right]=b.parts,chin=chainGun(b);
     const pods=[left,right].filter(p=>!p.dead);
-    if (move==='hellfire' && pods.length) {
+    if (move==='m230') {
+      // Roughly ten rounds per second. The second group gets a fresh sighting.
+      const step=.096, first=b.exposed?12:9, second=b.exposed?13:11;
+      const lead=.55, stop=lead+(first-1)*step, resume=stop+.58;
+      const end=resume+(second-1)*step;
+      b.chin={bursts:true,start:b.elapsed+lead,stop:b.elapsed+stop,end:b.elapsed+end,
+        next:{acquire:b.elapsed+stop+.08,start:b.elapsed+resume,stop:b.elapsed+end}};
+      spotChin(s,b,b.chin);
+      for (const [delay,count] of [[lead,first],[resume,second]]) {
+        burst(b,b.parts[3],count,step,j=>{
+          const gun=chainGun(b);
+          const shot=fire(s,gun,Math.PI/2-gun.turn,364,'m230');
+          shot.tracer=j%3===0;
+          b.chinShot=b.elapsed;
+          A.signature('m230',false,true);
+          if(j===count-1) {
+            A.signature('gunTail');
+            b.timer=Math.max(b.timer,.54);
+          }
+        },delay);
+      }
+      b.timer=end+.62;
+    } else if (move==='hellfire' && pods.length) {
       // Only live launch rails participate. Losing one during lock also
       // cancels its shot, while missiles already in flight continue.
       pods.forEach((pod,i)=>payload(s,'hellfire',pod,.82+i*.42));
@@ -2299,7 +2349,7 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
     flights.tick(s,b,dt);
     if (b.run) heavy.interceptClock(s,b,dt);
     if (b.def.id==='usa_abrams') trainFlanks(s,b,dt);
-    if (b.def.id==='usa_apache') trainChin(b,dt);
+    if (b.def.id==='usa_apache') trainChin(s,b,dt);
     if (b.def.id==='usa_ford') trainFord(s,b,dt);
     if (b.def.country==='USA') field.flush(s,b,dt);
     if (b.def.pattern==='emals') launchDeck(s,b,dt);

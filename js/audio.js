@@ -1121,6 +1121,17 @@ window.IronGame = window.IronGame || {};
         foley('plate',.14,1.42);
         playNoise(.27,.075,'bandpass',270,1550,.02);
         break;
+      case 'm230':
+        // Fire from the simulation clock. No scheduled loop can outlive a cancelled burst.
+        playNoise(.044,.145,'bandpass',4700,780,0);
+        playTone('sine',138,48,.117,.174,0);
+        playNoise(.121,.105,'lowpass',1050,135,.008);
+        playNoise(.025,.061,'bandpass',2400,5300,.049);
+        break;
+      case 'gunTail':
+        playNoise(.35,.069,'bandpass',425,112,.046);
+        foley('plate',.06,1.65,.074);
+        break;
       case 'chain':
         for (let i=0;i<(single?1:6);i++) {
           playNoise(.066,.17,'bandpass',3900,350,.054*i);
