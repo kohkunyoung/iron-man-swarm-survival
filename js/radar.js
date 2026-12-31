@@ -39,6 +39,7 @@ window.IronGame.Radar=(function({Data:D,Audio:A}){
       if(t.echoes>=grade(t)){
         t.lockUntil=s.elapsed+dwell[grade(t)];
         t.echoUntil=0;acquired=true;
+        if(t.dragon)window.IronGame.Dragon.resolve(s,t);
       }
     }
     A.signature(acquired?'radarLock':'radarPing');
@@ -66,6 +67,7 @@ window.IronGame.Radar=(function({Data:D,Audio:A}){
     }
     g.globalAlpha=1;
     for(const t of list){
+      if(t.dragon?.ghost && t.dragon.found==null && !t.dragon.closed)continue;
       const locked=canHit(s,t), n=grade(t), boss=t===s.boss, big=boss||t.part==='ace';
       const w=boss?Math.min(112,t.width*.45):big?45:20,h=boss?Math.min(94,t.height*.42):big?37:19;
       const c=locked?'#71fff0':'#ffc362';

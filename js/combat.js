@@ -474,7 +474,7 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
     // Keep the full telegraph on the Raider's optional shelter challenge.
     if((!s.cutIns || s.loop>1) && id!=='usa_raider') {
       // Compress continuous entries without skipping their opening pose.
-      if(id==='usa_sub' || id==='usa_blackbird')s.entryRate=1.85;
+      if(id==='usa_sub' || id==='usa_blackbird' || id==='link_j20')s.entryRate=1.85;
       else {
         s.entryRate=1.4;
         // Join the F-47 at its braking pass, never the Raider's bomb run.
@@ -528,6 +528,8 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
       s.shots=[];s.boss=s.ray=s.notice=null;
       for(const e of s.enemies)if(!e.dead && !e.breakOff)T.effect(s,'burst',e.x,e.y,'#ffc04e',30,.35);
       s.enemies=s.enemies.filter(e=>e.breakOff);T.clear(s);
+    } else if(s.phase==='down' && s.falling.def.id==='link_j20' && s.clock>=.91 && s.clock-dt<.91){
+      A.signature('dragonSplash');
     } else if((s.phase==='down' && s.clock>=(s.falling.def.sinking?.end??1.48) && (!s.falling.rear || s.falling.returnAge>=.68)
         || s.phase==='salvage' && !s.wreck && s.clock>=1.08)
         && !s.ultimateTime && !T.returning(s) && !s.mirror) {
@@ -1471,6 +1473,10 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
           [b.deck[slot],b.deck[i]]=[b.deck[i],b.deck[slot]];
         }
       }
+      if (b.def.id==='link_j20' && !b.attack) {
+        const i=b.deck.indexOf('veil');
+        [b.deck[0],b.deck[i]]=[b.deck[i],b.deck[0]];
+      }
       if (b.def.railgun && !b.siegeMode && !b.attack) {
         const i=b.deck.indexOf('railShot');
         [b.deck[0],b.deck[i]]=[b.deck[i],b.deck[0]];
@@ -2249,6 +2255,15 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
     b.deck=b.deck.filter(move=>move!=='rage');
   }
   function salvo(s,b) {
+    if(b.def.id==='link_j20'){
+      const move=nextAttack(b);
+      b.round++;
+      if(move==='rage'){
+        b.ragedExposed=b.exposed;b.sinceRage=0;b.nextRage=b.elapsed+13;
+      }else b.sinceRage=(b.sinceRage||0)+1;
+      window.IronGame.Dragon.launch(s,b,move,payload);
+      return;
+    }
     if(b.def.railgun) {
       const move=nextAttack(b);
       b.round++;
@@ -2328,7 +2343,7 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
   // Run each authored move once. Don't cut a dive, salvo or the Raptor's
   // reverse pass short. The final scripted hit uses the normal wreck path.
   function reviewBoss(s,b) {
-    if(b.launch!=null || b.railCycle || b.timer>0 || b.hold || b.ambush || b.cloak || b.run || b.queue.length || b.launches?.length)return;
+    if(b.dragon || b.launch!=null || b.railCycle || b.timer>0 || b.hold || b.ambush || b.cloak || b.run || b.queue.length || b.launches?.length)return;
     if(b.def.railgun && b.round>=b.exposeAt && !b.siegeMode){
       b.exposed=true;
       K3.deploy(s,b);
@@ -2405,6 +2420,7 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
     }
     for (const p of b.parts) p.flash=Math.max(0,p.flash-dt);
     if (b.def.railgun) K3.move(b,s,dt);
+    if (b.dragon) window.IronGame.Dragon.tick(b,dt);
     if (b.def.world) field.update(s,b,dt);
     else if (b.def.country!=='USA') field.flush(s,b,dt);
     if (b.cloak?.type==='deep') {
@@ -2467,11 +2483,12 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
     if (b.def.country==='USA') field.flush(s,b,dt);
     if (b.def.pattern==='emals') launchDeck(s,b,dt);
     if(s.review)return reviewBoss(s,b);
-    if (!b.breakAway && !b.railCycle && b.timer<=0 && !b.hold && !b.ambush && !b.cloak && !b.run && !b.queue.length && !b.launches?.length) {
+    if (!b.breakAway && !b.dragon && !b.railCycle && b.timer<=0 && !b.hold && !b.ambush && !b.cloak && !b.run && !b.queue.length && !b.launches?.length) {
       const phaseChange=b.exposed && !b.ragedExposed;
       const due=phaseChange || b.elapsed>=(b.nextRage??(b.mid?9:12));
       const order=b.def.id==='usa_af1' && commandOrder(b);
-      if (order) b.deck.unshift(order);
+      if (b.def.id==='link_j20' && phaseChange)b.deck.unshift('rage');
+      else if (order) b.deck.unshift(order);
       else if (due && !(b.launch<7) &&
           (((b.tempo || b.def.railgun) && phaseChange && b.attack!=='rage') || b.sinceRage>=(phaseChange?2:b.exposed?3:4)))
         b.deck.unshift('rage');
@@ -2655,6 +2672,8 @@ window.IronGame.Combat = (function ({Data:D, Audio:A, Tactics:T, Arsenal:G, Abil
         if (a.towers) b.ruins={towers:a.towers,scroll:s.scroll,duration:a.duration};
         if(!s.screen)b.timer=1.04;
         locate(b);
+        // No free lock before the first split, and no lost taps after contact.
+        if (b.def.id==='link_j20') salvo(s,b);
         s.arrival=null;
       }
       return;

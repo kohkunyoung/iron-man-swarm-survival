@@ -1,6 +1,6 @@
 # 인수인계 · 로스터 리프트
 
-## 현재 최신 상태 · v12.8.0 Endless Flight
+## 현재 최신 상태 · v12.9.0 Endless Flight
 
 **[Codex]** 기준 커밋 a358289 이후 사용자가 스토리 감상과 작전 선택을 없애고 한 판의 전투와 최고 기록에 집중하도록 요청했다. START는 키자루로 곧바로 출격한다. 21번째 보스를 격파하면 장비·잔기·점수를 이월해 같은 맵에서 다음 바퀴를 시작한다. WAVE DRILL은 직전 잡몹 구간을, BOSS DRILL은 보스전을 선택하는 훈련이다. 19번에서는 세 기체를 먼저 상대한다. 기존 캐릭터와 예비 기체 자료는 보존한다. 과거 캠페인의 경로와 검사는 복원하지 않는다. 이전 인계는 `git show a358289:HANDOFF.md`에서 볼 수 있다.
 
@@ -9,6 +9,10 @@
 보스 격파 후 선택한 난이도에서 CONTINUE로 다음 편대를 시작할 수 있다. 아파치 구조물과 잔해는 지형의 날씨와 명암 보정을 공유한다. 해상 4·5번 전투에는 마야의 침몰과 버지니아의 수중 접근 장면이 있다. 보스가 등장하면 상단 체력계가 진행계 자리를 사용한다. SR-71은 추월 후부터 표시한다. 편대와 공격은 Director와 Combat, Flights, Orbital에서 출격 시드에 따라 결정한다.
 
 ## 최근 인계 로그
+
+- **[Codex] v12.9.0 J-20 해상 교란전**. 06번 단독 교전에만 적용한다. 순차 스크립트는 pursuit → dragon → combat 순서다. 신규 DOM과 저장 필드는 없다. 기존 `Data.attackName`과 `Data.rageProfile`은 link_j20의 전용 이름과 dragon을 반환한다.
+- `Combat`이 첫 교전 프레임에 `salvo`를 호출한다. `Dragon.launch/tick/pose/resolve`가 각각 사격·시간·기체 자세·조기 포착을 맡는다. 좌표는 `Operations.locate`에서 축소 후 회전한 무장창에 맞춘다. 중앙부 예약 사격은 실행 시점의 좌우 파손 여부를 확인한다. `Radar.scan`은 공통 포착 규칙을 유지한다. `WorldArt.dragonScope`의 허상은 충돌 목록이나 그림자 캐시에 넣지 않는다.
+- 검수 경로는 BOSS DRILL → 06 또는 DEV MODE → NAVY → 06 → BOSS다. 실제 스캔과 보상은 전자에서, 미포착 시 네 가지 패턴은 후자에서 확인한다.
 
 - **[Codex] v12.8.0 잡몹 드릴**. `Combat.start(save,{practice:index,waveDrill:{power,sp,seed}})`는 0부터 세는 Director 인덱스를 받는다. 기존 보스 훈련은 practice만 전달한다. `s.waveHits`에는 훈련에서 목숨을 잃은 경과 시각만 쌓는다. `Game.waveControls`와 `waveReport`는 game.js 내부 함수다. 궤도에서는 Orbital.begin의 duel 플래그를 끄고 다음 보스 접근 직전 결과를 낸다. 후반 스텔스 편대의 usa_f117 원화도 마지막 구역 로딩 목록에 포함했다.
 - 새 DOM은 `#waves`와 `#wave-` 접두사 아래 drill, chart, area, span, prev, select, next, intel, power, sp, seed, roll, rules, start, actions, edit, new, advance다. cacheDomElements에 전부 매핑했다. Data는 버전만 올렸다. 저장 키와 기록 형식은 유지한다. 셔플과 재도전은 본편 출격 순서를 변경하지 않는다.

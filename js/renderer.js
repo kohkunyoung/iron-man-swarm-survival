@@ -651,7 +651,10 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
     if (b.cloak?.type==='raptor') return WorldArt.raptor(g,b,image,reduced);
     const open=US.deployment(b,reduced);
     const veil=!b.cloak && !b.ambush && !(b.rear && b.rage) && open<1 && (b.def.pattern==='veil' || D.isStealth(b.def.hull));
-    const shade=veil?open+(1-open)*stealth(b.elapsed,reduced,b.def.hull):1;
+    if(b.dragon)WorldArt.dragonScope(g,s,b,image);
+    const jam=b.dragon?.ghost && !b.dragon.closed && b.dragon.found==null;
+    const shade=b.def.id==='link_j20'?(jam?.55:window.IronGame.Radar.canHit(s,b)?1:.82):
+      veil?open+(1-open)*stealth(b.elapsed,reduced,b.def.hull):1;
     const skin=US.ragePlating(b,image,open);
     if (veil) { g.save();g.globalAlpha=shade; }
     // A transitioning skin is reused between hulls. Cache shadows against
@@ -1476,7 +1479,7 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
       text(label,0,0,15,color,'center',222);
       g.restore();
     }
-    if(s.boss?.rage && !s.boss.dead) {
+    if(s.boss?.rage && !s.boss.dead && !s.boss.dragon) {
       const a=s.boss.elapsed-s.boss.rage.at;
       const t=Math.min(1,a*7,(1.17-a)*4);
       if (t>0) {
@@ -1787,6 +1790,7 @@ window.IronGame.Renderer = (function ({Data:D, Stages, Entrance, USScenes:US, Wo
     if (s.hitStop && reversed) pilotHit({...s,hitStop:{...s.hitStop,y:H-s.hitStop.y}});
     else pilotHit(s);
     overlay(s);
+    if(s.boss?.dragon)WorldArt.dragonReadout(g,s,s.boss);
     if (s.boss?.def.fusion && !s.boss.trio && !s.boss.dead) window.IronGame.Trident.hp(g,s.boss);
     if (reversed) {g.save();g.translate(0,H);g.scale(1,-1);}
     const response=s.boss?.response;

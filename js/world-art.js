@@ -47,6 +47,7 @@ window.IronGame.WorldArt=(function({Data:D, Arsenal, Stages, Combat, Entrance, U
   // Plumes are behind the sprite, so their first pixels overlap the metal.
   const trails=new Map();
   function trailOrigins(key,twin) {
+    if (key==='link_j20') return {dx:.081,dy:-.445,tx:.48,ty:-.21};
     if (key==='usa_raptor') return {dx:.058,dy:-.366,tx:.48,ty:-.194};
     if (trails.has(key)) return trails.get(key);
     const mask=Arsenal.hullMask(key);
@@ -284,9 +285,163 @@ window.IronGame.WorldArt=(function({Data:D, Arsenal, Stages, Combat, Entrance, U
     }
     g.restore();
   }
+  // Sea-skim pass. Spray is left on the surface as the aircraft climbs out
+  // of ground effect. The two streams share the bank and nozzle spacing.
+  function dragonWake(g,b,t,power,reduced){
+    if(power<=.001)return;
+    g.save();g.translate(b.x,b.y);g.rotate(b.bank);
+    const w=b.width,h=b.height;
+    for(const d of [-1,1]){
+      const x=d*w*.081,y=-h*.445;
+      if(!b.parts[2]?.dead){
+        const r=w*.043,l=r*(3.6+power*3+.23*sin(t*48+d));
+        const glow=g.createLinearGradient(0,y,0,y-l);
+        glow.addColorStop(0,'#fffde3');glow.addColorStop(.23,'#ffbd68');
+        glow.addColorStop(.52,'#ff602f9c');glow.addColorStop(1,'#ff894300');
+        g.fillStyle=glow;g.globalAlpha=power;
+        g.beginPath();g.moveTo(x-r,y);g.quadraticCurveTo(x-r*.8,y-l*.7,x,y-l);
+        g.quadraticCurveTo(x+r*.8,y-l*.7,x+r,y);g.fill();
+        ellipse(g,x,y,r*.84,r*.42,'#fffcc7');
+      }
+      if(reduced)continue;
+      for(let i=0;i<32;i++){
+        const u=(i*.03125+t*1.2)%1;
+        const ox=d*w*(.32+.39*u+.068*dot(i)),oy=-h*(.06+.82*u);
+        g.globalAlpha=power*(1-u)*.57;
+        ellipse(g,ox,oy,1+u*w*.054,1+u*8,'#ddfaff');
+        line(g,ox,oy,ox+d*5*u,oy-16*u,1,'#f7ffff');
+      }
+    }
+    g.restore();
+  }
+  function dragonEntry(g,s,b,image,shadow,u){
+    const f=ease(u/.83),bend=sin(PI*f),dir=s.arrival.run%2?1:-1;
+    const scale=.31+.69*f+.38*bend*bend;
+    const pose={...b,x:b.x+dir*D.WIDTH*(.68*(1-f)-.22*bend),
+      y:b.y-(b.y+b.height*.32)*(1-f)+D.HEIGHT*.24*bend,
+      bank:dir*(.69*(1-f)-.55*bend),width:b.width*scale,height:b.height*scale};
+    dragonWake(g,pose,s.clock,bend,s.reduced);
+    hull(g,pose,image,s.time,s.reduced,shadow,true);
+  }
+  // Radar returns never cast a shadow or carry an active weapon. Only the
+  // real exhaust cuts the water. The first ping removes the weaker echo.
+  function dragonScope(g,s,b,image){
+    const a=b.dragon;
+    if(!a)return;
+    const t=a.age,fade=ease((a.end-t)/.91),split=ease(t/.48);
+    dragonWake(g,b,t,(a.move==='bank'||a.move==='rage'?1:.58)*split*fade,s.reduced);
+    if(!a.ghost)return;
+    const resolve=a.found??a.cutoff;
+    const ping=b.echoes===1 && a.found==null;
+    const alpha=1-ease((t-resolve)/.48);
+    if(alpha<=0)return;
+    const tint=ghost(image,'#b5eefc');
+    for(const lane of [-1,0,1]){
+      if(lane===a.slot)continue;
+      const x=b.x+D.WIDTH*.302*split*(lane-a.slot);
+      const y=b.y+(lane===0?19:-3)*split;
+      const strength=split*alpha*(ping && lane===0?.13:1);
+      g.save();g.translate(x,y);g.rotate(b.bank+split*(lane-a.slot)*.31);
+      const w=b.width,h=b.height;
+      g.globalAlpha=strength*.3;
+      g.drawImage(tint,-w/2,-h/2,w,h);
+      g.globalAlpha=strength*.52;
+      g.drawImage(image,-w/2,-h/2,w,h);
+      if(!s.reduced){
+        g.globalAlpha=strength*.81;
+        const scan=(t*1.56+.18*lane+1)%1;
+        for(let i=0;i<34;i++){
+          const u=i/34,delta=u-scan;
+          if(Math.abs(delta)>.07 && i%3!==0)continue;
+          g.drawImage(tint,0,u*image.height,image.width,image.height*.016,
+            -w/2+sin(t*37+i)*3,(u-.5)*h,w,h*.016);
+        }
+      }
+      g.restore();
+    }
+  }
+  function dragonReadout(g,s,b){
+    const a=b.dragon;
+    if(!a?.ghost || b.dead)return;
+    const t=a.age,remaining=a.cutoff-t,found=a.found!=null;
+    if(t>(a.found??a.cutoff)+.85)return;
+    const storm=a.move==='rage';
+    const color=found?'#71fff0':remaining<=0?'#ff826d':'#ffdc88';
+    if(!found && remaining>0){
+      const gap=D.WIDTH*.302*ease(t/.48);
+      g.save();
+      for(const lane of [-1,0,1]){
+        if(lane===0 && b.echoes===1)continue;
+        const x=b.x+gap*(lane-a.slot),y=b.y+(lane===0?19:-3)*ease(t/.48);
+        g.strokeStyle=color;g.lineWidth=1.6;
+        for(const d of [-1,1])for(const p of [-1,1]){
+          const dx=x+d*b.width*.32,dy=y+p*b.height*.36;
+          g.beginPath();g.moveTo(dx-10*d,dy);g.lineTo(dx,dy);g.lineTo(dx,dy-p*9);g.stroke();
+        }
+      }
+      g.restore();
+    }
+    const message=found?'JAMMER DOWN'+(a.refund?'   +'+a.refund+' SP':''):remaining<=0?'INBOUND':
+      (storm?'DRAGON STORM':'GHOST FLIGHT')+(s.review?' / ECM':'   /   SCAN '+(b.echoes||0)+'/2');
+    const w=Math.min(D.WIDTH-36,228),x=D.WIDTH/2;
+    g.save();g.translate(x,s.player.y<80?D.HEIGHT-48:24);
+    g.fillStyle=storm && !found?'#560b1df2':'#031225ed';g.beginPath();
+    g.moveTo(-w/2,-12);g.lineTo(w/2,-12);g.lineTo(w/2-10,12);g.lineTo(10-w/2,12);g.fill();
+    const n=(w/2-10)*sat(remaining/a.cutoff);
+    line(g,-n,12,n,12,2.2,color);
+    g.fillStyle=color;g.font='bold 13px monospace';g.textAlign='center';g.textBaseline='middle';
+    g.fillText(message,0,0,w-20);g.restore();
+  }
+  function dragonBay(g,b,p){
+    const t=b.elapsed,open=sat(1-(p.releaseAt-t-.26)/.47)*sat((p.releaseAt-t+.26)/.24);
+    if(!open)return;
+    const d=p.index===3?0:p.index?1:-1,w=b.width*(d?.019:.025)*open;
+    const h=b.height*(d?.085:.125);
+    g.save();g.translate(p.x,p.y);g.rotate(b.bank+d*.09);
+    const metal=g.createLinearGradient(-w,0,w,0);
+    for(const [u,c] of [[0,'#bed4e2'],[.15,'#5c6877'],[.24,'#0a111a'],[.76,'#17212e'],[.94,'#9099a9'],[1,'#eef7fc']])metal.addColorStop(u,c);
+    g.fillStyle=metal;g.fillRect(-w,-h,w*2,h);
+    for(let j=1;j<5;j++)line(g,-w*.69,-j*h/5,w*.69,-j*h/5,.86,'#72829a');
+    if(t<p.releaseAt){
+      line(g,0,-h*.9,0,-1,w*.61,'#e0e3db');
+      line(g,0,-h*.98,0,-h*.74,w*.55,'#d0824c');
+    }
+    g.restore();
+  }
+  function dragonFall(g,b,image,t,reduced){
+    const dir=Math.sign(b.bank)||1;
+    const impact=.91,k=ease(t/impact);
+    const x=b.x+(D.WIDTH*.51-b.x)*k+dir*D.WIDTH*.16*sin(k*PI);
+    const y=b.y+(D.HEIGHT*.48-b.y)*k;
+    const scale=1-.68*k,w=b.width*scale,h=b.height*scale;
+    if(t<impact){
+      g.save();g.translate(x,y);g.rotate(b.bank+dir*1.51*k);
+      g.drawImage(image,-w/2,-h/2,w,h);
+      for(const d of [-1,1])fire(g,d*w*.09,-h*.35,w*.46,(t*1.7+(d+1)*.15)%1);
+      g.restore();
+    }
+    if(t>=impact-.14){
+      const a=sat((t-impact+.14)/.70);
+      const cx=D.WIDTH*.51,cy=D.HEIGHT*.48;
+      g.save();g.globalAlpha=1-ease((a-.49)/.51);
+      for(let i=0;i<3;i++)ellipse(g,cx,cy,16+a*(96+i*32),7+a*(35+i*12),'#e8ffffae',2);
+      if(!reduced)for(let i=0;i<61;i++){
+        const v=dot(i),u=sin(a*PI);
+        const px=cx+(v-.5)*267*a,py=cy-(1-Math.abs(v-.5))*u*dot(i+79)*154;
+        line(g,px,py,px+(v-.5)*14,py-14*u,1+4*dot(i+5),'#e2faffcd');
+      }
+      Stages.strip(g,1,a,cx,cy-30,230,199,0,'heavyFX');
+      fire(g,cx,cy,158,a);
+      g.restore();
+    }
+  }
   // Expose the ribbed launch cells and underwing stores already painted
   // into these hulls. The highlight follows the actual rotating emitter.
   function station(g,b,p,x,y,time,reduced) {
+    if(b.def.id==='link_j20'){
+      if(p.releaseAt!=null)dragonBay(g,b,p);
+      return;
+    }
     const sea=b.def.medium==='sea', engine=p.index===2;
     const hot=b.rage?sat((b.elapsed-b.rage.at)*4)*sat((b.rage.end-b.elapsed)*2):0;
     const t=engine?0:sat((.46-b.timer)/.46);
@@ -309,10 +464,7 @@ window.IronGame.WorldArt=(function({Data:D, Arsenal, Stages, Combat, Entrance, U
           line(g,d*span,-10,d*span,-7,1.5,'#354562');
         }
         if(glow>0)line(g,0,-6,0,2,1.55,'#ffc989');
-      }else if(b.def.id==='link_j20'){
-        const gap=.5+3*glow;
-        line(g,0,-12,0,0,2*gap,'#1e2b38');
-        for(const d of [-1,1])line(g,d*gap,-12,d*gap,0,1,'#8b99a4');
+
       }else{
         line(g,0,-14,0,2,5,'#26313b');
         line(g,0,-14,0,2,3,'#bcc7d0');
@@ -360,7 +512,7 @@ window.IronGame.WorldArt=(function({Data:D, Arsenal, Stages, Combat, Entrance, U
       g.save();g.globalAlpha*=t*(reduced?.14:.32);
       g.globalCompositeOperation='screen';g.drawImage(image,-w/2,-h/2,w,h);g.restore();
     }
-    if (!reduced && b.shed>0) {
+    if (!reduced && b.shed>0 && def.id!=='link_j20') {
       const u=1-b.shed/.62;
       g.globalAlpha=1-u;
       for (const side of [-1,1]) {
@@ -617,7 +769,8 @@ window.IronGame.WorldArt=(function({Data:D, Arsenal, Stages, Combat, Entrance, U
     }
     Stages.draw(g,s);
     if(ship) {
-      if (def.pattern==='virginia') virginia(g,s,b,ship,shadow,u);
+      if(def.id==='link_j20')dragonEntry(g,s,b,ship,shadow,u);
+      else if (def.pattern==='virginia') virginia(g,s,b,ship,shadow,u);
       else if (def.kind==='sub') surface(g,s,b,ship,shadow,u);
       else {
         const dir=def.index%2?-1:1;
@@ -729,6 +882,7 @@ window.IronGame.WorldArt=(function({Data:D, Arsenal, Stages, Combat, Entrance, U
   // damaged stations, then leaves the relief corridor under its own power.
   function withdraw(g,b,ship,age,reduced) {
     if (!ship) return;
+    if(b.def.id==='link_j20')return dragonFall(g,b,ship,age,reduced);
     const t=sat(age/1.48),u=t*t,dir=b.x>D.WIDTH/2?1:-1,sea=b.def.medium==='sea';
     const w=b.width,h=b.height,x=b.x+dir*u*(sea?52:D.WIDTH),y=b.y+u*D.HEIGHT;
     g.save();g.translate(x,y);g.rotate((b.bank||0)-dir*ease(t)*(sea?.17:.68));
@@ -741,5 +895,5 @@ window.IronGame.WorldArt=(function({Data:D, Arsenal, Stages, Combat, Entrance, U
     }
     g.restore();
   }
-  return {sink,withdraw,weather,wake,unit,hull,interference,approach,detonation,dive,raptor};
+  return {dragonScope,dragonReadout,sink,withdraw,weather,wake,unit,hull,interference,approach,detonation,dive,raptor};
 })(window.IronGame);

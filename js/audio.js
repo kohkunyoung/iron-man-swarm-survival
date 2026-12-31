@@ -635,6 +635,15 @@ window.IronGame = window.IronGame || {};
   }
   function approach(id,offset,pace=1) {
     if (!ctx || !unlocked || !bgmActive) return;
+    if(id==='link_j20'){
+      stopApproach();
+      for(const [at,key,gain,pitch] of [[0,'gust',.19,.63],[.68,'turbine',.28,1.24],
+        [1.22,'gust',.32,1.37],[1.53,'depth',.14,1.6],[1.67,'turbine',.22,.74],[2.13,'gust',.13,.68]]){
+        const t=at-offset;
+        foley(key,gain,pitch*pace,Math.max(0,t/pace),Math.max(0,-t*pitch),'approach');
+      }
+      return;
+    }
     if(id==='usa_blackbird'){
       stopApproach();
       for(const [at,key,gain,pitch] of [[.12,'gust',.13,.7],[.91,'turbine',.16,.68],[1.65,'gust',.23,.92],[2.36,'turbine',.25,.88],[2.92,'gust',.26,1.06]]){
@@ -911,6 +920,32 @@ window.IronGame = window.IronGame || {};
     if (!canPlay('pattern-'+kind,single?35:100)) return;
     if (bore) return abramsShot();
     switch (kind) {
+      case 'dragonSplit':
+        playNoise(.46,.075,'bandpass',2800,420,0);
+        for(let i=0;i<3;i++)playTone('sine',1220-i*190,940-i*190,.14,.055,i*.13);
+        break;
+      case 'dragonPass':
+        foley('turbine',.18,1.35);foley('gust',.14,.81,.19);
+        break;
+      case 'dragonBay':
+        foley('steel',.09,1.78);
+        playTone('triangle',650,244,.19,.05,.053);
+        break;
+      case 'dragonBreak':
+        playNoise(.13,.069,'highpass',1050,4520,0);
+        playTone('sine',1280,1700,.23,.03,.13);
+        break;
+      case 'dragonMiss':
+        for(let j=0;j<2;j++)playTone('triangle',440,319,.17,.081,j*.24);
+        break;
+      case 'dragonFall':
+        foley('stall',.29,1.39);foley('gust',.2,.67,.16);
+        playTone('triangle',235,39,.82,.074,.01);
+        break;
+      case 'dragonSplash':
+        foley('depth',.39,.88);foley('gust',.34,.78,.08);
+        playNoise(.76,.18,'lowpass',3220,203,.01);
+        break;
       case 'radarPing':
         playTone('sine',690,592,.16,.05,0);
         break;

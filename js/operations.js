@@ -148,13 +148,14 @@ window.IronGame.Operations=(function ({Data:D,Tactics:T,Audio:A,Arsenal,Atlas}) 
       }
     }
     specialPose(b);
+    if(b.dragon)window.IronGame.Dragon.pose(b);
     const mounts=layout(b.def);
     const c=Math.cos(b.bank),s=Math.sin(b.bank);
     for (const p of b.parts) {
       const [u,z]=mounts[p.index];
-      p.r=p.index===3?21:T.clamp(w*.086,9,18);
+      p.r=p.index===3?21*b.width/w:T.clamp(b.width*.086,9,18);
       p.ports.forEach((pt,j)=>{
-        const x=(j?-u:u)*w,y=z*h;
+        const x=(j?-u:u)*b.width,y=z*b.height;
         pt.x=b.x+x*c-y*s;pt.y=b.y+y*c+x*s;
       });
       p.x=p.ports[0].x;p.y=p.ports[0].y;
@@ -335,19 +336,17 @@ window.IronGame.Operations=(function ({Data:D,Tactics:T,Audio:A,Arsenal,Atlas}) 
         b.timer=split?3.06:2.81;A.playEnemyLockOn();return;
       }
       if(b.def.joint){
-        const id=b.def.id,ship=id==='link_maya',stealth=id==='link_j20';
+        const id=b.def.id,ship=id==='link_maya';
         const long=id==='link_foxhound',mark=T.sight(s);
         const first=b.def.moves.indexOf(lead);
         const volley=[1,2,3][first],span=long?.47:ship?.37:.3;
         // A ship salvo climbs clear of the deck. Interceptors use the
         // selected rail, then lead the next missile across the old sighting.
-        if(stealth && lead==='veil'){b.cloak={age:0,cancelled:true};A.signature('vanish');}
         if(!ship)b.turn={time:0,dir:side,cross:lead==='scissors'||lead==='bank'};
-        const rails=sides.length?sides:stealth?[core]:[];
-        for(const p of rails){
+        for(const p of sides){
           const d=p.index?1:-1;
           for(let j=0;j<volley;j++){
-            const delay=(lead==='veil'?3.16:.56)+j*span+(d===side?.22:0);
+            const delay=.56+j*span+(d===side?.22:0);
             const h=payload(s,ship?'cruise':'intercept',p,delay);
             const cross=lead==='scissors'||lead==='bank'||lead==='hounds';
             h.arc=ship?118:0;
@@ -357,7 +356,7 @@ window.IronGame.Operations=(function ({Data:D,Tactics:T,Audio:A,Arsenal,Atlas}) 
             h.flight=long?.67:ship?1.1:.88;h.radius=long?53:39;
           }
         }
-        if(!stealth && (lead!=='vls'||!rails.length)){
+        if(lead!=='vls'||!sides.length){
           const count=ship?3:long?4:6;
           const a=aim(s,core),step=ship?.31:.092;
           for(let j=0;j<count;j++)queue.push({part:core,delay:.54+j*step,emit:()=>{
@@ -365,7 +364,7 @@ window.IronGame.Operations=(function ({Data:D,Tactics:T,Audio:A,Arsenal,Atlas}) 
             A.signature(ship?'cannon':'chain',false,true);
           }});
         }
-        b.timer=lead==='veil'?4.47:2.05+span*volley;A.playEnemyLockOn();return;
+        b.timer=2.05+span*volley;A.playEnemyLockOn();return;
       }
       if (b.def.hull==='usa_raptor') {
         const move=lead,end=move==='echoPass'?3.38:move==='afterburn'?3.04:move==='mirror'?2.93:2.69;

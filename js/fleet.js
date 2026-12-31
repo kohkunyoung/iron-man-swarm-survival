@@ -134,6 +134,7 @@
   D.rageProfile=def=>{
     if (def.fusion) return 'trident';
     if (def.id==='link_su57') return 'vortex';
+    if (def.id==='link_j20') return 'dragon';
     if (def.id==='link_foxhound') return 'fence';
     if (def.id==='link_hornet') return 'handoff';
     if (def.id==='link_rafale') return 'convoy';
@@ -189,7 +190,7 @@
     usa_apache:'M230 · Hydra 70 · Hellfire',usa_abrams:'120 mm M256 · Roof MGs',
     kor_k3:'Concept · Deployable railguns',
     link_maya:'127 mm gun · Mk 41 VLS',usa_sub:'Mk 48 · Tomahawk',
-    link_j20:'Internal air-to-air missiles',usa_ford:'RAM · ESSM · CIWS · Air wing',
+    link_j20:'Internal missiles · Scan twice to break the decoys',usa_ford:'RAM · ESSM · CIWS · Air wing',
     link_foxhound:'Long-range intercept · 23 mm',usa_raptor_mid:'Internal missiles · M61A2',
     link_hornet:'Air-to-air missiles · M61',usa_blackbird:'Recon · F-16 cover',
     usa_nighthawk:'Two internal guided bombs',usa_raider:'Stealth strike · Simulated bays',
@@ -205,7 +206,7 @@
       splitDart:'Airburst dart',doubleTap:'Double tap',outrider:'Flank barrage',thunderclap:'Thunderclap',
       crossfire:'Crossfire',shatter:'Shatter volley',siege:'Siege press',rage:'Capacitor overload'},
     usa_af1:{rage:'Escort surge'},usa_raider:{pincer:'Cross drop',curtain:'Rolling release'},
-    link_j20:{veil:'Low signature',hounds:'Paired intercept',bank:'Crossing missiles'},
+    link_j20:{veil:'Ghost flight',hounds:'Trail hunt',bank:'Scissor dive',rage:'Dragon storm'},
     link_maya:{aegis:'Area defense',vls:'Vertical launch',salvo:'Gun and missile salvo'},
     link_foxhound:{hunt:'Long intercept',rake:'Gun pass',relay:'Staggered pursuit'},
     link_rafale:{bank:'Banked launch',rake:'Cannon pass',hounds:'Crossing volley'},
@@ -534,7 +535,7 @@
   // the bow gun are measured in the alpha-trimmed sprite, before banking.
   for(const [name,ratio,rail,row,feed,fy,nose] of [
     ['maya',.354,.116,.15,.25,-.174,.371],
-    ['j20',.908,.119,.043,.108,-.289,.107],
+    ['j20',.908,.117,.061,.081,-.41,.025],
     ['foxhound',.945,.233,.075,.092,-.237,.331],
     ['hornet',.94,.286,.085,.12,-.194,.361],
     ['rafale',.869,.305,.107,.104,-.174,.385]

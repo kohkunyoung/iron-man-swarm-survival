@@ -15,7 +15,7 @@ const SCRIPTS = [
   'js/data.js', 'js/fleet.js', 'js/atlas.js', 'js/progression.js', 'js/samples.js', 'js/anthem.js',
   'js/synthesis.js', 'js/audio.js', 'js/director.js', 'js/radar.js', 'js/tactics.js', 'js/arsenal.js', 'js/roster.js',
   'js/abilities.js', 'js/operations.js', 'js/onslaught.js', 'js/formations.js', 'js/orbital.js', 'js/flights.js', 'js/interceptors.js',
-  'js/k3.js', 'js/pursuit.js', 'js/combat.js', 'js/stages.js', 'js/ordnance.js', 'js/entrance.js', 'js/us-scenes.js', 'js/light.js', 'js/world-art.js',
+  'js/k3.js', 'js/pursuit.js', 'js/dragon.js', 'js/combat.js', 'js/stages.js', 'js/ordnance.js', 'js/entrance.js', 'js/us-scenes.js', 'js/light.js', 'js/world-art.js',
   'js/roster-art.js', 'js/horizon.js', 'js/orbital-art.js', 'js/trident.js', 'js/renderer.js', 'js/portable.js',
   'js/game.js',
 ];

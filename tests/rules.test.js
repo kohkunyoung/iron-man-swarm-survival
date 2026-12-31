@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 global.window=global;
 global.document={addEventListener() {}};
-for (const file of ['data','fleet','atlas','progression','audio','director','radar','tactics','arsenal','roster','abilities','operations','onslaught','formations','orbital','flights','interceptors','k3','pursuit','combat','entrance']) {
+for (const file of ['data','fleet','atlas','progression','audio','director','radar','tactics','arsenal','roster','abilities','operations','onslaught','formations','orbital','flights','interceptors','k3','pursuit','dragon','combat','entrance']) {
   require('../js/'+file+'.js');
 }
 const {Data:D,Progression:P,Tactics:T,Combat:C,Score,Director:R,Arsenal:G,Abilities:A}=IronGame;
@@ -2777,4 +2777,83 @@ test('wave drill settings, attack input and loss stay separate from spectator an
   assert.deepEqual(s.waveHits,[s.elapsed]);
   C.advance(s,3);
   assert.ok(s.mode==='result' && !s.victory);
+});
+
+test('J-20 starts with three returns. The first available ping counts and the second cancels only the follow-up',()=>{
+  for(const start of [30,147,150]){
+    const s=C.start(P.load({}),{practice:5,seed:34});
+    s.sp=start;s.fire=20;
+    while(s.phase==='approach')C.advance(s,1/120);
+    const b=s.boss,r=IronGame.Radar;
+    assert.equal(b.attack,'veil');
+    assert.deepEqual(r.contacts(s),[b]);
+    assert.ok(r.scan(s) && !r.canHit(s,b) && !r.scan(s));
+    C.advance(s,.55);
+    assert.ok(r.scan(s) && r.canHit(s,b));
+    assert.equal(s.sp,Math.min(150,start+10));
+    assert.equal(b.dragon.refund,s.sp-start);
+    assert.equal(s.hazards[0].dragon,'chase');
+    C.advance(s,1.58,{x:-1,y:0});
+    assert.ok(b.dragon.closed && !s.hazards.some(h=>h.dragon==='coil'));
+  }
+});
+
+test('J-20 late locks cannot stop the crossing salvo. A lost bay cancels its missile only before launch',()=>{
+  const s=C.start(P.load({}),{practice:5,seed:34});
+  s.fire=s.player.safe=20;s.sp=0;
+  C.advance(s,5.46);
+  const b=s.boss,missiles=s.hazards.filter(h=>h.dragon==='coil');
+  assert.equal(missiles.length,2);
+  acquire(s);
+  assert.equal(s.sp,0);
+  const [left,right]=missiles;
+  assert.equal(left.wire,-right.wire);
+  for(const h of missiles){
+    const [u,v]=b.def.ports[h.source.index],c=Math.cos(b.bank),d=Math.sin(b.bank);
+    assert.ok(Math.abs(h.x0-(b.x+u*b.width*c-v*b.height*d))<.01);
+    assert.ok(Math.abs(h.y0-(b.y+u*b.width*d+v*b.height*c))<.01);
+  }
+  T.hit(s,left.source,1e6);
+  C.advance(s,.81);
+  assert.ok(!s.hazards.includes(left) && right.launched);
+  T.hit(s,right.source,1e6);
+  const travel=right.travel;
+  C.advance(s,.18);
+  assert.ok(s.hazards.includes(right) && right.travel>travel);
+});
+
+test('J-20 armor break finishes the current pass and starts a tighter Dragon Storm',()=>{
+  const s=C.start(P.load({}),{practice:5,seed:2});
+  s.player.safe=s.fire=20;
+  C.advance(s,3.46);
+  const b=s.boss,opening=b.dragon;
+  acquire(s);
+  T.hit(s,b.parts[3],b.parts[3].max*.60);
+  C.advance(s,1);
+  assert.equal(b.dragon,opening);
+  C.advance(s,3);
+  assert.ok(b.ragedExposed && b.attack==='rage' && b.dragon.cutoff<opening.cutoff);
+  assert.ok(!IronGame.Radar.canHit(s,b) && s.hazards.some(h=>h.dragon==='gate'));
+});
+
+test('J-20 all four attacks allow ordinary lateral evasion without radar, invulnerability or skills',()=>{
+  for(const difficulty of Object.keys(D.DIFFICULTIES))for(const [move,wait,side] of [
+    ['veil',96,1],['hounds',0,-1],['bank',0,1],['rage',48,1]
+  ]){
+    const s=C.start({...P.load({}),difficulty},{practice:5,seed:331});
+    const b=C.spawnBoss(s);
+    b.age=1.15;C.locate(b);
+    s.fire=22;s.player.safe=0;
+    b.deck=[move];b.exposed=true;C.salvo(s,b);b.timer=20;
+    const seen=new Set();
+    // Bait the initial sighting, reverse through the gap, exit on the far side.
+    for(let i=0;i<310;i++){
+      const offset=i<wait?0:i<wait+39?-170:i<wait+80?0:176;
+      const dx=210+side*offset-s.player.x;
+      C.advance(s,1/60,{x:Math.abs(dx)>4?Math.sign(dx):0,y:0});
+      for(const h of s.hazards)if(h.launched)seen.add(h.dragon);
+    }
+    assert.equal(seen.size,move==='rage'?3:2);
+    assert.deepEqual([s.misses,s.hazards.length],[0,0],difficulty+' '+move);
+  }
 });
